@@ -156,9 +156,10 @@ Independent Review는 Read-only다.
   Approval Metadata를 확인한다.
 - Branch Push, Commit 생성, 코드·문서·Finding 수정, Base 변경과 검수되지
   않은 Metadata Commit 추가를 금지한다.
-- 모든 Gate가 충족된 경우에만 Ready 전환과 일반 Merge Commit을 수행한다.
-- Merge Commit Parent와 Base Branch의 Reviewed Head 포함 여부를 확인한 뒤
-  Jira 최종 댓글과 완료 전환을 수행한다.
+- 모든 Gate가 충족된 경우에만 Ready 전환과 [Portfolio Governance §7.3](portfolio-work-management-governance.md)의
+  병합 방식(작업 브랜치 → `dev` Rebase Merge, `dev` → `main`·`dev` 없는 저장소는 일반 Merge Commit)을 수행한다.
+- Merge Commit은 Parent와 Base Branch의 Reviewed Head 포함 여부를, Rebase Merge는 Tree 동일성과
+  Reviewed Head → 반영 SHA 대응을 확인한 뒤 Jira 최종 댓글과 Portfolio §7.2에 따른 완료 전환을 수행한다.
 - Merge 실패 시 Jira를 완료하지 않는다.
 
 Human Approval Metadata에 Commit이 필요하면 Writer가 별도 Commit하고 그
