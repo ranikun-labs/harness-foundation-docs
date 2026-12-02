@@ -8,6 +8,7 @@ owner_direction_date: "2026-12-02"
 owner_direction_ref: "https://ranikunlabs.atlassian.net/browse/RPL-208"
 owner_direction_basis: "https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785"
 owner_merge_approval_status: pending
+effective_condition: "Owner 수락 기록 + main 병합 후 활성화 Closure에서 effective_from 기록. 그 전까지 v1.3 유효"
 effective_from: null
 merge_commit_sha: null
 supersedes_draft_pr: 54
@@ -64,9 +65,9 @@ supporting_architecture_inputs:
 
 # Ranikun Labs Portfolio Work Management Governance v1.4 — IN_REVIEW (v1.3은 병합 전까지 EFFECTIVE)
 
-> **v1.4 개정 요약 (RPL-208 · Owner 방향 승인 2026-12-02 · 병합 전 미발효).** 실제 운영 구조(Confluence [PKG-WM-01](https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785))를 Git 정본에 반영한다.
+> **v1.4 개정 요약 (RPL-208 · Owner 방향 승인 2026-12-02 · Owner 수락 전 미발효).** 실제 운영 구조(Confluence [PKG-WM-01](https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785))를 Git 정본에 반영한다.
 > ① 업무 계층 Epic → Story/Feature(같은 층) → Sub-task (§3.8) ② 1티켓 = 1PR, PR 제목·브랜치에 대표 키 1개 (§7.1) ③ 자동 완료는 Sub-task·Task 유형만, Story·Feature·Epic은 목표 검증 후 완료 (§7.2) ④ 병합 규칙: 작업 브랜치 → `dev` Rebase Merge, `dev` → `main` 승격 Merge Commit (§7.3) ⑤ 일반 Task 생성 간소화 Taxonomy §8.3 채택 (§11.1).
-> **이 PR이 Owner 승인으로 `main`에 병합되기 전까지 v1.3이 유효하다.** v1.4 병합 = 정책 발효이며 Jira Admin 설정 변경·기존 티켓 Parent 일괄 변경·Runtime 자동화 구현은 승인하지 않는다. 옛 가설(Epic → Story → Feature)을 담은 Draft [PR #54](https://github.com/ranikun-labs/harness-foundation-docs/pull/54)는 이 개정으로 대체된다.
+> **v1.4는 **Owner 수락 후 발효**(Owner가 v1.4 수락을 기록하고 `main` 병합이 끝난 뒤, 발효 시각을 기록하는 활성화 Closure로 확인)한다. 그 전까지 v1.3이 유효하다.** 병합만으로 발효하지 않으며, 발효도 Jira Admin 설정 변경·기존 티켓 Parent 일괄 변경·Runtime 자동화 구현은 승인하지 않는다. 옛 가설(Epic → Story → Feature)을 담은 Draft [PR #54](https://github.com/ranikun-labs/harness-foundation-docs/pull/54)는 이 개정으로 대체된다.
 
 ## v1.3 발효 기록 (역사 보존)
 
@@ -511,7 +512,7 @@ Canonical Reference를 포함해야 한다. Confluence가 ADR, Contract, Jira
 
 ## 11. Jira Taxonomy Rollout Plan (정책 승인·실행 분리)
 
-**경량 실행 경로(승인 전 제안):** 소규모 RPL의 **소량·단일 Writer·직렬 실행·Owner 감독형 수동 작업 또는 Owner 승인형 AI Jira Writer 작업**에 의한 G2 이전·G3 Create에서는 [Taxonomy §8.0](jira-field-taxonomy.md)에 따라 별도 Registry 서비스 대신 **단일 버전 관리 CSV/JSON 대장, 사전 Snapshot, Jira Changelog, 저장 후 전수 검증**을 사용한다. 필드 Required/Default 조정·지원 유형·시험 Create·권위 전환·Rollback 검증은 유지한다. **이번 문서 PR 병합과 실제 Jira Write/G3 Cutover 승인은 별개**이며, RPL-111 계약 변경·완료 76건 Backfill·G4 Legacy 삭제는 범위 밖이다. 무인·동시·복수 Writer·대량 Create는 승인·발효된 일반 RPL Task 경로를 제외하고 Taxonomy §8.1의 강화 계약을 따른다. 승인·발효된 일반 RPL Task만 Taxonomy §8.3을 따른다. §8.3은 이 v1.4 개정으로 채택되며 **v1.4 병합 시 발효**한다(§11.1). 병합 전에는 PROPOSED / NOT_EFFECTIVE다.
+**경량 실행 경로(승인 전 제안):** 소규모 RPL의 **소량·단일 Writer·직렬 실행·Owner 감독형 수동 작업 또는 Owner 승인형 AI Jira Writer 작업**에 의한 G2 이전·G3 Create에서는 [Taxonomy §8.0](jira-field-taxonomy.md)에 따라 별도 Registry 서비스 대신 **단일 버전 관리 CSV/JSON 대장, 사전 Snapshot, Jira Changelog, 저장 후 전수 검증**을 사용한다. 필드 Required/Default 조정·지원 유형·시험 Create·권위 전환·Rollback 검증은 유지한다. **이번 문서 PR 병합과 실제 Jira Write/G3 Cutover 승인은 별개**이며, RPL-111 계약 변경·완료 76건 Backfill·G4 Legacy 삭제는 범위 밖이다. 무인·동시·복수 Writer·대량 Create는 승인·발효된 일반 RPL Task 경로를 제외하고 Taxonomy §8.1의 강화 계약을 따른다. 승인·발효된 일반 RPL Task만 Taxonomy §8.3을 따른다. §8.3은 이 v1.4 개정으로 채택되며 v1.4와 함께 **Owner 수락 후 발효**한다(§11.1). 발효 전에는 PROPOSED / NOT_EFFECTIVE다.
 
 **2026-10-15 정책 발효 시점의 역사적 상태:** Owner 정책 승인·main 병합 완료(2026-10-15 15:03 KST) / 당시 Jira Admin·이슈 데이터 미변경.
 
@@ -567,7 +568,7 @@ Update는 신규 필드/옵션 미존재만으로 막지 않는다. 정책 또�
 
 일반 Task는 가장 자주 만드는 티켓인데, 지금은 신규 Target Create마다 §8.1의 Intent·Origin 원장 절차를 거쳐야 해서 무겁다. v1.4는 [Taxonomy §8.3](jira-field-taxonomy.md)을 채택해 다음처럼 줄인다.
 
-| 구분 | v1.3 (§8.1 적용) | v1.4 (§8.3 적용, 병합 시 발효) |
+| 구분 | v1.3 (§8.1 적용) | v1.4 (§8.3 적용, Owner 수락 후 발효) |
 |---|---|---|
 | 대상 | 모든 신규 Target Create | RPL 신규 **일반 Task(10010)** 만. 다른 유형·Migration·격리 이슈·고위험 변경은 기존 계약 유지 |
 | 생성 근거 | 기간제 Activation·생성 전용 Writer | 권한 있는 사용자의 명확한 등록 요청 또는 Owner 승인 상시 범위. READ-ONLY·PLAN·REV 제한이 우선 |
@@ -576,9 +577,11 @@ Update는 신규 필드/옵션 미존재만으로 막지 않는다. 정책 또�
 | 외부 원장 | 티켓별 Git Intent/Origin 원장 | 의무 아님 |
 | 실패 처리 | — | 불명확한 응답·재조회 실패는 `possibly_applied / not_verified`로 보류. 검색 0건만으로 다시 Create하지 않는다 |
 
+**생성 차단 경계(v1.4 결정):** Task(10010)에 대해 Target Product·Component 필드가 실제 Create Metadata에 노출되지 않거나 허용 옵션이 없을 때, Legacy 필수 필드·기본값 해제 등 G1·G3 전환 조건이 끝나지 않았을 때, 또는 필수값을 확정할 수 없을 때는 **생성하지 않고 막는다**(`BLOCKED` 보고). Legacy Create로 우회하거나, 필드를 빼고 일부만 저장하거나, Legacy·Target에 함께 쓰지 않는다. 다른 유형의 전환이 끝나지 않은 경우도 같다.
+
 **분류 권위 판정(v1.4 결정):** Taxonomy §8.3의 Jira 측 생성 식별자(Short Text 후보)는 아직 **NOT_VERIFIED**다. v1.4는 이것을 발효 선행조건으로 두지 않는다. 대신 **Create 응답 키 + 즉시 재조회 결과(사이트·프로젝트·Task 유형·Target 값)와 기존 Migration/Origin/격리 기록과의 충돌 없음**이 생성 보고에 남은 경우 해당 Task의 Target 값을 분류 권위로 읽는다. 사후 입력·복제·유형 변경·근거를 입증할 수 없는 티켓은 자동 인정하지 않는다. Jira 측 식별자는 Board·Filter·Automation 같은 소비처에서 출처를 기계적으로 가려야 할 때의 후속 강화 항목이다.
 
-**발효 범위:** v1.4 병합은 §8.3 정책 발효다. 별도 Pilot은 발효 선행조건이 아니며, 처음 생성되는 일반 Task들은 위 재조회 규칙으로 검증한다. Jira Admin 설정 변경·Required/Default 조정·기존 이슈 권위 변경은 포함하지 않는다.
+**발효 범위:** §8.3은 v1.4와 같이 **Owner 수락 후 발효**(Owner가 v1.4 수락을 기록하고 `main` 병합이 끝난 뒤, 발효 시각을 기록하는 활성화 Closure로 확인)한다. 병합만으로 발효하지 않는다. 별도 Pilot은 발효 선행조건이 아니며, 처음 생성되는 일반 Task들은 위 재조회 규칙으로 검증한다. Jira Admin 설정 변경·Required/Default 조정·기존 이슈 권위 변경은 포함하지 않는다.
 
 ## 12. 사용자 흐름
 
@@ -654,6 +657,6 @@ Jira CRUD 규칙 전문을 매 티켓에 반복 복사하지 않고 승인 문�
 
 | 버전 | 상태 | 주요 변경 |
 |---|---|---|
-| v1.4 | IN_REVIEW (RPL-208, Owner 방향 승인 2026-12-02, 병합 시 발효) | 업무 계층 §3.8, 1티켓=1PR §7.1, 자동 완료 범위 §7.2, 병합 방식 §7.3, 일반 Task 생성 간소화 §11.1(Taxonomy §8.3 채택). Draft PR #54 대체 |
+| v1.4 | IN_REVIEW (RPL-208, Owner 방향 승인 2026-12-02, Owner 수락 후 발효) | 업무 계층 §3.8, 1티켓=1PR §7.1, 자동 완료 범위 §7.2, 병합 방식 §7.3, 일반 Task 생성 간소화 §11.1(Taxonomy §8.3 채택). Draft PR #54 대체 |
 | v1.3 | EFFECTIVE 2026-10-28 | Workstream별 Active Objective·병렬 실행(§4), DEC-065 전사 WIP≤3 부분 대체 |
 | v1.2 | EFFECTIVE 2026-10-15 | Product·Component·Concern 필수 분류 개정, Taxonomy v1.0 연계 |

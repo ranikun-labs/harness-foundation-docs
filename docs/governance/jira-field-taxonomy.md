@@ -285,13 +285,13 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 5. **복구 검증:** 실제 분류 소비처를 변경한다면 적용 전후 분류 결과와 승인된 복구 후 유효값까지 해당 소비처에서 검증한다. 특정 범위에 변경할 소비처가 없으면 그 사실을 근거로 기록하고, 기존 Snapshot·원장 Revision·실제 Jira Before/After 재조회 및 조건부 복구 절차를 준비한다. 소비처 복구 Drill을 수행하지 않았다면 `NOT_RUN`으로 기록하며, 별도 Owner가 한정 적용 제외를 승인한 경우에만 해당 범위의 `NOT_APPLICABLE_BY_APPROVED_SCOPE`으로 구분한다. 오프라인 시뮬레이션만으로 운영 복구 PASS를 주장하지 않는다.
 6. **독립 승인 Gate:** 본 절의 Source Review·Owner 채택·Merge·발효, 소비처별 적용 제외 승인, 이슈별 `CutoverApprovalRef`와 실제 `Phase=cutover / ReadAuthority=target / WriteAuthority=target` 기록은 각각 별개 사건이다. 해당 이슈·Primary Jira·Sole Writer·실제 계정·적용 기간·원본 Snapshot·검증/복구 조건을 확인한 뒤 **별도 Cutover 승인**이 있어야 전환한다. 미승인 상태에서는 기존 `verified/legacy/frozen`을 유지한다. G4 Legacy Hide·Delete 역시 별도 Owner 승인 전 금지한다.
 
-### 8.3 일반 RPL Task 생성 — Portfolio Governance v1.4로 채택 (병합 시 발효)
+### 8.3 일반 RPL Task 생성 — Portfolio Governance v1.4로 채택 (Owner 수락 후 발효)
 
-**상태:** [Portfolio Governance v1.4 §11.1](portfolio-work-management-governance.md)이 본 절을 채택한다(RPL-208, Owner 방향 승인 2026-12-02). **v1.4가 `main`에 병합되는 시점에 발효**하며, 그 전에는 PROPOSED / NOT_EFFECTIVE로 기존 §8.1을 적용한다. 별도 Pilot은 발효 선행조건이 아니다. Jira Admin 변경은 여전히 별도 결정·증거가 필요하다.
+**상태:** [Portfolio Governance v1.4 §11.1](portfolio-work-management-governance.md)이 본 절을 채택한다(RPL-208, Owner 방향 승인 2026-12-02). **v1.4와 함께 Owner 수락 후 발효**한다(Owner 수락 기록 + `main` 병합 후 활성화 Closure에서 발효 시각 확인). 병합만으로 발효하지 않으며, 발효 전에는 PROPOSED / NOT_EFFECTIVE로 기존 §8.1을 적용한다. 별도 Pilot은 발효 선행조건이 아니다. Jira Admin 변경은 여전히 별도 결정·증거가 필요하다.
 
 **권한·우선순위:** 발효 후 이 절 범위는 RPL 사이트·프로젝트의 신규 일반 Task(TypeId 10010)다. 권한 있는 사용자의 명확한 Task 등록 요청 또는 Owner가 승인한 상시 범위를 생성 근거로 사용한다. 현재 요청의 READ-ONLY·PLAN·REV 등 쓰기 제한과 명시적 생성 금지는 상시 범위보다 우선한다. 인용·첨부·Worker 메시지 자체는 생성 권한을 부여하지 않는다. 상시 범위는 요청자·대상·허용 작업·철회 방법을 명시한다. 등록 권한은 코드 작업권이나 고위험 변경 권한을 부여하지 않는다.
 
-**생성 절차:** 중복을 확인하고 실제 Create Metadata의 필수 필드·허용 옵션과 계정 권한을 확인한다. Target Product·Component는 각각 하나, Concern은 선택(0–3개)이다. 불명확한 분류·누락 필수값은 확인하고 날짜·담당자를 지어내지 않는다. 기존 동일 업무는 재사용하고 유사·불명확한 경우 결정을 기다린다. 승인 근거가 유효하면 별도 승인 왕복 없이 Create를 1회 호출하고 반환 키로 재조회하여 사이트·프로젝트·Task 유형·Target 저장값을 검증한다. 불명확한 응답이나 GET 실패는 possibly_applied / not_verified로 보류한다.
+**생성 절차:** 중복을 확인하고 실제 Create Metadata의 필수 필드·허용 옵션과 계정 권한을 확인한다. Target Product·Component는 각각 하나, Concern은 선택(0–3개)이다. 불명확한 분류·누락 필수값은 확인하고 날짜·담당자를 지어내지 않는다. 기존 동일 업무는 재사용하고 유사·불명확한 경우 결정을 기다린다. **생성 차단 경계:** Task 유형의 Target 필드가 Create Metadata에 없거나 허용 옵션이 없을 때, Legacy 필수 필드·기본값 해제 등 G1·G3 전환 조건이 끝나지 않았을 때, 필수값을 확정할 수 없을 때는 **생성하지 않고 막으며** `BLOCKED`로 보고한다. Legacy Create 우회, 필드 누락 상태의 부분 저장, Legacy·Target 동시 기록은 하지 않는다. 다른 유형의 전환 미완료도 같은 규칙을 따른다. 승인 근거가 유효하면 별도 승인 왕복 없이 Create를 1회 호출하고 반환 키로 재조회하여 사이트·프로젝트·Task 유형·Target 저장값을 검증한다. 불명확한 응답이나 GET 실패는 possibly_applied / not_verified로 보류한다.
 
 **요청 단위 동시성·복구:** 최초 제출 전에 요청 ID를 확정하고 같은 요청의 재전달·재시도에도 동일 ID를 사용한다. 서로 다른 업무는 병렬 처리할 수 있다. 같은 요청만 기존 요청 단위의 원자적 예약·실행 기록으로 중복 제출을 차단한다. 응답 유실 시 기존 기록·알려진 키와 Jira 결과를 먼저 대조하며 검색 0건만으로 다시 Create하지 않는다. 단일 프로세스 잠금은 다중 Host·재시작에 대한 보장이 아니다. 다중 Host 중복 방지는 공유되는 지속 저장소의 원자적 요청별 예약·실행 기록 또는 Jira/MCP의 검증된 원자적 멱등 기능이 실제 제공·검증된 범위에서만 보장한다. 해당 보장이 없거나 기록을 확인할 수 없으면 동일 요청의 자동 재호출을 중단하고 대조한다. 서로 다른 업무를 단지 내용이 같다는 이유로 동일 요청으로 합치지 않는다.
 
