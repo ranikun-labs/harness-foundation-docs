@@ -1,36 +1,48 @@
 ---
 title: Ranikun Labs Portfolio Work Management Governance
-version: "1.3"
-document_status: accepted
-decision_status: accepted
-owner_approval_status: approved
-owner_approval_ref: "https://github.com/ranikun-labs/harness-foundation-docs/pull/49#issuecomment-6435342600"
-g0_owner_classification_status: approved
-g0_owner_classification_date: "2026-10-15"
-g0_owner_classification_ref: docs/governance/jira-taxonomy-g0-owner-decision-2026-10-15.md
+version: "1.4"
+document_status: in_review
+decision_status: proposed
+owner_direction_status: approved
+owner_direction_date: "2026-12-02"
+owner_direction_ref: "https://ranikunlabs.atlassian.net/browse/RPL-208"
+owner_direction_basis: "https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785"
+owner_merge_approval_status: pending
+effective_from: null
+merge_commit_sha: null
+supersedes_draft_pr: 54
+primary_jira: RPL-208
 implementation_status: not_started
 owner: governance
 authors:
   - codex
+  - claude-code
 reviewers:
   - 박성환
 approvers:
   - 박성환
 created_at: "2026-07-29"
-reviewed_at: "2026-10-27"
-approved_at: "2026-10-27"
-effective_from: "2026-10-28T17:20:26+09:00"
-merge_commit_sha: "256d0ec89f25770c0c0c15de2e6fe206675a549b"
-merged_at: "2026-10-28T12:23:26+09:00"
-final_metadata_review_status: pass_with_notes
-final_metadata_reviewed_head: "b8382aba1f012166c7a58f7aeb95fa39a349c9d6"
-merge_gate_status: completed
-activation_closure_pr: 51
-activation_closure_merge_commit_sha: "769ff99309a266c677b30104015672cc07e3df83"
-activation_closure_merged_at: "2026-10-28T17:19:34+09:00"
-activation_reviewer_effective_settings: UNKNOWN
-activation_record_independent_review: NOT_RUN
-activation_owner_authorization_ref: "https://github.com/ranikun-labs/harness-foundation-docs/pull/51#issuecomment-6464130290"
+independent_review_status: NOT_RUN
+previous_effective_version:
+  version: "1.3"
+  owner_approval_ref: "https://github.com/ranikun-labs/harness-foundation-docs/pull/49#issuecomment-6435342600"
+  g0_owner_classification_status: approved
+  g0_owner_classification_date: "2026-10-15"
+  g0_owner_classification_ref: docs/governance/jira-taxonomy-g0-owner-decision-2026-10-15.md
+  reviewed_at: "2026-10-27"
+  approved_at: "2026-10-27"
+  effective_from: "2026-10-28T17:20:26+09:00"
+  merge_commit_sha: "256d0ec89f25770c0c0c15de2e6fe206675a549b"
+  merged_at: "2026-10-28T12:23:26+09:00"
+  final_metadata_review_status: pass_with_notes
+  final_metadata_reviewed_head: "b8382aba1f012166c7a58f7aeb95fa39a349c9d6"
+  merge_gate_status: completed
+  activation_closure_pr: 51
+  activation_closure_merge_commit_sha: "769ff99309a266c677b30104015672cc07e3df83"
+  activation_closure_merged_at: "2026-10-28T17:19:34+09:00"
+  activation_reviewer_effective_settings: UNKNOWN
+  activation_record_independent_review: NOT_RUN
+  activation_owner_authorization_ref: "https://github.com/ranikun-labs/harness-foundation-docs/pull/51#issuecomment-6464130290"
 related_decisions:
   - DEC-010
   - DEC-025
@@ -50,7 +62,13 @@ supporting_architecture_inputs:
   - source-inputs/Carelog-Finance-Dev-Harness-공통-MSA-플랫폼-설계-v2.md
 ---
 
-# Ranikun Labs Portfolio Work Management Governance v1.3 — EFFECTIVE (2026-10-28)
+# Ranikun Labs Portfolio Work Management Governance v1.4 — IN_REVIEW (v1.3은 병합 전까지 EFFECTIVE)
+
+> **v1.4 개정 요약 (RPL-208 · Owner 방향 승인 2026-12-02 · 병합 전 미발효).** 실제 운영 구조(Confluence [PKG-WM-01](https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785))를 Git 정본에 반영한다.
+> ① 업무 계층 Epic → Story/Feature(같은 층) → Sub-task (§3.8) ② 1티켓 = 1PR, PR 제목·브랜치에 대표 키 1개 (§7.1) ③ 자동 완료는 Sub-task·Task 유형만, Story·Feature·Epic은 목표 검증 후 완료 (§7.2) ④ 병합 규칙: 작업 브랜치 → `dev` Rebase Merge, `dev` → `main` 승격 Merge Commit (§7.3) ⑤ 일반 Task 생성 간소화 Taxonomy §8.3 채택 (§11.1).
+> **이 PR이 Owner 승인으로 `main`에 병합되기 전까지 v1.3이 유효하다.** v1.4 병합 = 정책 발효이며 Jira Admin 설정 변경·기존 티켓 Parent 일괄 변경·Runtime 자동화 구현은 승인하지 않는다. 옛 가설(Epic → Story → Feature)을 담은 Draft [PR #54](https://github.com/ranikun-labs/harness-foundation-docs/pull/54)는 이 개정으로 대체된다.
+
+## v1.3 발효 기록 (역사 보존)
 
 > **v1.3 발효 · 2026-10-28 17:20:26 KST.** Owner의 최종 발효 지시와 PR #49(원 정책), [PR #51](https://github.com/ranikun-labs/harness-foundation-docs/pull/51)(병합 이력 검증)의 실제 Source Merge를 확인했다. #51 고정 HEAD `b8382aba1f012166c7a58f7aeb95fa39a349c9d6` 별도 읽기 전용 기술 검수는 `PASS_WITH_NOTES / B0 M0 m0`이며 요청 Reviewer 모델·Reasoning·Fast 실효값은 **UNKNOWN**으로 Owner가 제한을 수용했다. 이 후속 활성화 기록 자체의 독립 검수는 `NOT_RUN`이고, 기술 검수 PASS로 승격하지 않는다. `implementation_status: not_started`는 Runtime 자동화가 구현됐다는 뜻이 아니다. 신규 Jira 일괄 상태 변경·자동 Writer 생성·별도 Source Merge·Production 변경은 승인하지 않는다.
 > **부분 대체 발효:** DEC-074에 따라 DEC-065의 전사 WIP 최대 3건 제한과 Governance v1.2 §4의 해당 상한만 대체한다. Jira·Git/GitHub·Confluence 정본, One Writer/Primary Jira, Independent Review, Human Merge/Production 및 기존 권한 경계는 유지한다.
@@ -245,6 +263,31 @@ Governance Metadata와 Jira 예시는 다음 상태를 혼합하지 않는다.
 Supporting Input의 물리 배치 그림이나 `현재` 표현만으로 Runtime 배포·지원
 상태를 만들지 않는다.
 
+### 3.8 업무 계층 (v1.4)
+
+목표에서 실행까지 3단계로 관리한다. 근거는 Owner가 채택한 [PKG-WM-01 §02·§03](https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785)과 2026-11-25 조회한 RPL Issue Type 계층이다.
+
+```text
+Epic                         (계층 1) 달성할 큰 목표
+├── Story                    (계층 0) 사용자·내부 소비자가 얻는 검증 가능한 성과
+│   └── Sub-task             (계층 -1) 필요할 때만 분리하는 실행 업무
+├── Feature                  (계층 0) 시스템이 제공하는 기능·역량
+│   └── Sub-task
+└── Task / Bug / Research / Tech Debt   (계층 0) 독립 기술·운영 업무
+    └── Sub-task
+```
+
+| 규칙 | 내용 |
+|---|---|
+| Story와 Feature는 같은 층 | 현재 RPL(Team-managed, 현 요금제)에서 Story(10011)와 Feature(10009)는 모두 계층 0이다. **서로를 Parent로 연결하지 않는다.** 관련이 있으면 `Relates`·`Blocks` Link를 쓴다. |
+| 유형 선택 기준 | Story = "사용자가 무엇을 할 수 있게 되는가", Feature = "시스템이 어떤 기능을 제공하는가". 크기 차이가 아니다. 같은 범위를 Story와 Feature로 중복 등록하지 않는다. |
+| Sub-task는 필요할 때만 | 별도 실행 책임·완료 조건·상태 추적·인계가 필요할 때만 만든다. Sub-task의 Parent는 소유권 **참고 정보**이며 Parent 분류값을 자동 상속·저장하지 않는다(G0 원칙 유지). |
+| Portfolio는 Issue Type이 아님 | Portfolio·Workstream은 논리 관리 단위다(§4). 신규 Jira Project·Premium 계층·전역 계층 변경은 기본 해결책이 아니다. |
+| 기존 티켓 | 이 계층은 **신규·재정리 대상**에 적용한다. 기존 티켓의 Parent·유형 일괄 변경은 별도 Change Gate 없이는 하지 않는다. |
+| Create 경로와 구분 | 계층 규칙은 유형별 Create 권한을 새로 주지 않는다. Story·Feature·Sub-task 등 각 유형의 Create 가능 여부·필드 계약은 [Taxonomy §5.1·§8](jira-field-taxonomy.md)과 실제 Create Metadata를 따른다. |
+
+**대체 관계:** Draft [PR #54](https://github.com/ranikun-labs/harness-foundation-docs/pull/54)의 Epic → 선택적 Story → Feature 3단 가설은 RPL 계층 조회 결과와 맞지 않아 채택하지 않는다. #54와 oh-my-ai PR #133은 과거 설계 근거로만 남는다.
+
 ## 4. Workstream별 Active Objective·병렬 실행 (v1.3 발효)
 
 **v1.3 발효에 따라 기존 전사 `진행 중 + 검토 중 ≤3` 상한은 부분 대체됐다.** 운영 원칙: **One Active Objective per Workstream, Parallel Execution within Objective.** Jira ACTIVE 총수는 관찰 지표이지 단독 제한이나 자동 상태 변경 이유가 아니다. 다른 v1.2/DEC-065 운영·권한 Gate는 유지한다.
@@ -343,9 +386,11 @@ Portfolio 탐색에는 여러 Issue 읽기가 필요하며, 쓰기 권한만 분
   Approval Metadata를 확인한다.
 - Branch Push, Commit 생성, 코드·문서·Finding 수정, Base 변경과 검수되지
   않은 Metadata Commit 추가를 금지한다.
-- 모든 Gate가 충족된 경우에만 PR Ready 전환과 일반 Merge Commit을 수행한다.
-- Merge Commit Parent와 Base Branch의 Reviewed Head 포함 여부를 확인한 뒤
-  Jira 최종 댓글과 완료 전환을 수행한다.
+- 모든 Gate가 충족된 경우에만 PR Ready 전환과 §7.3의 병합 방식(작업 브랜치 → `dev`
+  Rebase Merge, `dev` → `main`·`dev` 없는 저장소의 → `main` 일반 Merge Commit)을 수행한다.
+- Merge Commit은 Parent와 Base Branch의 Reviewed Head 포함 여부를, Rebase Merge는
+  §7.3의 Tree 동일성과 Reviewed Head → 반영 SHA 대응을 확인한 뒤 Jira 최종 댓글과
+  §7.2에 따른 완료 전환을 수행한다.
 
 Human Approval Metadata 반영에 Commit이 필요하면 Writer가 별도 Commit하고
 그 Commit을 포함한 새 Head를 독립 검수한다. Merge Gate가 승인 Metadata
@@ -370,13 +415,59 @@ Writer 완료
 5. Independent Review가 고정 Head를 검수한다.
 6. Finding이 있으면 Delta Fix 후 새 Head를 재검수한다.
 7. Human Approval과 Merge Gate가 검수된 Head를 확인한다.
-8. 일반 Merge Commit으로 병합한다.
-9. Merge Commit과 Final main SHA를 Jira에 기록한다.
-10. 병합 성공 뒤에만 Jira를 완료한다.
+8. §7.3의 병합 방식으로 병합한다.
+9. 반영 SHA(Merge Commit 또는 Rebase 결과 SHA)와 Base Branch 최종 SHA를 Jira에 기록한다.
+10. 병합 성공 뒤에만 Jira를 완료한다. 자동 완료 대상은 §7.2를 따른다.
 11. 필요한 Confluence Projection을 갱신한다.
 
 PR Merge 전 Jira 완료는 금지한다. 수행하지 않은 Test나 검증을 `PASS`로
 표현하지 않는다.
+
+### 7.1 1티켓 = 1PR (v1.4)
+
+- 하나의 PR은 **Primary Jira 하나**의 결과만 담는다. 하나의 티켓 범위가 여러 저장소나
+  독립 PR로 나뉘어야 하면 티켓을 나눈다(Sub-task 또는 별도 Task). §12의 다중 Repo 분리 규칙과 같다.
+- PR 제목과 브랜치에는 **대표 키 1개만** 넣는다. 관련 키는 PR 본문의 참조 항목에 적는다.
+
+| 대상 | 형식 | 예 |
+|---|---|---|
+| 브랜치 | `<type>/<key 소문자>-<요약>` | `docs/rpl-208-governance-v1-4` |
+| PR 제목 | `<KEY> <목적 중심 제목>` | `RPL-208 Jira 업무 계층 정본 v1.4 확정` |
+
+- 대표 키는 실제 실행 단위(Primary Jira)다. 보통 Task·Sub-task·Bug이고, Story·Feature가
+  직접 실행 단위일 때는 그 키를 쓴다. 상위 Epic 키를 실행 PR의 대표 키로 쓰지 않는다.
+- **예외 — `dev` → `main` 승격 PR:** 여러 티켓을 묶는 승격 PR은 1티켓=1PR 대상이 아니다.
+  제목에는 승격을 관리하는 대표 키 1개를 넣거나(없으면 키 없이 `promote: dev → main`),
+  포함된 티켓 키 목록은 본문에 적는다.
+
+### 7.2 완료 처리 — 자동 완료 범위 (v1.4)
+
+| 유형 | 완료 방식 |
+|---|---|
+| Sub-task(10008), Task(10010) | Primary PR이 §7.3에 따라 병합되고 Merge Gate가 반영 SHA를 확인하면 **자동 완료 가능**(Merge Gate 또는 승인된 Automation). 해당 티켓의 AC가 PR 병합만으로 충족되지 않는 경우(예: 배포·제품 적용이 AC에 포함)는 자동 완료하지 않는다. |
+| Story, Feature, Epic | **자동 완료 금지.** 하위 업무가 모두 완료돼도 상위의 사용자 목표·통합 AC를 별도로 검증한 뒤 닫는다([PKG-WM-01 §08](https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785)). 검증 근거(통합 검증·제품 적용 여부·남은 AC)를 완료 댓글에 남긴다. |
+| Bug, Research, Tech Debt | v1.4에서 자동 완료 대상에 넣지 않는다. 병합 근거 확인 후 §7의 수동 완료 절차를 따른다(§14 Open Decision). |
+
+- PR Close·Draft·리뷰 완료·CI PASS는 Jira 완료가 아니다.
+- 구현 완료 ≠ 검증 완료 ≠ 병합 완료 ≠ 제품 적용 완료 ≠ Jira 완료를 구분한다.
+- 자동 완료가 불명확한 응답·실패로 끝나면 재시도 전에 Jira 상태를 재조회하고 결과를 보고한다.
+
+### 7.3 병합 방식 (v1.4)
+
+| 흐름 | 방식 | 이유 |
+|---|---|---|
+| 작업 브랜치 → `dev` | **Rebase Merge** | 티켓 단위 Commit을 선형 이력으로 남긴다. |
+| `dev` → `main` 승격 | **Merge Commit** | 승격 시점과 묶음을 Merge Commit으로 남겨 Rollback·추적 단위를 만든다. |
+| `dev`가 없는 저장소의 작업 브랜치 → `main` | **Merge Commit** (기존 v1.3 방식 유지) | 이 저장소(`harness-foundation-docs`)는 2026-12-02 기준 `dev` 브랜치가 없다. |
+
+Rebase Merge는 Commit SHA를 새로 만든다. 그래서 Merge Gate는 다음을 추가로 확인한다.
+
+- 병합 직전 PR 브랜치가 최신 `dev` 위에 있어 Rebase로 내용이 바뀌지 않는다. 뒤처져 있으면 Writer가 갱신하고 새 HEAD를 재검수한다.
+- 병합 후 `dev`의 Tree가 Reviewed Head의 Tree와 같다.
+- Reviewed Head SHA → `dev` 반영 SHA 대응을 Jira·PR에 기록한다.
+- 승격 PR(`dev` → `main`)도 독립 Review·Human Merge 승인 대상이며, 승격 PR의 Reviewed Head는 `dev`의 SHA다.
+
+Hotfix를 `main`에 직접 반영하는 경로는 v1.4에서 정하지 않는다(§14 Open Decision). 정하기 전에는 `dev`를 거친다.
 
 ## 8. Git 문서 배치
 
@@ -420,7 +511,7 @@ Canonical Reference를 포함해야 한다. Confluence가 ADR, Contract, Jira
 
 ## 11. Jira Taxonomy Rollout Plan (정책 승인·실행 분리)
 
-**경량 실행 경로(승인 전 제안):** 소규모 RPL의 **소량·단일 Writer·직렬 실행·Owner 감독형 수동 작업 또는 Owner 승인형 AI Jira Writer 작업**에 의한 G2 이전·G3 Create에서는 [Taxonomy §8.0](jira-field-taxonomy.md)에 따라 별도 Registry 서비스 대신 **단일 버전 관리 CSV/JSON 대장, 사전 Snapshot, Jira Changelog, 저장 후 전수 검증**을 사용한다. 필드 Required/Default 조정·지원 유형·시험 Create·권위 전환·Rollback 검증은 유지한다. **이번 문서 PR 병합과 실제 Jira Write/G3 Cutover 승인은 별개**이며, RPL-111 계약 변경·완료 76건 Backfill·G4 Legacy 삭제는 범위 밖이다. 무인·동시·복수 Writer·대량 Create는 승인·발효된 일반 RPL Task 경로를 제외하고 Taxonomy §8.1의 강화 계약을 따른다. 승인·발효된 일반 RPL Task만 Taxonomy §8.3을 따른다. §8.3은 현재 PROPOSED / NOT_EFFECTIVE이다.
+**경량 실행 경로(승인 전 제안):** 소규모 RPL의 **소량·단일 Writer·직렬 실행·Owner 감독형 수동 작업 또는 Owner 승인형 AI Jira Writer 작업**에 의한 G2 이전·G3 Create에서는 [Taxonomy §8.0](jira-field-taxonomy.md)에 따라 별도 Registry 서비스 대신 **단일 버전 관리 CSV/JSON 대장, 사전 Snapshot, Jira Changelog, 저장 후 전수 검증**을 사용한다. 필드 Required/Default 조정·지원 유형·시험 Create·권위 전환·Rollback 검증은 유지한다. **이번 문서 PR 병합과 실제 Jira Write/G3 Cutover 승인은 별개**이며, RPL-111 계약 변경·완료 76건 Backfill·G4 Legacy 삭제는 범위 밖이다. 무인·동시·복수 Writer·대량 Create는 승인·발효된 일반 RPL Task 경로를 제외하고 Taxonomy §8.1의 강화 계약을 따른다. 승인·발효된 일반 RPL Task만 Taxonomy §8.3을 따른다. §8.3은 이 v1.4 개정으로 채택되며 **v1.4 병합 시 발효**한다(§11.1). 병합 전에는 PROPOSED / NOT_EFFECTIVE다.
 
 **2026-10-15 정책 발효 시점의 역사적 상태:** Owner 정책 승인·main 병합 완료(2026-10-15 15:03 KST) / 당시 Jira Admin·이슈 데이터 미변경.
 
@@ -472,6 +563,23 @@ Update는 신규 필드/옵션 미존재만으로 막지 않는다. 정책 또�
 실제 필드 계약 확인이 불가하거나 권위가 충돌하면 **영향받는 쓰기만 중단**하고 보고한다.
 원격 쓰기가 금지된 Reviewer/Portfolio Audit은 Jira Comment·Link·Transition도 수행하지 않는다.
 
+### 11.1 일반 Task 생성 간소화 — Taxonomy §8.3 채택 (v1.4)
+
+일반 Task는 가장 자주 만드는 티켓인데, 지금은 신규 Target Create마다 §8.1의 Intent·Origin 원장 절차를 거쳐야 해서 무겁다. v1.4는 [Taxonomy §8.3](jira-field-taxonomy.md)을 채택해 다음처럼 줄인다.
+
+| 구분 | v1.3 (§8.1 적용) | v1.4 (§8.3 적용, 병합 시 발효) |
+|---|---|---|
+| 대상 | 모든 신규 Target Create | RPL 신규 **일반 Task(10010)** 만. 다른 유형·Migration·격리 이슈·고위험 변경은 기존 계약 유지 |
+| 생성 근거 | 기간제 Activation·생성 전용 Writer | 권한 있는 사용자의 명확한 등록 요청 또는 Owner 승인 상시 범위. READ-ONLY·PLAN·REV 제한이 우선 |
+| 절차 | Create Intent → IssueKey 연결 → 재조회 → 개별 Origin Manifest 초기화 | 중복 확인 → Create Metadata·권한 확인 → **Create 1회** → 반환 키로 재조회(사이트·프로젝트·유형·Target 값) |
+| 직렬화 | 프로젝트 전체 직렬 | 서로 다른 업무는 병렬 가능. 같은 요청만 요청 ID로 중복 제출 차단 |
+| 외부 원장 | 티켓별 Git Intent/Origin 원장 | 의무 아님 |
+| 실패 처리 | — | 불명확한 응답·재조회 실패는 `possibly_applied / not_verified`로 보류. 검색 0건만으로 다시 Create하지 않는다 |
+
+**분류 권위 판정(v1.4 결정):** Taxonomy §8.3의 Jira 측 생성 식별자(Short Text 후보)는 아직 **NOT_VERIFIED**다. v1.4는 이것을 발효 선행조건으로 두지 않는다. 대신 **Create 응답 키 + 즉시 재조회 결과(사이트·프로젝트·Task 유형·Target 값)와 기존 Migration/Origin/격리 기록과의 충돌 없음**이 생성 보고에 남은 경우 해당 Task의 Target 값을 분류 권위로 읽는다. 사후 입력·복제·유형 변경·근거를 입증할 수 없는 티켓은 자동 인정하지 않는다. Jira 측 식별자는 Board·Filter·Automation 같은 소비처에서 출처를 기계적으로 가려야 할 때의 후속 강화 항목이다.
+
+**발효 범위:** v1.4 병합은 §8.3 정책 발효다. 별도 Pilot은 발효 선행조건이 아니며, 처음 생성되는 일반 Task들은 위 재조회 규칙으로 검증한다. Jira Admin 설정 변경·Required/Default 조정·기존 이슈 권위 변경은 포함하지 않는다.
+
 ## 12. 사용자 흐름
 
 ```text
@@ -522,8 +630,14 @@ Jira CRUD 규칙 전문을 매 티켓에 반복 복사하지 않고 승인 문�
 - Phase 1 Epic의 실제 Scope와 Dependency
 - Confluence Page Properties Schema
 - Repository 분리 Trigger 충족 여부
+- (v1.4) Bug·Research·Tech Debt의 병합 후 자동 완료 허용 여부
+- (v1.4) `main` 직접 Hotfix 경로와 그 뒤 `dev` 역반영 방식
+- (v1.4) Taxonomy §8.3 Jira 측 생성 식별자 필드의 채택·검증 시점
+- (v1.4) Story·Feature·Sub-task의 Target Create 경로 지원 검증
 
 ## 15. References
+
+- [PKG-WM-01 목표 중심 Jira 업무 관리 전략 (Confluence, 사람용 Projection)](https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785)
 
 - [Jira Field Taxonomy 및 AI CRUD Gate — v1 제안](jira-field-taxonomy.md)
 
@@ -535,3 +649,11 @@ Jira CRUD 규칙 전문을 매 티켓에 반복 복사하지 않고 승인 문�
 - [Session Handoff Governance](../handoffs/README.md)
 - [Supporting Proposed Communication ADR](../../source-inputs/ADR-PROPOSED-공통-MSA-통신-메시징-프로토콜-선택.md)
 - [Supporting MSA Platform Design v2](../../source-inputs/Carelog-Finance-Dev-Harness-공통-MSA-플랫폼-설계-v2.md)
+
+## 16. 변경 이력
+
+| 버전 | 상태 | 주요 변경 |
+|---|---|---|
+| v1.4 | IN_REVIEW (RPL-208, Owner 방향 승인 2026-12-02, 병합 시 발효) | 업무 계층 §3.8, 1티켓=1PR §7.1, 자동 완료 범위 §7.2, 병합 방식 §7.3, 일반 Task 생성 간소화 §11.1(Taxonomy §8.3 채택). Draft PR #54 대체 |
+| v1.3 | EFFECTIVE 2026-10-28 | Workstream별 Active Objective·병렬 실행(§4), DEC-065 전사 WIP≤3 부분 대체 |
+| v1.2 | EFFECTIVE 2026-10-15 | Product·Component·Concern 필수 분류 개정, Taxonomy v1.0 연계 |
