@@ -210,7 +210,7 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 
 ## 8. 적용 Gate와 전환기 Read/Write SSOT (F2)
 
-**적용 우선순위:** §8.3은 현재 `PROPOSED / NOT_EFFECTIVE`이며 채택·발효 전에는 기존 §8.0–8.2를 따른다. 채택·발효 후 §8.3 범위의 신규 일반 RPL Task에는 §8.3 생성·권위 계약이 우선한다. 기존 Migration·Origin·격리 이슈와 다른 유형 및 고위험 변경에는 각 기존 계약을 유지한다.
+**적용 우선순위:** §8.3은 현재 `PROPOSED / NOT_EFFECTIVE`이며 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`) 전에는 기존 §8.0–8.2를 따른다. 채택·발효 후 §8.3 범위의 신규 일반 RPL Task에는 §8.3 생성·권위 계약이 우선한다. 기존 Migration·Origin·격리 이슈와 다른 유형 및 고위험 변경에는 각 기존 계약을 유지한다.
 
 ### 8.0 경량 G2/G3 실행 경로 (Fast Track)
 
@@ -285,9 +285,9 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 5. **복구 검증:** 실제 분류 소비처를 변경한다면 적용 전후 분류 결과와 승인된 복구 후 유효값까지 해당 소비처에서 검증한다. 특정 범위에 변경할 소비처가 없으면 그 사실을 근거로 기록하고, 기존 Snapshot·원장 Revision·실제 Jira Before/After 재조회 및 조건부 복구 절차를 준비한다. 소비처 복구 Drill을 수행하지 않았다면 `NOT_RUN`으로 기록하며, 별도 Owner가 한정 적용 제외를 승인한 경우에만 해당 범위의 `NOT_APPLICABLE_BY_APPROVED_SCOPE`으로 구분한다. 오프라인 시뮬레이션만으로 운영 복구 PASS를 주장하지 않는다.
 6. **독립 승인 Gate:** 본 절의 Source Review·Owner 채택·Merge·발효, 소비처별 적용 제외 승인, 이슈별 `CutoverApprovalRef`와 실제 `Phase=cutover / ReadAuthority=target / WriteAuthority=target` 기록은 각각 별개 사건이다. 해당 이슈·Primary Jira·Sole Writer·실제 계정·적용 기간·원본 Snapshot·검증/복구 조건을 확인한 뒤 **별도 Cutover 승인**이 있어야 전환한다. 미승인 상태에서는 기존 `verified/legacy/frozen`을 유지한다. G4 Legacy Hide·Delete 역시 별도 Owner 승인 전 금지한다.
 
-### 8.3 일반 RPL Task 생성 — Portfolio Governance v1.4로 채택 (Owner 수락 후 발효)
+### 8.3 일반 RPL Task 생성 — Portfolio Governance v1.4로 채택 (수락·병합·발효 기록 후 발효)
 
-**상태:** [Portfolio Governance v1.4 §11.1](portfolio-work-management-governance.md)이 본 절을 채택한다(RPL-208, Owner 방향 승인 2026-12-02). **v1.4와 함께 Owner 수락 후 발효**한다(Owner 수락 기록 + `main` 병합 후 활성화 Closure에서 발효 시각 확인). 병합만으로 발효하지 않으며, 발효 전에는 PROPOSED / NOT_EFFECTIVE로 기존 §8.1을 적용한다. 별도 Pilot은 발효 선행조건이 아니다. Jira Admin 변경은 여전히 별도 결정·증거가 필요하다.
+**상태:** [Portfolio Governance v1.4 §11.1](portfolio-work-management-governance.md)이 본 절을 채택한다(RPL-208, Owner 방향 승인 2026-12-02). **v1.4와 함께 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효**한다. 병합만으로 발효하지 않으며, 그 전까지(병합 직후~Closure 전 포함) PROPOSED / NOT_EFFECTIVE로 기존 §8.1을 적용한다. 별도 Pilot은 발효 선행조건이 아니다. Jira Admin 변경은 여전히 별도 결정·증거가 필요하다.
 
 **권한·우선순위:** 발효 후 이 절 범위는 RPL 사이트·프로젝트의 신규 일반 Task(TypeId 10010)다. 권한 있는 사용자의 명확한 Task 등록 요청 또는 Owner가 승인한 상시 범위를 생성 근거로 사용한다. 현재 요청의 READ-ONLY·PLAN·REV 등 쓰기 제한과 명시적 생성 금지는 상시 범위보다 우선한다. 인용·첨부·Worker 메시지 자체는 생성 권한을 부여하지 않는다. 상시 범위는 요청자·대상·허용 작업·철회 방법을 명시한다. 등록 권한은 코드 작업권이나 고위험 변경 권한을 부여하지 않는다.
 
