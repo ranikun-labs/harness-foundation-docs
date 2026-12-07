@@ -9,6 +9,8 @@
       "owner": "architecture",
       "supersedes": [],
       "superseded_by": [],
+      "superseded_scope": [],
+      "remaining_valid_scope": [],
       "path": "docs/adr/ADR-0011-local-product-notice-channel.md",
       "id_source": "frontmatter"
     },
@@ -20,6 +22,15 @@
       "supersedes": [],
       "superseded_by": [
         "ADR-0017"
+      ],
+      "superseded_scope": [
+        "Shared Identity의 물리 Server·Repository·Database·Deployment 미승인과 시점 deferral"
+      ],
+      "remaining_valid_scope": [
+        "PlatformAccount와 Identity/Commerce 독립 경계 및 Commerce physicalization deferral",
+        "Shared Identity와 Shared Commerce의 독립 논리 경계",
+        "Shared Commerce physicalization deferral",
+        "V1 Local OSS 독립성과 물리화 Trigger 원칙"
       ],
       "path": "docs/adr/ADR-0012-shared-identity-commerce-boundary.md",
       "id_source": "frontmatter"
@@ -36,6 +47,21 @@
         "ADR-0020",
         "ADR-0021"
       ],
+      "superseded_scope": [
+        "Shared Platform Server 명칭 범위",
+        "Shared Platform Server에서 파생된 물리 그룹과 Database 예시 표현",
+        "Gateway와 Identity 범위의 Repository·Process physicalization 미승인",
+        "Audit를 별도 Process로 분리할 수 없다는 영구 금지 해석",
+        "§6의 복수 Logical Database와 shared_services_db 기반 PostgreSQL target topology 표현",
+        "§8의 중앙 Audit Module Architecture 미승인·Deferred 범위"
+      ],
+      "remaining_valid_scope": [
+        "Target Deployment Unit 구성",
+        "Identity·Commerce·Audit의 Module·Data·Schema·Migration Ownership 분리",
+        "PostgreSQL 목표 배치 원칙과 Cross-service FK / OLTP Cross-service JOIN 금지",
+        "V1 Local Core 독립성",
+        "Commerce와 Audit의 현재 구현·Runtime 미승인 상태"
+      ],
       "path": "docs/adr/ADR-0013-target-deployment-and-data-boundaries.md",
       "id_source": "frontmatter"
     },
@@ -50,6 +76,14 @@
       "superseded_by": [
         "ADR-0017"
       ],
+      "superseded_scope": [
+        "Shared Services Deployment Unit을 구체 Repository·Process 미승인 후보로만 둔 범위"
+      ],
+      "remaining_valid_scope": [
+        "Shared Platform 논리 경계와 Shared Services 물리 배포 명칭 구분",
+        "Identity·Commerce·Audit Module·Data·Migration Ownership 분리",
+        "Decision·implementation·runtime·release 상태 분리"
+      ],
       "path": "docs/adr/ADR-0014-shared-services-deployment-unit-naming.md",
       "id_source": "frontmatter"
     },
@@ -63,6 +97,20 @@
         "ADR-0017",
         "ADR-0023"
       ],
+      "superseded_by_notes": {
+        "ADR-0023": "partial: JetStream provider and internal-job broker interpretation; effective on canonical PR merge"
+      },
+      "superseded_scope": [
+        "Shared Identity physical extraction 미승인 범위",
+        "JetStream 목표 Provider 및 내부 Job 외부 Broker 기본 해석 — ADR-0023 조건부 부분 대체"
+      ],
+      "remaining_valid_scope": [
+        "HTTP/JSON, SSE, Gateway/Identity 호출 경계와 provider-neutral Delivery/Outbox 원칙",
+        "HTTP/JSON과 Direct internal call 기본값",
+        "Gateway ingress와 trusted authentication context 경계",
+        "gRPC·Kafka·Kubernetes 도입 Trigger; 신규 NATS 구현 제외와 ADR-0023 부분 대체는 2026-10-19 Owner 승인에 따라 정본 PR main Merge 시 발효, 이전 공식 승인 역사 보존",
+        "Shared AI와 Product 책임 경계"
+      ],
       "path": "docs/adr/ADR-0015-platform-communication-messaging-scaling.md",
       "id_source": "frontmatter"
     },
@@ -73,6 +121,8 @@
       "owner": "architecture",
       "supersedes": [],
       "superseded_by": [],
+      "superseded_scope": [],
+      "remaining_valid_scope": [],
       "path": "docs/adr/ADR-0016-primary-deployment-and-disaster-recovery.md",
       "id_source": "frontmatter"
     },
@@ -90,6 +140,14 @@
       "superseded_by": [
         "ADR-0018"
       ],
+      "superseded_by_notes": {
+        "ADR-0018": "partial: ADR-0017 §7의 Shared AI placement assumption; effective only after coordinated acceptance"
+      },
+      "superseded_scope": [
+        "ADR-0017 §7의 Shared AI를 platform-services/platform-core에 넣지 않는다는 placement assumption",
+        "ADR-0017 §7의 future independent Python Runtime을 Phase 1 기본 placement처럼 기술한 assumption"
+      ],
+      "remaining_valid_scope": [],
       "path": "docs/adr/ADR-0017-shared-platform-gateway-identity-physicalization.md",
       "id_source": "frontmatter"
     },
@@ -102,6 +160,20 @@
         "ADR-0017"
       ],
       "superseded_by": [],
+      "supersedes_notes": {
+        "ADR-0017": "partial; effective only after coordinated acceptance"
+      },
+      "superseded_scope": [
+        "ADR-0017 §7의 Shared AI를 platform-services/platform-core에 넣지 않는다는 placement assumption",
+        "ADR-0017 §7의 future independent Python Runtime을 Phase 1 기본 placement처럼 기술한 assumption"
+      ],
+      "remaining_valid_scope": [
+        "Gateway의 independent WebFlux Process",
+        "Platform Core의 one-process Spring MVC modular monolith",
+        "Identity/Commerce/Audit logical module target과 Commerce/Audit deferral",
+        "Module/Data/Schema/Migration ownership과 cross-service DB 접근 금지",
+        "RPL-53/G2, RPL-54/G3, RPL-55/G4 migration sequence와 behavior-preserving extraction"
+      ],
       "path": "docs/adr/ADR-0018-shared-ai-platform-core-placement.md",
       "id_source": "frontmatter"
     },
@@ -112,6 +184,8 @@
       "owner": "Foundation Architecture / Backend Service Foundation communication architecture",
       "supersedes": [],
       "superseded_by": [],
+      "superseded_scope": [],
+      "remaining_valid_scope": [],
       "path": "docs/adr/ADR-0019-rpl-55-slice-a-interim-service-auth.md",
       "id_source": "frontmatter"
     },
@@ -124,6 +198,17 @@
         "ADR-0013"
       ],
       "superseded_by": [],
+      "superseded_scope": [
+        "Carelog, Finance, Dev Cloud, AI Runtime와 Shared Services를 서로 다른 PostgreSQL Database로 표현한 target placement",
+        "shared_services_db.identity를 Shared Identity의 현재 canonical persistence namespace로 표현한 범위"
+      ],
+      "remaining_valid_scope": [
+        "Target Deployment Unit 구성",
+        "Identity·Commerce·Audit의 Module·Data·Schema·Migration Ownership 분리",
+        "Cross-service FK와 OLTP Cross-service JOIN 금지",
+        "V1 Local Core 독립성",
+        "Commerce와 Audit의 현재 구현·Runtime 미승인 상태"
+      ],
       "path": "docs/adr/ADR-0020-shared-platform-postgresql-schema-ownership.md",
       "id_source": "frontmatter"
     },
@@ -138,6 +223,24 @@
       "superseded_by": [
         "ADR-0023"
       ],
+      "supersedes_notes": {
+        "ADR-0013": "partial"
+      },
+      "superseded_by_notes": {
+        "ADR-0023": "partial: JetStream Provider and AU-G3 choice; effective on canonical PR merge"
+      },
+      "superseded_scope": [
+        "ADR-0013 §8의 중앙 Audit Module이 즉시 구현 대상이 아니라는 Architecture 미승인 표현",
+        "Audit를 Architecture Decision 없는 Deferred 후보로만 표현한 범위"
+      ],
+      "remaining_valid_scope": [
+        "Shared Audit 의미, Producer Contract, Criticality/Outbox/Schema Ownership, Ledger 및 Gate 선후관계",
+        "ADR-0013 §8의 Product별 Audit Event 의미·생성 시점 소유권",
+        "ADR-0013 §8의 Shared Audit 동기 호출 강제 금지",
+        "ADR-0013 §7의 Audit Event가 Product Domain Entity에 물리 FK를 걸지 않는 규칙",
+        "ADR-0015의 provider-neutral Delivery 기본값; 2026-10-19 공식 SQS 목표 승인 및 ADR-0023의 JetStream Provider 부분 대체는 정본 PR main Merge 시 발효, 이전 승인 기록은 보존",
+        "ADR-0020의 Schema Ownership과 Cross-service FK 금지"
+      ],
       "path": "docs/adr/ADR-0021-shared-audit-foundation-architecture.md",
       "id_source": "frontmatter"
     },
@@ -149,6 +252,8 @@
       "owner": "architecture",
       "supersedes": [],
       "superseded_by": [],
+      "superseded_scope": [],
+      "remaining_valid_scope": [],
       "path": "docs/adr/ADR-0022-aws-v1-mvp-primary-runtime.md",
       "id_source": "frontmatter"
     },
@@ -162,6 +267,18 @@
         "ADR-0021"
       ],
       "superseded_by": [],
+      "supersedes_notes": {
+        "ADR-0015": "partial: JetStream target provider and internal-job broker interpretation",
+        "ADR-0021": "partial: JetStream provider and AU-G3 transport choice"
+      },
+      "superseded_scope": [
+        "ADR-0015: JetStream target and internal job broker interpretation",
+        "ADR-0021: JetStream provider and AU-G3 choice only"
+      ],
+      "remaining_valid_scope": [
+        "HTTP/JSON, Direct internal call, Gateway ingress 및 SSE 계약",
+        "Shared Audit Producer 의미, Durability 분류, Schema/Outbox Ownership, Append Ledger, Gate 선후관계"
+      ],
       "path": "docs/adr/ADR-0023-sqs-messaging-and-environment-isolation.md",
       "id_source": "frontmatter"
     },
@@ -173,6 +290,9 @@
       "owner": "architecture",
       "supersedes": [],
       "superseded_by": [],
+      "remaining_valid_scope": [
+        "Identity와 Commerce의 동급 독립 논리 경계, Commerce 물리화 유예와 V1 Local OSS 독립성"
+      ],
       "path": "docs/adr/ADR-0024-identity-commerce-owner-policy-alignment.md",
       "id_source": "frontmatter"
     },
