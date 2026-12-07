@@ -287,7 +287,7 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 
 ### 8.3 일반 RPL Task 생성 — Portfolio Governance v1.4로 채택 (수락·병합·발효 기록 후 발효)
 
-**상태:** [Portfolio Governance v1.4 §11.1](portfolio-work-management-governance.md)이 본 절을 채택한다(RPL-208, Owner 방향 승인 2026-12-02). **v1.4와 함께 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효**한다. 병합만으로 발효하지 않으며, 그 전까지(병합 직후~Closure 전 포함) PROPOSED / NOT_EFFECTIVE로 기존 §8.1을 적용한다. 별도 Pilot은 발효 선행조건이 아니다. Jira Admin 변경은 여전히 별도 결정·증거가 필요하다.
+**상태:** [Portfolio Governance v1.4 §11.1](portfolio-work-management-governance.md)이 본 절을 채택한다(RPL-208, Owner 방향 승인 2026-12-02). v1.4 Source Merge는 2026-12-03 완료됐으나(PR #56) Owner 수락·발효 기록 전이므로 아직 미발효다. **v1.4와 함께 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효**한다. 병합만으로 발효하지 않으며, 그 전까지(병합 직후~Closure 전 포함) PROPOSED / NOT_EFFECTIVE로 기존 §8.1을 적용한다. 별도 Pilot은 발효 선행조건이 아니다. Jira Admin 변경은 여전히 별도 결정·증거가 필요하다.
 
 **권한·우선순위:** 발효 후 이 절 범위는 RPL 사이트·프로젝트의 신규 일반 Task(TypeId 10010)다. 권한 있는 사용자의 명확한 Task 등록 요청 또는 Owner가 승인한 상시 범위를 생성 근거로 사용한다. 현재 요청의 READ-ONLY·PLAN·REV 등 쓰기 제한과 명시적 생성 금지는 상시 범위보다 우선한다. 인용·첨부·Worker 메시지 자체는 생성 권한을 부여하지 않는다. 상시 범위는 요청자·대상·허용 작업·철회 방법을 명시한다. 등록 권한은 코드 작업권이나 고위험 변경 권한을 부여하지 않는다.
 

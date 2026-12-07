@@ -32,7 +32,7 @@ docs/governance/
 
 | 문서 | 책임 |
 |---|---|
-| [Portfolio Work Management Governance](portfolio-work-management-governance.md) | Jira·Git·GitHub·Confluence의 Concern별 소유권, 업무 계층, 작업 분류, Lifecycle·PR·병합 규칙, WIP, Rollout. **현재 유효: v1.3** / v1.4(RPL-208)는 검토 중. Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`) 전까지 v1.3 유효 |
+| [Portfolio Work Management Governance](portfolio-work-management-governance.md) | Jira·Git·GitHub·Confluence의 Concern별 소유권, 업무 계층, 작업 분류, Lifecycle·PR·병합 규칙, WIP, Rollout. **현재 유효: v1.3** / v1.4(RPL-208)는 Source Merge 완료(2026-12-03, PR #56)·미발효. Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`) 전까지 v1.3 유효 |
 | [AI Session Governance](ai-session-governance.md) | Session Role, 읽기·쓰기 권한, Primary Issue, 진실성, Git 안전, 종료 보고 |
 | [Jira Field Taxonomy & AI CRUD Gate](jira-field-taxonomy.md) | **v1.0 Owner 승인·main 발효 / Jira G1 미실행**: 허용값, 이관·CRUD Gate |
 | [Jira G0 Owner 분류 결정 기록](jira-taxonomy-g0-owner-decision-2026-10-15.md) | 2026-10-15 G0 분류·RPL-51 Owner 승인 이력 |
