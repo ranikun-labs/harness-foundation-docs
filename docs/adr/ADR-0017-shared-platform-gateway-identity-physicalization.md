@@ -64,7 +64,13 @@ superseded_by:
 superseded_scope:
   - "ADR-0017 §7의 Shared AI를 platform-services/platform-core에 넣지 않는다는 placement assumption"
   - "ADR-0017 §7의 future independent Python Runtime을 Phase 1 기본 placement처럼 기술한 assumption"
-remaining_valid_scope: []
+remaining_valid_scope:
+  - "Gateway와 Identity의 물리화 승인: platform-services 목표 Repository와 gateway-app·platform-core 독립 Process 경계 (§1, §5.1, §5.2)"
+  - "platform-core 내부 Module·Data·Migration Ownership 규칙과 Identity 소유 범위, 제품 Repository의 Identity 직접 수정 금지 (§6, §6.1)"
+  - "Commerce·Audit 구현은 DEFERRED이며 Billing·Payment·Entitlement와 Audit 별도 Process 활성화를 승인하지 않음 (§6.2, §6.3, §14)"
+  - "G1 inert Runtime Foundation 범위와 G2·G3 분리: executable Product route, Identity business semantics, schema/migration 금지 (§2.1)"
+  - "Behavior-preserving extraction 원칙과 Cutover·Rollback 원칙: RPL-55 전 Carelog 경로 유지, Identity data dual-writer 금지 (§10, §11)"
+  - "구현·Runtime 지원·배포·출시 상태를 Architecture 승인과 분리: implementation_status not_started (§2, §13)"
 replacement_decision_refs:
   - DEC-067
 ---

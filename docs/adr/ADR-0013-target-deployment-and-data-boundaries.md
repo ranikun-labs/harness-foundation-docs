@@ -38,12 +38,16 @@ superseded_scope:
   - "Audit를 별도 Process로 분리할 수 없다는 영구 금지 해석"
   - "§6의 복수 Logical Database와 shared_services_db 기반 PostgreSQL target topology 표현"
   - "§8의 중앙 Audit Module Architecture 미승인·Deferred 범위"
+  - "Audit를 Architecture Decision 없는 Deferred 후보로만 표현한 범위"
 remaining_valid_scope:
   - "Target Deployment Unit 구성"
   - "Identity·Commerce·Audit의 Module·Data·Schema·Migration Ownership 분리"
   - "PostgreSQL 목표 배치 원칙과 Cross-service FK / OLTP Cross-service JOIN 금지"
   - "V1 Local Core 독립성"
   - "Commerce와 Audit의 현재 구현·Runtime 미승인 상태"
+  - "ADR-0013 §8의 Product별 Audit Event 의미·생성 시점 소유권"
+  - "ADR-0013 §8의 Shared Audit 동기 호출 강제 금지"
+  - "ADR-0013 §7의 Audit Event가 Product Domain Entity에 물리 FK를 걸지 않는 규칙"
 replacement_decision_refs:
   - ADR-0014
   - DEC-060

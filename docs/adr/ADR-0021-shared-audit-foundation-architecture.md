@@ -56,15 +56,9 @@ supersedes:
 superseded_by:
   - "ADR-0023 (partial: JetStream Provider and AU-G3 choice; effective on canonical PR merge)"
 superseded_scope:
-  - "ADR-0013 §8의 중앙 Audit Module이 즉시 구현 대상이 아니라는 Architecture 미승인 표현"
-  - "Audit를 Architecture Decision 없는 Deferred 후보로만 표현한 범위"
+  - "JetStream Provider and AU-G3 choice (ADR-0023 부분 대체)"
 remaining_valid_scope:
   - "Shared Audit 의미, Producer Contract, Criticality/Outbox/Schema Ownership, Ledger 및 Gate 선후관계"
-  - "ADR-0013 §8의 Product별 Audit Event 의미·생성 시점 소유권"
-  - "ADR-0013 §8의 Shared Audit 동기 호출 강제 금지"
-  - "ADR-0013 §7의 Audit Event가 Product Domain Entity에 물리 FK를 걸지 않는 규칙"
-  - "ADR-0015의 provider-neutral Delivery 기본값; 2026-10-19 공식 SQS 목표 승인 및 ADR-0023의 JetStream Provider 부분 대체는 정본 PR main Merge 시 발효, 이전 승인 기록은 보존"
-  - "ADR-0020의 Schema Ownership과 Cross-service FK 금지"
 replacement_decision_refs:
   - ADR-0023
   - DEC-072
