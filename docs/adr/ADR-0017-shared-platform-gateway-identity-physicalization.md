@@ -59,8 +59,11 @@ evidence_refs:
   - DEC-060
   - DEC-064
 supersedes: [ADR-0012, ADR-0013, ADR-0014, ADR-0015]
-superseded_by: []
-superseded_scope: []
+superseded_by:
+  - "ADR-0018 (partial: ADR-0017 §7의 Shared AI placement assumption; effective only after coordinated acceptance)"
+superseded_scope:
+  - "ADR-0017 §7의 Shared AI를 platform-services/platform-core에 넣지 않는다는 placement assumption"
+  - "ADR-0017 §7의 future independent Python Runtime을 Phase 1 기본 placement처럼 기술한 assumption"
 remaining_valid_scope: []
 replacement_decision_refs:
   - DEC-067
