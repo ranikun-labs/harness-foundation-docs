@@ -18,6 +18,8 @@ source_inputs:
   - docs/decisions/decision-log.md
 ---
 
+이 레포는 Ranikun Labs 플랫폼 공통 기반(Platform Foundation)의 정본 spec이다.
+
 # Ranikun Labs Platform Foundation
 
 > **Owner policy alignment — 2026-10-13:** [ADR-0023](docs/adr/ADR-0023-sqs-messaging-and-environment-isolation.md) / DEC-072가

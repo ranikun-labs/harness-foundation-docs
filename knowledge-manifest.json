@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "source": "frontmatter id (id|adr_id|decision_id|document_id) + record-folder filenames (adr/, decisions/, history/, decision-log.md)",
+  "documents": [
+    {
+      "id": "ADR-0011",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/adr/ADR-0011-local-product-notice-channel.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0012",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [
+        "ADR-0017"
+      ],
+      "path": "docs/adr/ADR-0012-shared-identity-commerce-boundary.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0013",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [
+        "ADR-0014",
+        "ADR-0017",
+        "ADR-0020",
+        "ADR-0021"
+      ],
+      "path": "docs/adr/ADR-0013-target-deployment-and-data-boundaries.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0014",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [
+        "ADR-0013"
+      ],
+      "superseded_by": [
+        "ADR-0017"
+      ],
+      "path": "docs/adr/ADR-0014-shared-services-deployment-unit-naming.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0015",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [
+        "ADR-0017",
+        "ADR-0023"
+      ],
+      "path": "docs/adr/ADR-0015-platform-communication-messaging-scaling.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0016",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/adr/ADR-0016-primary-deployment-and-disaster-recovery.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0017",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [
+        "ADR-0012",
+        "ADR-0013",
+        "ADR-0014",
+        "ADR-0015"
+      ],
+      "superseded_by": [
+        "ADR-0018"
+      ],
+      "path": "docs/adr/ADR-0017-shared-platform-gateway-identity-physicalization.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0018",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [
+        "ADR-0017"
+      ],
+      "superseded_by": [],
+      "path": "docs/adr/ADR-0018-shared-ai-platform-core-placement.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0019",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "Foundation Architecture / Backend Service Foundation communication architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/adr/ADR-0019-rpl-55-slice-a-interim-service-auth.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0020",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [
+        "ADR-0013"
+      ],
+      "superseded_by": [],
+      "path": "docs/adr/ADR-0020-shared-platform-postgresql-schema-ownership.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0021",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [
+        "ADR-0013"
+      ],
+      "superseded_by": [
+        "ADR-0023"
+      ],
+      "path": "docs/adr/ADR-0021-shared-audit-foundation-architecture.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0022",
+      "type": "adr",
+      "status": null,
+      "status_raw": "in_review",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/adr/ADR-0022-aws-v1-mvp-primary-runtime.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0023",
+      "type": "adr",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [
+        "ADR-0015",
+        "ADR-0021"
+      ],
+      "superseded_by": [],
+      "path": "docs/adr/ADR-0023-sqs-messaging-and-environment-isolation.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0024",
+      "type": "adr",
+      "status": null,
+      "status_raw": "in_review",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/adr/ADR-0024-identity-commerce-owner-policy-alignment.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "decision-log",
+      "type": "decision",
+      "status": "draft",
+      "owner": "core",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/decisions/decision-log.md",
+      "id_source": "filename"
+    }
+  ]
+}
