@@ -53,14 +53,18 @@
         "Gateway와 Identity 범위의 Repository·Process physicalization 미승인",
         "Audit를 별도 Process로 분리할 수 없다는 영구 금지 해석",
         "§6의 복수 Logical Database와 shared_services_db 기반 PostgreSQL target topology 표현",
-        "§8의 중앙 Audit Module Architecture 미승인·Deferred 범위"
+        "§8의 중앙 Audit Module Architecture 미승인·Deferred 범위",
+        "Audit를 Architecture Decision 없는 Deferred 후보로만 표현한 범위"
       ],
       "remaining_valid_scope": [
         "Target Deployment Unit 구성",
         "Identity·Commerce·Audit의 Module·Data·Schema·Migration Ownership 분리",
         "PostgreSQL 목표 배치 원칙과 Cross-service FK / OLTP Cross-service JOIN 금지",
         "V1 Local Core 독립성",
-        "Commerce와 Audit의 현재 구현·Runtime 미승인 상태"
+        "Commerce와 Audit의 현재 구현·Runtime 미승인 상태",
+        "ADR-0013 §8의 Product별 Audit Event 의미·생성 시점 소유권",
+        "ADR-0013 §8의 Shared Audit 동기 호출 강제 금지",
+        "ADR-0013 §7의 Audit Event가 Product Domain Entity에 물리 FK를 걸지 않는 규칙"
       ],
       "path": "docs/adr/ADR-0013-target-deployment-and-data-boundaries.md",
       "id_source": "frontmatter"
@@ -147,7 +151,14 @@
         "ADR-0017 §7의 Shared AI를 platform-services/platform-core에 넣지 않는다는 placement assumption",
         "ADR-0017 §7의 future independent Python Runtime을 Phase 1 기본 placement처럼 기술한 assumption"
       ],
-      "remaining_valid_scope": [],
+      "remaining_valid_scope": [
+        "Gateway와 Identity의 물리화 승인: platform-services 목표 Repository와 gateway-app·platform-core 독립 Process 경계 (§1, §5.1, §5.2)",
+        "platform-core 내부 Module·Data·Migration Ownership 규칙과 Identity 소유 범위, 제품 Repository의 Identity 직접 수정 금지 (§6, §6.1)",
+        "Commerce·Audit 구현은 DEFERRED이며 Billing·Payment·Entitlement와 Audit 별도 Process 활성화를 승인하지 않음 (§6.2, §6.3, §14)",
+        "G1 inert Runtime Foundation 범위와 G2·G3 분리: executable Product route, Identity business semantics, schema/migration 금지 (§2.1)",
+        "Behavior-preserving extraction 원칙과 Cutover·Rollback 원칙: RPL-55 전 Carelog 경로 유지, Identity data dual-writer 금지 (§10, §11)",
+        "구현·Runtime 지원·배포·출시 상태를 Architecture 승인과 분리: implementation_status not_started (§2, §13)"
+      ],
       "path": "docs/adr/ADR-0017-shared-platform-gateway-identity-physicalization.md",
       "id_source": "frontmatter"
     },
@@ -230,16 +241,10 @@
         "ADR-0023": "partial: JetStream Provider and AU-G3 choice; effective on canonical PR merge"
       },
       "superseded_scope": [
-        "ADR-0013 §8의 중앙 Audit Module이 즉시 구현 대상이 아니라는 Architecture 미승인 표현",
-        "Audit를 Architecture Decision 없는 Deferred 후보로만 표현한 범위"
+        "JetStream Provider and AU-G3 choice (ADR-0023 부분 대체)"
       ],
       "remaining_valid_scope": [
-        "Shared Audit 의미, Producer Contract, Criticality/Outbox/Schema Ownership, Ledger 및 Gate 선후관계",
-        "ADR-0013 §8의 Product별 Audit Event 의미·생성 시점 소유권",
-        "ADR-0013 §8의 Shared Audit 동기 호출 강제 금지",
-        "ADR-0013 §7의 Audit Event가 Product Domain Entity에 물리 FK를 걸지 않는 규칙",
-        "ADR-0015의 provider-neutral Delivery 기본값; 2026-10-19 공식 SQS 목표 승인 및 ADR-0023의 JetStream Provider 부분 대체는 정본 PR main Merge 시 발효, 이전 승인 기록은 보존",
-        "ADR-0020의 Schema Ownership과 Cross-service FK 금지"
+        "Shared Audit 의미, Producer Contract, Criticality/Outbox/Schema Ownership, Ledger 및 Gate 선후관계"
       ],
       "path": "docs/adr/ADR-0021-shared-audit-foundation-architecture.md",
       "id_source": "frontmatter"
