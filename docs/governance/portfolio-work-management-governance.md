@@ -7,10 +7,20 @@ owner_direction_status: approved
 owner_direction_date: "2026-12-02"
 owner_direction_ref: "https://ranikunlabs.atlassian.net/browse/RPL-208"
 owner_direction_basis: "https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785"
-owner_merge_approval_status: pending
+owner_merge_approval_status: source_merge_completed
 effective_condition: "Owner 수락 + main 병합 + 발효 기록(활성화 Closure의 effective_from)이 모두 끝나야 v1.4 발효. 그 전까지(병합 직후~Closure 전 포함) v1.3 유효"
 effective_from: null
-merge_commit_sha: null
+merge_commit_sha: "2058c5c8f52efcc6353aa697db71af6f2f3c931b"
+merged_at: "2026-12-03T09:38:19+09:00"
+merge_method: rebase
+merge_method_note: "§7.3상 dev 없는 저장소는 Merge Commit이나 #56은 Rebase Merge로 병합됨. Reviewed Head와 main 반영 SHA의 Tree 동일성 확인, 내용 차이 없음"
+reviewed_head_to_main_sha:
+  "94707139b2fc53c686413d857e2f793cee6b3deb": "77e82d53c4a6f1d32bbfa8d14e895a236d913feb"
+  "2310defff336a32f8b29d630a1388893630ed287": "623e45e966d006a9418e947a5e8309872758d0a4"
+  "f60377b0352c775eedaeef4fb208c2f077c615e0": "2058c5c8f52efcc6353aa697db71af6f2f3c931b"
+final_reviewed_head: "f60377b0352c775eedaeef4fb208c2f077c615e0"
+final_independent_review_status: UNKNOWN
+owner_acceptance_status: pending
 supersedes_draft_pr: 54
 primary_jira: RPL-208
 implementation_status: not_started
@@ -23,7 +33,7 @@ reviewers:
 approvers:
   - 박성환
 created_at: "2026-07-29"
-independent_review_status: NOT_RUN
+independent_review_status: UNKNOWN
 previous_effective_version:
   version: "1.3"
   owner_approval_ref: "https://github.com/ranikun-labs/harness-foundation-docs/pull/49#issuecomment-6435342600"
@@ -63,8 +73,10 @@ supporting_architecture_inputs:
   - source-inputs/Carelog-Finance-Dev-Harness-공통-MSA-플랫폼-설계-v2.md
 ---
 
-# Ranikun Labs Portfolio Work Management Governance v1.4 — IN_REVIEW (Owner 수락 + 병합 + 발효 기록 전까지 v1.3 EFFECTIVE)
+# Ranikun Labs Portfolio Work Management Governance v1.4 — SOURCE MERGED / NOT_EFFECTIVE (Owner 수락 + 발효 기록 전까지 v1.3 EFFECTIVE)
 
+> **Source Merge 완료 · 미발효 (2026-12-03).** [PR #56](https://github.com/ranikun-labs/harness-foundation-docs/pull/56)이 2026-12-03 09:38 KST Rebase Merge로 `main`에 반영됐다(최종 `2058c5c8`). 검수 HEAD `f60377b`와 반영 SHA의 Tree는 같다. §7.3상 `dev` 없는 저장소는 Merge Commit이어야 하나 Rebase Merge로 병합된 편차를 기록한다. `f60377b` 독립 재검수 결과는 UNKNOWN이다. **Owner 수락 기록과 `effective_from` 기록 전까지 v1.3이 유효하다.**
+>
 > **v1.4 개정 요약 (RPL-208 · Owner 방향 승인 2026-12-02 · 발효 기록 전 미발효).** 실제 운영 구조(Confluence [PKG-WM-01](https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785))를 Git 정본에 반영한다.
 > ① 업무 계층 Epic → Story/Feature(같은 층) → Sub-task (§3.8) ② 1티켓 = 1PR, PR 제목·브랜치에 대표 키 1개 (§7.1) ③ 자동 완료는 Sub-task·Task 유형만, Story·Feature·Epic은 목표 검증 후 완료 (§7.2) ④ 병합 규칙: 작업 브랜치 → `dev` Rebase Merge, `dev` → `main` 승격 Merge Commit (§7.3) ⑤ 일반 Task 생성 간소화 Taxonomy §8.3 채택 (§11.1).
 > **v1.4는 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효한다. 그 전까지(병합 직후~Closure 전 포함) v1.3이 유효하다.** 병합만으로 발효하지 않으며, 발효도 Jira Admin 설정 변경·기존 티켓 Parent 일괄 변경·Runtime 자동화 구현은 승인하지 않는다. 옛 가설(Epic → Story → Feature)을 담은 Draft [PR #54](https://github.com/ranikun-labs/harness-foundation-docs/pull/54)는 이 개정으로 대체된다.
@@ -657,6 +669,6 @@ Jira CRUD 규칙 전문을 매 티켓에 반복 복사하지 않고 승인 문�
 
 | 버전 | 상태 | 주요 변경 |
 |---|---|---|
-| v1.4 | IN_REVIEW (RPL-208, Owner 방향 승인 2026-12-02, Owner 수락 + 병합 + 발효 기록 후 발효) | 업무 계층 §3.8, 1티켓=1PR §7.1, 자동 완료 범위 §7.2, 병합 방식 §7.3, 일반 Task 생성 간소화 §11.1(Taxonomy §8.3 채택). Draft PR #54 대체 |
+| v1.4 | SOURCE MERGED 2026-12-03 / NOT_EFFECTIVE (RPL-208, Owner 수락 + 발효 기록 후 발효) | 업무 계층 §3.8, 1티켓=1PR §7.1, 자동 완료 범위 §7.2, 병합 방식 §7.3, 일반 Task 생성 간소화 §11.1(Taxonomy §8.3 채택). Draft PR #54 대체 |
 | v1.3 | EFFECTIVE 2026-10-28 | Workstream별 Active Objective·병렬 실행(§4), DEC-065 전사 WIP≤3 부분 대체 |
 | v1.2 | EFFECTIVE 2026-10-15 | Product·Component·Concern 필수 분류 개정, Taxonomy v1.0 연계 |
