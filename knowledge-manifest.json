@@ -252,7 +252,7 @@
     {
       "id": "ADR-0022",
       "type": "adr",
-      "status": null,
+      "status": "draft",
       "status_raw": "in_review",
       "owner": "architecture",
       "supersedes": [],
@@ -290,7 +290,7 @@
     {
       "id": "ADR-0024",
       "type": "adr",
-      "status": null,
+      "status": "draft",
       "status_raw": "in_review",
       "owner": "architecture",
       "supersedes": [],
