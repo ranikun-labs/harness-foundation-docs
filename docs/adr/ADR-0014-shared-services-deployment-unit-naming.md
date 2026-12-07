@@ -34,7 +34,7 @@ evidence_refs:
   - "DEC-057"
   - "DEC-058"
   - "DEC-059"
-supersedes: []
+supersedes: [ADR-0013]
 superseded_by:
   - ADR-0017
 superseded_scope:
