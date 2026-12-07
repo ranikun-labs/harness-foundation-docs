@@ -58,7 +58,7 @@ evidence_refs:
   - DEC-059
   - DEC-060
   - DEC-064
-supersedes: []
+supersedes: [ADR-0012, ADR-0013, ADR-0014, ADR-0015]
 superseded_by: []
 superseded_scope: []
 remaining_valid_scope: []
