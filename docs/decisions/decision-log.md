@@ -4943,6 +4943,80 @@ superseded_by: []
 
 ---
 
+## DEC-088 — Delta 검수의 저위험 등급 하향 경로는 docs/context/**와 docs/examples/**로 한정한다 (RPL-395)
+
+**Status:** accepted
+**Owner / scope:** governance / oh-my-ai 독립 검수의 저위험 등급 하향 경로 범위
+**Decision date:** 2026-12-08
+**Approval source:** 오더 지시 2026-12-08. 기록: [Jira RPL-395](https://ranikunlabs.atlassian.net/browse/RPL-395). 근거: [oh-my-ai PR #364](https://github.com/ranikun-labs/oh-my-ai/pull/364) 검수 기록
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: Delta 검수에서 낮은 등급으로 내릴 수 있는 저위험 경로는 `docs/context/**`와 `docs/examples/**`로만 한정한다.
+근거: PR #364 검수에서 폴더 단위 허용이 병합·승인 경계 문서를 저등급으로 통과시키는 같은 유형의 지적이 3라운드 반복됐다.
+범위 확대는 후속 작업으로 다룬다.
+
+constraints: 저등급 하향 경로를 넓히는 변경은 새 결정 없이 하지 않는다. 병합·승인·권한 경계 문서는 폴더와 관계없이 하향 대상에서 제외한다.
+consequences: 허용 경로가 좁아 저위험 문서도 등급 판정을 거칠 수 있어 검수 비용이 늘어난다. 대신 경계 문서가 폴더 규칙으로 빠져나가는 위험은 줄어든다. 이 기록은 판정 장치 구현 완료를 주장하지 않는다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-089 — 승인된 모델 정책은 클라우드 세션에서도 적용하되 승인 병합된 ACTIVE 정책만 비대화형으로 설치한다 (RPL-414)
+
+**Status:** accepted
+**Owner / scope:** governance / 모델 정책 설치 경로(클라우드 세션, 모든 사용자가 쓰는 제품 기능)
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 승인 문구: "클라우드 경로 만들기", "사용자별 신뢰 출처 등록". 기록: [Jira RPL-414](https://ranikunlabs.atlassian.net/browse/RPL-414)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+- 클라우드 세션의 비대화형 설치는 사용자별 신뢰 출처(저장소 + 브랜치)를 승인 출처로 삼는다.
+- 신뢰 출처는 사용자가 한 번 등록한다. 등록은 TTY 확인이 있는 명령 또는 Owner가 승인한 클라우드 환경 설정으로 한다.
+- 설치 대상은 등록된 신뢰 출처 브랜치에 병합된 ACTIVE 정책뿐이다.
+- 대화형 apply 경로는 바꾸지 않는다.
+- 이 기능은 모든 사용자가 쓰는 제품 기능이다.
+
+구현 상태: 이 기록은 결정만 남긴다. 설치 경로 구현은 RPL-414에서 진행하며, 이 문서는 구현 완료를 주장하지 않는다.
+
+constraints:
+- DEC-086의 '활성 정책 apply는 Owner 확인 대상' 조항은 클라우드 비대화형 경로에 한해 '등록된 신뢰 출처 브랜치에 병합된 ACTIVE 정책'으로 대체한다.
+- 미병합·초안 정책은 비대화형으로 설치하지 않는다.
+- 공개 레포에는 정책 내용과 모델 이름을 적지 않는다.
+
+consequences: 클라우드 세션에 비대화형 설치 경로가 생긴다. 신뢰 출처 등록이나 병합 상태 확인이 빠지면 미승인 정책이 설치될 수 있다. 사용자별 신뢰 출처 등록 상태를 관리하는 비용이 생긴다. 구현 전에는 기존 수동 apply 절차를 따른다.
+affected_docs:
+- oh-my-ai `docs/contracts/model-policy.md`
+supersedes:
+  - DEC-086 constraint(활성 정책 apply Owner 확인) — 클라우드 비대화형 경로 한정
+superseded_by: []
+
+---
+
+## DEC-090 — 제3자 설치의 Jira·Confluence·Tech Hive 자동 세팅은 사이트 설정과 연결 계층으로 하고 착수는 보류한다 (RPL-410)
+
+**Status:** accepted
+**Owner / scope:** governance / 제3자 설치 시 외부 협업 도구 자동 세팅 방식
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08 ("티켓 생성해두고 일단 나중에"). 기록: [Jira RPL-410](https://ranikunlabs.atlassian.net/browse/RPL-410)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+- 제3자 설치 시 Jira·Confluence·Tech Hive 자동 세팅은 자체 티켓 시스템을 만들지 않는다.
+- 대신 사이트 설정과 연결(connect) 계층으로 처리한다.
+- 에픽만 만들고 착수는 보류한다.
+
+구현 상태: 이 기록은 방향과 보류만 남긴다. 착수 전까지 구현을 주장하지 않는다.
+
+constraints: 착수는 Owner 재확인 후에 한다. 자체 티켓 시스템 구현은 이 결정 범위 밖이다.
+consequences: 외부 도구 사이트 설정에 의존하므로 도구별 설정 차이가 생긴다. 연결 계층을 유지하는 비용이 들지만, 티켓 시스템을 자체로 가지는 유지보수 부담은 피한다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
 
 # Part III. Workflow Decisions
 
