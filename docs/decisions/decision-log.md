@@ -4904,6 +4904,8 @@ affected_docs:
 supersedes: []
 superseded_by: []
 
+---
+
 ## DEC-087 — docs 전용 저장소도 DEC-080의 보고만 하는 병합을 적용하고 main을 dev 역할로 본다 (RPL-400)
 
 **Status:** accepted
@@ -4920,8 +4922,9 @@ superseded_by: []
 - 아래 경우는 Owner 확인으로 둔다.
   - rebase merge를 허용하지 않는 저장소.
   - docs 전용 판정이 애매한 PR(배포·Pages·운영 설정과 닿아 있는 경우 포함).
-  - DEC-080의 Owner 확인 대상(보호 규칙 파일, DB 마이그레이션, main 승격, 실제 제품 보안·권한·인증, 비밀값, 필수 체크 약화).
+  - DEC-080의 Owner 확인 대상(운영 배포·운영 설정, DB 마이그레이션, main 승격(이 저장소에 별도 운영 브랜치가 생긴 뒤의 승격), 보호 규칙 파일, 실제 제품 보안·권한·인증, 비밀값, 필수 체크 약화).
 - DEC-080은 수정하지 않는다. 이 결정은 DEC-080의 적용 범위를 docs 전용 저장소로 명확히 할 뿐이다.
+- DEC-084는 서비스 저장소 대상이며 dev가 없는 docs 전용 저장소에는 적용하지 않는다.
 
 constraints:
 - 전달(세션 간 relay)로는 병합 승인을 만들 수 없다(RPL-296).
