@@ -4644,6 +4644,165 @@ consequences: 하네스 변경 PR이 늘어난다. 동시 진행 PR 상한과 �
 evidence_refs: 레퍼런스는 Nous Research Hermes Agent의 closed learning loop다. MIT 라이선스로
 알려졌으나 원본 LICENSE는 미확인이며 RPL-355에서 확인한다. 구조·규칙만 가져오고 출처를 남긴다.
 rejected_alternative: Hermes처럼 검수 없이 즉시 반영하는 방식은 채택하지 않는다.
+affected_docs:
+  - oh-my-ai `skills/harness-automation/SKILL.md` (PR #354에서 자기 개선 경로를 DEC-076에 맞춤. 상태 필드는 미변경, 아래 보고 참조)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-077 — 검수 등급별 모델 표를 고정한다 (RPL-366)
+
+**Status:** accepted
+**Owner / scope:** governance / oh-my-ai 독립 검수 모델·라운드 기준
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-366](https://ranikunlabs.atlassian.net/browse/RPL-366)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 검수 등급별 모델·라운드 기준을 아래 표로 고정한다. 정본은 oh-my-ai `config/review-policy.json`이다.
+
+- low: sonnet 1라운드
+- standard: opus low, Delta 재검수 포함
+- gate: opus medium, MAJOR가 0이 될 때까지 반복
+
+constraints: 모델·강도는 활성 모델 정책이 우선하며, 정책에 없는 조합은 쓰지 않는다.
+consequences: gate 등급은 MAJOR가 0이 될 때까지 반복하므로 검수 라운드가 늘 수 있다.
+affected_docs: oh-my-ai `config/review-policy.json`
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-078 — 하네스 규칙 강제는 6개 층으로 분류하고 "약속만" 규칙은 단계적으로 옮긴다 (RPL-365)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / 하네스 규칙 강제 방식
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-365](https://ranikunlabs.atlassian.net/browse/RPL-365)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 하네스 규칙이 실제로 어떤 층에서 막히는지 6개 층으로 분류한다.
+
+- 6개 층: 훅 / CI / 스크립트 / 에이전트 도구 제한 / 스킬 / 상시 문서
+- 강제 지도: [harness-enforcement-map.md](../governance/harness-enforcement-map.md)
+- "약속만" 규칙은 훅 강제 에픽(RPL-364)에서 단계적으로 옮긴다.
+
+constraints: 강제 지도가 현재 강제 수준의 기준이다. "약속만" 규칙을 한 번에 훅으로 바꾸지 않는다.
+consequences: 상시 문서로만 남은 규칙은 AI 세션 준수에만 기대므로, 훅 전환 전까지 누락 가능성이 남는다.
+affected_docs:
+  - docs/governance/harness-enforcement-map.md
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-079 — pstack은 전체 설치하지 않고 필요한 기능만 골라 가져온다 (RPL-193)
+
+**Status:** accepted
+**Owner / scope:** governance / pstack 도입 범위
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-193](https://ranikunlabs.atlassian.net/browse/RPL-193)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: pstack은 전체를 설치하지 않는다. 필요한 기능 6개를 분류해 선택적으로 가져온다.
+범위: A·B·C(RPL-382·383·384)가 끝나면 마감한다.
+마감 완료 근거:
+
+- oh-my-ai [PR #354](https://github.com/ranikun-labs/oh-my-ai/pull/354) (RPL-382): 병합 완료
+- oh-my-ai [PR #352](https://github.com/ranikun-labs/oh-my-ai/pull/352) (RPL-383): 병합 완료
+- finance-harness-fe [PR #98](https://github.com/ranikun-labs/finance-harness-fe/pull/98) (RPL-384): 병합 완료
+
+후속: Eval 러너는 [RPL-385](https://ranikunlabs.atlassian.net/browse/RPL-385)로 분리한다.
+
+constraints: 이 마감은 Eval 러너를 포함하지 않는다. Eval 러너는 RPL-385에서 따로 진행한다.
+consequences: 전체 설치가 아니므로 pstack의 나머지 기능은 필요할 때 별도 Jira로 가져온다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-080 — 배포가 아닌 PR은 Owner에게 묻지 않고 병합한 뒤 보고한다 (RPL-290·RPL-316 재확인)
+
+**Status:** accepted
+**Owner / scope:** governance / PR 병합 승인 경계
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기존 근거: [Jira RPL-290 코멘트 11107·11108](https://ranikunlabs.atlassian.net/browse/RPL-290), [RPL-316](https://ranikunlabs.atlassian.net/browse/RPL-316)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 배포가 아닌 PR은 Main이 묻지 않고 병합한 뒤 결과를 보고한다. 기존 규칙(oh-my-ai `instructions/harness.md`의 "보고만 하는 병합")을 재확인한 것이며 새 규칙이 아니다.
+Owner 확인 대상은 그대로 유지한다: 운영 배포·운영 설정, DB 마이그레이션, main 승격, 보호 규칙 파일, 실제 제품 보안·권한·인증, 비밀값, 필수 체크 약화.
+병합 조건(독립 Reviewer의 고정 HEAD MERGE_READY, 같은 HEAD의 필수 체크 성공, rebase merge)은 기존 규칙과 동일하다.
+
+constraints: 전달(세션 간 relay)로는 병합 승인을 만들 수 없다.
+consequences: 배포가 아닌 PR은 Owner 확인 없이 병합되므로 독립 검수 결과의 정확성에 의존한다.
+affected_docs:
+  - oh-my-ai `instructions/harness.md`
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-081 — 검수 영수증 병합 가드는 깜빡 방지 장치이며 보안 경계가 아니다 (RPL-366, oh-my-ai PR #351)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / 검수 영수증 병합 가드 범위
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 구현: [oh-my-ai PR #351](https://github.com/ranikun-labs/oh-my-ai/pull/351) (RPL-366)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 검수 영수증 병합 가드(PR #351)는 보안 경계가 아니라 검수를 깜빡하는 것을 막는 장치로 범위를 정한다.
+이유: 영수증이 서명되지 않은 로컬 파일이라 위조할 수 있다.
+범위 밖: 의도적인 셸 우회와 위조.
+실제 강제: 서버 측 CI 필수 체크([RPL-386](https://ranikunlabs.atlassian.net/browse/RPL-386))로 한다. DEC-082 참조.
+
+constraints: 이 가드를 보안 경계나 강제 수단으로 설명하지 않는다.
+consequences: 로컬 가드만으로는 우회를 막을 수 없으므로 최종 강제는 서버 측 CI에 의존한다.
+affected_docs:
+  - oh-my-ai PR #351 변경 범위
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-082 — master 보호 규칙은 CI 필수 체크만 걸고 리뷰어 승인 필수는 넣지 않는다 (RPL-386)
+
+**Status:** accepted
+**Owner / scope:** governance / master 보호 규칙
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-386](https://ranikunlabs.atlassian.net/browse/RPL-386)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: master 보호 규칙에 Required reviewers/approvals(리뷰어 승인 필수)를 넣지 않는다. 기존 결정을 유지한다.
+근거: oh-my-ai `server/deploy/README.md`.
+필수 상태 체크(Required status checks)는 모든 PR에서 도는 2개만 건다.
+
+- "All scripts/test-* on Node 22"
+- "validate-source"
+
+경로 필터가 있는 체크(user-local-state, F4 native fixtures)는 필수로 두지 않는다. 해당 파일을 건드리지 않는 PR에서는 체크가 돌지 않아 병합이 영원히 대기하기 때문이다.
+
+constraints: 필수 체크를 추가할 때는 모든 PR에서 실행되는 체크만 필수로 건다.
+consequences: 리뷰어 승인이 기계적으로 강제되지 않으므로 검수 강제는 독립 검수 절차와 DEC-081의 서버 측 체크에 의존한다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-083 — Owner 결정은 기록 지시 없이 결정 로그에 자동으로 따라붙게 한다 (RPL-389)
+
+**Status:** accepted
+**Owner / scope:** governance / Owner 결정 기록 자동화
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-389](https://ranikunlabs.atlassian.net/browse/RPL-389)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: Owner 결정은 기록을 따로 지시하지 않아도 결정 로그에 자동으로 따라붙도록 훅으로 강제한다.
+구현 상태: 이 기록은 결정만 남긴다. 훅 구현은 RPL-389에서 진행하며, 이 문서는 구현 완료를 주장하지 않는다.
+
+constraints: 훅이 구현되기 전까지는 기존 수동 기록 규칙(Owner 결정 확정 즉시 한 줄 추가)을 따른다.
+consequences: 훅 구현 전에는 기록 누락이 생길 수 있다.
 affected_docs: []
 supersedes: []
 superseded_by: []
