@@ -26,7 +26,8 @@ docs/governance/
 ├── ai-session-governance.md
 ├── jira-field-taxonomy.md
 ├── jira-taxonomy-g0-owner-decision-2026-10-15.md
-└── jira-governance-owner-approval-2026-10-15.md
+├── jira-governance-owner-approval-2026-10-15.md
+└── harness-enforcement-map.md
 ```
 
 | 문서 | 책임 |
@@ -36,6 +37,7 @@ docs/governance/
 | [Jira Field Taxonomy & AI CRUD Gate](jira-field-taxonomy.md) | **v1.0 Owner 승인·main 발효 / Jira G1 미실행**: 허용값, 이관·CRUD Gate |
 | [Jira G0 Owner 분류 결정 기록](jira-taxonomy-g0-owner-decision-2026-10-15.md) | 2026-10-15 G0 분류·RPL-51 Owner 승인 이력 |
 | [Jira Governance 전체 Owner 승인 기록](jira-governance-owner-approval-2026-10-15.md) | **v1.2 Portfolio + v1.0 Taxonomy Owner 승인·Merge 증거**, Jira 적용은 별도 G1~G4 |
+| [하네스 규칙 강제 지도](harness-enforcement-map.md) | 하네스 규칙마다 어느 층(훅·CI·스크립트·도구 제한·스킬·문서)에서 실제로 막히는지, 약속뿐인 규칙과 옮길 층. 상태 기준 2026-12-08 (oh-my-ai 230d487 읽기 확인) |
 
 **승인 계보:** [Portfolio v1.1 고정 원문](https://github.com/ranikun-labs/harness-foundation-docs/blob/bf5667d7853f155715ebb4b0096cbd1cbe3deac7/docs/governance/portfolio-work-management-governance.md)의 이력은 보존한다.
 [G0 결정 기록](jira-taxonomy-g0-owner-decision-2026-10-15.md)과 [v1.2/v1.0 전체 정책 승인](jira-governance-owner-approval-2026-10-15.md)은 별도 Owner 결정이다.
