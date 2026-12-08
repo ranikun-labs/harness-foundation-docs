@@ -4829,6 +4829,29 @@ superseded_by: []
 ---
 
 
+## DEC-085 — GitHub·OIDC·IAM 설정의 정본은 platform-infra Terraform이고 변경은 운영 세션만 맡는다 (RPL-400)
+
+**Status:** accepted
+**Owner / scope:** governance / GitHub 설정·OIDC·IAM 설정의 정본과 변경 주체
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-400](https://ranikunlabs.atlassian.net/browse/RPL-400). 관련: [RPL-393](https://ranikunlabs.atlassian.net/browse/RPL-393)(GitHub 설정), [RPL-397](https://ranikunlabs.atlassian.net/browse/RPL-397)(AWS 역할·권한 상한)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+- GitHub 설정과 OIDC·IAM 설정의 정본은 platform-infra Terraform이다.
+- 이 설정의 변경은 운영 세션만 맡는다. 다른 세션은 운영 세션에 티켓으로 요청한다.
+- Owner는 처음 한 번만 직접 설정한다. 대상은 GitHub App, environment 보호, 비밀값이다. 이후에는 Terraform plan을 승인만 한다.
+- OIDC 역할을 서비스·환경별로 나누는 구조는 유지한다. 최소 권한을 지키기 위해서다.
+
+constraints: 운영 세션 밖에서 GitHub·OIDC·IAM 설정을 직접 바꾸지 않는다. Owner 최초 설정 이후의 변경은 plan 승인 절차를 거친다.
+consequences: 설정 변경이 운영 세션 대기열을 거치므로 긴급 변경의 리드타임이 늘어난다. 반대로 콘솔 수동 변경으로 정본이 어긋나는 위험은 줄어든다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
