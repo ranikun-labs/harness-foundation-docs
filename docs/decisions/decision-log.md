@@ -4851,6 +4851,61 @@ superseded_by: []
 
 ---
 
+## DEC-086 — 검수 모델을 Codex·Claude 통합 5등급으로 확장하고 모델 이름은 비공개 정책에 둔다 (RPL-395)
+
+**Status:** accepted
+**Owner / scope:** governance / oh-my-ai 독립 검수 등급(Codex·Claude 통합)·모델 이름의 공개/비공개 경계
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08(통합 모델 전략 지시 + 모델 표 위치 질문에서 "비공개 v5.3 + 공개는 등급 구조만" 선택). 기록: [Jira RPL-395](https://ranikunlabs.atlassian.net/browse/RPL-395)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+- 검수 등급을 LOW·STANDARD·HIGH·GATE·EXPERT 5단계로 확장한다.
+  - LOW: 문서, 단순 변경, 저위험 검사기.
+  - STANDARD: 일반 기능, 리팩터링, 일반 스크립트.
+  - HIGH: 복잡한 로직, 동시성, DB, 인프라.
+  - GATE: 보안, 권한, 승인 경계, 운영 안전장치.
+  - EXPERT: 치명적 위험, 중대 아키텍처, Reviewer 판단 충돌, 최종 감사.
+  - 병합한다는 이유만으로 GATE로 올리지 않는다. Source Merge·Owner 승인 계약은 등급과 별개다.
+- 잠정 등급은 Main이 정하고, Reviewer는 등급을 올릴 수만 있다.
+  - 중간 조합(예: STANDARD 추가 분석, GATE 정밀 분석)은 필수 단계가 아니다. 위험 근거가 있을 때만 고르는 선택적 상향이다.
+  - 단계를 순차로 밟지 않는다.
+- 역할을 나눈다. Main은 판단·분배·취합만 한다.
+  - Writer와 Reviewer가 같은 모델이어도 독립 실행 주체면 허용한다.
+  - Main 직접 확인, Writer 자체 검증, 독립 Reviewer 검수는 서로 다른 결과로 기록한다.
+- 사용량 한도에 대비해 동급 대체 Reviewer를 승인해 둔다.
+  - 대체 Reviewer는 다른 Provider의 같은 등급 기본값이다. 한 Provider 한도로 전체 검수를 막지 않기 위해서다.
+  - 대체는 등급 하향이 아니다.
+  - 대체 조건: 활성 정책 허용, 실제 독립 실행 가능, 요청 강도 적용, Writer·Main과 독립, 같은 고정 HEAD.
+  - 한도 오류는 반복 호출하지 않는다.
+  - 대체 Reviewer도 없으면 그 Lane만 BLOCKED로 둔다.
+- 공개/비공개 경계를 나눈다.
+  - 등급별 구체 모델 이름(Provider별 기본값)은 비공개 정책(ai-instructions 정책 v5.3)과 비공개 활성 model-policy에 둔다.
+  - 공개 oh-my-ai에는 등급 구조, 상향 규칙, 대체 규칙, 등급별 허용 판정 장치만 둔다. 공개 계약 `docs/contracts/model-policy.md`의 "공개 소스에는 모델 이름 없음" 원칙과 맞춘다.
+  - DEC-077의 공개 `config/review-policy.json` 모델 이름은 Runtime 확인 후 제거하는 이행 대상이다.
+- 모델 선택 근거로 Owner가 제공한 벤치마크(비용·속도·점수)를 참고한다.
+  - 출처와 방법론이 확인되지 않았으므로 실제 코드 검수 품질의 확정 근거로 보지 않는다.
+  - 실제 Reviewer 성과로 추후 보정한다.
+- DEC-077을 확장한다(대체하지 않음). DEC-077은 수정하지 않는다.
+
+constraints:
+- 비공개 정책 v5.3 발효는 Owner 발효 승인과 비공개 정본 병합이 모두 확인된 때부터 한다.
+- 전역 설치와 활성 정책 apply는 Owner 확인 대상이다.
+- 실제 Runtime에서 검증하지 못한 항목은 NOT_RUN 또는 UNKNOWN으로 둔다.
+
+consequences: 영수증 병합 가드가 단일 Claude 모델 순서 대신 등급별 허용 판정을 써야 한다. 이 변경 전에는 Codex Reviewer 검수가 영수증에서 거부될 수 있다. 변경 후에는 거부되지 않는다.
+affected_docs:
+- oh-my-ai `config/review-policy.json`
+- oh-my-ai `contracts/model-policy.schema.json`
+- oh-my-ai `docs/contracts/model-policy.md`
+- oh-my-ai `scripts/lib/review-receipt.mjs`
+- oh-my-ai `skills/agent-review/SKILL.md`
+- 비공개 ai-instructions 정책 v5.3(경로는 비공개 위치에만 기록, 내용 비공개)
+supersedes: []
+superseded_by: []
+
+---
+
 
 # Part III. Workflow Decisions
 
