@@ -4808,6 +4808,27 @@ supersedes: []
 superseded_by: []
 
 
+## DEC-084 — 통합 브랜치는 dev로 통일하고 main은 운영 승격에만 쓴다 (RPL-264·RPL-392)
+
+**Status:** accepted
+**Owner / scope:** governance / 서비스 저장소 통합 브랜치·dev 배포 브랜치 기준
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-264 코멘트 11227](https://ranikunlabs.atlassian.net/browse/RPL-264), 브랜치 이름 규칙 [RPL-392](https://ranikunlabs.atlassian.net/browse/RPL-392)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 지금은 개발 서버 구축 단계이므로, 모든 서비스 저장소의 통합 브랜치이자 dev 배포 브랜치를 `dev`로 통일한다.
+흐름은 작업 브랜치 → dev이며, main은 나중에 운영 승격 때 쓴다(작업 → dev → main).
+작업 브랜치 이름은 `<type>/RPL-<n>-<slug>` 형식을 쓴다.
+
+constraints: 이 결정은 RPL-264의 main 단일 운영 결정을 대체한다. 이 로그에는 기존 main 단일 운영 항목이 없어 표시할 줄이 없다.
+consequences: 저장소별 dev 브랜치 생성, 기본 브랜치·보호 규칙 정리가 필요하다. 이 기록은 그 작업이 끝났다고 주장하지 않는다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
