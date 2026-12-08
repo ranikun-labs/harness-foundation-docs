@@ -19,7 +19,7 @@ reviewed_head_to_main_sha:
   "2310defff336a32f8b29d630a1388893630ed287": "623e45e966d006a9418e947a5e8309872758d0a4"
   "f60377b0352c775eedaeef4fb208c2f077c615e0": "2058c5c8f52efcc6353aa697db71af6f2f3c931b"
 final_reviewed_head: "f60377b0352c775eedaeef4fb208c2f077c615e0"
-final_independent_review_status: "owner_relayed_pass (Owner 원문 '검통ㅇ', 2026-12-07 오더가 통과로 해석·전달; 검수 리포트 원문 미확인)"
+final_independent_review_status: "owner_confirmed_pass (2026-12-08 Owner가 f60377b 대상임을 직접 확인; 독립 검수 PASS 아님)"
 owner_acceptance_status: pending
 supersedes_draft_pr: 54
 primary_jira: RPL-208
@@ -33,7 +33,7 @@ reviewers:
 approvers:
   - 박성환
 created_at: "2026-07-29"
-independent_review_status: owner_relayed_pass
+independent_review_status: owner_confirmed_pass
 previous_effective_version:
   version: "1.3"
   owner_approval_ref: "https://github.com/ranikun-labs/harness-foundation-docs/pull/49#issuecomment-6435342600"
@@ -75,7 +75,7 @@ supporting_architecture_inputs:
 
 # Ranikun Labs Portfolio Work Management Governance v1.4 — SOURCE MERGED / NOT_EFFECTIVE (Owner 수락 + 발효 기록 전까지 v1.3 EFFECTIVE)
 
-> **Source Merge 완료 · 미발효 (2026-12-03).** [PR #56](https://github.com/ranikun-labs/harness-foundation-docs/pull/56)이 2026-12-03 09:38 KST Rebase Merge로 `main`에 반영됐다(최종 `2058c5c8`). 검수 HEAD `f60377b`와 반영 SHA의 Tree는 같다. §7.3상 `dev` 없는 저장소는 Merge Commit이어야 하나 Rebase Merge로 병합된 편차를 기록한다. `f60377b` 독립 재검수는 Owner 전달 PASS다(원문 '검통ㅇ', 오더가 통과로 해석; 검수 리포트 원문 미확인). **Owner 수락 기록과 `effective_from` 기록 전까지 v1.3이 유효하다.**
+> **Source Merge 완료 · 미발효 (2026-12-03).** [PR #56](https://github.com/ranikun-labs/harness-foundation-docs/pull/56)이 2026-12-03 09:38 KST Rebase Merge로 `main`에 반영됐다(최종 `2058c5c8`). 검수 HEAD `f60377b`와 반영 SHA의 Tree는 같다. §7.3상 `dev` 없는 저장소는 Merge Commit이어야 하나 Rebase Merge로 병합된 편차를 기록한다. `f60377b` 재검수는 Owner 확인 PASS다(2026-12-08 Owner가 f60377b 대상임을 직접 확인). **Owner 수락 기록과 `effective_from` 기록 전까지 v1.3이 유효하다.**
 >
 > **v1.4 개정 요약 (RPL-208 · Owner 방향 승인 2026-12-02 · 발효 기록 전 미발효).** 실제 운영 구조(Confluence [PKG-WM-01](https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785))를 Git 정본에 반영한다.
 > ① 업무 계층 Epic → Story/Feature(같은 층) → Sub-task (§3.8) ② 1티켓 = 1PR, PR 제목·브랜치에 대표 키 1개 (§7.1) ③ 자동 완료는 Sub-task·Task 유형만, Story·Feature·Epic은 목표 검증 후 완료 (§7.2) ④ 병합 규칙: 작업 브랜치 → `dev` Rebase Merge, `dev` → `main` 승격 Merge Commit (§7.3) ⑤ 일반 Task 생성 간소화 Taxonomy §8.3 채택 (§11.1).
