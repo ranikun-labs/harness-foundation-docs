@@ -58,7 +58,11 @@ evidence_refs:
   - DEC-059
   - DEC-060
   - DEC-064
-supersedes: [ADR-0012, ADR-0013, ADR-0014, ADR-0015]
+supersedes:
+  - ADR-0012
+  - "ADR-0013 (partial: Gateway와 Identity 물리화 미승인 범위 및 Audit 별도 Process 분리 금지의 영구 해석)"
+  - ADR-0014
+  - "ADR-0015 (partial: Shared Identity physical extraction 미승인 범위)"
 superseded_by:
   - "ADR-0018 (partial: ADR-0017 §7의 Shared AI placement assumption; effective only after coordinated acceptance)"
 superseded_scope:

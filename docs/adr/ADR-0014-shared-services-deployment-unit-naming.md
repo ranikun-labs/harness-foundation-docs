@@ -34,7 +34,8 @@ evidence_refs:
   - "DEC-057"
   - "DEC-058"
   - "DEC-059"
-supersedes: [ADR-0013]
+supersedes:
+  - "ADR-0013 (partial: Shared Platform Server 명칭 및 그 물리 그룹 파생 표현)"
 superseded_by:
   - ADR-0017
 superseded_scope:
