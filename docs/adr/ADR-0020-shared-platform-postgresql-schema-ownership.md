@@ -31,7 +31,8 @@ affected_docs:
   - docs/adr/README.md
   - docs/decisions/decision-log.md
 evidence_refs: []
-supersedes: [ADR-0013]
+supersedes:
+  - "ADR-0013 (partial: §6의 복수 Logical Database와 shared_services_db 기반 PostgreSQL target topology 표현)"
 superseded_by: []
 superseded_scope:
   - "Carelog, Finance, Dev Cloud, AI Runtime와 Shared Services를 서로 다른 PostgreSQL Database로 표현한 target placement"
