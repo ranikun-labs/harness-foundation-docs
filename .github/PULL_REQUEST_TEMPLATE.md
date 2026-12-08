@@ -53,3 +53,16 @@
 - **Reviewer가 집중할 부분:**
 - **관련 Issue / ADR / 문서:**
 - **다음 후속 작업:**
+
+## 7. 의미 점검 (권고 — 새 ADR이 기존 ADR을 대체·부분 대체할 때)
+<!-- 권고 항목입니다. 해당 없으면 '해당 없음'으로 표시하세요. 체크하지 않아도 병합은 막히지 않습니다. -->
+- [ ] 새 ADR과 기존 ADR의 의미 충돌이 없는가 (결론·규칙이 정면으로 어긋나는 문장)
+  - 사례: DEC-074가 DEC-065의 WIP 상한만 대체하는데, 대체 범위 밖 규칙과 어긋나지 않는지 확인 (`docs/governance/portfolio-work-management-governance.md`)
+- [ ] 부분 대체 후 남은 유효 범위(remaining_valid_scope)가 기존 문서 frontmatter와 본문에 맞게 적혔는가
+  - 사례: ADR-0021이 `ADR-0013 (partial)`만 적고 남은 범위를 적지 않음
+- [ ] 낡은 본문·근거 부족이 없는가
+  - 사례: ADR-0013 §8(352줄 이후)·ADR-0015(91/122/207줄)가 대체 후에도 옛 내용 유지(낡은 본문), ADR-0023 `effective_from`과 60줄 근거 불일치, ADR-0018 효력 시점이 다른 ADR 승인에 의존(근거 부족)
+- [ ] 관련 문서(대체당한 ADR, decisions README, 상위 정책) 갱신이 필요한가
+  - 사례: `docs/master/product-architecture-master.md`의 DEC-067 부분 대체 표기(1340·1676줄)와 `superseded_by` 갱신 여부 확인
+
+권고 항목이다. 체크하지 않아도 병합을 막지 않는다. 발견한 기존 문서 문제는 이 PR에서 고치지 말고 후속 티켓 후보로 적는다.
