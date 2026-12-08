@@ -3,7 +3,7 @@ title: Decision Log
 status: draft
 implementation_status: partial
 owner: core
-last_reviewed: 2026-08-08
+last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 related_adrs:
@@ -4594,6 +4594,59 @@ C 중심 Lean Hybrid는 Owner 방향이다. 탈퇴·법정 보존 상세, 보존
 - **Preservation:** DEC-065 원문과 2026-10-15 Governance v1.2 승인/병합 이력은 소급 수정하지 않는다.
 - **Effective status:** v1.3/DEC-074는 **2026-10-28T17:20:26+09:00** Owner 발효 결정에 따라 EFFECTIVE. #49·#51 실 Merge SHA와 Owner 승인 근거를 분리 기록했다. DEC-065 중 전사 WIP≤3 항목만 대체하며 기존 Writer/Reviewer/Merge/Production Gate는 보존한다. 이 후속 활성화 기록의 별도 독립 Reviewer 검수는 NOT_RUN으로 남기며 수행됐다고 주장하지 않는다.
 - **Jira migration:** 새 Objective Custom Field, 대량 Status 변경, Local Hook 자동 실행 및 타 Product 코드 수정은 본 Decision으로 승인하지 않는다.
+
+---
+
+## DEC-075 — 승인된 일은 기본적으로 끝까지 진행하고 마지막에 한 번 검수한다 (진행 방식 goal 기본값)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai 진행 방식(Claude 런타임), 개발 흐름 검수 횟수
+**Decision date:** 2026-12-08
+**Approval source:** 2026-12-08 Order 세션 질문 박스에 대한 Owner 직접 응답 "추가, 기본 goal (추천)", "A. 자연어로도 끝까지 (추천)". 기록: [Jira RPL-349 코멘트 11182](https://ranikunlabs.atlassian.net/browse/RPL-349)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계). 구현은 [oh-my-ai PR #341](https://github.com/ranikun-labs/oh-my-ai/pull/341) 진행 중이며 병합 전이다. 이 기록은 구현 완료·발효를 주장하지 않는다.
+
+문제: 승인된 일도 단계마다 멈추고 검수를 반복해 Owner 대기와 보고가 늘었다.
+결정: oh-my-ai에 설정 `HARNESS_RUN_MODE=goal|step`을 추가하고 기본값을 `goal`로 한다.
+`goal`은 승인된 Objective를 먼저 끝까지 구현하고 마지막에 독립 검수를 1회 받는다. MAJOR가 나올 때만
+변경 범위 Delta 재검수를 하고 보고는 목표 단위로 1회 한다. `step`은 기존처럼 한 단계씩 진행한다.
+Claude에서는 Owner가 승인한 Objective면 자연어 요청만으로도 끝까지 진행한다. 승인·범위가 없거나
+모호하면 멈추고 묻는다. AI가 스스로 낸 제안은 제안으로만 남는다.
+
+constraints: Owner 확인 고정 목록(운영 배포·운영 설정, DB 마이그레이션, main 승격, 보호 규칙 파일,
+제품 보안·권한·인증, 비밀값)은 어떤 설정값으로도 풀 수 없다. 독립 검수·병합 Gate는 유지한다.
+Codex `allow_implicit_invocation: false`는 이 결정의 범위 밖이며 그대로 유지한다.
+consequences: 기본 동작이 바뀌므로 단계별 확인을 원하는 사용자는 `HARNESS_RUN_MODE=step`을 지정한다.
+affected_docs: oh-my-ai `instructions/harness.md`(구현 PR #341에서 반영 예정)
+partial_supersedes: 2026-12-02 Owner 결정(dev-main-flow Codex 정책)의 "긴 실행은 명시 호출만" 중
+Claude 런타임 범위만. Codex 정책은 유지한다.
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-076 — oh-my-ai가 쓰면서 생긴 불편을 스스로 찾아 고치되, 반영은 PR 검수를 거친다
+
+**Status:** accepted_with_constraints (구현 전)
+**Owner / scope:** governance / oh-my-ai 자기 개선 루프
+**Decision date:** 2026-12-08
+**Approval source:** 2026-12-08 Order 세션 Owner 직접 응답 "바로 스킬 업데이트하고 근데 pr 검사는 한다" → 질문 박스 "그렇게 확정 (추천)". 기록: [Jira 에픽 RPL-354](https://ranikunlabs.atlassian.net/browse/RPL-354), 하위 RPL-355·RPL-352·RPL-351
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계). 구현 전이며 현재 자동 동작하지 않는다.
+
+문제: 사용 중 생긴 반복 불편이 사람이 짚어주기 전까지 스킬·규칙에 반영되지 않는다.
+결정: 감지 → AI가 작업 브랜치에서 스킬·규칙을 바로 수정 → AI가 PR 생성 → 테스트·독립 검수 →
+통과하면 Owner에게 묻지 않고 병합하고 결과만 보고한다. 병합은 기존 "보고만 하는 병합"
+규칙(RPL-290, RPL-316)을 그대로 따른다.
+
+constraints: 반복·구조 문제만 대상이며 일회성 취향은 제외한다. 사용 기록은 원문 대신 요약만 남기고
+민감 정보는 제외한다. 병합 전 Owner 확인 예외는 보호 규칙 파일, 운영 배포·설정, 비밀값,
+필수 검사 약화다.
+consequences: 하네스 변경 PR이 늘어난다. 동시 진행 PR 상한과 공유 파일 1개 규칙을 따른다.
+evidence_refs: 레퍼런스는 Nous Research Hermes Agent의 closed learning loop다. MIT 라이선스로
+알려졌으나 원본 LICENSE는 미확인이며 RPL-355에서 확인한다. 구조·규칙만 가져오고 출처를 남긴다.
+rejected_alternative: Hermes처럼 검수 없이 즉시 반영하는 방식은 채택하지 않는다.
+affected_docs: []
+supersedes: []
+superseded_by: []
 
 
 # Part III. Workflow Decisions
