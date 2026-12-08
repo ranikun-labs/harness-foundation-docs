@@ -5017,6 +5017,206 @@ superseded_by: []
 
 ---
 
+## DEC-091 — Platform V2는 Spring·SCG·Core·Identity·제품 구조를 유지하고, 꺼져도 되는 경로만 서버리스로 둔다 (RPL-422)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 방향
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-422](https://ranikunlabs.atlassian.net/browse/RPL-422)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: Spring·SCG·Core·Identity·제품 구조를 유지하고 전체 서버리스 이전은 하지 않는다. 서버리스는 Dev AI 인증·베타 온보딩·Snapshot 1화면처럼 꺼져도 되는 경로에만 쓴다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 서버리스 대상은 위 세 경로로 한정한다. 나머지 제품 경로의 서버리스 이전은 이 결정 범위 밖이다.
+consequences: 런타임이 둘로 나뉘어 운영 지점이 늘지만, 전체 이전 비용과 Spring 자산 재작성 위험은 피한다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-092 — Dev AI MCP 인가 서버는 자체 OAuth Lambda를 우선하고 관리형 AS는 실패 시 대안으로 둔다 (RPL-422, RPL-282)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 방향
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-422](https://ranikunlabs.atlassian.net/browse/RPL-422), [Jira RPL-282](https://ranikunlabs.atlassian.net/browse/RPL-282)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: Dev AI MCP 인가 서버는 검증된 라이브러리를 쓴 자체 OAuth Lambda를 우선한다. 관리형 Authorization Server는 자체 구현이 실패할 때의 대안으로 둔다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 자체 구현은 검증된 라이브러리 사용을 전제로 한다. 구현 세부는 P1 독립 설계 검수 후 확정한다(DEC-099).
+consequences: 자체 OAuth 운영 책임(키 회전·토큰 폐기·보안 패치)을 Ranikun이 진다. 관리형 AS로 바꾸면 이 책임은 줄지만 외부 의존이 생긴다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-093 — V2 상태 저장소는 DynamoDB On-demand로 하고 계정 정본은 복제하지 않는다 (RPL-422)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 방향
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-422](https://ranikunlabs.atlassian.net/browse/RPL-422)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: V2 상태 저장소는 DynamoDB On-demand로 한다. 계정 정본을 V2 저장소에 복제하지 않는다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 계정 정본은 기존 Identity 저장소가 계속 소유한다. V2는 계정을 참조만 한다.
+consequences: 참조 방식이므로 계정 상태 전파 지연과 정합성 확인 로직이 필요하다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-094 — DEV·베타 유휴 종료는 10분으로 하고 PROD 정책은 바꾸지 않는다 (RPL-422, RPL-430)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 방향
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-422](https://ranikunlabs.atlassian.net/browse/RPL-422), [Jira RPL-430](https://ranikunlabs.atlassian.net/browse/RPL-430)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: DEV와 베타 환경의 유휴 종료 시간을 10분으로 한다. PROD 정책은 바꾸지 않는다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: PROD에는 적용하지 않는다. 적용 범위는 DEV·베타 환경으로 한정한다.
+consequences: 유휴 종료 후 콜드 시작 지연이 생긴다. 개발·베타 사용자가 이를 감수하는 전제다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-095 — 제품 공통 인증은 서버리스화하지 않고 제품 인증·Redis 역할을 유지한다 (RPL-422)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 방향
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-422](https://ranikunlabs.atlassian.net/browse/RPL-422)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 제품 공통 인증은 서버리스화하지 않는다. 제품 인증과 Redis의 현재 역할을 유지한다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 공통 인증은 기존 Spring 경로에 남는다. 서버리스 경로가 공통 인증 상태를 소유하지 않는다.
+consequences: 서버리스 경로가 공통 인증에 의존하므로 호출 지연과 장애 전파 경로를 함께 관리해야 한다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-096 — DEV Redis는 외부 Upstash(TLS)를 실제 운영 구성으로 인정하고 AWS Valkey로 옮기지 않는다 (RPL-423)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 방향
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-423](https://ranikunlabs.atlassian.net/browse/RPL-423)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: DEV Redis는 외부 Upstash(TLS 연결)를 실제 운영 구성으로 인정한다. AWS Valkey로 이전하지 않는다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 외부 계정 소유와 운영 조건 확인은 Owner 후속 확인 사항으로 남긴다. 이 결정은 DEV 범위에 한정하며 DEC-071의 운영 Valkey 결정과 충돌하지 않는다.
+consequences: 외부 서비스 의존과 TLS 연결 설정 관리가 늘어난다. AWS 내부 통합 이점은 포기한다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-097 — Snapshot 읽기 전용 토큰은 수명 7일과 DynamoDB 폐기 마커로 즉시 차단한다 (RPL-422)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 방향
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-422](https://ranikunlabs.atlassian.net/browse/RPL-422)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: Snapshot 읽기 전용 토큰의 수명은 7일로 한다. 폐기 시에는 DynamoDB 폐기 마커로 즉시 차단한다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 토큰 만료 전이라도 폐기 마커가 있으면 즉시 거부한다. 마커 조회 실패 시 허용하지 않는다(fail-closed).
+consequences: 요청마다 마커 조회 비용과 지연이 생긴다. 대신 7일 수명 내 유출 토큰을 즉시 무효화할 수 있다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-098 — RPL-292 금지 범위는 제품 로그인·토큰 동작 변경으로 좁히고 MCP용 내부 확인 API·계정 상태 이벤트는 별도 PR로 한다 (RPL-292)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 방향
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-292](https://ranikunlabs.atlassian.net/browse/RPL-292)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: RPL-292의 금지 범위는 "제품 로그인·제품 토큰 동작 변경"만으로 좁힌다. MCP용 내부 확인 API와 계정 상태 이벤트는 Owner 승인 후 별도 PR로 진행한다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 금지 범위 밖이라도 승인 없이 바로 구현하지 않는다. 별도 PR은 승인 범위 안에서만 연다.
+consequences: 금지 범위가 좁아져 작업 가능 범위는 넓어지지만, 내부 API 노출 면이 늘어나므로 별도 검수가 필요하다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-099 — 착수 순서는 RPL-174 최우선, V2 P0·P3 선행, P1·P4는 독립 설계 검수 후로 한다 (RPL-422, RPL-433)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 방향
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-422](https://ranikunlabs.atlassian.net/browse/RPL-422), [Jira RPL-433](https://ranikunlabs.atlassian.net/browse/RPL-433)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 착수 순서는 RPL-174를 최우선으로 한다. V2는 P0·P3를 먼저 진행한다. P1(자체 OAuth Lambda)과 P4(Snapshot)는 Fable 독립 설계 검수 후에 착수한다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: P1·P4는 독립 설계 검수 통과 전 구현을 시작하지 않는다.
+consequences: P1·P4가 뒤로 밀려 전체 일정이 길어질 수 있다. 대신 인증·토큰 설계 결함을 구현 전에 잡는다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-100 — MCP 클라이언트 등록은 CIMD와 허용 목록으로 한다 (RPL-282)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 방향
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 기록: [Jira RPL-282](https://ranikunlabs.atlassian.net/browse/RPL-282)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: MCP 클라이언트 등록은 CIMD(Client ID Metadata Document) 방식과 허용 목록을 함께 쓴다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 허용 목록에 없는 클라이언트 메타데이터는 등록하지 않는다.
+consequences: 허용 목록 운영 부담이 생긴다. 대신 임의 클라이언트의 자동 등록을 막는다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
 
 # Part III. Workflow Decisions
 
