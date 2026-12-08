@@ -5218,6 +5218,178 @@ superseded_by: []
 ---
 
 
+## DEC-101 — Snapshot 토큰은 Identity(Core)가 발급하고, 로그인 응답은 바꾸지 않고 별도 발급 엔드포인트로 둔다 (RPL-446)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 인증
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 근거: RPL-433 Fable 검수 코멘트 11264. 기록: [Jira RPL-446](https://ranikunlabs.atlassian.net/browse/RPL-446)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: Snapshot 토큰 발급 주체는 Identity(Core)다. 로그인 응답은 바꾸지 않고, 별도 발급 엔드포인트를 둔다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 없음(Owner 결정 표 원문 범위만 기록).
+consequences: 없음(표 원문 외 영향은 기록하지 않음).
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-102 — Snapshot 토큰 수명은 7일로 유지하되, Snapshot이 숫자만 노출할 때만 유지한다. 식별 정보가 들어가면 재검수 후 수명을 줄인다 (RPL-446, RPL-451) [잠정]
+
+**Status:** accepted (잠정)
+**Owner / scope:** core / Platform V2 인증
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 근거: RPL-433 Fable 검수 코멘트 11264. 기록: [Jira RPL-446](https://ranikunlabs.atlassian.net/browse/RPL-446), [Jira RPL-451](https://ranikunlabs.atlassian.net/browse/RPL-451)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: Snapshot 토큰 수명 7일을 유지한다. 단 Snapshot이 숫자만 노출할 때만 유지한다. 식별 정보가 들어가면 재검수 후 수명을 줄인다. [잠정]
+
+잠정 — V2 인증 계약(RPL-446)과 독립 Delta 검수 후 확정 (Owner 2026-12-08)
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 없음(Owner 결정 표 원문 범위만 기록).
+consequences: 없음(표 원문 외 영향은 기록하지 않음).
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-103 — P1 계정 상태 모델은 최소안으로 한다. 상태 행이 없으면 거부하고, 정지는 수동 차단 절차로만 한다 (RPL-447) [잠정]
+
+**Status:** accepted (잠정)
+**Owner / scope:** core / Platform V2 인증
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 근거: RPL-433 Fable 검수 코멘트 11264. 기록: [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: P1 계정 상태 모델은 최소안으로 한다. 상태 행이 없으면 거부하고, 정지는 수동 차단 절차로만 한다. [잠정]
+
+잠정 — V2 인증 계약(RPL-446)과 독립 Delta 검수 후 확정 (Owner 2026-12-08)
+사유: 상태 유실 대응.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 없음(Owner 결정 표 원문 범위만 기록).
+consequences: 없음(표 원문 외 영향은 기록하지 않음).
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-104 — MCP access 토큰은 요청마다 계정 상태를 조회하고, DynamoDB 장애 시 MCP는 실패한다(fail-closed) (RPL-446) [잠정]
+
+**Status:** accepted (잠정)
+**Owner / scope:** core / Platform V2 인증
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 근거: RPL-433 Fable 검수 코멘트 11264. 기록: [Jira RPL-446](https://ranikunlabs.atlassian.net/browse/RPL-446)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: MCP access 토큰은 요청마다 계정 상태를 조회한다. DynamoDB 장애 시 MCP는 실패한다(fail-closed). [잠정]
+
+잠정 — V2 인증 계약(RPL-446)과 독립 Delta 검수 후 확정 (Owner 2026-12-08)
+사유: 상태 유실 대응.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 없음(Owner 결정 표 원문 범위만 기록).
+consequences: 없음(표 원문 외 영향은 기록하지 않음).
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-105 — refresh 토큰 회전에 grace period를 두지 않는다 (RPL-446)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 인증
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 근거: RPL-433 Fable 검수 코멘트 11264. 기록: [Jira RPL-446](https://ranikunlabs.atlassian.net/browse/RPL-446)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: refresh 회전 grace를 두지 않는다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 없음(Owner 결정 표 원문 범위만 기록).
+consequences: 없음(표 원문 외 영향은 기록하지 않음).
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-106 — 로그아웃은 폐기 3종(마커·세션·blacklist)이 모두 성공해야 성공 응답을 한다 (RPL-446, RPL-427) [잠정]
+
+**Status:** accepted (잠정)
+**Owner / scope:** core / Platform V2 인증
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 근거: RPL-433 Fable 검수 코멘트 11264. 기록: [Jira RPL-446](https://ranikunlabs.atlassian.net/browse/RPL-446), [Jira RPL-427](https://ranikunlabs.atlassian.net/browse/RPL-427)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 로그아웃은 폐기 3종(마커·세션·blacklist)이 모두 성공해야 성공 응답을 한다. [잠정]
+
+잠정 — V2 인증 계약(RPL-446)과 독립 Delta 검수 후 확정 (Owner 2026-12-08)
+사유: 부분 실패 처리.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 없음(Owner 결정 표 원문 범위만 기록).
+consequences: 없음(표 원문 외 영향은 기록하지 않음).
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-107 — 개인정보 암호화(RPL-424)는 P4 착수 조건에서 빼고 별도 보안 과제로 두며, 베타 실데이터 투입 전 필수로 한다 (RPL-424)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 인증
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 근거: RPL-433 Fable 검수 코멘트 11264. 기록: [Jira RPL-424](https://ranikunlabs.atlassian.net/browse/RPL-424)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 개인정보 암호화(RPL-424)는 P4 착수 조건에서 뺀다. 별도 보안 과제로 두며, 베타 실데이터 투입 전 필수다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 없음(Owner 결정 표 원문 범위만 기록).
+consequences: 없음(표 원문 외 영향은 기록하지 않음).
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-108 — KMS 키는 2개로 고정한다. Auth용 1개, Snapshot용 1개다 (RPL-450)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 인증
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. 근거: RPL-433 Fable 검수 코멘트 11264. 기록: [Jira RPL-450](https://ranikunlabs.atlassian.net/browse/RPL-450)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: KMS 키는 2개로 고정한다. Auth용 1개, Snapshot용 1개다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 없음(Owner 결정 표 원문 범위만 기록).
+consequences: 없음(표 원문 외 영향은 기록하지 않음).
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
