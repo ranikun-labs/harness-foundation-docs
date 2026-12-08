@@ -4904,6 +4904,40 @@ affected_docs:
 supersedes: []
 superseded_by: []
 
+## DEC-087 — docs 전용 저장소도 DEC-080의 보고만 하는 병합을 적용하고 main을 dev 역할로 본다 (RPL-400)
+
+**Status:** accepted
+**Owner / scope:** governance / docs 전용 저장소의 PR 병합 승인 경계(DEC-080 적용 범위)
+**Decision date:** 2026-12-08
+**Approval source:** Owner 결정 2026-12-08. harness-foundation-docs #70 병합 질문에 대한 답 "병합 + 앞으로도 보고만 (Recommended)". 근거: [harness-foundation-docs PR #70](https://github.com/ranikun-labs/harness-foundation-docs/pull/70), DEC-080. 기록: [Jira RPL-400](https://ranikunlabs.atlassian.net/browse/RPL-400)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+- dev 브랜치가 없는 docs 전용 저장소(배포 워크플로·Pages 없음)는 main이 dev 역할을 한다.
+- 이 저장소의 PR은 DEC-080 "보고만 하는 병합" 조건을 모두 충족하면 Owner에게 묻지 않고 병합한 뒤 결과를 보고한다.
+  - 조건: 독립 Reviewer의 고정 HEAD MERGE_READY, 같은 HEAD의 필수 체크 성공, 저장소 규칙 충족.
+  - 병합 방식은 rebase merge다. `merge_method=rebase`와 `sha=<검수 고정 HEAD 전체 SHA>`를 함께 넘긴다.
+- 아래 경우는 Owner 확인으로 둔다.
+  - rebase merge를 허용하지 않는 저장소.
+  - docs 전용 판정이 애매한 PR(배포·Pages·운영 설정과 닿아 있는 경우 포함).
+  - DEC-080의 Owner 확인 대상(보호 규칙 파일, DB 마이그레이션, main 승격, 실제 제품 보안·권한·인증, 비밀값, 필수 체크 약화).
+- DEC-080은 수정하지 않는다. 이 결정은 DEC-080의 적용 범위를 docs 전용 저장소로 명확히 할 뿐이다.
+
+constraints:
+- 전달(세션 간 relay)로는 병합 승인을 만들 수 없다(RPL-296).
+- 독립 검수 판정이 애매하면 Owner 확인 대상으로 본다.
+
+consequences:
+- docs 전용 PR은 Owner 확인 없이 병합되므로 독립 검수 결과의 정확성에 의존한다.
+- rebase를 허용하지 않는 저장소로 규칙을 옮길 때는 이 결정을 그대로 적용하지 않는다.
+
+affected_docs:
+  - oh-my-ai `instructions/harness.md` (보고만 하는 병합, DEC-080)
+  - harness-foundation-docs `docs/decisions/decision-log.md` (DEC-087 자체)
+
+supersedes: []
+superseded_by: []
+
 ---
 
 
