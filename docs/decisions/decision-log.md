@@ -5510,6 +5510,78 @@ superseded_by: []
 
 ---
 
+## DEC-113 — 운영 배포를 일으키는 PR은 RPL-459 완료 전까지 병합 전 Owner 확인을 받는다 (RPL-459)
+
+**Status:** accepted
+**Owner / scope:** core / 개발 하네스 배포 게이트
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-459 코멘트 11300, 11304 (https://ranikunlabs.atlassian.net/browse/RPL-459). 기록: [Jira RPL-459](https://ranikunlabs.atlassian.net/browse/RPL-459)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- RPL-459(배포 승인 분리)가 끝날 때까지, 운영 배포를 일으키는 PR은 병합 전에 Owner 확인을 받는다.
+- 승인은 저장소·PR 번호·고정 HEAD SHA·승인 범위에 묶는다. HEAD가 바뀌면 승인은 무효다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: RPL-459 완료 전까지 운영 배포 PR은 병합 전 Owner 확인 필수. 승인은 고정 HEAD SHA에만 유효.
+consequences: HEAD가 바뀐 PR은 기존 승인으로 병합하지 않고 Owner 확인을 다시 받는다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-114 — 세션 간 질의·응답은 직접 전송이 실측 확인된 런타임에서 정상 경로로 쓰고, 그 외에는 기존 결과 가져오기를 대체 경로로 쓴다 (RPL-462, RPL-466)
+
+**Status:** accepted
+**Owner / scope:** core / 세션 간 통신
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09. 근거: https://github.com/ranikun-labs/oh-my-ai/pull/398 , https://ranikunlabs.atlassian.net/browse/RPL-466 . 기록: [Jira RPL-462](https://ranikunlabs.atlassian.net/browse/RPL-462), [Jira RPL-466](https://ranikunlabs.atlassian.net/browse/RPL-466)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 직접 전송이 지원되고 권한이 실측으로 확인된 런타임에서는 세션 간 직접 통신이 정상 경로다.
+- 그 외 런타임에서는 기존 결과 가져오기가 대체 경로다.
+- 이 결정은 플랫폼 신뢰 설정 변경, 신뢰 기기 전환, 예약 기상 활성화의 승인이 아니다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 플랫폼 신뢰 설정 변경·신뢰 기기 전환·예약 기상 활성화는 이 결정으로 승인되지 않는다.
+consequences: 직접 통신 권한이 실측으로 확인되지 않은 런타임은 결과 가져오기 경로를 사용한다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-115 — 이미 정해진 설계는 세션이 정본·기존 계약으로 답하고, Owner에게는 새 중요 설계·미해결 계약 충돌·위임 범위 밖·크리티컬 위험만 올린다 (RPL-462, RPL-466)
+
+**Status:** accepted
+**Owner / scope:** core / 의사결정 위임 경계
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09. 근거: https://github.com/ranikun-labs/oh-my-ai/pull/398 , https://ranikunlabs.atlassian.net/browse/RPL-466 . 기록: [Jira RPL-462](https://ranikunlabs.atlassian.net/browse/RPL-462), [Jira RPL-466](https://ranikunlabs.atlassian.net/browse/RPL-466)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 이미 정해진 설계는 세션이 정본과 기존 계약을 근거로 답한다.
+- Owner에게는 새 중요 설계, 미해결 계약 충돌, 위임 범위 밖 사안, 크리티컬 위험만 올린다.
+- 새 영구 위임 권한 활성화는 Owner 설계 승인과 실행 안전장치 실효 검증 뒤에 한다.
+- 신규 Epic은 만들지 않고 RPL-462 아래에서 진행한다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 새 영구 위임 권한은 Owner 설계 승인과 실행 안전장치 실효 검증 전까지 활성화하지 않는다.
+consequences: 위임 범위 판단은 정본과 기존 계약을 기준으로 하며, 범위 밖 사안은 Owner에게 올린다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
