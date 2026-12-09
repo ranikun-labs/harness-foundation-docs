@@ -226,7 +226,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 4. 이미 소비된 토큰이 다시 제출되면(재사용) MUST family 전체를 폐기하고 `invalid_grant` 를 반환한다.
 5. 새 refresh 를 발급하고 이전 refresh 를 소비 처리하는 쓰기는 MUST DynamoDB 조건부 쓰기(`TransactWriteItems`, 조건: 아직 소비되지 않음 **그리고 family 미폐기**)로 한 번에 수행한다.
 6. 조건부 consume 에서 진 요청(동시 요청의 패자)은 MUST NOT 예외로만 끝낸다. 반드시 grant 를 폐기하는 경로를 직접 호출하고 `invalid_grant` 를 반환한다. (spike 조건 2: 라이브러리는 consumed 확인과 consume 사이에 `await` 가 있어 check-then-act 경쟁이 있고, 조건부 쓰기 실패가 예외로만 끝나 grant 폐기 경로를 타지 않는다.)
-7. 새 토큰 발급이 실패(발급·저장 실패 등)하면 MUST NOT 이전 토큰이 소비된 채로 클라이언트에 후속 토큰이 없는 상태를 만든다. 서명을 먼저 끝낸 뒤 5단계 쓰기를 수행하는 순서가 라이브러리 구조에서 가능한지는 스테이징에서 확인한다(§12 UNKNOWN). 불가능하면 실패 시 클라이언트는 재로그인이 필요하며, 이 저하를 구현 PR 에 명시한다.
+7. 새 토큰 발급이 실패(발급·저장 실패 등)하면 MUST NOT 이전 토큰이 소비된 채로 클라이언트에 후속 토큰이 없는 상태를 만든다. 토큰 값을 먼저 만들고 저장은 5단계 쓰기에서 한 번에 수행하는 순서가 라이브러리 구조에서 가능한지는 스테이징에서 확인한다(§12 U-6). 불가능하면 실패 시 클라이언트는 재로그인이 필요하며, 이 저하를 구현 PR 에 명시한다.
 
 ### 4.4 grace 없음 (DEC-105)
 
@@ -241,9 +241,8 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 ### 4.6 라이브러리 설정 고정 (spike 조건 1)
 
-- `oidc-provider` 는 MUST 정확한 버전으로 고정한다(범위 지정자 `^`·`~` 금지). 후보는 9.15.1 이다. 단 9.15.1 자체는 spike 에서 실측하지 않았다(NOT_RUN). 고정 전에 spike 항목(외부 서명, refresh 재사용 탐지)을 해당 버전으로 재실행해 통과해야 한다. 9.16.1 은 공개 1일차라 보류했다.
+- `oidc-provider` 는 MUST 정확한 버전으로 고정한다(범위 지정자 `^`·`~` 금지). 고정 버전은 9.16.1 로 일치시킨다(실측 버전, RPL-448 실측 보고 2026-12-09). 고정 전에 spike 항목(refresh 재사용 탐지 등)을 해당 버전으로 재실행해 통과해야 한다. 이전 초안의 9.15.1 후보와 '9.16.1 공개 1일차 보류' 문구는 실측 결과로 대체한다.
 - `rotateRefreshToken: true` 를 MUST 명시한다(confidential client 에서 명시하지 않으면 회전하지 않는다).
-- 외부 서명(`features.externalSigningSupport`)은 실험 기능이다. 실험 기능 ack(`experimental-01`)를 MUST 명시하고 버전과 함께 고정한다. 버전 변경은 MUST 재검증과 이 계약의 개정 확인을 거친다.
 - CIMD(`features.clientIdMetadataDocument`, ack `draft-03`)는 플래그 존재만 확인했고 실제 fetch 는 NOT_RUN 이다. CIMD 사용은 허용 목록과 SSRF 가드를 MUST 갖춘다(V2 통합 설계 §4(3)).
 - Node 최소 버전은 UNKNOWN 이다.
 
@@ -258,12 +257,14 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 - 원문(access·refresh)은 저장하지 않고 로그에 출력하지 않는다.
 - 저장 키는 SHA-256(원문)이다. 어댑터의 저장·조회·consume·폐기는 모두 해시 키로 한다. 원문으로 조회하는 경로는 MUST NOT 둔다.
 
+**jti·원문 (MUST).** oidc-provider 가 만드는 payload `jti`(access·refresh, authorization code 포함)는 저장 전에 제거하거나 해시로 치환한다. 어댑터 `find` 는 해시 키로 조회한 뒤 호출 인자의 원문을 복원해 반환하며, 레코드에 원문을 저장하지 않는다. DynamoDB item 전체에 원문이 없음을 검사하는 테스트를 둔다(§12 U-12).
+
 **레코드 필드 (MUST).** `kind`(= `mcp-access`), `accountId`, `clientId`, `grantId`, `resource`(aud, MCP 리소스 식별자), `scope`, `issuedAt`(서버 시계), `expiresAt`(서버 시계).
 
 **검증 순서 (MCP 리소스 서버, 요청마다 MUST).**
 1. 토큰 레코드를 해시 키로 ConsistentRead 조회한다. 없으면 401.
-2. `kind = mcp-access`, `resource` = 자기 식별자, `scope` 충족, `expiresAt > 서버 시계` 를 확인한다. 만료는 서버 시계로만 판정하며, DynamoDB TTL 삭제 여부로 판정하지 MUST NOT 한다.
-3. `grant` 레코드를 ConsistentRead 로 조회한다. 존재하고 폐기되지 않았으며, `clientId`·`accountId` 가 토큰 레코드와 일치해야 한다.
+2. `kind = mcp-access`, `resource` = 자기 식별자, `scope` 충족, `expiresAt > 서버 시계` 를 확인한다. 토큰 레코드에 폐기 표시가 있으면 401 이다. 만료는 서버 시계로만 판정하며, DynamoDB TTL 삭제 여부로 판정하지 MUST NOT 한다.
+3. `grant` 레코드를 ConsistentRead 로 조회한다. 존재하고 폐기되지 않았으며, `clientId`·`accountId` 가 토큰 레코드와 일치하고, grant 의 `expiresAt > 서버 시계` 여야 한다(TTL 삭제 여부로 판정하지 MUST NOT 한다).
 4. `account_status` 를 ConsistentRead 로 조회한다. 값이 `ACTIVE` 이고 `issuedAt > mcpRevokedAfter` 여야 한다(§3.5).
 - 초기 구조에서 요청당 조회 3회(토큰·grant·account_status)를 허용한다. 실측 전 캐시나 비정규화(토큰 상태를 다른 항목에 복사)는 MUST NOT 한다.
 - 조회 실패·타임아웃·스로틀은 503 으로 fail-closed 한다(§3.8, §14 공통 원칙). "없음"으로 간주하지 않는다.
@@ -275,7 +276,13 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 **refresh.** §4.1–§4.5 를 그대로 따른다. 상시 회전, 조건부 쓰기(`TransactWriteItems`)로 원자적 consume(미소비이고 family 미폐기일 때만), 재사용 탐지 시 grant 전체 폐기, 동시 요청 중 1건만 성공. 근거: 교차 인스턴스 실측 PASS(조건부 consume 흉내). DynamoDB `TransactWriteItems` 조건부 쓰기 자체는 NOT_RUN(§12 U-13).
 
-**refresh 발급 정책 (MUST, RPL-448 실측 근거).** oidc-provider 는 인가 요청에 `prompt=consent` 가 없으면 `offline_access` 를 제거해 refresh 를 발급하지 않는다(실측, `scopes.js:25-31`, `request_parameters.js:27-40`). MCP 클라이언트(Claude·ChatGPT 등)의 인가 요청은 서버가 통제할 수 없으므로, refresh 발급을 클라이언트 `prompt` 에 의존하게 두지 않는다. 서버는 클라이언트 등록 `grant_types` 에 `refresh_token` 이 있고 grant 에 MCP scope 가 있으면 서버 정책(`issueRefreshToken`)으로 refresh 를 발급한다. 이 정책의 실측은 NOT_RUN 이며 §12 U-13 에 둔다.
+**refresh 발급 정책 (MUST, RPL-448 실측 근거).** oidc-provider 는 인가 요청에 `prompt=consent` 가 없으면 `offline_access` 를 제거해 refresh 를 발급하지 않는다(실측, `scopes.js:25-31`, `request_parameters.js:27-40`). MCP 클라이언트(Claude·ChatGPT 등)의 인가 요청은 서버가 통제할 수 없으므로, refresh 발급을 클라이언트 `prompt` 에 의존하게 두지 않는다. 서버는 클라이언트 등록 `grant_types` 에 `refresh_token` 이 있고 grant 에 MCP scope 가 있으면 서버 정책(`issueRefreshToken`)으로 refresh 를 발급한다. 이 정책은 다음을 MUST 따른다.
+- (1) refresh 는 해당 clientId·accountId 에 대해 §10.2 의 명시적 동의를 거쳐 만들어진 grant 에만 발급한다.
+- (2) 동의 화면에 client·계정·장기 접근(유휴 30일, 절대 90일)을 표시한다.
+- (3) AS 세션이 있어도 그 client 에 대한 동의 기록이 없으면 동의 화면을 거친다(자동 완료 금지).
+- (4) 동의 없이 만든 grant 에는 refresh 를 발급하지 않는다(MUST NOT).
+
+이 정책의 실측은 NOT_RUN 이며 §12 U-13 에 둔다(U-13 에 '동의 없는 grant 에서 refresh 미발급' 실측 포함).
 
 **Discovery 광고 (SHOULD).** `scopes_supported` 와 `id_token_signing_alg_values_supported` 에 `openid` 와 ID Token 을 광고하지 않게 설정한다. 광고를 끌 수 없으면 실제 요청은 `invalid_scope` 로 거부돼야 한다(실측 확인). 광고와 거부 중 하나는 MUST 성립한다.
 
@@ -283,8 +290,9 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 **권한 (MUST).**
 - OAuth Lambda 만 토큰 테이블·grant 테이블에 쓴다.
-- MCP 리소스 서버는 토큰 테이블·grant 테이블·`account_status` 를 읽기 전용으로만 쓴다.
+- MCP 리소스 서버는 토큰 테이블·grant 테이블·`account_status` 를 읽기만 한다.
 - Core 는 토큰 테이블·grant 테이블에 쓰기 권한이 없다. Core 의 `account_status` 쓰기(§3.5)는 그대로 둔다.
+- 핸드오프 테이블(§10.3)은 토큰·grant 테이블과 물리 분리한다. 분리할 수 없으면 `dynamodb:LeadingKeys` 조건으로 Core 쓰기를 핸드오프 키로만 제한한다(MUST).
 
 **서명 경로 금지 (MUST NOT).**
 - ID Token 을 발급하지 않는다. `openid` scope 는 허용하지 않으며, 클라이언트 scope 허용목록을 서버가 강제한다.
@@ -585,7 +593,7 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 | 안 | 장점 | 단점 |
 |---|---|---|
 | (가) Snapshot 읽기 Lambda 에 폐기 경로 추가 | 같은 공개키·검증 코드, 함수 수 불변 | 한 역할이 Snapshot 데이터 읽기와 마커 쓰기를 함께 갖는다. 폐기 경로에 "데이터 읽기 금지"(§9.6.1)를 줄 수 없다. 읽기 함수 침해 시 데이터 노출에 더해 마커 오염까지 가능하다 |
-| (나) OAuth Lambda 재사용 | 함수 수 불변 | `kms:Sign` 보유 함수에 쓰기 경로가 붙는다. §2.1·§9.6.1 위반이라 **불가** |
+| (나) OAuth Lambda 재사용 | 함수 수 불변 | 토큰·grant 쓰기 권한과 폐기 마커 쓰기 권한이 한 함수에 섞인다(§4.7 권한, §9.6.1). 권한 혼합이라 **불가** |
 | (다) MCP 리소스 Lambda 재사용 | `kms:Sign`·Snapshot 데이터 없음 | MCP 도구 코드의 공격면이 큰 함수에 Snapshot 쓰기 경로가 붙고 `account_status` 읽기 권한과 섞인다 |
 | (라) 별도 소형 폐기 Lambda | 권한이 마커 `UpdateItem` 하나. 침해 범위 최소 | 물리 함수 1개 증가. 단 검증 코드는 읽기 Lambda 와 같은 공용 모듈(레이어·번들)을 쓰므로 로직 중복·운영 부담은 작다 |
 
@@ -652,8 +660,8 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 브라우저를 거치되 서명 확인서(서명된 증명서)를 쓰지 않는다. 이전 초안·Jira RPL-449 제목의 "브라우저 경유 단명 서명 확인서" 방식은 이 계약에서 폐기됐고, 기록은 DynamoDB 1회용 핸드오프 레코드로 대체됐다. Core 가 DynamoDB 에 1회용 레코드를 쓰고, 브라우저는 불투명 nonce 만 전달한다. 키가 필요 없다(§6.1 키 구성 변경과 무관).
 
-1. `/authorize` 에서 AS 세션이 없으면 OAuth Lambda 는 브라우저를 Identity 로그인으로 보낸다(서버가 꺼져 있으면 Wake, 브라우저 단계에서 READY 를 기다린다. `/token` 에는 Spring 이 끼지 않는다).
-2. 사용자가 Identity 에서 로그인하면 Identity 는 MUST 먼저 client 와 계정을 보여 주는 명시적 동의 화면을 띄운다(MUST). 동의 전에는 핸드오프를 기록하지 않는다(R2-3). 동의 후 Identity 는 MUST `account_status = ACTIVE` 를 DynamoDB 사본에서 확인한 뒤 핸드오프 레코드 `{nonce 해시 → accountId, 인가 요청 결합값, exp}` 를 기록한다. `exp - 기록 시각 ≤ 60초` 가 MUST 다.
+1. `/authorize` 에서 AS 세션이 없거나, 있어도 해당 client 에 대한 동의 기록(§4.7)이 없으면 OAuth Lambda 는 브라우저를 Identity 로그인으로 보낸다(서버가 꺼져 있으면 Wake, 브라우저 단계에서 READY 를 기다린다. `/token` 에는 Spring 이 끼지 않는다).
+2. 사용자가 Identity 에서 로그인하면 Identity 는 MUST 먼저 client 와 계정을 보여 주는 명시적 동의 화면을 띄운다(MUST). 동의 전에는 핸드오프를 기록하지 않는다(R2-3). 동의 기록(clientId·accountId)은 grant 발급 조건이다(§4.7 refresh 발급 정책). 동의 후 Identity 는 MUST `account_status = ACTIVE` 를 DynamoDB 사본에서 확인한 뒤 핸드오프 레코드 `{nonce 해시 → accountId, 인가 요청 결합값, exp}` 를 기록한다. `exp - 기록 시각 ≤ 60초` 가 MUST 다.
 3. 브라우저는 불투명 nonce 만 OAuth Lambda 콜백으로 전달한다. nonce 는 MUST 암호학적 난수 128비트 이상이다.
 4. OAuth Lambda 는 MUST DynamoDB 조건부 consume(아직 소비되지 않았고 만료 전일 때만 성공)을 하고, 결합값이 대기 중인 인가 요청과 일치하는지 확인하고, `account_status` 를 다시 확인한다. 하나라도 실패하면 AS 세션을 만들지 않는다.
 5. 성공하면 AS 세션을 만든다. AS 세션에는 MUST 생성 시각을 기록하고 수명 상한을 둔다. 상한 값은 **결정 필요(Owner) O-12** 다.
@@ -701,7 +709,7 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 이 절은 요약이다. 상세 설계·수치는 RPL-450 이 정한다.
 
 - 각 Lambda 의 Function URL 직접 호출은 MUST 차단한다. 승인된 진입 경로(Cloudflare 등)를 거치지 않은 요청이 함수에 도달하면 MUST NOT 안 된다. 차단 방식은 RPL-450 이 정한다. 이 요구가 없으면 Cloudflare 의 WAF·rate limit 이 우회된다.
-- 각 Lambda 에 MUST 예약 동시 실행 상한을 둔다. 수치는 RPL-450 이 정한다(**결정 필요(Owner) O-10**). 상한이 없으면 한 함수의 폭주가 계정 전체 동시 실행을 소진하고, 서명 요청이 KMS 비용·한도를 소모한다.
+- 각 Lambda 에 MUST 예약 동시 실행 상한을 둔다. 수치는 RPL-450 이 정한다(**결정 필요(Owner) O-10**). 상한이 없으면 한 함수의 폭주가 계정 전체 동시 실행을 소진하고, Snapshot 서명 요청이 KMS 비용·한도를 소모한다(MCP 경로는 KMS 를 쓰지 않는다, §4.7).
 - 각 Lambda 는 MUST 함수별 IAM 역할을 갖고 최소 권한이다. 특히 §2.1 의 세 권한(`kms:Sign`, Snapshot 데이터 읽기, `ses:SendEmail`)을 한 함수에 모으지 않는다. MCP 측 쓰기는 OAuth Lambda 의 토큰·grant 테이블 쓰기(§4.7)로만 한정한다. Snapshot 읽기 Lambda 는 `kms:Sign` 을 갖지 않고, OAuth Lambda 는 Snapshot 데이터 읽기 권한이 없다.
 - Snapshot 폐기 Lambda(§9.6)도 같은 보호를 받는다. 특히 Function URL 직접 호출 차단, 예약 동시 실행 상한, 요청 속도 제한이 필수다(토큰 없는 요청이 서명 검증 비용을 소모하지 못하게 한다). 권한은 §9.6.1 로 고정한다.
 - 모든 Lambda 는 VPC 밖이며 Redis·Aurora 를 쓰지 않는다.
@@ -720,14 +728,14 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 | U-3 | `/rag` 하류의 토큰 종류 검사 | Gateway 가 토큰 종류를 검사하지 않아 refresh JWT 가 Core 경로를 통과할 수 있다(추론, 테스트 없음). `/rag` 하류가 이를 막는지 확인하지 못했다 | 코드·테스트 확인 |
 | U-4 | Core 경로의 Redis 장애 동작, Redis 영속성(재시작 시 blacklist 유지 여부) | Finance 경로만 503 fail-closed 로 확인됐다(`JwtGlobalFilter.kt:96-112`). 그 외 경로는 오류 처리가 없고 테스트를 찾지 못했다(§9.8) | 코드·테스트·Redis 설정 확인 |
 | U-5 | Snapshot 토큰 `typ` claim 을 발급 라이브러리가 낼 수 있는가(MCP access 는 Opaque 로 개정돼 대상 아님) | §5.3 | 스테이징 |
-| U-6 | KMS 서명 실패 시 refresh 소비 순서(§4.3 7단계) | 소비 후 발급 실패는 클라이언트를 갇히게 한다 | 스테이징 |
-| U-7 | 토큰 엔드포인트 end-to-end, KMS 서명 전 흐름, CIMD 실제 fetch, Claude·Codex 토큰 응답 제한, Node 최소 버전 | spike 에서 NOT_RUN | 스테이징 |
+| U-6 | 토큰 발급(Snapshot 서명 포함) 실패 시 refresh 소비 순서(§4.3 7단계) | 소비 후 발급 실패는 클라이언트를 갇히게 한다 | 스테이징 |
+| U-7 | 토큰 엔드포인트 end-to-end, 토큰 발급 전 흐름(Snapshot 서명 포함), CIMD 실제 fetch, Claude·Codex 토큰 응답 제한, Node 최소 버전 | spike 에서 NOT_RUN | 스테이징 |
 | U-8 | 기존 Aurora `INACTIVE` 의 의미와 대응 값 | §3.3 (O-6) | 코드·데이터 확인 |
 | U-9 | `typ` 를 payload claim 대신 JWT 헤더로 옮기는 안(RFC 8725 명시적 타이핑. MCP access 는 Opaque 라 RFC 9068 `at+jwt` 안은 해당 없음, Snapshot 한정) | 라이브러리가 payload `typ` 를 지원하지 못할 때 대안. 채택하면 §5.3 개정 | 스테이징에서 `oidc-provider` 확인 |
-| U-10 | ECS(Core) → DynamoDB 실제 연결과 최소 IAM | 경로는 존재한다(public 서브넷, `assignPublicIp=ENABLED`, `0.0.0.0/0 → IGW`, 실측 2026-12-09, §10.3). 그러나 경로 존재 ≠ 연결 성공이다(보안 그룹 egress, 자격 증명, 태스크 역할). Core 태스크 역할에 현재 정책이 없다 | **Gate(MUST, 통과 전 P1·P4 미착수)**: (1) 허용한 테이블·Action 으로 실제 DynamoDB 연결 성공, (2) 권한 거부 테스트 통과 — 허용하지 않은 테이블·Action(예: 다른 테이블 쓰기, 폐기 마커 테이블 외 접근)은 거부. 최소 IAM: 테이블·Action 단위(세션 폐기 마커 테이블의 `PENDING` 희소 GSI 에 대한 Core `Query` 권한 포함, §8.5). NAT 추가 없음. Gateway Endpoint 는 개선안(RPL-450) |
+| U-10 | ECS(Core) → DynamoDB 실제 연결과 최소 IAM | 경로는 존재한다(public 서브넷, `assignPublicIp=ENABLED`, `0.0.0.0/0 → IGW`, 실측 2026-12-09, §10.3). 그러나 경로 존재 ≠ 연결 성공이다(보안 그룹 egress, 자격 증명, 태스크 역할). Core 태스크 역할에 현재 정책이 없다 | **Gate(MUST, 통과 전 P1·P4 미착수)**: (1) 허용한 테이블·Action 으로 실제 DynamoDB 연결 성공, (2) 권한 거부 테스트 통과 — 허용하지 않은 테이블·Action(예: 다른 테이블 쓰기, 폐기 마커 테이블 외 접근, Core 가 토큰·grant 테이블에 쓰는 경우)은 거부. 핸드오프 테이블 물리 분리 또는 LeadingKeys 제한(§4.7 권한)이 실제로 적용됐는지 같은 테스트에서 확인한다. 최소 IAM: 테이블·Action 단위(세션 폐기 마커 테이블의 `PENDING` 희소 GSI 에 대한 Core `Query` 권한 포함, §8.5). NAT 추가 없음. Gateway Endpoint 는 개선안(RPL-450) |
 | U-11 | 제품 로그인 세션 모델에 로그인별 안정 `sid` 가 있는가 | **코드 사실: 없다(UNKNOWN 아님).** platform-core 는 계정당 refresh 행 1개이고 로그인 시 같은 행의 토큰만 교체한다(`AuthServiceImpl`, `TokenSessionJpaAdapter` `replaceForAccount` `:33-42`). 세션 삭제는 `deleteByAccountId`(`:60`)로 계정 전체다. 따라서 `sid` 도입은 **제품 세션 모델 변경이며 P4 착수 전제이고 별도 Owner 승인이 필요**하다. 행 ID 를 `sid` 로 재사용하면 MUST NOT 안 된다(재로그인 후에도 같은 값이라 마커가 이후 모든 로그인의 Snapshot 을 7일 + O-2 막는 함정) | 방향은 Owner 가 동의했다(§5.3). 최소 설계(단일 세션 모델 유지)로 구현 PR 이 제안하고 P4 착수 전 별도 Owner 승인을 받는다(§13.4 G-3) |
-| U-12 | Opaque access 토큰을 `oidc-provider` 가 원문 대신 해시 키로 저장·조회할 수 있는가 | §4.7 은 어댑터 키를 SHA-256(원문)으로 MUST 정한다. 라이브러리가 원문을 키로 넘기면 어댑터에서 해시로 바꿀 수 있는지 확인이 필요하다. 불가하면 MCP 토큰 발급 경로 구현 방식을 Owner 와 재검토한다 | 스테이징(NOT_RUN) |
-| U-13 | 서버 정책 `issueRefreshToken` 으로 MCP 클라이언트에 refresh 를 실제 발급하는지(§4.7 refresh 발급 정책). DynamoDB `TransactWriteItems` 조건부 쓰기 자체도 포함 | prompt=consent 없는 요청에서 offline_access 가 제거되므로 정책 경로가 실제로 RT 를 내는지 확인이 필요하다. 회전·재사용 탐지는 교차 인스턴스 실측(조건부 consume 흉내) PASS 만 근거다 | 스테이징(NOT_RUN). 실측 전 MCP refresh 경로를 켜지 않는다 |
+| U-12 | Opaque access 토큰을 `oidc-provider` 가 원문 대신 해시 키로 저장·조회할 수 있는가 | §4.7 은 어댑터 키를 SHA-256(원문)으로 MUST 정한다. 라이브러리가 원문을 키로 넘기면 어댑터에서 해시로 바꿀 수 있는지 확인이 필요하다. 불가하면 MCP 토큰 발급 경로 구현 방식을 Owner 와 재검토한다. jti 원문 제거 검사를 포함한다(§4.7) | 스테이징(NOT_RUN) |
+| U-13 | 서버 정책 `issueRefreshToken` 으로 MCP 클라이언트에 refresh 를 실제 발급하는지(§4.7 refresh 발급 정책). DynamoDB `TransactWriteItems` 조건부 쓰기 자체도 포함 | prompt=consent 없는 요청에서 offline_access 가 제거되므로 정책 경로가 실제로 RT 를 내는지 확인이 필요하다. 동의 없는 grant 에서 refresh 가 발급되지 않는지(§4.7 (4)) 포함. 회전·재사용 탐지는 교차 인스턴스 실측(조건부 consume 흉내) PASS 만 근거다 | 스테이징(NOT_RUN). 실측 전 MCP refresh 경로를 켜지 않는다 |
 | U-14 | CIMD 클라이언트 메타데이터의 scope 제한(`openid` 차단) | CIMD 실제 fetch 는 공개 https 가 필요해 로컬에서 불가하다 | 공개 https 스테이징에서 실측(NOT_RUN) |
 
 ---
@@ -790,7 +798,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | **Redis 장애** | 영향 없음(Lambda 는 Redis 를 쓰지 않는다) | 영향 없음 | 3단계(blacklist) 실패 → 503, 성공 응답 없음, 클라이언트 재시도(§9.4) | 영향 없음. 단 제품 blacklist 갱신이 필요한 경로는 Core 구현이 결정(U-4) |
 | **DynamoDB 장애** | MCP 요청: 503 fail-closed(DEC-104). `/token`: 실패(회전 불가, consume 불가) | 마커 조회 실패 → 503, 데이터 미제공(§8.4) | 1단계(마커) 실패 → 503. 이후 단계는 수행하지 않는다 | 차단: 1단계 실패 → 전이 실패, Aurora 미커밋. 해제: Aurora 커밋 후 DynamoDB 실패 → 사본은 차단 유지, 재시도 |
 | **KMS 장애** | MCP 경로는 KMS 를 쓰지 않는다(§4.7). 발급·회전은 DynamoDB 쓰기 실패와 같게 503 이다(§4.3 7단계) | 검증은 공개키로 하므로 영향 없음. 신규 Snapshot 토큰 발급(Core)은 실패 | 영향 없음 | 영향 없음 |
-| **시계 오차** | `exp`·`iat` 는 허용값(O-2) 안에서만 허용. 미래 `iat` 거부. 서버 시계를 기준으로 하고 클라이언트 시계는 신뢰하지 않는다 | 마커 비교는 서버 시계(`iat ≤ revokedAfter`). 마커 보존에 허용값을 더해 조기 삭제를 막는다(§8.3) | `revokedAfter` 는 Identity 시계로 기록 | 해당 없음 |
+| **시계 오차** | MCP: `issuedAt`·`expiresAt` 은 서버 시계로만 기록·판정한다(§4.7). Snapshot JWT: `exp`·`iat` 는 허용값(O-2) 안에서만 허용하고 미래 `iat` 는 거부한다. 클라이언트 시계는 신뢰하지 않는다 | 마커 비교는 서버 시계(`iat ≤ revokedAfter`). 마커 보존에 허용값을 더해 조기 삭제를 막는다(§8.3) | `revokedAfter` 는 Identity 시계로 기록 | 해당 없음 |
 | **이벤트 유실** | 이벤트에 의존하지 않는다. 계정 상태는 동기 기록과 재조정으로 수렴(§3.5, §3.6). 이벤트는 최적화일 뿐이며 안전 근거가 아니다 | 같음 | 같음 | 재조정이 불일치를 잡아 경보. 막는 방향으로만 자동 수렴(§3.6) |
 | **동시 refresh** | 조건부 consume 에서 한 요청만 성공. 패자는 grace 없이 `invalid_grant` + grant 폐기(DEC-105, spike 조건 2). 정상 사용자의 두 탭이 겹쳐도 재로그인 필요 | 해당 없음 | 해당 없음 | 해당 없음 |
 | **응답 유실** | 서버가 회전을 마쳤으나 클라이언트가 새 refresh 를 못 받음 → 이전 토큰 재시도는 재사용으로 판정돼 family 폐기, 재로그인(DEC-105 의 비용으로 인정) | 읽기는 멱등. 재시도 가능 | 서버가 성공했으나 응답이 유실되면 클라이언트는 미완료로 보고 재시도한다. 멱등이므로 안전 | 전이 호출자는 재호출할 수 있어야 한다. 전이는 멱등이다 |
@@ -859,7 +867,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | O-14 | Snapshot 폐기 경로의 함수 구성 | §9.6.6. **결정됨(2026-12-09)**: Snapshot 폐기 전용 소형 Lambda 를 채택하고 조회(읽기) Lambda 와 쓰기 권한을 분리한다 | 결정됨 |
 | O-15 | 7일 Snapshot 토큰 활성화 전 §9.6 폐기 경로 배포 | §9.6, §7.2, §13.4 G-4. **결정됨(2026-12-09)**: 활성화 전에 폐기 경로를 배포하고 E2E 검증을 통과해야 한다(MUST) | 결정됨 |
 | O-16 | §9.2 의 503 응답 본문 정보 범위 | §9.4. **결정됨(2026-12-09)**: 클라이언트가 재시도 여부와 로그아웃 상태를 판단할 최소 정보만 담는다(예: 단계 상태 코드, `retryable`). 내부 저장소·권한·오류 상세는 MUST NOT 노출한다. 구체 필드는 구현 PR 이 정한다 | 결정됨 |
-| O-17 | OAuth Lambda 기동용 Provider 키·쿠키 키 보관 방식 | §4.7. **확정(2026-12-09, RPL-448 실측)**: Parameter Store(SecureString) 고정 보관, 모든 인스턴스 공유. 개발용 기본 키 또는 미지정 시 기동 실패 | 확정. 결정 기록 반영은 D-14(후속) |
+| O-17 | OAuth Lambda 기동용 Provider 키·쿠키 키 보관 방식 | 근거: Owner 지시 2026-12-09(임시 키가 불가능하거나 호환성 위험이 있으면 Parameter Store 고정 키를 대안으로 선택) + RPL-448 실측(쿠키 키 불일치 500). §4.7. **확정(2026-12-09)**: Parameter Store(SecureString) 고정 보관, 모든 인스턴스 공유. 개발용 기본 키 또는 미지정 시 기동 실패 | 확정. 결정 기록 반영은 D-14(후속) |
 
 ---
 
@@ -872,7 +880,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | MAJOR | account_status 이벤트 유실 시 정지 계정 최대 90일 갱신 | §3.2, §3.5, §3.6, §14 | 반영: 동기 기록, 행 없음 거부, 재조정. 재조정 주기는 O-4 |
 | MAJOR | 정지·탈퇴 전이 없음 | §3.3, §3.4, §3.9 | 부분 반영: 상태·전이 규칙 정의. 전이 구현은 RPL-447, 탈퇴 경로는 P4 폐기 작업 |
 | MAJOR | 서버 꺼짐 시 로그아웃 미정의 | §9.5 | 반영. 서버리스 마커 경로는 O-8 로 남김 |
-| MAJOR(조건부) | KMS 1~2개 → 2개 고정 | §6 | 반영. Bridge 가 키를 쓰지 않으므로 2개 유지 |
+| MAJOR(조건부) | KMS 1~2개 → 2개 고정 | §6 | 반영. Bridge 가 키를 쓰지 않으므로 2개 유지. RPL-448로 개정(§6·§15 D-13, Snapshot 키 1개) |
 | MINOR | refresh grace 10초 미정의 | §4.4 | 반영: grace 없음 |
 | MINOR | 소비 토큰 보존기간 없음 | §4.5 | 반영: family 절대 수명 이상 |
 | MINOR | Function URL 직접 호출 차단 없음 | §11 | 반영(요약). 상세는 RPL-450 |
@@ -909,7 +917,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | 지적 | 반영 위치 |
 |---|---|
 | R2-1 `mcpRevokedAfter` 저장·보존·조회 실패 | §3.5, §3.6, §8.3, §14 표 |
-| R2-2 MCP 리소스 서버의 `iat ≤ mcpRevokedAfter` | §3.5 |
+| R2-2 MCP 리소스 서버의 `iat ≤ mcpRevokedAfter` | §3.5. RPL-448로 개정(서버 기록 `issuedAt`, §3.5·§4.7) |
 | R2-3 동의 화면, 쿠키·인가 요청 결합 | §10.2, §10.3 |
 | R2-4 가입 시 행 생성(세 번째 ACTIVE 쓰기) | §3.5 |
 | R2-5 §8.3 이중 부정 | §8.3 |
@@ -927,3 +935,14 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | U-10 네트워크 전제 정정 | §10.3, §12 U-10 |
 | DEC-101~108 충돌 대조 | §13.3 |
 | RPL-449 서명 확인서 표현 정합 | 헤더 추적 메모, §10.2, §10.5 |
+
+## 부록 E. RPL-448 개정 반영 위치 (2026-12-09)
+
+| 변경 | 반영 위치 |
+|---|---|
+| MCP access Opaque 전환 | §2.1, §2.2, §3.5, §4.7, §5 적용 범위, §5.3, §6.1·§6.2, §10.3, §10.5, §11, §14, §15 D-1·D-13, §16 O-9 |
+| 기동용 Provider 키 고정 보관(O-17 확정) | §4.7, §16 O-17, §15 D-14 |
+| refresh 발급 정책과 동의 관문 | §4.7, §10.2, §12 U-13 |
+| Discovery·CIMD 의 openid 차단 | §4.7, §12 U-14 |
+| jti 원문 제거, 검증 401·grant 만료, 핸드오프 테이블 분리 | §4.7, §10.3, §12 U-10·U-12 |
+| Opaque 기준 정리(외부 서명 ack 삭제, 고정 버전, KMS 문구) | §4.3, §4.6, §9.6.6, §11, §12 U-6·U-7, §14 |
