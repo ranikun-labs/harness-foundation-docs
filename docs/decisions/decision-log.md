@@ -5606,6 +5606,33 @@ superseded_by: []
 
 ---
 
+## DEC-116 — Dev AI MCP 로그인은 D2(자체 OAuth Lambda)로 확정하고, 12-04 D4(Identity 안 Spring Authorization Server) 기록은 DEC-092로 대체된 것으로 정리한다 (RPL-282, RPL-448)
+
+**Status:** accepted
+**Owner / scope:** core / Dev AI MCP 인가 서버 방식과 기존 설계 기록 정합
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09. 기록: [Jira RPL-282](https://ranikunlabs.atlassian.net/browse/RPL-282) 코멘트 11347. 관련: [RPL-448](https://ranikunlabs.atlassian.net/browse/RPL-448), [RPL-422](https://ranikunlabs.atlassian.net/browse/RPL-422)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- Dev AI MCP 인가 서버는 D2(검증된 라이브러리 oidc-provider를 쓴 자체 OAuth Lambda)로 진행한다. DEC-092 방향을 재확인한다.
+- 착수 전에 RPL-448 사전 검증(외부 서명·CIMD·원자적 consume·재사용 시 grant 폐기·resource indicator·콜드스타트)을 로컬에서 먼저 실측한다. 로컬 흉내 결과와 실제 AWS 결과는 분리해 기록한다.
+- 실제 AWS 리소스 생성·비용 발생은 별도 Owner 승인을 받는다.
+- 사전 검증에서 치명적 FAIL이 나오면 관리형 인증 서버로의 전환을 Owner에게 다시 묻는다.
+- 파일럿 클라이언트 등록은 CIMD 지원 + 허용 목록(허용 주소만 통과)으로 한다(Owner 결정 2026-12-08, RPL-282 코멘트 11242).
+- 충돌 정리: oh-my-ai `docs/architecture/remote-harness-server.md`의 D4(2026-12-04, Identity 안 Spring Authorization Server)는 DEC-092로 대체된 것으로 본다. 해당 문서는 후속 PR에서 이 결정에 맞춰 고친다.
+
+구현 상태: 사전 검증은 착수했고 결과는 아직 없다. 구현 완료를 주장하지 않는다.
+
+constraints: 제품 로그인·제품 토큰 동작은 바꾸지 않는다(RPL-292 금지 범위 축소, 2026-12-08).
+consequences: 키 회전·토큰 폐기·보안 패치 운영 책임을 Ranikun이 진다(DEC-092와 같음).
+affected_docs: [oh-my-ai docs/architecture/remote-harness-server.md §11]
+supersedes: []
+superseded_by: []
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
