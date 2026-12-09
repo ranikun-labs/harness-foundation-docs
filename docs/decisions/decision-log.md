@@ -5559,6 +5559,38 @@ superseded_by: []
 
 ---
 
+## DEC-115 — Owner 직접 승인은 운영·인프라 권한·삭제·규칙 변경 세 가지로 한정하고, 그 밖의 DEV 적용은 자동 적용을 목표로 한다 (RPL-473, RPL-474)
+
+**Status:** accepted
+**Owner / scope:** governance / Owner 승인 경계와 자동 적용 대상
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09. 기록: [Jira RPL-473](https://ranikunlabs.atlassian.net/browse/RPL-473), [Jira RPL-474](https://ranikunlabs.atlassian.net/browse/RPL-474). 관련: [RPL-316](https://ranikunlabs.atlassian.net/browse/RPL-316)(Owner 확인은 되돌리기 어려운 것만), [RPL-364](https://ranikunlabs.atlassian.net/browse/RPL-364)(운영 배포 승인 분리)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- Owner가 직접 승인(클릭)하는 대상은 세 가지뿐이다.
+  - (1) 운영(실서비스) 배포와 운영 설정
+  - (2) 권한·네트워크·비밀값을 바꾸는 인프라 변경과 리소스 삭제·교체
+  - (3) 규칙 자체를 바꾸는 변경 (보호 규칙 파일, 필수 체크 약화)
+- 그 밖의 DEV 적용은 독립 검수 통과, 필수 CI 성공, 민감한 변경 없음 조건에서 자동 적용을 목표로 한다.
+- AI가 Owner 대신 승인 버튼을 누르는 방식은 채택하지 않는다.
+- 판정 실패나 애매한 경우는 Owner 승인으로 보낸다.
+- 민감한 변경의 기준은 [민감한 변경 기준](../governance/sensitive-change-criteria.md)에 고정한다. 이 기준은 platform-infra plan 분류기의 근거가 된다.
+- 관계: [DEC-109](../decisions/decision-log.md)(운영 배포 PR 병합 전 Owner 확인)를 구체화한다. 대체하지 않는다.
+- 관계: [DEC-085](../decisions/decision-log.md)(GitHub·OIDC·IAM 설정 변경은 운영 세션만 담당)와 RPL-316을 참조한다.
+
+구현 상태: 이 기록은 방향만 남긴다. 자동 적용은 아직 구현·적용되지 않았다. 분류기가 구현되고 독립 검수를 통과하기 전까지 현재 승인 절차(DEC-109 포함)는 그대로 유효하다.
+
+constraints: 분류기 구현·독립 검수 전까지 현재 Owner 승인 절차를 유지한다. 판정이 애매하면 Owner 승인으로 보낸다. AI가 Owner 승인을 대신 기록하지 않는다.
+consequences: 자동 적용 범위가 넓어지므로 민감 기준에서 빠진 항목은 무승인 적용 위험이 된다. 기준 밖 리소스는 민감으로 본다(fail-closed). 기준 문서 자체의 변경은 묶음 (3)에 해당할 수 있어 애매하면 Owner에게 묻는다.
+affected_docs:
+  - docs/governance/sensitive-change-criteria.md
+supersedes: []
+superseded_by: []
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
