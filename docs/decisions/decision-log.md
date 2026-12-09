@@ -5390,6 +5390,126 @@ superseded_by: []
 ---
 
 
+## DEC-109 — 운영 배포 승인 분리 전까지 운영 배포 PR은 병합 전 Owner 확인을 유지한다 (RPL-459, RPL-364)
+
+**Status:** accepted
+**Owner / scope:** core / 개발 하네스 배포 게이트
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-364 코멘트 11291 (https://ranikun-labs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-459](https://ranikun-labs.atlassian.net/browse/RPL-459), [Jira RPL-364](https://ranikun-labs.atlassian.net/browse/RPL-364)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 실효 검증이 끝날 때까지, 실제 운영 배포를 일으키는 PR은 병합 전 Owner 확인을 유지한다.
+- 승인은 Repo·PR 번호·고정 HEAD SHA·승인 범위에 묶는다. HEAD가 바뀌면 승인은 무효다.
+- 조건이 충족된 경우에만 AI가 pr-finish를 실행하고, 실제 병합 SHA와 배포 결과까지 확인한다.
+- 소스 병합 성공과 운영 배포 성공은 별도 상태로 기록한다.
+- 이 결정은 RPL-459 완료 전까지의 전환기 계약이다. 최종 목표는 소스 병합과 운영 배포 승인의 분리다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: RPL-459 완료 전까지 운영 배포 PR 병합 전 Owner 확인 유지.
+consequences: 소스 병합과 운영 배포는 별도 상태로 기록한다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-110 — 검수 영수증 검증을 GitHub 서버 측 필수 체크로 올린다 (RPL-401, RPL-393)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** core / 개발 하네스 병합 게이트
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-364 코멘트 11291 (https://ranikun-labs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-401](https://ranikun-labs.atlassian.net/browse/RPL-401), [Jira RPL-393](https://ranikun-labs.atlassian.net/browse/RPL-393)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 검수 영수증 검증을 GitHub 서버 측 필수 체크로 올린다.
+- 신뢰된 base 브랜치의 검증 코드만 쓴다.
+- 필수 체크의 발행 앱을 지정한다.
+- 같은 앱의 다른 워크플로가 같은 이름의 체크를 발행하는 경우도 막는다.
+- 필수 워크플로 출처 강제 기능은 플랜 지원 여부를 먼저 확인한다.
+- PR의 비신뢰 코드·입력·의존성이 검증 권한이나 비공개 정책에 접근하지 못하게 한다.
+- 실제 Ruleset 적용은 Owner Gate다.
+
+한계 (명시):
+
+- 공유 계정으로는 검수자와 작성자의 신원을 기술적으로 분리하지 못한다.
+- 봇 계정·서명 서버는 후속으로 미룬다.
+- 위조 방지가 완성됐다고 보고하지 않는다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 공유 계정 신원 분리 불가 한계를 명시한다. 실제 Ruleset 적용은 Owner Gate.
+consequences: 봇 계정·서명 서버 도입 전까지 검수 영수증의 위조 방지는 완성되지 않은 상태다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-111 — Fable 검수 허용은 활성 비공개 모델 정책에서만 관리한다 (RPL-458)
+
+**Status:** accepted
+**Owner / scope:** core / 모델 정책
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-364 코멘트 11291 (https://ranikun-labs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-458](https://ranikun-labs.atlassian.net/browse/RPL-458)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- Fable 검수 허용은 활성 비공개 모델 정책에서만 관리한다. 공개 legacy 목록에 추가하지 않는다.
+- 관리형 정책 필수 환경에서는 정책 미설치·무효를 legacy 판정으로 조용히 대체하지 않는다.
+- 차단 원인은 다섯 가지로 구분한다: 정책 미설치, 정책 무효, 모델 미허용, 검수 등급 불충족, 실효 추론 강도 증거 부족.
+- standalone·legacy 호환 계약은 승인 없이 제거하지 않는다.
+- RPL-414 완료 이력은 보존한다.
+- Fable의 최종 등급과 비공개 정책 값 변경은 별도 Owner 결정이다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 비공개 정책 값·모델 ID·계정 정보는 이 기록에 적지 않는다.
+consequences: 정책 미설치·무효 상황은 legacy 판정으로 넘어가지 않고 차단 원인으로 보고된다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-112 — pr-finish는 신뢰 경계를 확인하고, 배포 안전 조건을 모두 충족할 때만 실행한다 (RPL-459, RPL-364)
+
+**Status:** accepted
+**Owner / scope:** core / 개발 하네스 배포 게이트
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-364 코멘트 11291 (https://ranikun-labs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-459](https://ranikun-labs.atlassian.net/browse/RPL-459), [Jira RPL-364](https://ranikun-labs.atlassian.net/browse/RPL-364)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- pr-finish는 신뢰된 master 체크아웃 또는 검증된 설치본에서만 실행한다.
+- 의존 모듈·설정·PATH·작업 디렉터리의 신뢰 경계도 확인한다.
+- settings allow 추가나 분류기 우회는 하지 않는다.
+- 배포는 다음을 모두 포함한다:
+  - 승인 SHA와 아티팩트 digest 정합성
+  - 실제 Lambda 코드·버전 검증
+  - 긴급 정지 중 배포 중단과 정지 상태 보존
+  - 배포·정지 동시 실행 시 상태 역전 방지
+  - 명시적 재개 승인 없는 concurrency 복원 금지
+  - 실패 감지·중단·복구 안내
+  - 배포 의존 파일과 트리거 경로 정합성
+- 자동 롤백은 이번 범위에서 제외한다.
+
+구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
+
+constraints: 명시적 재개 승인 없이 concurrency를 복원하지 않는다. 자동 롤백 제외.
+consequences: 배포 안전 조건 중 하나라도 확인되지 않으면 배포를 진행하지 않고 중단·복구 안내를 남긴다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
