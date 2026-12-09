@@ -5,6 +5,8 @@
 - Canonical owner: `harness-foundation-docs`
 - Jira: RPL-446 (검수 근거: RPL-433 코멘트 11264)
 - Decisions: DEC-101 ~ DEC-108 (`docs/decisions/decision-log.md`). 잠정: DEC-102, DEC-103, DEC-104, DEC-106
+- Owner 결정 반영(2026-12-09): O-8 Snapshot 서버리스 폐기(A1+B, §9.6), 로그아웃 순서·상태 구분(§9.2, §9.7), 제품 Access Token 잔여 위험(§9.8, O-13), O-1·O-9 확정 방향, U-10 정정. 결정 기록 파일(`decision-log.md`) 반영은 이 PR 범위 밖이다
+- 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
 - Implementation completed: No
 - Runtime supported: No
 - Product released: No
@@ -69,9 +71,10 @@
 | OAuth Lambda | VPC 밖 | MCP 인가 서버. `/authorize`·`/token`·JWKS. MCP access 토큰 서명, refresh 회전 |
 | MCP 리소스 서버(MCP Lambda) | VPC 밖 | MCP access 토큰 검증, 요청마다 `account_status` 조회 |
 | Snapshot 읽기 Lambda | VPC 밖 | Snapshot 토큰 검증, 폐기 마커 확인, Snapshot 데이터 읽기 |
+| Snapshot 폐기 Lambda | VPC 밖 | Spring 이 꺼져 있어도 Snapshot 토큰의 세션 폐기 마커만 기록(§9.6). 데이터 읽기·`kms:Sign` 없음 |
 | 브라우저 | 사용자 | 토큰 보관·전달. 신뢰하지 않는다. 서명하지 않는다 |
 
-물리 함수 개수는 자유다. 단 `kms:Sign`(Auth), Snapshot 데이터 읽기, `ses:SendEmail` 세 권한은 MUST NOT 한 함수에 모은다. 모든 Lambda 는 MUST VPC 밖에 두고 Aurora·Redis 에 접근하지 않는다.
+물리 함수 개수는 자유다(불필요하게 늘리지 않는다. 폐기 경로의 권고 구성은 §9.6.6). 단 `kms:Sign`(Auth), Snapshot 데이터 읽기, `ses:SendEmail` 세 권한은 MUST NOT 한 함수에 모은다. Snapshot 폐기 경로를 맡는 함수는 이 중 어느 것도 갖지 않는다. 모든 Lambda 는 MUST VPC 밖에 두고 Aurora·Redis 에 접근하지 않는다.
 
 ### 2.2 누가 무엇에 서명하고 누가 무엇을 검증하는가
 
@@ -79,7 +82,7 @@
 |---|---|---|---|---|
 | MCP access 토큰(`typ=mcp-access`) | OAuth Lambda | Auth KMS 키 | MCP 리소스 서버 | Auth 공개키(JWKS), 로컬 검증 + 요청마다 `account_status` 조회 |
 | MCP refresh 토큰 | 서명하지 않음(불투명 값) | 해당 없음 | OAuth Lambda | SHA-256 해시로 DynamoDB 조회, 조건부 consume |
-| Snapshot 토큰(`typ=snapshot`) | Identity(Core) | Snapshot KMS 키 | Snapshot 읽기 Lambda | Snapshot 공개키, 로컬 검증 + 폐기 마커 조회 |
+| Snapshot 토큰(`typ=snapshot`) | Identity(Core) | Snapshot KMS 키 | Snapshot 읽기 Lambda, Snapshot 폐기 Lambda(§9.6) | Snapshot 공개키, 로컬 검증 + 폐기 마커 조회(읽기). 폐기 Lambda 는 공개키 검증만 한다 |
 | Identity Bridge 핸드오프(§10) | 서명하지 않음. Core 가 DynamoDB 에 1회용 레코드를 기록 | 해당 없음(DEC-108 의 키 2개 유지) | OAuth Lambda | 불투명 nonce 를 조건부 consume + `account_status` 확인 |
 | 제품 access / refresh 토큰 | Identity(Core) | 기존 HMAC 비밀값(변경 없음) | Gateway, Core | 기존 방식(변경 없음) |
 
@@ -277,6 +280,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 | Snapshot | `snapshot` | Identity 발급자 식별자 | `snapshot-read` | 7일(§7) | Snapshot |
 
 - `typ` 값(`mcp-access`, `snapshot`)은 작성자 제안(확정 아님)이다.
+- Snapshot 토큰은 §5.2 claim 에 더해 MUST `sid` 를 가진다. `sid` 는 Core 가 이 토큰을 발급한 **제품 로그인 세션의 불변 식별자**(불투명, 추측 불가능한 난수, 같은 로그인 세션에서 재발급해도 같은 값)다. 제품 refresh 원문·해시·이메일 등 파생값을 쓰면 MUST NOT 안 된다. 제품 로그인 세션에 안정 식별자가 이미 있는지는 UNKNOWN 이다(U-11). `sid` 가 매 발급마다 달라지면 §9.6 의 세션 폐기가 재발급으로 우회되므로 구현하지 않는다.
 - `iss`·`aud` 의 구체 문자열은 구현 PR 이 정하고, 이 계약의 개정으로 기록한다. 값이 정해지기 전에는 구현하지 않는다.
 - 같은 `iss` 여도 `aud` 와 `typ` 가 다르면 서로의 검증 경로가 MUST 거부한다. 예: Snapshot 읽기 Lambda 는 `typ ≠ snapshot` 또는 `aud ≠ snapshot-read` 를 거부하고, MCP 리소스 서버는 Snapshot 토큰을 거부한다.
 - MCP refresh 는 JWT 가 아니다(§4.1). 따라서 claims 표의 대상이 아니다.
@@ -355,6 +359,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
   2. 폐기 마커(`revokedAfter`)를 ConsistentRead 로 조회하고, 제출된 제품 access 토큰의 `iat ≤ revokedAfter` 이면 거부한다.
   3. 마커 조회가 실패하면 503 을 반환한다. 마커 없음으로 간주하지 않는다.
   4. 해당 계정의 제품 refresh 세션이 남아 있을 때만 발급한다(로그아웃·차단으로 세션이 삭제됐으면 발급하지 않는다).
+  5. 이 로그인 세션의 `sid` 에 대한 세션 폐기 마커(§8.5)를 ConsistentRead 로 조회해 있으면(대기·완료 어느 상태든) 거부한다. 조회 실패는 503 이다. 서버리스 폐기(§9.6)가 이미 된 세션이 서버 폐기 완료 전에 다시 Snapshot 토큰을 받는 경로를 막는다.
 - 제품 서비스(Carelog, Finance)는 이 토큰에 서명하지 않는다. 서명 키 접근은 Core 태스크 역할만 갖는다(§6.2, `identity-token-contract.md` §16 정합).
 - Snapshot 데이터를 DynamoDB 에 쓰는 일은 제품 서비스가 하되, 토큰 서명과는 별개다. 쓰기 경로는 이 계약의 대상이 아니다.
 
@@ -380,7 +385,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 1. 헤더 `alg`, `kid`, 서명(§5.1)
 2. `iss`, `aud=snapshot-read`, `typ=snapshot`, 필수 claim, `exp`, `iat`(§5)
-3. §8 폐기 마커 조회(ConsistentRead). 실패하면 503
+3. §8 폐기 마커 조회(ConsistentRead): 계정 마커 `revokedAfter` 와 세션 폐기 마커(§8.5, 토큰의 `sub`·`sid`). 하나라도 조회 실패하면 503
 4. 신선도 확인(§7.3)
 5. 데이터 읽기
 
@@ -420,6 +425,13 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 - 마커 조회가 실패(오류, 타임아웃, 스로틀)하면 MUST 503 을 반환하고 데이터를 제공하지 않는다. "마커 없음"으로 간주하면 MUST NOT 안 된다. 마커 행이 없는 것(폐기된 적 없음)과 조회 실패는 구분한다.
 - 마커 조회 결과를 MUST NOT 캐시한다(프로세스 내 메모리 포함). 요청마다 ConsistentRead 로 조회한다.
 
+### 8.5 세션 폐기 마커 (`snapshot_session_revocation`, §9.6)
+
+- 키: `(accountId, sid)`. 존재 여부로 판정한다(시각 비교가 아니다). 있으면 그 `sid` 로 발급된 모든 Snapshot 토큰은 `iat` 와 무관하게 MUST 거부한다. 같은 `sid` 로의 재발급도 §7.1 5 에 따라 거부한다.
+- 속성: `revokedAt`, `serverRevokeState`(`PENDING` | `DONE`), `ttl`. `PENDING`(서버 측 폐기 미완료 = 서버측 pending 레코드)인 동안에는 MUST NOT `ttl` 을 두지 않는다. Identity 가 서버 폐기(§9.6.5 4단계 완료)를 마치면 `DONE` 으로 바꾸고 `ttl = 완료 시각 + 7일 + O-2` 를 둔다(§8.3 과 같은 하한).
+- 저장 위치는 `revokedAfter` 계정 마커와 **별도 테이블**이다. 폐기 Lambda(§9.6)는 이 테이블에만 쓸 수 있고 계정 마커에는 쓸 수 없다.
+- 읽기 쪽(Snapshot 읽기 Lambda, Core 발급 엔드포인트)은 §8.4 와 같이 요청마다 ConsistentRead 로 조회하고 캐시하지 않으며, 조회 실패는 503 이다.
+
 **근거:** V2 통합 설계 §4(5), §9 S-P4. 지적 BLOCKER·MAJOR(P4 폐기), MINOR(응답 캐시 금지). DEC-102 의 7일.
 
 ---
@@ -430,11 +442,11 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 | 종 | 저장소 | 무엇을 막는가 |
 |---|---|---|
-| 마커 | DynamoDB `revokedAfter`(§8) | 이미 발급된 Snapshot 토큰(최대 7일) |
+| 마커 | DynamoDB `revokedAfter`(§8.1, 계정 범위). 서버가 꺼져 있을 때는 세션 폐기 마커(§8.5, 세션 범위)가 먼저 기록될 수 있다(§9.6) | 이미 발급된 Snapshot 토큰(최대 7일) |
 | 세션 | Aurora 의 제품 refresh 세션 | 제품 refresh 재발급 |
 | blacklist | Redis 의 access 토큰 blacklist | 아직 만료되지 않은 제품 access 토큰 |
 
-현재 코드의 로그아웃(`AuthServiceImpl.java:84-92`)은 Redis blacklist 쓰기 후 세션을 삭제하며, Redis 쓰기가 DB 트랜잭션 밖이고 마커가 없다. 이 계약은 이를 아래로 대체하도록 요구한다. 제품 로그아웃 구현 변경은 별도 PR 에서 Owner 승인을 받는다(제품 인증 경계).
+현재 코드의 로그아웃(carelog-be `AuthServiceImpl.java:84-92`, platform-core `AuthServiceImpl.java:98-103`)은 Redis blacklist 쓰기 후 세션을 삭제한다(순서가 이 계약과 반대). Redis 쓰기가 DB 트랜잭션 밖이고 마커가 없다. 세션 삭제는 계정 전체다(`tokenSessionPort.deleteForAccount(accountId)`, platform-core `:102`). 이 계약은 이를 아래로 대체하도록 요구한다. 제품 로그아웃 구현 변경은 별도 PR 에서 Owner 승인을 받는다(제품 인증 경계).
 
 ### 9.2 실행 순서
 
@@ -442,7 +454,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 2. **세션**(Aurora): 해당 계정의 refresh 세션 삭제.
 3. **blacklist**(Redis): 제출된 access 토큰을 남은 수명 동안 blacklist 에 기록.
 
-순서(작성자 제안, 확정 아님)의 이유: 가장 오래 살아남는 것(Snapshot 7일)을 가장 먼저 막고, 영구 저장소(DynamoDB, Aurora)를 캐시 성격의 Redis 보다 먼저 처리한다. 각 단계는 MUST 멱등이다(반복 호출해도 같은 결과). 앞 단계가 성공한 뒤 뒤 단계가 실패해도 앞 단계를 되돌리지 않는다. 폐기는 되돌릴 이유가 없는 안전한 방향이다.
+순서(Owner 결정 2026-12-09: Snapshot 폐기 우선 → 제품 Refresh 세션 삭제 → Redis blacklist 등록. blacklist 를 단순 best-effort 로 두지 않는다)의 이유: 가장 오래 살아남는 것(Snapshot 7일)을 가장 먼저 막고, 영구 저장소(DynamoDB, Aurora)를 캐시 성격의 Redis 보다 먼저 처리한다. blacklist 는 마지막이지만 선택 사항이 아니다. 실패하면 로그아웃은 미완료이고(§9.3), 저장소별 상태·재시도·잔여 위험은 §9.7·§9.8 이 정한다. 각 단계는 MUST 멱등이다(반복 호출해도 같은 결과). 앞 단계가 성공한 뒤 뒤 단계가 실패해도 앞 단계를 되돌리지 않는다. 폐기는 되돌릴 이유가 없는 안전한 방향이다.
 
 - 로그아웃 요청에서 서명이 유효한 **만료** access 토큰은 로그아웃 용도로만 받는다. 만료 후 경과 시간이 상한 이내일 때만이다. 상한은 **결정 필요(Owner) O-11** 이다. 이 경우 3단계는 기록할 것이 없으므로 성공으로 본다. 이 허용은 다른 어떤 엔드포인트에도 적용하지 않는다(MUST NOT). 만료 토큰 때문에 예외가 나서 1·2단계가 건너뛰어지면 MUST NOT 안 된다(현재 코드는 `getRemainingValidity` 에서 예외 가능성이 있다. 실행으로 확인하지 못했다).
 
@@ -450,6 +462,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 - 서버는 MUST 3종이 모두 성공했을 때만 성공 응답(2xx)을 준다(DEC-106 [잠정]).
 - 어느 하나라도 실패하면 MUST NOT 성공 응답을 주지 않는다.
+- DEC-106 [잠정] 의 "3종 모두 성공해야 성공" 문구는 **그대로 유지한다**(이번 Owner 결정이 바꾸지 않는다). §9.6 의 서버리스 Snapshot 폐기는 "로그아웃 완료"가 아니라 1단계(마커)의 선처리이며, 그 성공 응답(200)을 로그아웃 성공으로 취급하거나 클라이언트가 "로그아웃 완료"로 표시하면 MUST NOT 안 된다.
 
 ### 9.4 부분 실패
 
@@ -460,15 +473,121 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 | 클라이언트 재시도 | 클라이언트는 MUST 재시도한다. 자동 재시도 횟수·간격 상한은 **결정 필요(Owner) O-7** 이다. 자동 재시도 후에도 실패하면 사용자에게 수동 재시도를 제공한다 |
 | 클라이언트 표시 | MUST "서버 폐기 미완료" 상태를 표시한다. "로그아웃 완료"로 표시하면 MUST NOT 안 된다 |
 | 로컬 토큰·재시도 인증 | 클라이언트는 폐기가 완료될 때까지 토큰을 MUST 보안 저장소(플랫폼 키체인·Keystore 등)에 보존하고, 완료 응답을 받은 뒤에만 삭제한다. 재시도에 그 토큰을 쓴다. 화면·일반 저장소에서는 즉시 로그아웃 상태로 보이게 하되 "서버 폐기 미완료"를 표시한다. 보존 토큰은 만료돼도 §9.2 의 만료 토큰 허용(상한 O-11) 안에서만 재시도에 쓰이며, 상한을 넘으면 서버 폐기를 포기하고 사용자에게 알린다 |
+| 미완료 표식 유지 | 클라이언트는 MUST 화면 로그아웃·네트워크 호출 **이전에** 영속 pending-revoke 표식을 보안 저장소에 기록한다(§9.6.5). 앱 종료·네트워크 단절·재시작에도 표식은 남고, 서버 폐기 완료 응답(2xx)을 받은 뒤에만 지운다 |
 | 기록 | 3종 각각의 성공·실패를 서버가 로그로 남긴다(토큰 원문 제외) |
 
 ### 9.5 서버가 꺼져 있을 때
 
 - 서버가 꺼져 있으면 폐기 3종을 수행할 수 없다. 이때 클라이언트는 MUST NOT 거짓 성공을 표시한다.
 - 클라이언트는 MUST 로그아웃 상태로 표시하되 토큰은 보안 저장소에 보존하고(§9.4) "서버 폐기 미완료"를 표시한다. 미완료 상태를 기억해 두고 서버가 켜지면(Wake 후 READY) 재시도한다. 클라이언트가 Wake 를 호출하고 READY 후 재시도하는 것은 허용한다.
-- 서버 폐기가 완료되기 전까지 남는 위험: 발급된 Snapshot 토큰은 최대 7일 동안 유효하다. 이 위험은 이 계약이 인정하고 표시로 드러내는 잔여 위험이다. 이 위험을 줄이기 위해 서버 없이 마커를 쓰는 서버리스 경로를 둘지는 **결정 필요(Owner) O-8** 이다. 둘 경우 새로운 쓰기 권한과 인증 방식이 필요해 이 계약을 개정한다.
+- Snapshot 토큰 최대 7일 잔여 위험(O-8): Owner 결정(2026-12-09, A1+B)으로 **서버가 꺼져 있어도 폐기 Lambda 가 DynamoDB 폐기 마커를 기록해 Snapshot 토큰을 즉시 무효화한다**(§9.6). 제품 Refresh 세션 삭제와 Redis blacklist 는 후속 복구 경로(Wake 후, §9.7)다.
+- 서버리스 폐기까지 실패하거나 닿지 못한 경우(Lambda 장애, 클라이언트 오프라인)에는 잔여 위험이 7일까지 남는다. 이는 "서버 폐기 미완료" 표시와 재시도(§9.4)로만 드러낸다.
+- Snapshot 7일 수명은 최소 민감도(숫자 집계) 화면에 한해 조건부로 유지한다(Owner 결정, §7.2 와 DEC-102).
 
-**근거:** DEC-106 [잠정], RPL-427. 지적 MAJOR(서버 꺼짐 시 로그아웃 미정의, 거짓 성공, Snapshot 토큰 7일 잔존). 기존 코드 항목(RPL-427 로그아웃 Redis 의존).
+### 9.6 서버리스 Snapshot 폐기 (O-8 A1+B, Owner 결정 2026-12-09)
+
+**목표.** Spring(ECS)이 꺼져 있어도 이 기기가 가진 Snapshot 토큰을 즉시 무효화한다. 제품 Refresh 세션 삭제·Redis blacklist 는 Wake 후 복구 경로가 맡는다.
+
+#### 9.6.1 권한 한계 (MUST)
+
+- 폐기 Lambda 의 DynamoDB 권한은 세션 폐기 마커 테이블(§8.5)에 대한 `UpdateItem` 하나뿐이다(속성 조건: `revokedAt`, `serverRevokeState`). 읽기(`GetItem`·`Query`·`Scan`), 삭제, 다른 테이블(`account_status`, `revokedAfter`, refresh, 핸드오프, Snapshot 데이터)은 MUST NOT 허용한다.
+- `kms:Sign` 은 MUST NOT 갖는다. 검증은 Snapshot 공개키(`kms:GetPublicKey` 또는 JWKS 사본)로만 한다.
+- 제품 refresh 세션·MCP grant·MCP 토큰·계정 상태·계정 `revokedAfter`·`mcpRevokedAfter` 는 MUST NOT 쓴다. **Snapshot 토큰 탈취만으로 다른 제품 세션이나 MCP 세션까지 폐기할 수 있게 권한을 넓히지 않는다.**
+
+#### 9.6.2 토큰 검증 절차와 폐기 대상 식별
+
+1. 요청의 Snapshot 토큰을 §5.1(고정 알고리즘, `kid`, 서명)과 §5.2·§5.3(`iss`, `aud=snapshot-read`, `typ=snapshot`, 필수 claim, `sid`)으로 검증한다. 하나라도 실패하면 401 이고 아무것도 쓰지 않는다.
+2. `exp` 가 지난 토큰은 MUST 거부한다(401, 쓰지 않음). 이미 죽은 토큰이므로 폐기할 것이 없고, 만료 토큰으로 마커를 쓰게 하지 않는다. 이 경우 클라이언트는 Spring 경로(§9.2, 만료 허용 O-11)로 처리한다.
+3. 폐기 대상은 **검증된 토큰의 `sub` 와 `sid` 로만** 정한다. 요청 본문·쿼리·헤더의 계정·세션 값은 MUST 무시하거나 값이 있으면 거부한다. 따라서 호출자는 자기 토큰이 가진 `(sub, sid)` 외의 세션·다른 사용자를 폐기할 수 없다.
+4. `account_status` 는 조회하지 않는다. 폐기는 안전한 방향이므로 `SUSPENDED` 계정의 토큰에도 허용한다(차단 시 계정 마커가 이미 기록된다, §3.5).
+
+#### 9.6.3 범위 구분: 세션 폐기 vs 계정 전체 폐기
+
+| 구분 | 마커 | 누가 쓰나 | 영향 |
+|---|---|---|---|
+| 개별 세션(Snapshot 토큰 세션, `sid`) | §8.5 세션 폐기 마커 | **폐기 Lambda**(서버 꺼짐 중 가능), Identity | 그 `sid` 의 Snapshot 토큰만. 같은 계정의 다른 기기·세션·MCP·제품 세션은 영향 없음 |
+| 계정 전체 | §8.1 `revokedAfter`(단조 시각) | **Identity 만**(로그아웃 §9.2 1단계, 차단 §3.5, 탈퇴) | 그 계정의 모든 Snapshot 토큰. 차단 시 `mcpRevokedAfter` 도 함께(§3.5) |
+
+- 폐기 Lambda 는 계정 전체 마커에 쓸 수 없다(§9.6.1). 탈취 토큰 하나로 정상 기기의 Snapshot 까지 끊는 것을 막는다.
+- 현재 코드의 서버 로그아웃은 계정 전체 세션을 삭제한다(§9.1). 따라서 Wake 후 복구 경로(§9.7)는 §9.2 대로 계정 범위를 수행한다. 기기 단위 로그아웃으로 바꾸는 것은 제품 코드 변경이며 이 계약이 정하지 않는다.
+
+#### 9.6.4 재발급 경합·멱등·단조성
+
+- **재발급 경합.** 세션 마커는 존재 판정이므로 `iat`·시계에 의존하지 않는다. 폐기 직후 같은 `sid` 로 재발급된 토큰도 읽기 Lambda 가 마커로 거부하고(§7.5 3), Core 는 마커가 있으면 재발급 자체를 거부한다(§7.1 5). Core 가 마커 조회와 서명 사이에 폐기가 끼어들어 토큰을 내줘도 읽기 쪽 거부가 최종 방어다.
+- **계정 마커 단조성.** `revokedAfter` 는 §8.1 대로 기존 값 이상이면 변경 없이 성공하는 단조 갱신이다. 서버 복구 경로가 이를 낮추는 일은 없다. 폐기 직후 재발급된 토큰은 `iat ≤ revokedAfter`(= 현재 + O-2)이면 거부되고, 그 뒤 발급은 §7.1 4(세션 삭제)로 막힌다.
+- **중복 호출 멱등.** 마커 쓰기는 조건부 `UpdateItem`(항목이 없을 때만 `PENDING` 으로 생성, 있으면 변경 없이 성공)이다. 같은 토큰으로 몇 번을 호출해도, 네트워크 재시도·응답 유실 후 재호출도 같은 결과(200)다. 이미 `DONE` 인 항목을 `PENDING` 으로 되돌리지 않는다.
+- 마커 쓰기 실패·타임아웃은 503 이다. 성공으로 응답하지 않는다. 응답은 `Cache-Control: no-store` 이고 토큰 원문을 로그에 남기지 않는다(§7.4, §11).
+
+#### 9.6.5 클라이언트·서버 복구 계약
+
+| 단계 | 규칙 |
+|---|---|
+| 1. 표식 기록 | 클라이언트는 MUST 로그아웃 시작 즉시, 네트워크 호출 전에 영속 pending-revoke 표식을 보안 저장소에 기록한다. 내용: 토큰(§9.4 보존), 단계별 상태(`snapshot` · `server`), 시작 시각, 시도 횟수. 개인정보는 넣지 않는다 |
+| 2. Snapshot 폐기 | 서버 상태와 무관하게 폐기 Lambda 를 호출한다. 200 이면 `snapshot` 상태를 완료로 바꾼다. 실패하면 재시도 대상으로 남긴다(횟수·간격은 O-7) |
+| 3. 서버 폐기 | 서버가 켜져 있으면 §9.2 로그아웃을 호출한다. 꺼져 있으면 Wake 후 READY 에서 재시도한다(§9.5). 2xx 를 받은 뒤에만 표식과 토큰을 지운다 |
+| 4. 서버측 pending | 폐기 Lambda 가 만든 `serverRevokeState=PENDING` 마커(§8.5)가 서버측 pending 레코드다. 클라이언트가 중간에 사라져도 서버는 폐기 사실을 안다. Identity 는 기동·Wake 시와 주기적 재조정(§3.6)에서 `PENDING` 마커를 MUST 찾아 해당 계정의 제품 refresh 세션 삭제(§9.2 2단계)를 수행하고 `DONE` 으로 바꾼다. 이 작업은 Core 가 Snapshot 토큰을 내주기 전에도 끝난다(§7.1 5) |
+| 5. 재시도 멱등 | 모든 단계가 멱등이다(§9.2, §9.6.4). 재시작·중복 호출은 안전하다 |
+| 6. 서버 복구로 못 닫는 것 | Redis blacklist 는 access 토큰 원문이 필요하다. 서버측 pending 만으로는 등록할 수 없으므로 클라이언트가 보존 토큰으로 §9.2 를 다시 호출해야 닫힌다. 그동안 남는 위험은 §9.8 이다 |
+
+#### 9.6.6 함수 구성 권고 (기존 Lambda 재사용 검토)
+
+| 안 | 장점 | 단점 |
+|---|---|---|
+| (가) Snapshot 읽기 Lambda 에 폐기 경로 추가 | 같은 공개키·검증 코드, 함수 수 불변 | 한 역할이 Snapshot 데이터 읽기와 마커 쓰기를 함께 갖는다. 폐기 경로에 "데이터 읽기 금지"(§9.6.1)를 줄 수 없다. 읽기 함수 침해 시 데이터 노출에 더해 마커 오염까지 가능하다 |
+| (나) OAuth Lambda 재사용 | 함수 수 불변 | `kms:Sign` 보유 함수에 쓰기 경로가 붙는다. §2.1·§9.6.1 위반이라 **불가** |
+| (다) MCP 리소스 Lambda 재사용 | `kms:Sign`·Snapshot 데이터 없음 | MCP 도구 코드의 공격면이 큰 함수에 Snapshot 쓰기 경로가 붙고 `account_status` 읽기 권한과 섞인다 |
+| (라) 별도 소형 폐기 Lambda | 권한이 마커 `UpdateItem` 하나. 침해 범위 최소 | 물리 함수 1개 증가. 단 검증 코드는 읽기 Lambda 와 같은 공용 모듈(레이어·번들)을 쓰므로 로직 중복·운영 부담은 작다 |
+
+**추천 1개: (라) 별도 소형 폐기 Lambda.** (가)가 함수 수는 줄이지만 Owner 가 정한 "폐기 Lambda 는 데이터 읽기 금지"와 양립하지 않는다. (나)는 불가, (다)는 공격면이 크다. 버리는 것은 함수 1개 증가와 공용 검증 모듈 관리 비용이다. Owner 확인은 **O-14** 다.
+
+**근거:** Owner 결정(2026-12-09) O-8 A1+B. DEC-102, DEC-106, DEC-108. 지적 MAJOR(서버 꺼짐 시 로그아웃 미정의).
+
+### 9.7 로그아웃 상태 구분과 저장소별 부분 실패
+
+**상태(클라이언트 표시와 서버 판정).**
+
+| 상태 | 조건 | 표시 |
+|---|---|---|
+| 전체 로그아웃 완료 | 서버가 §9.2 3종 모두 성공으로 2xx 응답 | "로그아웃 완료"(이때만) |
+| 서버 폐기 대기 | Snapshot 폐기(Lambda 200 또는 서버 1단계)는 확인됐으나 세션 삭제·blacklist 중 하나 이상 미확인 | "서버 폐기 미완료"(Snapshot 은 폐기됨) |
+| 로컬 로그아웃 | 화면·일반 저장소는 로그아웃됐으나 서버 폐기 확인이 없음(서버 꺼짐·오프라인·Lambda 실패 포함). pending-revoke 표식이 남아 있음 | "서버 폐기 미완료"(Snapshot 도 미확인) |
+
+**저장소별 부분 실패(서버 §9.2 경로).**
+
+| 실패 지점 | 이미 된 것 | 응답 | 다음 동작 |
+|---|---|---|---|
+| 1 마커 실패 | 없음 | 503, 2·3 단계 미수행 | 클라이언트 재시도. 서버 꺼짐이면 §9.6 로 Snapshot 만 먼저 폐기 시도 |
+| 2 세션 삭제 실패 | 마커 | 503, 3 단계 미수행 | 재시도(마커 단계는 변경 없이 성공) |
+| 3 blacklist 실패 | 마커, 세션 | 503 | 재시도. 세션이 없어도 blacklist 단계는 보존 토큰으로 수행한다. 성공할 때까지 "서버 폐기 대기" |
+| 2xx 이후 응답 유실 | 3종 모두 | 클라이언트는 미완료로 보임 | 재호출은 멱등. 완료 응답을 받은 뒤 표식 삭제 |
+
+- 앞 단계는 되돌리지 않는다(§9.2). 재시도는 §9.4 의 클라이언트 재시도(횟수·간격 O-7)다. 서버가 요청 안에서 자동 재시도하지 않는다.
+- 3 단계가 끝나기 전의 위험(잔여 access 수명)은 §9.8 이다.
+
+### 9.8 기존 제품 Access Token 잔여 위험과 Redis 장애 (Owner 결정 항목 O-13)
+
+blacklist 를 best-effort 로 두지 않는다는 결정에 맞춰 코드를 확인했다(제품 코드는 수정하지 않는다).
+
+**확인한 사실(2026-12-09, 코드 읽기. 실행 NOT_RUN).**
+
+| 항목 | 근거 | 사실 |
+|---|---|---|
+| Access TTL 값 | platform-core `app/src/main/resources/application.yml:17` (`${PLATFORM_IDENTITY_JWT_ACCESS_TOKEN_VALIDITY:}` 기본값 빈 값), `IdentityJwtProperties.java:13`(`@Positive long`), `JwtTokenProvider.java:55`(`now.plusMillis(accessTokenValidity)`). carelog-be `application.yml:36`(`${JWT_ACCESS_TOKEN_VALIDITY}`) | 코드에 기본값이 없고 환경 변수가 정한다. **실제 DEV 값은 이 조사로 확인하지 못했다(UNKNOWN, U-2)**. 예시 값은 900000ms(15분)이나 `carelog-be/.env.example:17`, `platform-services/docker-compose.identity-e2e.yml:84` 의 예시·e2e 값이며 운영값 근거가 아니다 |
+| Gateway 의 blacklist 확인 | platform `RedisBlacklistService.kt:12-13`, carelog `RedisBlacklistService.kt:13-14` | `hasKey("blacklist:"+토큰 원문)` 한 번뿐이다 |
+| Redis 오류 시(Finance 경로) | platform `JwtGlobalFilter.kt:96-112` | `DataAccessException` → 503 `identity_verification_unavailable`. **fail-closed 로 명시** |
+| Redis 오류 시(그 외 경로) | platform `JwtGlobalFilter.kt:114-117`, carelog `JwtGlobalFilter.kt:81-96` | 오류 처리가 없다. Mono 오류가 전파되어 요청이 통과하지는 않는 것으로 읽히나(fail-open 코드는 없음) 응답 코드·동작을 정의·검증한 테스트는 확인하지 못했다(UNKNOWN, U-4). **명시적 fail-closed 계약은 아니다** |
+| 로그아웃의 blacklist 위치 | platform-core `AuthServiceImpl.java:98-103`, carelog-be `:84-92` | 현재는 blacklist 가 세션 삭제보다 먼저다(이 계약 §9.2 와 반대) |
+
+**잔여 위험.**
+
+- 로그아웃 중 Redis 쓰기가 실패하면 blacklist 가 없는 채로 해당 access 토큰은 만료까지(최대 Access TTL, 값 UNKNOWN) 유효하다. 제품 refresh 는 세션 삭제로 막힌다.
+- Redis 가 장애로 재시작·유실되면(영속성 설정 UNKNOWN) 이미 등록된 blacklist 키가 사라져 로그아웃된 토큰이 남은 수명 동안 다시 유효해질 수 있다. 이는 "조회 실패"가 아니라 "데이터 소실"이어서 Gateway 의 fail-closed 로는 막지 못한다.
+- 서버 꺼짐 중 로그아웃하면 Wake 직후부터 클라이언트가 §9.2 를 재시도해 blacklist 를 등록하기 전까지 같은 위험이 있다.
+- 따라서 **Redis 장애 중 기존 Access Token 의 즉시 차단은 현재 보장되지 않는다.** 최대 유효 시간은 Access TTL(UNKNOWN)이다. 이 계약은 이 위험을 수용 확정하지 않고 **O-13**(§16)으로 분리한다. 보안 계약을 약화하지 않는다.
+
+**DEC-106 문구.** "3종 모두 성공해야 성공"은 유지한다(§9.3). 이 절은 3종이 성공한 뒤에도 남는 Access 수명(이미 발급된 토큰은 blacklist 로만 즉시 차단)과 Redis 소실 위험을 정의한다.
+
+**근거:** DEC-106 [잠정], RPL-427, Owner 결정(2026-12-09) 로그아웃 순서. 기존 코드 항목(RPL-427 로그아웃 Redis 의존). 지적 MAJOR(서버 꺼짐 시 로그아웃 미정의, 거짓 성공, Snapshot 토큰 7일 잔존).
 
 ---
 
@@ -478,9 +597,9 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway 의 내부 경로는 외부에 403 이다(`JwtGlobalFilter.kt:54-57`). 따라서 Lambda 가 Identity 를 직접 호출해 로그인을 확인하는 설계는 불가능하다.
 
-### 10.2 방식: 서명 없는 1회용 핸드오프 (R1 검수 추천 (c) 채택, Owner 확인 대기)
+### 10.2 방식: 서명 없는 1회용 핸드오프 (확정 방향: Owner 2026-12-09, O-1)
 
-브라우저를 거치되 서명 확인서를 쓰지 않는다. Core 가 DynamoDB 에 1회용 레코드를 쓰고, 브라우저는 불투명 nonce 만 전달한다. 키가 필요 없으므로 DEC-108 의 키 2개가 유지된다.
+브라우저를 거치되 서명 확인서(서명된 증명서)를 쓰지 않는다. 이전 초안·Jira RPL-449 제목의 "브라우저 경유 단명 서명 확인서" 방식은 이 계약에서 폐기됐고, 기록은 DynamoDB 1회용 핸드오프 레코드로 대체됐다. Core 가 DynamoDB 에 1회용 레코드를 쓰고, 브라우저는 불투명 nonce 만 전달한다. 키가 필요 없으므로 DEC-108 의 키 2개가 유지된다.
 
 1. `/authorize` 에서 AS 세션이 없으면 OAuth Lambda 는 브라우저를 Identity 로그인으로 보낸다(서버가 꺼져 있으면 Wake, 브라우저 단계에서 READY 를 기다린다. `/token` 에는 Spring 이 끼지 않는다).
 2. 사용자가 Identity 에서 로그인하면 Identity 는 MUST 먼저 client 와 계정을 보여 주는 명시적 동의 화면을 띄운다(MUST). 동의 전에는 핸드오프를 기록하지 않는다(R2-3). 동의 후 Identity 는 MUST `account_status = ACTIVE` 를 DynamoDB 사본에서 확인한 뒤 핸드오프 레코드 `{nonce 해시 → accountId, 인가 요청 결합값, exp}` 를 기록한다. `exp - 기록 시각 ≤ 60초` 가 MUST 다.
@@ -502,7 +621,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 | 권한 | Core 역할은 핸드오프 테이블에 쓰기(PutItem)만 한다. OAuth Lambda 는 consume(조건부 UpdateItem)만 한다. 서로 상대의 다른 테이블 권한을 갖지 않는다 |
 | 전달 | nonce 는 URL fragment 또는 POST 본문으로 전달하고, 쿼리 문자열이나 로그에 원문을 남기지 않는다 |
 
-- Core 는 MUST DynamoDB 에 쓸 수 있어야 한다(§3.5 의 `account_status` 쓰기와 같은 전제). DEV 에 NAT 가 없으므로 ECS → DynamoDB 경로는 U-10 이며, MUST U-10 이 해결되기 전에는 P1·P4 에 착수하지 않는다. 권장 경로는 DynamoDB 게이트웨이 VPC 엔드포인트와, 접근 가능한 테이블을 제한하는 엔드포인트 정책이다.
+- Core 는 MUST DynamoDB 에 쓸 수 있어야 한다(§3.5 의 `account_status` 쓰기와 같은 전제). **네트워크 실측(2026-12-09)**: DEV Core ECS 는 public 서브넷(`subnet-0455e4d54a462cfc9`, `subnet-058cee92f2e969489`)에서 `assignPublicIp=ENABLED` 로 실행되고, 라우트 테이블 `rtb-0b47cf2fdcf451a58` 에 `0.0.0.0/0 → IGW` 가 있다. 따라서 DynamoDB 로 나가는 경로는 존재한다. 그러나 **경로 존재 ≠ 연결 성공**이다. MUST U-10 Gate(실제 연결 성공 + 권한 거부 테스트 통과, §12)를 통과하기 전에는 P1·P4 에 착수하지 않는다. NAT 는 추가하지 않는다. DynamoDB Gateway VPC 엔드포인트와 엔드포인트 정책은 필수 경로가 아니라 보안·네트워크 개선안이다(RPL-450). Core 태스크 역할에는 현재 DynamoDB 정책이 없으므로 최소 IAM(필요한 테이블·Action 만)을 새로 정의해야 한다(§12 U-10).
 - 이 방식에서 Core 가 임의 계정의 핸드오프를 쓸 수 있다는 점은 Core 가 Identity 권한자라는 기존 신뢰와 같은 수준이다. Core 침해는 어차피 제품 로그인 위조를 뜻한다. 단 Core 는 Auth 키로 서명할 수 없으므로 `mcp-access` 토큰을 직접 위조하지는 못한다.
 
 ### 10.4 Lambda 가 가지면 안 되는 것
@@ -518,7 +637,9 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 | (b) Snapshot 키를 Bridge 에도 공유 | Snapshot 키 침해가 임의 계정으로의 MCP 로그인 위조로 번진다. `typ`·`aud` 로만 구분되는 키 공유는 침해 범위를 키 단위로 나누지 못한다 |
 | (c') Auth 키 공유 | 금지. Core 에 Auth 키 `kms:Sign` 권한이 생겨 Core 침해 시 `mcp-access` 토큰을 위조할 수 있다(§6.2) |
 
-O-1 은 "추천 (c) 반영, Owner 확인 대기" 상태다.
+O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지가 **확정 방향**이다. 결정 기록(`decision-log.md`) 반영은 이 PR 범위 밖이다.
+
+추적 메모: Jira RPL-449 제목("브라우저 경유 단명 서명 확인서 방식")은 이 계약과 불일치한다. 후속 Jira 정정 필요.
 
 **근거:** DEC-108. RPL-449. 지적 BLOCKER(VPC 밖 Lambda → Identity 경로 없음), R1 검수 F2.
 
@@ -531,6 +652,7 @@ O-1 은 "추천 (c) 반영, Owner 확인 대기" 상태다.
 - 각 Lambda 의 Function URL 직접 호출은 MUST 차단한다. 승인된 진입 경로(Cloudflare 등)를 거치지 않은 요청이 함수에 도달하면 MUST NOT 안 된다. 차단 방식은 RPL-450 이 정한다. 이 요구가 없으면 Cloudflare 의 WAF·rate limit 이 우회된다.
 - 각 Lambda 에 MUST 예약 동시 실행 상한을 둔다. 수치는 RPL-450 이 정한다(**결정 필요(Owner) O-10**). 상한이 없으면 한 함수의 폭주가 계정 전체 동시 실행을 소진하고, 서명 요청이 KMS 비용·한도를 소모한다.
 - 각 Lambda 는 MUST 함수별 IAM 역할을 갖고 최소 권한이다. 특히 §2.1 의 세 권한(`kms:Sign`, Snapshot 데이터 읽기, `ses:SendEmail`)을 한 함수에 모으지 않는다. Snapshot 읽기 Lambda 는 `kms:Sign` 을 갖지 않고, OAuth Lambda 는 Snapshot 데이터 읽기 권한이 없다.
+- Snapshot 폐기 Lambda(§9.6)도 같은 보호를 받는다. 특히 Function URL 직접 호출 차단, 예약 동시 실행 상한, 요청 속도 제한이 필수다(토큰 없는 요청이 서명 검증 비용을 소모하지 못하게 한다). 권한은 §9.6.1 로 고정한다.
 - 모든 Lambda 는 VPC 밖이며 Redis·Aurora 를 쓰지 않는다.
 - 토큰·code·state 원문은 MUST NOT 로그에 남긴다.
 
@@ -545,13 +667,14 @@ O-1 은 "추천 (c) 반영, Owner 확인 대기" 상태다.
 | U-1 | DEV 에서 `/api/v1/auth/**` 를 실제로 처리하는 곳(Core 인지 carelog-be 인지) | carelog-be 와 platform-core 양쪽에 인증 코드가 있다. 어느 쪽이 실제 로그인·refresh·로그아웃을 처리하는지에 따라 §3.7, §9 의 구현 대상이 달라진다 | DEV 라우팅(Gateway·Cloudflare) 확인 |
 | U-2 | 현재 제품 access / refresh 토큰 수명 값 | §3.7 의 제품 access 지연이 이 값이다 | 설정·코드 확인 |
 | U-3 | `/rag` 하류의 토큰 종류 검사 | Gateway 가 토큰 종류를 검사하지 않아 refresh JWT 가 Core 경로를 통과할 수 있다(추론, 테스트 없음). `/rag` 하류가 이를 막는지 확인하지 못했다 | 코드·테스트 확인 |
-| U-4 | Core 경로의 Redis 장애 동작 | Finance 경로만 503 fail-closed 로 확인됐다 | 코드 확인 |
+| U-4 | Core 경로의 Redis 장애 동작, Redis 영속성(재시작 시 blacklist 유지 여부) | Finance 경로만 503 fail-closed 로 확인됐다(`JwtGlobalFilter.kt:96-112`). 그 외 경로는 오류 처리가 없고 테스트를 찾지 못했다(§9.8) | 코드·테스트·Redis 설정 확인 |
 | U-5 | `oidc-provider` 가 payload `typ` claim 을 발급·검증할 수 있는가 | §5.3 | 스테이징 |
 | U-6 | KMS 서명 실패 시 refresh 소비 순서(§4.3 7단계) | 소비 후 발급 실패는 클라이언트를 갇히게 한다 | 스테이징 |
 | U-7 | 토큰 엔드포인트 end-to-end, KMS 서명 전 흐름, CIMD 실제 fetch, Claude·Codex 토큰 응답 제한, Node 최소 버전 | spike 에서 NOT_RUN | 스테이징 |
 | U-8 | 기존 Aurora `INACTIVE` 의 의미와 대응 값 | §3.3 (O-6) | 코드·데이터 확인 |
 | U-9 | `typ` 를 payload claim 대신 JWT 헤더로 옮기는 안(RFC 8725 명시적 타이핑, MCP access 는 RFC 9068 `at+jwt`) | 라이브러리가 payload `typ` 를 지원하지 못할 때 대안. 채택하면 §5.3 개정 | 스테이징에서 `oidc-provider` 확인 |
-| U-10 | ECS(Core) → DynamoDB 경로(VPC 엔드포인트 등) | DEV 에 NAT 가 없다. Core 가 `account_status`·핸드오프를 쓰려면 경로가 필요하다 | 인프라 확인(RPL-450 범위와 협의). 해결 전 P1·P4 미착수(MUST). 권장: DynamoDB 게이트웨이 엔드포인트 + 테이블 제한 엔드포인트 정책 |
+| U-10 | ECS(Core) → DynamoDB 실제 연결과 최소 IAM | 경로는 존재한다(public 서브넷, `assignPublicIp=ENABLED`, `0.0.0.0/0 → IGW`, 실측 2026-12-09, §10.3). 그러나 경로 존재 ≠ 연결 성공이다(보안 그룹 egress, 자격 증명, 태스크 역할). Core 태스크 역할에 현재 정책이 없다 | **Gate(MUST, 통과 전 P1·P4 미착수)**: (1) 허용한 테이블·Action 으로 실제 DynamoDB 연결 성공, (2) 권한 거부 테스트 통과 — 허용하지 않은 테이블·Action(예: 다른 테이블 쓰기, 폐기 마커 테이블 외 접근)은 거부. 최소 IAM: 테이블·Action 단위. NAT 추가 없음. Gateway Endpoint 는 개선안(RPL-450) |
+| U-11 | 제품 로그인 세션의 안정 식별자(`sid`) 존재 여부와 위치 | Snapshot 토큰의 `sid`(§5.3)는 재발급해도 같아야 한다. 없으면 Core 가 새로 도입해야 한다(제품 인증 경계 변경은 별도 Owner 승인) | platform-core 세션 모델 확인 |
 
 ---
 
@@ -576,14 +699,20 @@ O-1 은 "추천 (c) 반영, Owner 확인 대기" 상태다.
 
 이 문서는 결정 기록을 직접 고치지 않는다.
 
-### 13.3 잠정 DEC 재판정 메모 (R2 검수 기준, 결정 기록 파일은 고치지 않는다)
+### 13.3 잠정 DEC 재판정·충돌 대조표 (결정 기록 파일은 고치지 않는다)
 
-| 결정 | 재판정 |
-|---|---|
-| DEC-102 | R2 검수자 기준 확정 가능 |
-| DEC-104 | R2 검수자 기준 확정 가능 |
-| DEC-106 | R2 검수자 기준 확정 가능. 단 O-8(서버 꺼짐 중 Snapshot 7일 잔여 위험)에 대한 Owner 수용이 필요하다 |
-| DEC-103 | R2-1(`mcpRevokedAfter` 저장·보존) 반영 후 재판정한다 |
+Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
+
+| 결정 | 이번 변경과의 충돌 | 재판정 |
+|---|---|---|
+| DEC-101 (Identity 가 Snapshot 발급, 로그인 응답 불변) | 없음. 폐기 Lambda 는 발급·서명하지 않는다 | 영향 없음 |
+| DEC-102 [잠정] (Snapshot 7일, 숫자 전용) | 없음. 7일 수명은 최소 민감도(숫자 집계) 화면에 한해 조건부 유지(Owner)이며 §7.2 와 같은 방향이다. 7일 유지의 안전 전제로 §9.6 폐기 경로가 추가된다 | R2 검수자 기준 확정 가능. 확정 시 "조건부 유지" 문구를 결정 기록이 반영해야 함(별도) |
+| DEC-103 [잠정] (최소 상태 모델) | 없음. 폐기 Lambda 는 `account_status` 를 읽지도 쓰지도 않는다 | R2-1 반영 후 재판정(변동 없음) |
+| DEC-104 [잠정] (MCP 요청마다 조회, fail-closed) | 없음. MCP 경로는 바뀌지 않고 폐기 Lambda 는 MCP 에 권한이 없다 | R2 검수자 기준 확정 가능 |
+| DEC-105 (grace 없음) | 없음 | 영향 없음 |
+| DEC-106 [잠정] (3종 모두 성공해야 성공) | **문구는 유지**. 단 §9.6 의 서버리스 선폐기는 성공 응답이 아니라 1단계 선처리이고, §9.7 이 "로컬 로그아웃 / 서버 폐기 대기 / 전체 완료"를 구분하며, §9.8·O-13 이 3종 성공 후에도 남는 Access 수명과 Redis 소실 위험을 별도로 둔다. 결정 기록에는 이 보완이 없다 | 확정 전에 결정 기록 보완 필요(별도 후속). O-8 은 A1+B 로 수용 대상이 바뀌었고, 남는 위험은 O-13 |
+| DEC-107 (RPL-424 별도) | 없음 | 영향 없음 |
+| DEC-108 (KMS 키 2개) | 없음. 폐기 Lambda 는 `kms:Sign` 없이 공개키 검증만 한다. 새 키 없음 | 영향 없음 |
 
 ---
 
@@ -602,7 +731,9 @@ O-1 은 "추천 (c) 반영, Owner 확인 대기" 상태다.
 | **차단 후 해제 시 MCP grant·AS 세션 부활**(F2) | 차단이 `mcpRevokedAfter` 를 기록하므로 해제 후에도 refresh·code 교환·AS 세션 사용은 생성 시각 ≤ `mcpRevokedAfter` 이면 거부·폐기된다. 사용자는 다시 로그인한다(§3.5, §10.2) | 차단이 `revokedAfter` 도 기록하므로 해제 후에도 차단 전 발급 Snapshot 토큰은 거부된다 | 해당 없음 | 차단 1단계가 상태와 두 마커를 하나의 트랜잭션으로 쓴다 |
 | **전이 동시 실행·재조정 경쟁**(F3) | 사본이 `ACTIVE` 로 잘못 남는 경로를 막기 위해 `ACTIVE` 쓰기는 조건부(버전·기대 값, `attribute_not_exists`)만 허용 | 같음 | 해당 없음 | 계정 행 잠금 또는 버전 잠금으로 전이를 직렬화한다. 조건 불일치로 해제 2단계가 실패하면 사본은 차단 유지, 재조정이 처리(§3.5, §3.6) |
 | **마커 TTL 삭제 뒤 MCP grant 부활**(R2-1) | `mcpRevokedAfter` 는 TTL 없는 `account_status` 행에 있어 7일 뒤에도 남는다. 차단 전 만들어진 grant 는 해제 후 90일 안에도 거부된다. 값 조회 실패는 503, 행 없음은 거부로 구분 | 해당 없음(`revokedAfter` 는 7일 TTL, §8.3) | 해당 없음 | 재조정이 `mcpRevokedAfter` 를 낮추거나 지우지 않는다 |
-| **서버(ECS·Aurora) 꺼짐** | MCP refresh·access 는 동작(Spring 불필요, S✗A✗R✗). 최초 연결 로그인(Bridge)만 서버 필요 | 동작(마커·데이터는 DynamoDB) | 폐기 불가. 거짓 성공 금지, 클라이언트가 "서버 폐기 미완료" 표시(§9.5) | 전이 불가(Identity 메서드가 켜져 있어야 함) |
+| **서버(ECS·Aurora) 꺼짐** | MCP refresh·access 는 동작(Spring 불필요, S✗A✗R✗). 최초 연결 로그인(Bridge)만 서버 필요 | 동작(마커·데이터는 DynamoDB) | 서버 폐기 3종은 불가. Snapshot 은 폐기 Lambda 로 세션 폐기(§9.6). 거짓 성공 금지, "서버 폐기 미완료" 표시(§9.5, §9.7) | 전이 불가(Identity 메서드가 켜져 있어야 함) |
+| **클라이언트 종료·네트워크 단절 중 로그아웃** | 해당 없음 | 폐기 Lambda 도달 시 세션 마커 `PENDING` 이 서버에 남아 읽기가 거부된다 | 영속 pending-revoke 표식(클라이언트)과 `PENDING` 마커(서버)가 상태를 보존. 다음 실행·Wake 에서 멱등 재시도(§9.6.5) | 해당 없음 |
+| **로그아웃 중 Redis 쓰기 실패·Redis 소실** | 영향 없음 | 영향 없음 | 503 + 재시도(§9.7). 소실 시 이미 등록된 blacklist 가 사라질 수 있음 → 잔여 위험 §9.8, Owner 결정 O-13 | 해당 없음 |
 
 ### 14.1 수용하는 한계
 
@@ -610,6 +741,7 @@ O-1 은 "추천 (c) 반영, Owner 확인 대기" 상태다.
 - N2: 제품 로그아웃은 MCP grant 를 폐기하지 않는다(의도). MCP 연결은 제품 세션과 별개의 권한 부여다.
 - N3: 만료 access 토큰으로 로그아웃을 받는 허용(§9.2)은, 만료 토큰을 가진 제3자가 사용자를 강제 로그아웃시킬 수 있다는 위험이 있다. 서명 유효성과 경과 상한(O-11)으로 범위를 제한하고 수용한다.
 - N4: carelog 의 비밀번호 로그인은 계정 상태를 확인하지 않는다(RPL-452). 이 계약은 제품 로그인을 바꾸지 않는다.
+- N6: 로그아웃 뒤(또는 Redis 소실 뒤) 이미 발급된 제품 access 토큰은 blacklist 가 없으면 Access TTL(실값 UNKNOWN)까지 유효하다. 수용 여부와 대안은 O-13 이 정한다(§9.8). 현재는 수용 확정이 아니다.
 - N5: §4.3 5단계 consume 조건에 "family 미폐기"가 포함돼, 폐기된 family 의 미소비 토큰도 회전되지 않는다.
 
 공통 원칙: 판단에 필요한 저장소를 읽지 못하면 허용하지 않는다(fail-closed). 거부로 인한 가용성 저하는 받아들인다.
@@ -622,7 +754,7 @@ O-1 은 "추천 (c) 반영, Owner 확인 대기" 상태다.
 
 | # | 기존 문서 | 기존 내용 | 이 계약 | 처리 |
 |---|---|---|---|---|
-| D-1 | `identity-token-contract.md` §2, §16 | 사용자 토큰은 Shared Identity 가 발급한다. 승인되지 않은 서비스가 사용자 토큰을 발급하면 안 된다 | MCP access 토큰은 OAuth Lambda 가 발급한다(별도 `iss`, 별도 Auth 키) | OAuth Lambda 를 "Shared Identity 의 일부로 승인된 발급 주체"로 볼지는 **결정 필요(Owner) O-9**. 이 계약은 MCP 토큰을 제품 access 토큰이 아닌 별도 종류(`typ=mcp-access`)로 정의해 §16 의 대상(사용자 access 토큰)과 분리한다. 이 해석이 받아들여지는지 Delta 검수가 확인한다 |
+| D-1 | `identity-token-contract.md` §2, §16 | 사용자 토큰은 Shared Identity 가 발급한다. 승인되지 않은 서비스가 사용자 토큰을 발급하면 안 된다 | MCP access 토큰은 OAuth Lambda 가 발급한다(별도 `iss`, 별도 Auth 키) | Owner 결정(2026-12-09, O-9): OAuth Lambda 는 **Dev AI MCP 전용 발급 주체**로 인정한다(확정 방향). 제품 access/refresh·Snapshot 토큰은 발급하지 않는다. 이 계약은 MCP 토큰을 제품 access 토큰이 아닌 별도 종류(`typ=mcp-access`)로 정의해 §16 의 대상(사용자 access 토큰)과 분리한다. 이 해석이 받아들여지는지 Delta 검수가 확인한다 |
 | D-2 | 같은 문서 §4 | 필수 claim: `iss sub aud iat exp jti`. `sid` 조건부 | 위에 `typ` 를 필수로 추가(§5.2) | 상위 호환(추가). 제품 토큰은 `typ` 를 요구하지 않는다 |
 | D-3 | 같은 문서 §8 항목 9 | 토큰 종류 검증은 "발급자가 token-type claim 을 쓰는 경우" | 이 계약의 토큰은 항상 `typ` 를 쓰고 검증은 MUST | 이 계약 토큰에 한정한 강화 |
 | D-4 | 같은 문서 §9 | 키 회전은 JWKS overlap. 구체 캐시는 제품 서비스 레포가 정함 | MCP·Snapshot 키는 §6.4 로 정함 | 이 계약 범위 안에서만 구체화 |
@@ -633,6 +765,7 @@ O-1 은 "추천 (c) 반영, Owner 확인 대기" 상태다.
 | D-9 | V2 통합 설계 §4(4) | refresh 재사용: grace 10초 밖 → family 폐기 | grace 없음(DEC-105) | 결정 기록 우선 |
 | D-10 | 현재 코드(제품) | Gateway 는 서명만 검증한다. `iss / aud / 토큰 종류`를 검사하지 않는다. refresh JWT 가 Core 경로를 통과할 수 있다(추론). 제품 refresh 는 평문 저장이고 재사용 탐지가 없다. 비밀번호 로그인(carelog)이 계정 상태·삭제를 확인하지 않는다. platform-core 는 비활성 계정 세션을 삭제하지 않는다 | 이 계약은 제품 인증을 바꾸지 않는다(§1.2). 단 §3.5 는 차단 시 제품 refresh 세션 삭제를 요구한다 | 나머지는 별도 보안 티켓 후보(제품 토큰 종류 검사, 제품 refresh 해시·재사용 탐지, carelog 로그인 상태 확인). 이 PR 에서 만들지 않는다 |
 | D-11 | 기존 `AccountStatus` | `ACTIVE / INACTIVE` | `ACTIVE / SUSPENDED / WITHDRAWN` | 대응 규칙은 O-6 |
+| D-12 | 현재 코드(제품) 로그아웃 순서 | blacklist → 세션 삭제(platform-core `AuthServiceImpl.java:98-103`, carelog-be `:84-92`) | 마커 → 세션 → blacklist, 3종 모두 성공 시에만 2xx(§9.2, §9.3) | 제품 코드 변경은 별도 PR·Owner 승인. 이 PR 에서 코드를 고치지 않는다 |
 
 ---
 
@@ -640,18 +773,20 @@ O-1 은 "추천 (c) 반영, Owner 확인 대기" 상태다.
 
 | # | 항목 | 근거·영향 | 작성자 권고 |
 |---|---|---|---|
-| O-1 | Bridge 방식: 서명 없는 DynamoDB 1회용 핸드오프(추천 (c)) | §10. 본문 설계로 반영함. DEC-108 의 키 2개 유지. Owner 확인 대기 | (c) 반영 |
+| O-1 | Bridge 방식: 서명 없는 DynamoDB 1회용 핸드오프 | §10. **확정 방향**(Owner 2026-12-09). DEC-108 의 키 2개 유지. 결정 기록 반영은 별도 | 확정 방향 |
 | O-2 | 시계 오차 허용값 | §5.5, §4.5, §6.4, §8.3, §10.3 에서 쓰인다 | 입력 근거 없음 |
 | O-3 | Snapshot 신선도 상한 | §7.3. 결정 전에는 P4 미시작 | 입력 근거 없음 |
 | O-4 | `account_status` 재조정 주기 | §3.6. 결정 전에는 P1 미시작 | 입력 근거 없음 |
 | O-5 | JWKS 캐시 유지 시간, 정기 키 회전 주기 | §6.4 | 입력 근거 없음 |
 | O-6 | 기존 `INACTIVE` 의 대응 값과 백필 방식 | §3.3, RPL-447 | 입력 근거 없음 |
 | O-7 | 로그아웃 클라이언트 자동 재시도 횟수·간격 | §9.4 | 입력 근거 없음 |
-| O-8 | 서버 꺼짐 중 Snapshot 토큰 원격 폐기용 서버리스 마커 쓰기 경로 도입 여부 | §9.5. 도입 시 계약 개정. 최대 7일 잔여 위험을 Owner 가 수용해야 한다 | 이번 범위에서는 미도입. **Owner 수용 필요** |
-| O-9 | OAuth Lambda 를 `identity-token-contract.md` §16 의 승인된 발급 주체로 볼지 | §15 D-1 | 별도 종류의 토큰으로 분리 해석 |
+| O-8 | 서버 꺼짐 중 Snapshot 토큰 원격 폐기용 서버리스 마커 쓰기 경로 | §9.5, §9.6. **결정됨 A1+B**(Owner 2026-12-09): 도입한다. 잔여 위험은 서버리스 폐기가 실패한 경우에 한정 | 결정 완료. 구성은 O-14 |
+| O-9 | OAuth Lambda 를 `identity-token-contract.md` §16 의 승인된 발급 주체로 볼지 | §15 D-1. **확정 방향**(Owner 2026-12-09): Dev AI MCP 전용 발급 주체로 인정. 별도 종류 토큰(`typ=mcp-access`) | 확정 방향 |
 | O-10 | Lambda 동시 실행 상한 수치 | §11, RPL-450 | RPL-450 이 정한다 |
 | O-11 | 로그아웃에서 서명이 유효한 만료 access 토큰을 받는 경과 상한 | §9.2, §9.4, N3 | 입력 근거 없음 |
 | O-12 | AS 세션 수명 상한 | §10.2 | 입력 근거 없음 |
+| O-13 | 제품 Access Token 잔여 위험과 Redis 장애 시 즉시 차단 보장(신규) | §9.8, N6. Redis 장애·소실 중 기존 access 토큰 즉시 차단이 보장되지 않는다. 최대 유효 시간 = Access TTL(실값 UNKNOWN U-2). 선택지: (a) Access TTL 단축(값은 Owner), (b) Gateway 전 경로 Redis 오류 명시 fail-closed 503 + 테스트(Finance 경로와 동일), (c) 계정 상태 버전 클레임(`ver`)과 요청마다 비교(저장소 조회 비용·결합도 큼), (d) 현행 수용. 제품 코드 변경은 별도 PR·Owner 승인 | (b) 우선 + Redis 영속성 확인(U-4). (a)의 수치는 입력 근거가 없어 제안하지 않음. (d) 수용은 권하지 않음 |
+| O-14 | Snapshot 폐기 경로의 함수 구성(신규) | §9.6.6. (가) 읽기 Lambda 에 추가 / (라) 별도 소형 함수 | (라) 별도 소형 폐기 Lambda 1개 |
 
 ---
 
@@ -707,3 +842,15 @@ O-1 은 "추천 (c) 반영, Owner 확인 대기" 상태다.
 | R2-5 §8.3 이중 부정 | §8.3 |
 | R2-6 U-10 선행 MUST | §10.3, §12 U-10 |
 | NOTE(PutItem 조건, Referrer-Policy, 복구 절차, DEC 재판정) | §10.3, §3.5, §13.3 |
+
+## 부록 D. Owner 결정 반영 (2026-12-09, 작성자 승계 Writer)
+
+| 결정 | 반영 위치 |
+|---|---|
+| O-8 A1+B 서버리스 Snapshot 폐기(권한 한계, 검증, 식별, 범위, 경합, 멱등, 복구, 함수 구성) | §2.1, §2.2, §5.3, §7.1, §7.5, §8.5, §9.5, §9.6, §11, §14 표, O-8, O-14 |
+| 로그아웃 순서·상태 구분(결정 6), DEC-106 문구 유지 | §9.2, §9.3, §9.7, §13.3 |
+| 제품 Access Token 잔여 위험·Redis 장애(코드 근거) | §9.8, §12 U-4, §14.1 N6, §15 D-12, O-13 |
+| O-1·O-9 확정 방향 | §10.2, §10.5, §15 D-1, §16 |
+| U-10 네트워크 전제 정정 | §10.3, §12 U-10 |
+| DEC-101~108 충돌 대조 | §13.3 |
+| RPL-449 서명 확인서 표현 정합 | 헤더 추적 메모, §10.2, §10.5 |
