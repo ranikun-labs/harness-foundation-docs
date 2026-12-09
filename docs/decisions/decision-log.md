@@ -5393,7 +5393,7 @@ constraints: 없음(Owner 결정 표 원문 범위만 기록).
 consequences: 없음(표 원문 외 영향은 기록하지 않음).
 affected_docs: []
 supersedes: []
-superseded_by: []
+superseded_by: [DEC-117 (KMS 키 2개 중 Auth 키 부분, 본문 미변경)]
 
 ---
 
@@ -5628,6 +5628,57 @@ superseded_by: []
 constraints: 제품 로그인·제품 토큰 동작은 바꾸지 않는다(RPL-292 금지 범위 축소, 2026-12-08).
 consequences: 키 회전·토큰 폐기·보안 패치 운영 책임을 Ranikun이 진다(DEC-092와 같음).
 affected_docs: [oh-my-ai docs/architecture/remote-harness-server.md §11]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-117 — MCP access 토큰은 서버 저장 Opaque로 바꾸고 Auth KMS 키를 없애며, KMS 키는 Snapshot 1개로 개정한다 (RPL-448, DEC-108 개정)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 인증 (MCP 액세스 토큰·KMS 키 구성)
+**Decision date:** 2026-12-09
+**Approval source:** Owner 승인 2026-12-09(C안 계약 개정, 범위 최소화). 근거: RPL-448 로컬 실측(Jira 코멘트 11349·11352·11354), 계약 [platform-v2-auth-contract.md](../contracts/backend-service-foundation/platform-v2-auth-contract.md) §4.7·§15 D-13. 근거 PR: PR #84. 기록: Jira RPL-448
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- MCP access 토큰은 ES256 JWT에서 서버 저장 Opaque 토큰으로 바꾼다. 원문은 저장하지 않고 SHA-256 해시를 키로 쓴다.
+- Auth KMS 키와 mcp-access JWT 검증 경로를 없앤다. 폐기·계정 상태 판정은 요청마다 서버 상태를 조회하는 한 곳으로 모은다(DEC-104 유지).
+- KMS 키는 Snapshot용 1개로 개정한다. DEC-108의 "Auth용 1개 + Snapshot용 1개" 구성 중 Auth 키 부분은 이 결정으로 대체된다.
+- 유지한다: Snapshot 토큰·Snapshot KMS·제품 HMAC JWT·Identity Bridge·refresh·폐기 마커·로그아웃.
+
+구현 상태: 계약 문서만 반영됐다. OAuth Lambda의 Opaque 발급·조회와 Auth 키 제거는 구현 전이다. 완료를 주장하지 않는다.
+미결: U-12(oidc-provider가 원문 대신 해시 키로 저장·조회할 수 있는지)는 구현 단계에서 확인한다. 불가하면 MCP 토큰 발급 경로를 Owner와 다시 정한다.
+
+constraints: MCP access·refresh 검증은 서버 상태 조회만 쓴다. ID Token·서명 userinfo/introspection·JARM·JWT access token 같은 서명 경로는 금지한다.
+consequences: 요청마다 상태 조회가 생겨 DynamoDB 조회가 늘어난다(실측 전 캐시 금지). 조회 실패 시 503으로 막는다(fail-closed). 서명 키는 Snapshot 1개로 줄어 회전 대상도 줄어든다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §2·§3.5·§4.7·§5·§6·§10·§11·§14·§15 D-13]
+supersedes: [DEC-108 (KMS 키 2개 구성 중 Auth 키 부분)]
+superseded_by: []
+
+---
+
+## DEC-118 — OAuth Lambda 기동용 Provider 키와 쿠키 키는 Parameter Store에 고정 보관하고 모든 인스턴스가 같은 값을 쓴다 (RPL-448, O-17)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 인증 (OAuth Lambda 기동 키)
+**Decision date:** 2026-12-09
+**Approval source:** Owner 지시 2026-12-09(임시 키가 불가능하거나 호환성 위험이 있으면 Parameter Store 고정 키를 대안으로 선택). 근거: RPL-448 실측(인스턴스별 쿠키 키는 500 SessionNotFound 발생), 계약 [platform-v2-auth-contract.md](../contracts/backend-service-foundation/platform-v2-auth-contract.md) §4.7·§16 O-17·§15 D-14. 근거 PR: PR #84. 기록: Jira RPL-448
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- OAuth Lambda의 기동용 Provider 개인키와 쿠키 서명 키(Keygrip)는 Parameter Store(SecureString)에 고정 보관한다.
+- 모든 인스턴스가 같은 값을 읽는다. 값이 없거나 개발용 기본 키이면 기동을 실패시킨다.
+- 이 키는 토큰 서명에 쓰지 않는다.
+
+구현 상태: 계약에 확정됐다. Parameter Store 연결과 기동 실패 처리는 구현 전이다. 완료를 주장하지 않는다.
+이 기록은 키 회전 절차를 정하지 않는다.
+
+constraints: 쿠키 키를 인스턴스별로 두면 시작한 인터랙션을 다른 인스턴스가 찾지 못해 500이 난다(실측).
+consequences: 기동 경로에 Parameter Store 조회가 추가된다. 키 회전 시 모든 인스턴스가 같은 새 값을 읽도록 별도 절차가 필요하다(미정).
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §4.7·§16 O-17·§15 D-14]
 supersedes: []
 superseded_by: []
 
