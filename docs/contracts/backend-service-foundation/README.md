@@ -28,7 +28,8 @@ docs/contracts/backend-service-foundation/
 ├── README.md
 ├── identity-token-contract.md
 ├── event-envelope-contract.md
-└── shared-audit-event-contract.md
+├── shared-audit-event-contract.md
+└── platform-v2-auth-contract.md
 ```
 
 ---
@@ -52,6 +53,7 @@ docs/contracts/backend-service-foundation/
 | [identity-token-contract.md](./identity-token-contract.md) | Shared Identity가 발급하고 Product Service가 로컬 검증하는 Access Token의 Claim 계약 | Draft | Shared Identity issuer, all consuming product services (Carelog, Finance Harness, future services) | `harness-foundation-docs` | Not implemented / Not runtime-supported / Not released |
 | [event-envelope-contract.md](./event-envelope-contract.md) | Cross-service Integration Event의 공통 Envelope 필드 계약 | Draft | All publishing/consuming MSA services | `harness-foundation-docs` | Not implemented / Not runtime-supported / Not released |
 | [shared-audit-event-contract.md](./shared-audit-event-contract.md) | Shared Audit Producer Envelope, Policy Registry와 Identity 초기 Event Catalog | Draft | Future Shared Audit producers and consumers | `harness-foundation-docs` | AU-G2B producer semantic boundary implemented / transport, store, consumer and instrumentation not implemented / not runtime-supported / not released |
+| [platform-v2-auth-contract.md](./platform-v2-auth-contract.md) | Platform V2 P1(MCP OAuth Lambda)·P4(Snapshot)의 계정 상태, refresh 회전, 토큰 claims·KMS 키, 폐기 마커, 로그아웃 경계 (RPL-446) | Draft | OAuth Lambda, Snapshot read Lambda, Shared Identity, Gateway | `harness-foundation-docs` | Not implemented / Not runtime-supported / Not released |
 
 ---
 
