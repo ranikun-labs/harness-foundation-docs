@@ -5395,7 +5395,7 @@ superseded_by: []
 **Status:** accepted
 **Owner / scope:** core / 개발 하네스 배포 게이트
 **Decision date:** 2026-12-09
-**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-364 코멘트 11291 (https://ranikun-labs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-459](https://ranikun-labs.atlassian.net/browse/RPL-459), [Jira RPL-364](https://ranikun-labs.atlassian.net/browse/RPL-364)
+**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-459 코멘트 11300·11304 (https://ranikunlabs.atlassian.net/browse/RPL-459), Jira RPL-364 코멘트 11291 (https://ranikunlabs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-459](https://ranikunlabs.atlassian.net/browse/RPL-459), [Jira RPL-364](https://ranikunlabs.atlassian.net/browse/RPL-364)
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
 결정:
@@ -5421,7 +5421,7 @@ superseded_by: []
 **Status:** accepted_with_constraints
 **Owner / scope:** core / 개발 하네스 병합 게이트
 **Decision date:** 2026-12-09
-**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-364 코멘트 11291 (https://ranikun-labs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-401](https://ranikun-labs.atlassian.net/browse/RPL-401), [Jira RPL-393](https://ranikun-labs.atlassian.net/browse/RPL-393)
+**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-364 코멘트 11291 (https://ranikunlabs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-401](https://ranikunlabs.atlassian.net/browse/RPL-401), [Jira RPL-393](https://ranikunlabs.atlassian.net/browse/RPL-393)
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
 결정:
@@ -5455,7 +5455,7 @@ superseded_by: []
 **Status:** accepted
 **Owner / scope:** core / 모델 정책
 **Decision date:** 2026-12-09
-**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-364 코멘트 11291 (https://ranikun-labs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-458](https://ranikun-labs.atlassian.net/browse/RPL-458)
+**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-364 코멘트 11291 (https://ranikunlabs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-458](https://ranikunlabs.atlassian.net/browse/RPL-458)
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
 결정:
@@ -5482,7 +5482,7 @@ superseded_by: []
 **Status:** accepted
 **Owner / scope:** core / 개발 하네스 배포 게이트
 **Decision date:** 2026-12-09
-**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-364 코멘트 11291 (https://ranikun-labs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-459](https://ranikun-labs.atlassian.net/browse/RPL-459), [Jira RPL-364](https://ranikun-labs.atlassian.net/browse/RPL-364)
+**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-364 코멘트 11291 (https://ranikunlabs.atlassian.net/browse/RPL-364). 기록: [Jira RPL-459](https://ranikunlabs.atlassian.net/browse/RPL-459), [Jira RPL-364](https://ranikunlabs.atlassian.net/browse/RPL-364)
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
 결정:
@@ -5510,30 +5510,7 @@ superseded_by: []
 
 ---
 
-## DEC-113 — 운영 배포를 일으키는 PR은 RPL-459 완료 전까지 병합 전 Owner 확인을 받는다 (RPL-459)
-
-**Status:** accepted
-**Owner / scope:** core / 개발 하네스 배포 게이트
-**Decision date:** 2026-12-09
-**Approval source:** Owner 결정 2026-12-09. 근거: Jira RPL-459 코멘트 11300, 11304 (https://ranikunlabs.atlassian.net/browse/RPL-459). 기록: [Jira RPL-459](https://ranikunlabs.atlassian.net/browse/RPL-459)
-**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
-
-결정:
-
-- RPL-459(배포 승인 분리)가 끝날 때까지, 운영 배포를 일으키는 PR은 병합 전에 Owner 확인을 받는다.
-- 승인은 저장소·PR 번호·고정 HEAD SHA·승인 범위에 묶는다. HEAD가 바뀌면 승인은 무효다.
-
-구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
-
-constraints: RPL-459 완료 전까지 운영 배포 PR은 병합 전 Owner 확인 필수. 승인은 고정 HEAD SHA에만 유효.
-consequences: HEAD가 바뀐 PR은 기존 승인으로 병합하지 않고 Owner 확인을 다시 받는다.
-affected_docs: []
-supersedes: []
-superseded_by: []
-
----
-
-## DEC-114 — 세션 간 질의·응답은 직접 전송이 실측 확인된 런타임에서 정상 경로로 쓰고, 그 외에는 기존 결과 가져오기를 대체 경로로 쓴다 (RPL-462, RPL-466)
+## DEC-113 — 세션 간 질의·응답은 직접 전송이 실측 확인된 런타임에서 정상 경로로 쓰고, 그 외에는 기존 결과 가져오기를 대체 경로로 쓴다 (RPL-462, RPL-466)
 
 **Status:** accepted
 **Owner / scope:** core / 세션 간 통신
@@ -5557,7 +5534,7 @@ superseded_by: []
 
 ---
 
-## DEC-115 — 이미 정해진 설계는 세션이 정본·기존 계약으로 답하고, Owner에게는 새 중요 설계·미해결 계약 충돌·위임 범위 밖·크리티컬 위험만 올린다 (RPL-462, RPL-466)
+## DEC-114 — 이미 정해진 설계는 세션이 정본·기존 계약으로 답하고, Owner에게는 새 중요 설계·미해결 계약 충돌·위임 범위 밖·크리티컬 위험만 올린다 (RPL-462, RPL-466)
 
 **Status:** accepted
 **Owner / scope:** core / 의사결정 위임 경계
