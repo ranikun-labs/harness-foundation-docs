@@ -5248,6 +5248,8 @@ superseded_by: []
 
 결정: Snapshot 토큰 수명 7일을 유지한다. 단 Snapshot이 숫자만 노출할 때만 유지한다. 식별 정보가 들어가면 재검수 후 수명을 줄인다. [잠정]
 
+#79(7ce36ab)로 구체화: [V2 인증 계약 §7.2](../contracts/backend-service-foundation/platform-v2-auth-contract.md)가 숫자 전용 조건과 식별 정보 추가 시 재검수 규칙을 정한다.
+
 잠정 — V2 인증 계약(RPL-446)과 독립 Delta 검수 후 확정 (Owner 2026-12-08)
 
 구현 상태: 이 기록은 방향과 범위만 남긴다. 구현 완료를 주장하지 않는다.
@@ -5269,6 +5271,8 @@ superseded_by: []
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
 결정: P1 계정 상태 모델은 최소안으로 한다. 상태 행이 없으면 거부하고, 정지는 수동 차단 절차로만 한다. [잠정]
+
+#79(7ce36ab)로 구체화: [V2 인증 계약 §3.9](../contracts/backend-service-foundation/platform-v2-auth-contract.md)가 자동 정지·셀프 정지·이벤트 동기화 제외와 WITHDRAWN 전이 보류를 정한다.
 
 잠정 — V2 인증 계약(RPL-446)과 독립 Delta 검수 후 확정 (Owner 2026-12-08)
 사유: 상태 유실 대응.
@@ -5292,6 +5296,8 @@ superseded_by: []
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
 결정: MCP access 토큰은 요청마다 계정 상태를 조회한다. DynamoDB 장애 시 MCP는 실패한다(fail-closed). [잠정]
+
+#79(7ce36ab)로 구체화: [V2 인증 계약 §3.7·§3.8](../contracts/backend-service-foundation/platform-v2-auth-contract.md)이 경로별 반영 시점과 DynamoDB 장애 시 503 응답을 정한다.
 
 잠정 — V2 인증 계약(RPL-446)과 독립 Delta 검수 후 확정 (Owner 2026-12-08)
 사유: 상태 유실 대응.
@@ -5335,6 +5341,8 @@ superseded_by: []
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
 결정: 로그아웃은 폐기 3종(마커·세션·blacklist)이 모두 성공해야 성공 응답을 한다. [잠정]
+
+#79(7ce36ab)로 구체화: [V2 인증 계약 §9.2–§9.8](../contracts/backend-service-foundation/platform-v2-auth-contract.md)이 실행 순서, 서버리스 선처리(성공 응답 아님), 상태 구분, Redis 잔여 위험(O-13, 미확정)을 정한다. 이 결정의 문구는 바꾸지 않는다.
 
 잠정 — V2 인증 계약(RPL-446)과 독립 Delta 검수 후 확정 (Owner 2026-12-08)
 사유: 부분 실패 처리.
