@@ -69,7 +69,7 @@
 |---|---|---|
 | Identity(Core) | ECS, VPC 안, Aurora·Redis 접근 가능 | 제품 로그인, 계정 상태의 원천(Aurora), Snapshot 토큰 발급, Bridge 핸드오프 기록(§10) |
 | Gateway(SCG) | ECS, VPC 안 | 제품 access 토큰 검증, blacklist 조회. MCP·Snapshot 경로에 관여하지 않는다 |
-| OAuth Lambda | VPC 밖 | MCP 인가 서버. `/authorize`·`/token`. MCP access(Opaque)·refresh 발급, refresh 회전. 서명 키 없음(§4.7), JWKS 게시 없음 |
+| OAuth Lambda | VPC 밖 | MCP 인가 서버. `/authorize`·`/token`. MCP access(Opaque)·refresh 발급, refresh 회전. 기동용 Provider 키는 있으나 MCP access·refresh 서명에 쓰지 않는다(§4.7). JWKS 는 공개될 수 있으나 MCP 검증 경로는 이를 쓰지 않는다 |
 | MCP 리소스 서버(MCP Lambda) | VPC 밖 | MCP access(Opaque) 레코드·grant·`account_status` 를 요청마다 DynamoDB 에서 읽어 검증(§4.7). 토큰·grant 테이블 쓰기 없음 |
 | Snapshot 읽기 Lambda | VPC 밖 | Snapshot 토큰 검증, 폐기 마커 확인, Snapshot 데이터 읽기 |
 | Snapshot 폐기 Lambda | VPC 밖 | Spring 이 꺼져 있어도 Snapshot 토큰의 세션 폐기 마커만 기록(§9.6). 데이터 읽기·`kms:Sign` 없음 |
@@ -273,7 +273,13 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 - grant 폐기 시 같은 `grantId` 를 가진 access·refresh 레코드도 폐기한다(폐기 표시 또는 삭제). 3단계 검사가 있으므로 access 레코드 정리가 늦어져도 새 요청은 거부된다.
 - 계정 차단에 따른 MCP 폐기는 `mcpRevokedAfter`(§3.5)가 맡는다. 해제 뒤에도 차단 이전에 발급된 것은 되살아나지 않는다.
 
-**refresh.** §4.1–§4.5 를 그대로 따른다. 상시 회전, 조건부 쓰기(`TransactWriteItems`)로 원자적 consume(미소비이고 family 미폐기일 때만), 재사용 탐지 시 grant 전체 폐기, 동시 요청 중 1건만 성공.
+**refresh.** §4.1–§4.5 를 그대로 따른다. 상시 회전, 조건부 쓰기(`TransactWriteItems`)로 원자적 consume(미소비이고 family 미폐기일 때만), 재사용 탐지 시 grant 전체 폐기, 동시 요청 중 1건만 성공. 근거: 교차 인스턴스 실측 PASS(조건부 consume 흉내). DynamoDB `TransactWriteItems` 조건부 쓰기 자체는 NOT_RUN(§12 U-13).
+
+**refresh 발급 정책 (MUST, RPL-448 실측 근거).** oidc-provider 는 인가 요청에 `prompt=consent` 가 없으면 `offline_access` 를 제거해 refresh 를 발급하지 않는다(실측, `scopes.js:25-31`, `request_parameters.js:27-40`). MCP 클라이언트(Claude·ChatGPT 등)의 인가 요청은 서버가 통제할 수 없으므로, refresh 발급을 클라이언트 `prompt` 에 의존하게 두지 않는다. 서버는 클라이언트 등록 `grant_types` 에 `refresh_token` 이 있고 grant 에 MCP scope 가 있으면 서버 정책(`issueRefreshToken`)으로 refresh 를 발급한다. 이 정책의 실측은 NOT_RUN 이며 §12 U-13 에 둔다.
+
+**Discovery 광고 (SHOULD).** `scopes_supported` 와 `id_token_signing_alg_values_supported` 에 `openid` 와 ID Token 을 광고하지 않게 설정한다. 광고를 끌 수 없으면 실제 요청은 `invalid_scope` 로 거부돼야 한다(실측 확인). 광고와 거부 중 하나는 MUST 성립한다.
+
+**클라이언트 메타데이터 (MUST).** CIMD 로 등록되는 클라이언트 메타데이터의 scope 는 서버가 검증·제한한다(extraClientMetadata validator 등, `client_schema.js:705-709`). 메타데이터에 `openid` 가 있어도 허용하지 않는다. 실측은 공개 https 가 필요해 NOT_RUN 이며 §12 U-14 에 둔다.
 
 **권한 (MUST).**
 - OAuth Lambda 만 토큰 테이블·grant 테이블에 쓴다.
@@ -284,7 +290,9 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 - ID Token 을 발급하지 않는다. `openid` scope 는 허용하지 않으며, 클라이언트 scope 허용목록을 서버가 강제한다.
 - 서명 userinfo, 서명 introspection, JARM, JWT 형식 access 토큰을 쓰지 않는다.
 
-**기동 키 (미결 O-17).** 개발용 기본 키(kid `keystore-CHANGE-ME`)로 기동하면 MUST NOT 안 된다. 기동 키는 인스턴스별 임시 키를 우선하고, 검증 결과에 따라 Parameter Store 고정 키로 바꾼다. 확정 전에는 MCP 경로를 켜지 않는다.
+**기동용 Provider 키 (O-17 확정, 2026-12-09 실측 근거).** OAuth Lambda 기동용 Provider 개인키와 쿠키 서명 키(Keygrip)는 Parameter Store(SecureString)에 고정 보관하고, 모든 인스턴스가 같은 값을 읽는다. 근거(실측, 별도 프로세스 2개 + 공유 저장소): 쿠키 키가 인스턴스마다 다르면 A 가 시작한 인터랙션을 B 가 처리하지 못한다(500 SessionNotFound). Provider 키는 인스턴스별이어도 code 교환은 됐으나, JWKS·Discovery 일관성과 단순성을 위해 함께 고정한다.
+- Provider 키는 어떤 토큰 서명에도 쓰지 않는다(MUST). MCP access·refresh 는 Opaque 이고 Snapshot 은 Core 키를 쓴다.
+- 개발용 기본 키(kid `keystore-CHANGE-ME`) 또는 키 미지정이면 기동 실패한다(MUST). 가드 실측 PASS.
 
 **근거:** Owner 승인 범위(2026-12-09, MCP access 만 ES256 → Opaque). RPL-448·RPL-282. DEC-104(요청마다 상태 조회 유지), DEC-108 개정 영향(§15 D-13). 지적 MINOR(MCP access 30분 상태 미반영)는 요청마다 조회로 계속 해소된다.
 
@@ -350,7 +358,7 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 |---|---|---|---|
 | Snapshot 키 | Snapshot 토큰 | ECC_NIST_P256, SIGN_VERIFY (ES256) | Identity(Core) ECS 태스크 역할 |
 
-- 서명 키는 Snapshot 키 1개다. MCP Auth 키는 없다(MCP access 는 Opaque, §4.7). DEC-108 의 키 2개 구성은 이 변경으로 개정 대상이다(§15 D-13).
+- 서명 키는 Snapshot 키 1개다. MCP Auth 키는 없다(MCP access·refresh 는 Opaque, §4.7). OAuth Lambda 의 기동용 Provider 키는 토큰 서명에 쓰지 않는다(§4.7). DEC-108 의 키 2개 구성은 이 변경으로 개정 대상이다(§15 D-13).
 - Identity Bridge 는 서명을 쓰지 않으므로(§10) 키가 필요 없다.
 
 ### 6.2 키 정책 주체
@@ -719,6 +727,8 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 | U-10 | ECS(Core) → DynamoDB 실제 연결과 최소 IAM | 경로는 존재한다(public 서브넷, `assignPublicIp=ENABLED`, `0.0.0.0/0 → IGW`, 실측 2026-12-09, §10.3). 그러나 경로 존재 ≠ 연결 성공이다(보안 그룹 egress, 자격 증명, 태스크 역할). Core 태스크 역할에 현재 정책이 없다 | **Gate(MUST, 통과 전 P1·P4 미착수)**: (1) 허용한 테이블·Action 으로 실제 DynamoDB 연결 성공, (2) 권한 거부 테스트 통과 — 허용하지 않은 테이블·Action(예: 다른 테이블 쓰기, 폐기 마커 테이블 외 접근)은 거부. 최소 IAM: 테이블·Action 단위(세션 폐기 마커 테이블의 `PENDING` 희소 GSI 에 대한 Core `Query` 권한 포함, §8.5). NAT 추가 없음. Gateway Endpoint 는 개선안(RPL-450) |
 | U-11 | 제품 로그인 세션 모델에 로그인별 안정 `sid` 가 있는가 | **코드 사실: 없다(UNKNOWN 아님).** platform-core 는 계정당 refresh 행 1개이고 로그인 시 같은 행의 토큰만 교체한다(`AuthServiceImpl`, `TokenSessionJpaAdapter` `replaceForAccount` `:33-42`). 세션 삭제는 `deleteByAccountId`(`:60`)로 계정 전체다. 따라서 `sid` 도입은 **제품 세션 모델 변경이며 P4 착수 전제이고 별도 Owner 승인이 필요**하다. 행 ID 를 `sid` 로 재사용하면 MUST NOT 안 된다(재로그인 후에도 같은 값이라 마커가 이후 모든 로그인의 Snapshot 을 7일 + O-2 막는 함정) | 방향은 Owner 가 동의했다(§5.3). 최소 설계(단일 세션 모델 유지)로 구현 PR 이 제안하고 P4 착수 전 별도 Owner 승인을 받는다(§13.4 G-3) |
 | U-12 | Opaque access 토큰을 `oidc-provider` 가 원문 대신 해시 키로 저장·조회할 수 있는가 | §4.7 은 어댑터 키를 SHA-256(원문)으로 MUST 정한다. 라이브러리가 원문을 키로 넘기면 어댑터에서 해시로 바꿀 수 있는지 확인이 필요하다. 불가하면 MCP 토큰 발급 경로 구현 방식을 Owner 와 재검토한다 | 스테이징(NOT_RUN) |
+| U-13 | 서버 정책 `issueRefreshToken` 으로 MCP 클라이언트에 refresh 를 실제 발급하는지(§4.7 refresh 발급 정책). DynamoDB `TransactWriteItems` 조건부 쓰기 자체도 포함 | prompt=consent 없는 요청에서 offline_access 가 제거되므로 정책 경로가 실제로 RT 를 내는지 확인이 필요하다. 회전·재사용 탐지는 교차 인스턴스 실측(조건부 consume 흉내) PASS 만 근거다 | 스테이징(NOT_RUN). 실측 전 MCP refresh 경로를 켜지 않는다 |
+| U-14 | CIMD 클라이언트 메타데이터의 scope 제한(`openid` 차단) | CIMD 실제 fetch 는 공개 https 가 필요해 로컬에서 불가하다 | 공개 https 스테이징에서 실측(NOT_RUN) |
 
 ---
 
@@ -812,7 +822,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 
 | # | 기존 문서 | 기존 내용 | 이 계약 | 처리 |
 |---|---|---|---|---|
-| D-1 | `identity-token-contract.md` §2, §16 | 사용자 토큰은 Shared Identity 가 발급한다. 승인되지 않은 서비스가 사용자 토큰을 발급하면 안 된다 | MCP access 토큰은 OAuth Lambda 가 발급한다(별도 `iss`, Opaque 로 서명 키 없음) | Owner 결정(2026-12-09, O-9): OAuth Lambda 는 **Dev AI MCP 전용 발급 주체**로 인정한다(확정 방향). 제품 access/refresh·Snapshot 토큰은 발급하지 않는다. 이 계약은 MCP 토큰을 제품 access 토큰이 아닌 별도 종류(Opaque MCP access, §4.7)로 정의해 §16 의 대상(사용자 access 토큰)과 분리한다. 이 해석이 받아들여지는지 Delta 검수가 확인한다 |
+| D-1 | `identity-token-contract.md` §2, §16 | 사용자 토큰은 Shared Identity 가 발급한다. 승인되지 않은 서비스가 사용자 토큰을 발급하면 안 된다 | MCP access 토큰은 OAuth Lambda 가 발급한다(별도 `iss`, Opaque 로 토큰 서명 없음. 기동용 Provider 키는 토큰 서명에 쓰지 않는다) | Owner 결정(2026-12-09, O-9): OAuth Lambda 는 **Dev AI MCP 전용 발급 주체**로 인정한다(확정 방향). 제품 access/refresh·Snapshot 토큰은 발급하지 않는다. 이 계약은 MCP 토큰을 제품 access 토큰이 아닌 별도 종류(Opaque MCP access, §4.7)로 정의해 §16 의 대상(사용자 access 토큰)과 분리한다. 이 해석이 받아들여지는지 Delta 검수가 확인한다 |
 | D-2 | 같은 문서 §4 | 필수 claim: `iss sub aud iat exp jti`. `sid` 조건부 | 위에 `typ` 를 필수로 추가(§5.2) | 상위 호환(추가). 제품 토큰은 `typ` 를 요구하지 않는다 |
 | D-3 | 같은 문서 §8 항목 9 | 토큰 종류 검증은 "발급자가 token-type claim 을 쓰는 경우" | 이 계약의 Snapshot 토큰은 항상 `typ` 를 쓰고 검증은 MUST | 이 계약 토큰에 한정한 강화 |
 | D-4 | 같은 문서 §9 | 키 회전은 JWKS overlap. 구체 캐시는 제품 서비스 레포가 정함 | Snapshot 키는 §6.4 로 정함(MCP 키 없음) | 이 계약 범위 안에서만 구체화 |
@@ -825,6 +835,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | D-11 | 기존 `AccountStatus` | `ACTIVE / INACTIVE` | `ACTIVE / SUSPENDED / WITHDRAWN` | 대응 규칙은 O-6 |
 | D-12 | 현재 코드(제품) 로그아웃 순서 | blacklist → 세션 삭제(platform-core `AuthServiceImpl.java:98-103`, carelog-be `:84-92`) | 마커 → 세션 → blacklist, 3종 모두 성공 시에만 2xx(§9.2, §9.3) | 제품 코드 변경은 별도 PR·Owner 승인. 이 PR 에서 코드를 고치지 않는다 |
 | D-13 | `decision-log` DEC-108 (KMS 키 2개) | Auth·Snapshot 2개 키 분리 | MCP Auth 키 제거(Opaque 전환). 서명 키는 Snapshot 1개 | 개정 필요. 결정 기록 반영은 후속 PR(decision-log 는 이 PR 범위 밖). DEC-108 확정 전 이 항목을 해소한다 |
+| D-14 | `decision-log` O-17 기동 키 결정 | 기록 없음 | 확정(§16 O-17): Parameter Store 고정 보관 | 결정 기록 1줄은 decision-log 후속 PR(이 PR 범위 밖) |
 
 ---
 
@@ -848,7 +859,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | O-14 | Snapshot 폐기 경로의 함수 구성 | §9.6.6. **결정됨(2026-12-09)**: Snapshot 폐기 전용 소형 Lambda 를 채택하고 조회(읽기) Lambda 와 쓰기 권한을 분리한다 | 결정됨 |
 | O-15 | 7일 Snapshot 토큰 활성화 전 §9.6 폐기 경로 배포 | §9.6, §7.2, §13.4 G-4. **결정됨(2026-12-09)**: 활성화 전에 폐기 경로를 배포하고 E2E 검증을 통과해야 한다(MUST) | 결정됨 |
 | O-16 | §9.2 의 503 응답 본문 정보 범위 | §9.4. **결정됨(2026-12-09)**: 클라이언트가 재시도 여부와 로그아웃 상태를 판단할 최소 정보만 담는다(예: 단계 상태 코드, `retryable`). 내부 저장소·권한·오류 상세는 MUST NOT 노출한다. 구체 필드는 구현 PR 이 정한다 | 결정됨 |
-| O-17 | MCP 리소스 서버·OAuth Lambda 기동 키: 인스턴스별 임시 키 우선, 검증 결과에 따라 Parameter Store 고정 키 | §4.7 기동 키. **미결(Open, RPL-448 검증 중)**. 개발용 기본 키(kid `keystore-CHANGE-ME`)로 기동 MUST NOT | 미결. 확정 전 MCP 경로를 켜지 않는다 |
+| O-17 | OAuth Lambda 기동용 Provider 키·쿠키 키 보관 방식 | §4.7. **확정(2026-12-09, RPL-448 실측)**: Parameter Store(SecureString) 고정 보관, 모든 인스턴스 공유. 개발용 기본 키 또는 미지정 시 기동 실패 | 확정. 결정 기록 반영은 D-14(후속) |
 
 ---
 
