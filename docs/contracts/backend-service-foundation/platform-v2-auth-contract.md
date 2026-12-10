@@ -7,6 +7,7 @@
 - Decisions: DEC-101 ~ DEC-108 (`docs/decisions/decision-log.md`). 잠정: DEC-102, DEC-103, DEC-104, DEC-106
 - Owner 결정 반영(2026-12-09): O-8 Snapshot 서버리스 폐기(A1+B, §9.6), 로그아웃 순서·상태 구분(§9.2, §9.7), 제품 Access Token 잔여 위험(§9.8, O-13), O-1·O-9 확정 방향, U-10 정정. 결정 기록 파일(`decision-log.md`) 반영은 이 PR 범위 밖이다
 - 변경 이력(2026-12-09, RPL-448·RPL-282, Owner 승인 범위): MCP access 토큰을 ES256 JWT 에서 Opaque 로 개정(§4.7). Snapshot 토큰·Snapshot KMS 키·제품 HMAC·Shared Identity·Bridge·refresh·폐기 마커·로그아웃 의미는 유지. 상태는 Draft 유지
+- 결정 반영(2026-12-10 Owner, RPL-447·RPL-449·RPL-464): O-18(§3.10), ADR-0024 제한적 예외(§3.10), O-6(§3.3), O-2(§5.5), O-4(§3.6), O-12(§10.2), M-9·M-8(§10.3), 자격 version 비분리와 회수·해제 실패 처리(§3.10). 결정 기록은 decision-log DEC-119~DEC-127. 구현은 구현 PR 에서 한다. 변경 위치는 부록 G
 - 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
 - Implementation completed: No
 - Runtime supported: No
@@ -100,6 +101,8 @@ MUST NOT 규칙:
 
 ## 3. account_status
 
+> **정본 우선(MUST).** Dev AI 판정·회수·`mcpRevokedAfter` 기록은 §3.10이 우선한다. 이 절의 다른 문구와 충돌하면 §3.10을 따른다.
+
 ### 3.1 목적
 
 MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 Gateway 를 거치지 않는다. 계정 정지가 이 경로에 전달되지 않으면 정지된 계정이 최대 90일 동안 refresh 를 계속할 수 있다. `account_status` 는 이 경로가 계정 상태를 판단하는 유일한 근거다. 이벤트 전달에 의존하지 않는다(이벤트가 유실돼도 막혀야 한다).
@@ -117,8 +120,9 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 | `ACTIVE` | 정상 | 허용 |
 | `SUSPENDED` | 정지(복구 가능) | 거부 |
 | `WITHDRAWN` | 탈퇴(복구 불가, `sub` 재사용 금지) | 거부 |
+| `INACTIVE` | 가입 대기(Aurora 원천 값, O-6 결정). 사본에는 재조정이 막는 방향으로만 쓴다(§3.6) | 거부 |
 
-- 허용 판정은 값이 정확히 `ACTIVE` 일 때만이다. 행 없음, 알 수 없는 값, 빈 값, 읽기 실패는 모두 MUST 거부한다.
+- 허용 판정은 값이 정확히 `ACTIVE` 일 때만이다. 행 없음, 알 수 없는 값, 빈 값, 읽기 실패는 모두 MUST 거부한다. `INACTIVE` 행이 있어도 거부한다(O-6 (c)).
 - 허용되는 전이는 아래뿐이다. 이 밖의 전이는 MUST 거부한다.
 
 | 전이 | 종류 |
@@ -127,10 +131,18 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 | `ACTIVE → WITHDRAWN` | 차단 |
 | `SUSPENDED → WITHDRAWN` | 차단 |
 | `SUSPENDED → ACTIVE` | 해제 |
+| `INACTIVE → ACTIVE` | 가입 완료(O-6). Identity 메서드 한 곳에서만 수행한다(§3.4) |
 
 - 탈퇴는 P4 폐기 경로가 완성되기 전까지 MUST `SUSPENDED` 전이로 수행한다(`WITHDRAWN` 전이 경로는 그때까지 열지 않는다). 탈퇴한 계정이 `ACTIVE` 로 남는 일이 없게 하기 위함이다.
 - `WITHDRAWN` 은 종단 상태다. 행과 `sub` 는 MUST NOT 삭제·재사용한다.
-- 현재 Aurora 의 `AccountStatus` 는 `ACTIVE / INACTIVE` 뿐이고 정지·탈퇴 전이 코드가 없다(V3 백필만 `INACTIVE` 를 설정). 기존 `INACTIVE` 를 위 값 중 무엇으로 대응시킬지는 **결정 필요(Owner) O-6** 이다. 대응이 정해지기 전에는 `ACTIVE` 가 아닌 모든 값을 거부 쪽으로 취급한다.
+- 사실(dev, platform-services `ed4a334` 기준): Aurora `AccountStatus` 는 `ACTIVE / INACTIVE` 뿐이고 정지·탈퇴 전이 코드가 없다. `INACTIVE` 는 가입 경로 `PlatformAccountEntity.createPending`(CarelogRegistrationStore)이 만들고, 가입 완료 시 `activatePendingRegistration` 이 `ACTIVE` 로 바꾼다. dev 의 CHECK 제약은 `('ACTIVE','INACTIVE')` 다. `SUSPENDED`·`WITHDRAWN` 은 dev 에 아직 없다. 미병합 Draft PR platform-services#94 에만 있으므로 현재 상태처럼 쓰지 않는다.
+- 기존 `INACTIVE` 는 **O-6 결정(2026-12-10 Owner)**으로 '가입 대기' 의미를 유지한다. 신규 상태 사본을 만들지 않고 V2 접근을 거부한다. `ACTIVE` 가 아닌 모든 값은 거부 쪽으로 취급한다.
+
+> **결정(O-6, 2026-12-10 Owner, RPL-447).**
+> - `INACTIVE` 는 가입 대기 의미를 유지한다. 신규 상태 사본을 만들지 않고 V2 접근을 거부한다(행 없음 = 거부).
+> - `INACTIVE → ACTIVE` 는 Identity 전이 메서드 한 곳에서만 수행한다(§3.4). 순서: Aurora 커밋 뒤 사본을 갱신한다. 사본 행이 없으면 `attribute_not_exists(accountId)` 조건부로 `ACTIVE` 행을 만든다. 사본 행이 있으면(재조정이 남긴 `INACTIVE` 행, §3.6 (c)) I2 조건부 `UpdateItem` 으로 `accountStatus` 를 `ACTIVE` 로 바꾼다. 두 경우 모두 `version` 은 I1 의 `newV` 를 쓰고, 두 마커는 낮추지 않는다(기존 값 유지).
+> - 사본 쓰기가 실패하면 사본은 없거나 `INACTIVE` 로 남아 거부이므로 안전하다.
+> - §3.6 의 '행 없음' 행은 `INACTIVE` 원천에 적용하지 않는다. 재조정은 `INACTIVE` 원천에 사본 행을 새로 만들지 않는다(MUST NOT).
 
 ### 3.4 전이는 한 곳에서만
 
@@ -138,20 +150,22 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 ### 3.5 쓰기 순서와 직렬화
 
-**직렬화.** 모든 전이는 MUST 계정 단위로 직렬화한다. Aurora 계정 행 잠금(`SELECT ... FOR UPDATE`) 또는 버전 컬럼 기반 낙관적 잠금 중 하나를 쓴다. 같은 계정의 두 전이(예: 차단과 해제)가 동시에 실행되면 MUST NOT 안 된다. `account_status` 행은 MUST `version` 속성(Aurora 의 계정 상태 버전과 같은 값)을 가진다.
+**직렬화.** 모든 전이는 MUST 계정 단위로 직렬화한다. Aurora 계정 행 잠금(`SELECT ... FOR UPDATE`) 또는 버전 컬럼 기반 낙관적 잠금 중 하나를 쓴다. 자격 전이(§3.10)는 I0 에 따라 행 잠금만 쓰며, 이 '또는 낙관적 잠금'을 적용하지 않는다. 같은 계정의 두 전이(예: 차단과 해제)가 동시에 실행되면 MUST NOT 안 된다. `account_status` 행은 MUST `version` 속성(Aurora 의 계정 상태 버전과 같은 값)을 가진다.
 
 | 방향 | 순서 | 이유 |
 |---|---|---|
 | 차단(`ACTIVE→SUSPENDED/WITHDRAWN` 등) | 1) MUST 계정 행 하나에 대한 단일 조건부 `UpdateItem` 으로 (a) `account_status` 를 차단 값·새 `version` 으로 기록하고 (b) `revokedAfter`·`mcpRevokedAfter` 를 낙관적 조건(읽은 `version`과 읽은 마커 값)으로 `max(기존, 목표)` 갱신한다. 조건 실패 시 재조회·재계산 후 재시도한다. 조건식과 절차는 §17.2.a 가 정본이다(`TransactWriteItems` 를 쓰지 않는다. 같은 항목에 두 연산을 넣을 수 없기 때문이다). 2) Aurora 커밋 | 중간에 실패해도 사본이 먼저 막혀 있어 안전한 쪽으로 어긋난다. 상태와 마커를 한 항목에 묶어 한쪽만 반영되는 일을 막는다 |
-| 해제(`SUSPENDED→ACTIVE`) | 1) Aurora 커밋 2) DynamoDB 를 `ACTIVE` 로 쓰되 MUST 조건부: 현재 값이 기대 값(`SUSPENDED`)이고 `version` 이 기대 `version` 이하일 때만 | 중간에 실패하거나 다른 전이가 끼어들어도 사본이 막혀 있다 |
+| 해제(`SUSPENDED→ACTIVE`) | 1) Aurora 커밋 2) DynamoDB 를 `ACTIVE` 로 쓰되 MUST 조건부: 현재 값이 기대 값(`SUSPENDED`)이고 `version` 이 잠금 아래에서 읽은 값과 같을 때만(§3.10 I2) | 중간에 실패하거나 다른 전이가 끼어들어도 사본이 막혀 있다 |
 
-- `mcpRevokedAfter` 는 차단 전이만 기록한다. 로그아웃은 기록하지 않는다(제품 로그아웃은 MCP grant 를 폐기하지 않는다. 의도된 동작이다, §14.1 N2). 값은 MUST `현재 시각 + 시계 오차 허용값(O-2)` 이다(`revokedAfter` 도 같다. 서버 간 시계가 앞서 있어도 방금 발급된 토큰이 살아남지 않게 한다). 두 값 모두 단조 증가(§8.1)한다.
-- **MCP 폐기 효력.** OAuth Lambda 는 MUST 아래 세 경로에서 family(또는 AS 세션)의 생성 시각이 `mcpRevokedAfter` 이하이면 거부하고 해당 family·세션을 폐기한다: (1) refresh, (2) code 교환, (3) AS 세션 사용. MCP 리소스 서버는 MUST 요청마다 읽는 같은 `account_status` 행에서 access 레코드의 서버 기록 `issuedAt`(§4.7, 서버 시계) `≤ mcpRevokedAfter` 이면 access 토큰을 거부한다(R2-2). Opaque 전환으로 토큰의 `iat` 대신 서버가 쓴 `issuedAt` 을 비교한다. 해제 후에도 차단 전에 만들어진 grant 와 AS 세션은 되살아나지 않는다. 사용자는 해제 후 다시 로그인한다.
+- (§3.10 I1·I2·I6) 차단·해제도 버전 식 `max(Aurora, 사본) + 1` 과 조건 `version = :readV` 를 따른다. `devAiAccess` 는 건드리지 않는다.
+- `mcpRevokedAfter` 는 차단 전이와 Dev AI 자격 회수·재조정의 차단 방향(§3.10)에서만 기록한다. 로그아웃은 기록하지 않는다(제품 로그아웃은 MCP grant 를 폐기하지 않는다. 의도된 동작이다, §14.1 N2). 값은 MUST `현재 시각 + 시계 오차 허용값(O-2)` 이다(`revokedAfter` 도 같다. 서버 간 시계가 앞서 있어도 방금 발급된 토큰이 살아남지 않게 한다). 두 값 모두 단조 증가(§8.1)한다.
+- **MCP 폐기 효력.** OAuth Lambda 는 MUST 아래 세 경로에서 family(또는 AS 세션)의 생성 시각이 `mcpRevokedAfter` 이하이면 거부하고 해당 family·세션을 폐기한다: (1) refresh, (2) code 교환, (3) AS 세션 사용. MCP 리소스 서버는 MUST 요청마다 읽는 같은 `account_status` 행에서 access 레코드의 서버 기록 `issuedAt`(§4.7, 서버 시계) `≤ mcpRevokedAfter` 이면 access 토큰을 거부한다(R2-2). Opaque 전환으로 토큰의 `iat` 대신 서버가 쓴 `issuedAt` 을 비교한다. 해제 후에도 차단 전에 만들어진 grant 와 AS 세션은 되살아나지 않는다. OAuth Lambda 의 세 경로와 MCP 리소스 서버는 같은 행의 `devAiAccess` 가 `"GRANTED"` 가 아니면 거부한다(§3.10 판정식). 사용자는 해제 후 다시 로그인한다.
 - **`mcpRevokedAfter` 저장·조회(R2-1).** `mcpRevokedAfter` 는 MUST TTL 이 없는 `account_status` 행의 속성으로 둔다. 별도 TTL 마커 항목에 두면 MUST NOT 안 된다(7일 뒤 삭제되면 90일짜리 grant 가 부활한다). 읽는 쪽은 MUST ConsistentRead 로 `account_status` 와 같은 읽기로 조회한다. 조회가 실패하면 MUST 503 fail-closed 다. 행이 없는 경우(= 거부, §3.3)와 조회 실패(= 503)는 MUST 구분한다. 값 없음(한 번도 차단된 적 없는 행)은 거부 사유가 아니다.
-- DynamoDB 에 `ACTIVE` 를 쓰는 경로는 세 가지뿐이며 MUST 모두 조건부 쓰기다: (1) 위 해제 2단계, (2) §3.6 재조정의 행 생성, (3) 가입 시 `account_status` 행 생성(`attribute_not_exists` 조건부 쓰기만 허용한다. R2-4). 조건 없는 쓰기로 `ACTIVE` 를 기록하면 MUST NOT 안 된다.
+- DynamoDB 에 `ACTIVE`(계정 상태)를 쓰는 경로는 네 가지뿐이며 MUST 모두 조건부 쓰기다: (1) 위 해제 2단계, (2) §3.6 재조정의 행 생성, (3) 가입 시 `account_status` 행 생성(`attribute_not_exists` 조건부 쓰기만 허용한다. R2-4), (4) INACTIVE→ACTIVE 가입 완료 갱신(§3.3). `GRANTED`(Dev AI 자격)를 쓰는 경로는 부여 2단계 하나뿐이다(§3.10 자동 GRANTED 경로 목록). 해제와 재조정은 `GRANTED` 를 쓰지 않는다. 조건 없는 쓰기로 `ACTIVE` 또는 `GRANTED` 를 기록하면 MUST NOT 안 된다.
 - 차단 1단계(DynamoDB)가 실패하면 MUST 전이 전체를 실패시키고 Aurora 를 커밋하지 않는다.
 - 차단 2단계(Aurora 커밋)가 실패하면 DynamoDB 는 차단 상태로 남는다. 자동으로 되돌리지 않는다. 경보는 §3.6 이 올리고, 복구는 명시적 해제 전이로만 한다. 운영 복구 절차: 사본 `version` 이 Aurora 보다 앞서 있으면(차단 2단계 실패) 운영자가 해제 전이를 실행하거나 차단 전이를 재실행해 Aurora 를 커밋해 두 값을 맞춘다. 사본을 직접 고치지 않는다(§3.4).
 - 해제 2단계가 조건 불일치로 실패하면 쓰지 않고 재조정(§3.6)에 맡긴다. 그 외 실패는 재시도한다.
+- **해제 실패 복구(MUST, 2026-12-10 Owner, T50).** 사본이 `SUSPENDED` 로 남아도 자동으로 허용 상태를 복구하지 않는다. 재조정은 경보만 낸다. 복구는 운영자가 같은 해제 API 를 재실행하는 명시적 수동 절차로만 하며, 기존 전이 경로를 재사용한다. 재실행 조건: Aurora `ACTIVE` 이고 사본 `SUSPENDED` 이며 사본 `version` ≤ Aurora `version` 일 때만, I2 조건(`version = :readV`, `accountStatus = SUSPENDED`)부로 사본을 `ACTIVE` 로 쓴다. 이때 사본 `version` 은 Aurora `version` 과 같은 값으로 쓴다(I1 의 `newV` 를 쓰지 않는다. 그러면 사본이 Aurora 보다 앞서 I5 경보가 생긴다). `devAiAccess` 와 두 마커는 바꾸지 않는다. 그 밖의 조합은 쓰지 않고 경보만 낸다.
 - 차단 시 Identity 는 해당 계정의 제품 refresh 세션을 MUST 삭제한다(현재 platform-core 는 비활성 계정의 세션을 삭제하지 않는다 — §15).
 
 ### 3.6 주기적 재조정
@@ -162,12 +176,24 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 |---|---|
 | Aurora 차단 / DynamoDB `ACTIVE` 또는 행 없음 | DynamoDB 에 차단 값과 두 마커(`revokedAfter`, `mcpRevokedAfter`)를 §17.2.a 의 계정 행 절차로 MUST 기록한다(막는 쪽으로 수렴). 행이 있으면 조건부 `UpdateItem` 을 쓴다. 행이 없으면 `attribute_not_exists` 조건부 `PutItem` 으로 차단 값과 두 마커를 함께 만든다. `PutItem` 조건이 실패하면(그 사이 다른 쪽이 행을 만든 경우) 행을 다시 읽고 `UpdateItem` 경로로 재시도한다. 이 순서로 기존 행을 덮어쓰지 않으며 차단 시각(두 마커)을 잃지 않는다 |
 | Aurora `ACTIVE` / DynamoDB 차단 | MUST NOT 자동 해제한다. 경보를 올린다. 해제는 §3.5 해제 전이로만 한다 |
-| Aurora 에 계정 있음 / DynamoDB 행 없음 | 행 없음 = 거부이므로 MUST 상태에 맞는 행을 만든다. 쓰기는 MUST `attribute_not_exists` 조건으로만 한다(다른 경로가 먼저 쓴 행을 덮어쓰지 않는다). 원천이 `ACTIVE` 라면 의도된 백필이다(RPL-447) |
+| Aurora 에 계정 있음 / DynamoDB 행 없음 | 행 없음 = 거부이므로 MUST 상태에 맞는 행을 만든다. 원천이 `INACTIVE` 면 행을 만들지 않는다(§3.3, O-6). 쓰기는 MUST `attribute_not_exists` 조건으로만 한다(다른 경로가 먼저 쓴 행을 덮어쓰지 않는다). 원천이 `ACTIVE` 라면 의도된 백필이다(RPL-447) |
+| Aurora `INACTIVE` / DynamoDB 행 있음 | (O-6 (c), 막는 방향) MUST NOT 삭제한다(DeleteItem 권한 없음). I2 조건부 `UpdateItem` 으로 `accountStatus` 를 `INACTIVE` 로 쓰고 `version` 은 I1 의 `newV` 로 쓴다. 두 마커는 `max(기존, 현재 시각 + O-2)` 로 올리고 `devAiAccess` 는 `REVOKED` 로 쓴다. 판정은 `accountStatus` 가 정확히 `ACTIVE` 가 아니면 모두 거부한다 |
+| Dev AI 자격 불일치(§3.10 조건 b) | 막는 방향: Aurora 가 `REVOKED` 또는 없음이고 사본이 `GRANTED` 이면 `version` 과 무관하게 회수 1단계를 한다(I2 조건부 `UpdateItem`, `mcpRevokedAfter` 상향 후 Aurora 를 `REVOKED` 로 맞춘다). 여는 방향: Aurora `GRANTED` 이고 사본이 `GRANTED` 가 아니면 `GRANTED` 를 쓰지 않고 경보만 낸다(M1). 같은 계정에 미해결 회수 경보나 미완료 회수 요청이 있으면 부여가 아니라 회수 API 를 다시 실행해 종결한다. 회수 요청을 부여 재실행으로 뒤집지 않는다(DEC-127). 그 밖이면 부여 API 재실행으로 닫는다. 행 없음 + Aurora `GRANTED`·`ACTIVE` 이면 `attribute_not_exists` 조건부 `PutItem` 으로 `accountStatus`·`version` 만 만들고 `devAiAccess` 는 쓰지 않으며 경보를 낸다. 행 생성 조건 실패는 행을 다시 읽어 이 규칙을 재판정하고 덮어쓰지 않는다. `revokedAfter` 는 건드리지 않는다 |
 
 - 재조정은 `mcpRevokedAfter` 를 낮추거나 지우지 않는다(`account_status` 행의 속성이므로 TTL 대상이 아니다).
 - 재조정은 Aurora 값을 읽은 뒤 쓰므로 MUST §3.5 의 직렬화(행 잠금 또는 버전 조건) 아래에서 실행한다. 조건 없는 `ACTIVE` 쓰기는 MUST NOT 안 된다.
-- 재조정 주기는 **결정 필요(Owner) O-4** 다. 주기가 정해지기 전에는 P1 을 켜지 않는다.
+- 재조정 주기는 **O-4 결정(2026-12-10 Owner)**으로 정했다(아래 블록). 구현 전에는 P1 을 켜지 않는다.
 - 재조정이 반영 지연의 상한이 되려면 재조정 실패도 경보 대상이다.
+
+> **결정(O-4, 2026-12-10 Owner, RPL-449).** 재조정은 Core 프로세스 안에서 돌린다.
+> - 실행 시점(MUST): 기동·Wake 직후 1회(Aurora 연결 성공까지 재시도) + 실행 중 15분 주기(직전 종료 기준). 겹쳐도 계정 잠금·조건부 쓰기로 안전하다.
+> - 대상 순회: Aurora `id` 순 keyset 으로 순회하고 DynamoDB `Scan`·`Query` 는 쓰지 않는다(현재 Core IAM 과 일치, M-11). `INACTIVE` 원천은 사본 행이 없으면 건너뛰고, 사본 행이 있으면 위 표의 (c) 막는 방향으로 처리한다. 사본 읽기는 초당 20건 이하.
+> - SHOULD: 핸드오프 생성 시 행이 없으면 그 계정만 즉시 재조정한다.
+> - 실패는 로그 메트릭으로 경보한다.
+> - MUST: PITR 복원 절차(M-13). DynamoDB `account-status` 테이블을 복원한 경우에만 쓴다. (1) 복원 완료 시각 T 를 기록한다. (2) 복원된 테이블의 **기존 행에만**, `attribute_exists(accountId)` 조건부로 `mcpRevokedAfter` 와 `revokedAfter` 를 `max(기존, T + O-2)` 로 올린다. 행을 새로 만들지 않고 Aurora 는 쓰지 않는다. (2)가 끝나기 전에는 MCP 트래픽 전환을 하지 않거나 MCP·Snapshot 읽기 트래픽을 차단한다. 이 상향은 MCP·Snapshot 토큰을 무효화하므로 재로그인이 필요하다. (3) 그다음 재조정을 1회 돌린다. 재조정만 돌리면 값이 같고 마커만 옛 값인 자격이 남는다.
+> - 상시 인프라는 추가하지 않는다. Lambda 는 VPC 밖이라 Aurora 에 닿지 못하므로 외부 구동은 불가다.
+> - Core 가 중간에 꺼져도 안전한 근거: 차단·회수는 DynamoDB 를 Aurora 보다 먼저 쓰므로, 중단되면 사본이 막는 쪽으로 남는다. 예외는 PITR 복원과 운영자 직접 수정이다. 이 두 경우에는 위 PITR 절차(마커 상승 후 재조정)가 안전망이다.
+> - 이 절의 값 결정은 **결정 게이트**를 푼다.
 
 ### 3.7 경로별 반영 지연
 
@@ -175,11 +201,12 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 |---|---|---|
 | 제품 access 토큰(Gateway) | access 토큰 만료까지(현재 수명 값 UNKNOWN, §12). Gateway 는 요청마다 상태를 보지 않는다 | `identity-token-contract.md` §11 이 인정한 지연. 이 계약은 바꾸지 않는다 |
 | 제품 refresh(`/api/v1/auth/refresh`) | refresh 시점에 Core 가 ACTIVE 확인(현재 코드). 단 carelog 의 비밀번호 로그인·refresh 의 상태 확인은 확인되지 않았다(§15) | 기존 코드 사실 |
-| MCP access 토큰 | 다음 요청(요청마다 `account_status` 조회) | DEC-104 [잠정]. 30분 access 가 상태를 반영하지 못한다는 MINOR 지적의 해소 |
-| MCP refresh | 다음 refresh 요청. 차단 상태이면 MUST 거부하고 grant 를 폐기한다. 차단 이전에 만들어진 family 는 해제 후에도 `mcpRevokedAfter` 로 거부된다 | DEC-103 [잠정], R1 검수 F2 |
-| MCP `/authorize`·code 교환·AS 세션 | 각 요청에서 `account_status` 를 MUST 확인하고, AS 세션·code 의 생성 시각이 `mcpRevokedAfter` 이하이면 거부·폐기한다(§10.2) | R1 검수 F2 |
-| Identity Bridge | 핸드오프 기록 시 Identity 가 ACTIVE 를 확인하고, 소비 시 OAuth Lambda 가 다시 확인한다 | §10 |
+| MCP access 토큰 | 다음 요청(요청마다 `account_status` 조회: `accountStatus`·`devAiAccess`·`mcpRevokedAfter` 판정, §3.10) | DEC-104 [잠정]. 30분 access 가 상태를 반영하지 못한다는 MINOR 지적의 해소 |
+| MCP refresh | 다음 refresh 요청. 차단 상태이면 MUST 거부하고 grant 를 폐기한다. 자격 회수(`devAiAccess` ≠ `GRANTED`)도 MUST 거부한다(§3.10). 차단 이전에 만들어진 family 는 해제 후에도 `mcpRevokedAfter` 로 거부된다 | DEC-103 [잠정], R1 검수 F2 |
+| MCP `/authorize`·code 교환·AS 세션 | 각 요청에서 `account_status`·`devAiAccess` 를 MUST 확인하고, AS 세션·code 의 생성 시각이 `mcpRevokedAfter` 이하이면 거부·폐기한다(§10.2) | R1 검수 F2 |
+| Identity Bridge | 핸드오프 기록 시 Identity 가 ACTIVE·GRANTED 를 확인하고, 소비 시 OAuth Lambda 가 다시 확인한다 | §10 |
 | Snapshot 토큰 | 다음 조회(요청마다 폐기 마커 조회). 차단 전이가 §8 마커를 함께 기록하므로 차단 이전에 발급된 토큰은 즉시 무효다 | §8 |
+| Dev AI 자격 회수 | 회수 1단계(DynamoDB) 반영 뒤 다음 MCP 요청부터 거부. 회수 2단계(Aurora) 실패는 성공으로 반환하지 않고 경보를 남긴다(§3.10 회수 실패 처리) | §3.10 |
 
 ### 3.8 장애 시 동작
 
@@ -196,6 +223,170 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 - 전이 메서드 구현은 RPL-447 이다.
 
 **근거:** DEC-103 [잠정], DEC-104 [잠정]. 지적 MAJOR(이벤트 동기화 유실 시 정지 계정이 최대 90일 갱신), MAJOR(정지·탈퇴 전이 없음), MINOR(MCP access 30분 상태 미반영). 기존 코드 항목(platform-core 비활성 세션 미삭제, carelog 로그인·refresh 상태 미확인).
+
+### 3.10 Dev AI 이용 자격 (**결정됨 2026-12-10, O-18**)
+
+> 이 절은 2026-12-10 Owner 결정(O-18)으로 **결정됨**이다. 구현은 구현 PR 에서 한다. 이 계약 PR 은 코드에 자격 필드·API 를 추가하지 않는다. Identity Bridge(§10)는 구현·U-10 Gate·별도 Owner 활성화 승인 전까지 켜지 않는다(§10.2 활성화 조건).
+
+**전제 정정(D-6).** 현재 platform-services 에는 계정 단위 제품 이용 권한의 정본이 없다. `product_clients` 는 클라이언트 등록부다. Finance 가입은 `external_identities` 행(`provider='finance-reference'`)으로 표현된다. 따라서 이 절은 `platform_accounts` 에 **최초의 계정 단위 제품 자격 컬럼**을 추가하는 안이다. ADR-0024(in_review)는 '제품 Membership 은 Product 소유'라고 한다. 이 절은 Dev AI 가 별도 Product 백엔드가 없고 Identity 가 인가 주체라는 점에서 이 규칙의 **예외**로 본다. 이 예외 판단은 Owner 결정(2026-12-10)으로 확정했다. Shared Identity 가 관리하는 Dev AI 자격만 ADR-0024 의 제한적 예외로 명시하고, 일반 제품 Membership 은 Core 로 옮기지 않는다. ADR-0024 본문은 이 PR 범위 밖이라 고치지 않는다. 두 번째 제품 자격이 필요해지면 계정×제품 자격 테이블로 전환하며, 전환은 계약 개정으로만 한다.
+
+**해결할 문제.** Private Beta 는 외부 개발자 3~5명에게만 Dev AI MCP 연결을 연다. 그런데 Shared Identity 계정은 Carelog·Finance 가입으로도 생긴다. 지금 계약에는 "제품 계정이 있다"와 "Dev AI 를 써도 된다"를 구분하는 값이 없다. 따라서 `ACTIVE` 계정이면 누구나 Bridge(§10)를 통과해 MCP grant 를 받을 수 있다. RPL-464 는 "베타 승인 상태만으로 MCP 인가가 열리지 않는다"고 하고 Dev AI 사용 권한을 "계정 상태와 제품 권한"에 맡겼지만, 그 권한의 저장 위치·확인 주체는 정하지 않았다.
+
+**결정 (O-18, 2026-12-10): 계정 행 정본 + `account_status` 사본, Lambda 가 매 요청 판정.** 자격을 계정 상태와 같은 방식으로 다룬다. 정본은 Aurora 계정 행이고, 판정은 OAuth·MCP Lambda 가 이미 매 요청 ConsistentRead 로 읽는 `account_status` 행의 사본으로 한다. 회수는 계정 차단과 같은 순서·같은 조건식으로 쓴다. 따라서 새 경쟁 증명이 필요 없다(§3.5·§14 F3 와 같은 근거).
+
+| 항목 | 규칙 |
+|---|---|
+| 정본 | Aurora `platform_accounts` 행의 Dev AI 자격 컬럼(값: `GRANTED` / `REVOKED`, 없음). 계정 행의 `version` 을 계정 상태와 **공유**한다(자격 전이도 계정 단위 전이로 `version` 을 올린다). 컬럼 추가는 구현 PR 의 마이그레이션 1개로 한다. 실제 마이그레이션은 구현 PR 에서 한다. 자격 전용 `version` 은 지금 분리하지 않는다(아래 결정) |
+| 사본 | `account_status` 행(§17.2.a)의 `devAiAccess`(S). 허용은 값이 정확히 `"GRANTED"` 일 때만이다. 속성 없음·`REVOKED`·알 수 없는 값·빈 값은 MUST 거부한다 |
+| 쓰는 주체 | Core 의 Identity 메서드 한 곳(§3.4). 기존 Core 권한(조건부 `PutItem`·`UpdateItem`, §17.3)으로 충분하다. IAM 변경 없음. **근거**: DEV Terraform 소스 기준(platform-infra `environments/dev/platform/lambda-dynamodb-iam.tf`). OAuth·MCP Lambda 의 `account-status` `GetItem` 에는 속성 제한이 없고, Snapshot 읽기 Lambda 는 `accountId`·`revokedAfter` 로 제한된다. **한계**: 배포 상태와 PROD 는 UNKNOWN 이다. Snapshot 속성 제한 시험은 신규 구현이 아니라 기존 Terraform 테스트(`contract.tftest.hcl`) 확인으로 고친다 |
+| 부여 순서 (조건 a) | 잠금 아래에서 Aurora `version` 과 사본 `version`(없으면 "없음")을 함께 읽는다. 전제(Aurora `status = ACTIVE` 이고 사본 `accountStatus = ACTIVE`)가 어긋나면 Aurora 를 쓰지 않고 거부한다. 전제가 맞으면 I1 로 `newV` 를 계산하고 1) Aurora 를 `GRANTED`, `version = newV` 로 커밋한 뒤 잠금을 푼다 2) 잠금 밖에서 사본을 `devAiAccess = GRANTED`, `version = newV` 로 쓰되 I2 조건(`version = :readV`, `accountStatus = ACTIVE`)을 건다. 2) 조건 실패는 쓰지 않는다. 재조정(§3.6)이 경보를 올리고, 운영자가 부여 재실행으로 닫는다(단, 같은 계정에 미해결 회수 경보나 미완료 회수 요청이 있으면 회수 API 를 재실행한다, m-C). 재시도하지 않고 경보만 낸다(I0) |
+| 회수 순서 (조건 a) | 잠금 아래에서 Aurora·사본 `version` 을 읽고 I4 를 먼저 본다. 재실행 분기(I4)이면 사본은 쓰지 않고 Aurora 만 `REVOKED`, `version` = 사본 version 으로 커밋한다. 그 밖이면 I1 로 `newV` 를 계산하고 1) DynamoDB: `devAiAccess = REVOKED`, `version = newV`, `mcpRevokedAfter = max(기존, 현재 시각 + O-2)` 를 I2 조건으로 쓴다 2) Aurora 를 `REVOKED`, `version = newV` 로 커밋한다. 1)이 실패하면 전체를 실패시키고 Aurora 를 쓰지 않는다. 1) 조건 실패는 재조회 후 재시도하며 '조건 실패 = 성공'(§8.1)은 적용하지 않는다. `accountStatus`·`revokedAfter` 는 바꾸지 않는다. 목표 상태가 이미 양쪽 모두 같으면 no-op 성공이다(I3) |
+| 회수 시 행 없음 | 행이 없으면 DynamoDB 에 쓰지 않고 Aurora 회수만 커밋한다. 차단 값 `PutItem`(§17.2.a 행 없음 경로)을 MUST NOT 따른다. 행이 없으면 모든 판정이 거부이고, 이후 가입·재조정이 행을 만들 때도 `devAiAccess` 를 쓰지 않으므로(M1, 아래 재조정) 회수된 계정에 자격이 생기지 않는다 |
+| 재조정 (조건 b) | I5 로 처리한다(devAiAccess 에만 적용, 방향별). (1) 막는 방향: Aurora 가 `REVOKED` 또는 없음이고 사본이 `GRANTED` 이면 `version` 과 관계없이 회수 1단계를 한다. `newV = max(A, C) + 1`, I2 조건부 쓰기, `mcpRevokedAfter = max(기존, 현재 시각 + O-2)`. 그다음 Aurora 를 `REVOKED`·`newV` 로 커밋해 version 을 맞춘다(Aurora version 도 증가). (2) 여는 방향(M1, `GRANTED` 를 쓰지 않는다): Aurora 가 `GRANTED` 이고 사본이 `GRANTED` 가 아니면 사본을 건드리지 않고 경보만 낸다. 사본 `GRANTED` 복구는 부여 API 재실행(부여 2단계, I0·I2)으로만 한다. 같은 계정에 미해결 회수 경보나 미완료 회수 요청이 있으면 부여가 아니라 회수 API 를 다시 실행해 종결한다. 회수 요청을 부여 재실행으로 뒤집지 않는다(DEC-127). 행이 없고 Aurora 가 `GRANTED`·`ACTIVE` 이면 `attribute_not_exists` 조건부 `PutItem` 으로 `accountStatus`·`version` 만 만들고 `devAiAccess` 는 쓰지 않으며 경보를 낸다(행 없음 = 거부 유지). 행 없음 + Aurora `REVOKED` 는 조건 g 를 따른다. (2) 는 `accountStatus`·`revokedAfter`·`mcpRevokedAfter`·`devAiAccess` 를 바꾸지 않는다. accountStatus 재조정(§3.6)은 바뀌지 않는다. 막는 방향은 version 과 무관하게 회수하고 `mcpRevokedAfter` 만 `max(기존, 현재 시각 + O-2)` 로 올린다. 계정 상태 재조정(§3.6)은 두 마커를 올리지만, 자격 재조정은 `revokedAfter` 를 건드리지 않는다(계정 전체 Snapshot 마커는 계정 상태 쪽 책임, §8.2)(m3). 행 생성 조건 실패는 행을 다시 읽어 재판정한다(m2).
+| 전이 규칙 (조건 e) | 전이 규칙의 정본은 아래 불변식 I1~I6 이다. |
+| 재부여 (조건 c) | `REVOKED → GRANTED` 는 `mcpRevokedAfter` 를 MUST NOT 낮춘다. 회수 이전의 grant·AS 세션·code 는 계속 거부되고, 사용자는 Bridge 를 다시 거친다 |
+| 가입 시 행 생성 | §3.5 경로 (3) 은 `devAiAccess` 를 쓰지 않는다(없음 = 거부) |
+| 계정 전이와의 독립 (조건 f) | 계정 차단·해제는 `devAiAccess` 를 읽거나 쓰지 않는다. 자격 전이는 `accountStatus`·`revokedAfter` 를 쓰지 않고, 제품 refresh 세션을 삭제하지 않으며, Aurora `status` 를 바꾸지 않는다. Carelog·Finance·Gateway·제품 로그인 경로는 MUST NOT `devAiAccess` 를 읽는다. 계정 차단(정지)은 두 마커(`revokedAfter`, `mcpRevokedAfter`)를 함께 올린다. 그래서 정지가 풀려도 정지 전 MCP 토큰은 되살아나지 않는다(Lane C 조건 1). 이 점을 명시한다 |
+| 행 재생성 마커 (조건 g, SHOULD) | 재조정이 행을 만들 때 Aurora 자격이 `REVOKED` 이면 `mcpRevokedAfter = 현재 시각 + O-2` 를 함께 쓰는 것을 SHOULD 로 한다. 행이 없던 기간에는 판정이 이미 거부이므로 필수는 아니고 방어용이다 |
+
+**자격 전이 불변식 I1–I6 (전이 규칙의 정본. 부여·회수·재조정·차단·해제에 모두 적용).**
+
+- **I0 직렬화(전제).** 자격 전이는 Aurora 계정 행 잠금(`SELECT ... FOR UPDATE`)이 필수다. §3.5 의 '또는 낙관적 잠금'은 자격 전이에 적용하지 않는다. 조건 실패 후 재시도 대상은 회수 1단계, 재조정의 막는 방향, 차단 1단계로 한정하고 재조회 후 재시도한다. 부여 2단계는 조건이 실패하면 쓰지 않고 경보만 낸다. 재조정은 `GRANTED` 를 쓰지 않는다(M1). '조건 실패 = 성공'(§8.1)은 자격 전이에 적용하지 않는다.
+- **I1 버전 단조.** 모든 자격 전이(부여·회수)는 잠금 아래에서 Aurora `version` 과 사본 `version` 을 함께 읽고 `newV = max(Aurora v, 사본 v) + 1` 을 쓴다. Aurora 와 사본의 `version` 은 MUST NOT 감소한다.
+- **I2 조건부 쓰기.** 모든 DynamoDB 쓰기는 잠금 아래에서 읽은 사본 `version`(`:readV`)에 대한 조건 `version = :readV` 를 붙인다(행이 없으면 `attribute_not_exists(accountId)`). 읽기·`version` 계산·DynamoDB 를 먼저 쓰는 단계는 잠금 아래에서 수행한다. 부여의 DynamoDB 단계는 Aurora 커밋 뒤(잠금 밖)에 실행되며, 그 사이 다른 전이나 재조정이 `version` 을 올렸으면 조건이 실패해 쓰지 않는다. 재조정이 경보를 올리고, 운영자가 부여 재실행으로 닫는다(단, 미해결 회수 경보가 있으면 회수 API 를 재실행한다, m-C). 이 조건이 직렬화를 맡는다. 이전의 `version < :new` 조건은 이것으로 교체했다.
+- **I3 no-op.** 같은 값으로의 전이는 Aurora 와 사본이 모두 이미 목표 값일 때만 쓰지 않고 성공한다(`version` 불변). 한쪽만 목표 값이면 정상 전이를 수행한다. 그래서 운영자가 같은 전이를 재실행하면 나머지 한쪽이 맞춰진다(m3 복구 경로).
+- **I4 회수 재실행.** 재실행 분기는 "사본 `REVOKED` 이고 사본 `version` > Aurora `version`"(회수 1단계 성공·2단계 실패)일 때만 탄다. 이때 사본은 다시 쓰지 않고 Aurora 만 `REVOKED`, `version` = 사본 version 으로 커밋한다(Aurora 증가). 그 밖의 조합은 정상 회수 1단계를 한다(`newV`, `mcpRevokedAfter` 상향). 버전 비교 없이 이 분기를 타면 재부여 뒤 Aurora 가 낮아진다(검수 MAJOR-2, 기각안 참조).
+- **I5 재조정(devAiAccess, 방향별).** 위 재조정 행을 따른다. 막는 방향은 `version` 과 무관하게 회수한다. 이것이 없으면 Aurora PITR 복원 뒤 사본 `GRANTED` 가 남는다(검수 반례 2). 여는 방향은 `GRANTED` 를 쓰지 않으며(M1) `version` 과 무관하게 경보만 낸다. 정상 경로에서는 I1 때문에 DynamoDB 를 먼저 쓰는 전이(회수·차단)가 Aurora 커밋에 실패하면 사본 `version` > Aurora `version` 이 되며, 이 경우도 회수·차단 실패로 보고 경보만 한다. 해제는 `devAiAccess` 를 쓰지 않는다.
+- **회수 실패 뒤 차단·해제 경로(알려진 한계 2, T43, 2026-12-10 처리).** 회수가 반쯤 끝난 상태(A `GRANTED` v6, C `REVOKED` v7)에서 차단 → 해제가 일어나면 I6 의 max+1 때문에 둘 다 v9 가 되고, I5 의 여는 방향이 C 를 `GRANTED` 로 쓰면 회수가 조용히 풀린다. M1 에 따라 여는 방향은 `GRANTED` 를 쓰지 않고 경보만 낸다. 이 경로는 아래 회수 실패 처리와 재실행 회수(T67)로 막는다. 해제·재조정은 회수 경보를 지우지 않는다.
+- **회수 실패 처리(MUST, 2026-12-10 Owner).**
+  - 회수 API 는 1단계 또는 2단계가 실패하면 성공을 반환하지 않는다. 호출자에게 실패를 명시하고, 운영 경보(로그 메트릭) 1건을 기록한다.
+  - 미완료 회수 기록: 실패한 회수는 `accountId` 와 시각을 남긴다. 저장 위치는 Core 로그와 경보다. 새 테이블은 만들지 않는다.
+  - 운영자는 같은 회수 API 를 다시 실행해 종결한다. I3·I4 에 따라 재실행은 안전하고 멱등이다.
+  - 회수 경보가 해소되기 전에 해당 계정에 차단·해제가 실행되면, 해제는 경보를 다시 올린다. 감지 조건(M1, 단일 규칙): 해제 뒤 Aurora `devAiAccess` 가 `GRANTED` 이고 사본 `devAiAccess` 가 `GRANTED` 가 아니면 경보를 올린다. 해제는 `devAiAccess` 를 쓰지 않고 이전 사본 값을 유지한다. 미완료 회수 기록(로그)은 전이 안에서 조회하지 않는다. 경보가 떠 있을 때 종결은 같은 회수 API 재실행이다. 같은 계정에 미해결 회수 경보나 미완료 회수 요청이 있으면 부여가 아니라 회수 API 를 다시 실행해 종결한다. 회수 요청을 부여 재실행으로 뒤집지 않는다(DEC-127).
+  - 시험 T67 이 이 규칙을 검증한다(독립 시험 표).
+- **자격 전용 `version` 은 지금 분리하지 않음(DEC-127).** 분리하면 위 한계를 없앨 수 있으나 계정 `version` 공유를 깨므로, 분리는 계약 개정으로만 한다.
+- **I6 계정 차단·해제(§3.5).** 차단·해제도 I1·I2 를 따른다(`newV = max + 1`, 조건 `version = :readV`). `devAiAccess` 는 건드리지 않는다.
+- **해제 실패 복구(해결됨, 2026-12-10 Owner).** 해제 2단계가 실패해 사본이 `SUSPENDED` 로 남은 경우의 복구는 §3.5 '해제 실패 복구'(같은 해제 API 재실행)로 정했다. 교차 표 T50 을 본다.
+
+
+**판정 지점과 판정식.** OAuth Lambda·MCP 리소스 Lambda 는 아래 6곳에서 MUST `account_status` 행을 ConsistentRead 로 읽고, 다음을 모두 만족할 때만 허용한다.
+
+```
+accountStatus == "ACTIVE"
+AND devAiAccess == "GRANTED"
+AND 대상 객체의 서버 기록 생성 시각 > mcpRevokedAfter   (mcpRevokedAfter 가 없으면 이 항은 참)
+```
+
+| 지점 | 비교하는 생성 시각 |
+|---|---|
+| `/authorize` | AS 세션이 있으면 그 생성 시각 |
+| 핸드오프 소비(§10.2 4단계) | (상태·자격만 확인. 핸드오프는 60초 1회용) |
+| code 교환 | code 생성 시각 |
+| AS 세션 재개 | AS 세션 생성 시각 |
+| refresh | family 생성 시각 |
+| MCP access 요청 | access 레코드 `issuedAt`(§4.7) |
+
+- 행 없음, 읽기 실패, 타임아웃, throttle 은 MUST 거부다. 행 없음은 거부(401 계열), 조회 실패는 503 으로 구분한다(§3.5 R2-1, §3.8).
+- `/revoke` 와 메타데이터 조회(`/.well-known/*`, JWKS)는 판정하지 않는다.
+- Core 는 §10.2 2단계에서 핸드오프 기록 전에 같은 행을 ConsistentRead 로 읽어 `ACTIVE` 와 `GRANTED` 를 확인한다(빠른 거절). 최종 판정은 소비 시 Lambda 다.
+
+**두 마커의 역할 (조건 d).**
+
+| 마커 | 무효화 대상 | 누가 올리는가 | 누가 읽는가 |
+|---|---|---|---|
+| `mcpRevokedAfter` | Dev AI MCP 만(grant·refresh·AS 세션·code·access) | 계정 차단(§3.5), Dev AI 자격 회수(이 절) | OAuth Lambda, MCP 리소스 Lambda |
+| `revokedAfter` | 계정 전체의 Snapshot 토큰 | 로그아웃(§8.2), 계정 차단(§3.5) | Snapshot 읽기 Lambda(`accountId`·`revokedAfter` 만, M-19), Core 발급 확인 |
+
+- Snapshot 읽기 Lambda 는 `devAiAccess`·`mcpRevokedAfter` 를 읽지 않는다(M-19 속성 제한).
+- **전달받은 판정식과 다른 점.** 조율 과정에서 MCP 판정식이 "생성 시각 > max(`revokedAfter`, `mcpRevokedAfter`)" 로 제시됐다. 이 절은 `mcpRevokedAfter` 만 쓴다. `revokedAfter` 는 제품 로그아웃이 올리므로(§8.2), 이를 MCP 판정에 넣으면 제품 로그아웃이 MCP grant 를 폐기한다. 이는 §3.5("로그아웃은 기록하지 않는다"), §14.1 N2, 조건 (d) 와 충돌한다. 계정 차단은 두 마커를 함께 올리므로 `mcpRevokedAfter` 만으로 차단이 반영된다.
+
+**효과.** 회수가 DynamoDB 에 반영된 뒤의 모든 MCP 요청은 `devAiAccess` 로 거부된다. 회수 이전에 만들어진 객체는 재부여 뒤에도 `mcpRevokedAfter` 로 거부된다. 제품 로그인·제품 토큰·Snapshot 에는 영향이 없다(§1.2 DEC-101).
+
+**서버(Aurora·ECS) 꺼짐.** MCP access·refresh 판정은 DynamoDB 만으로 동작한다. 부여·회수·Bridge 는 Core 가 필요하므로 Wake 뒤에 된다. RPL-464 의 Owner 승인은 Core 부여 메서드를 호출한다. 승인 상태만으로 MCP 를 열지 않는다.
+
+**교차 순서 표(채택 시 MUST, 수정 전 실패 → 수정 후 통과).** 행은 먼저 시작한 전이가 멈춘 지점이고, 열은 그 뒤에 끼어든 전이다. 각 칸은 최종 Aurora(A)·사본(C) 값, 마커, 경보다. 칸 앞의 T 번호가 시험 ID다. '해당 없음'은 그 상태에서 의미 없는 조합이다. 각 행은 행의 기준 상태에서 독립적으로 본다.
+
+| 중단 지점 (기준 상태) | 끼어든 부여 | 끼어든 회수 | 끼어든 재조정 | 끼어든 차단 | 끼어든 해제 |
+|---|---|---|---|---|---|
+| R1 부여 Aurora 커밋 후·2단계 전 (A GRANTED v6, C REVOKED v5) | T36: A GRANTED v7 / C GRANTED v7 · 마커 불변 · 경보 없음 | **T37 (MAJOR-2)**: A REVOKED v7 / C REVOKED v7 · mcpRevokedAfter 상승 · 경보 없음 | T38: 재조정은 쓰지 않고 경보 1건(A GRANTED v6 / C REVOKED v5). 이후 부여 2단계가 C GRANTED v6 를 기록한다(먼저 온 쓰기만 성공) | T39: A SUSPENDED v7 / C SUSPENDED v7 · 두 마커 상승 · 경보 없음 | 해당 없음 |
+| R2 회수 1단계 후·2단계 전 (A GRANTED v6, C REVOKED v7, mcpRevokedAfter 상승) | T40: A GRANTED v8 / C GRANTED v8 · mcpRevokedAfter 유지 · 경보 없음 | T41 (I4 재실행): A REVOKED v7 / C REVOKED v7 · mcpRevokedAfter 유지 · 경보 없음 | T42: A GRANTED v6 / C REVOKED v7 · 경보 1건 | T43: A SUSPENDED v8 / C SUSPENDED v8 · 두 마커 상승 · 경보 없음 · devAiAccess 최종: A `GRANTED` / C `REVOKED`(차단 중 판정은 accountStatus 로 거부. 해제 뒤 재조정은 C 를 `GRANTED` 로 쓰지 않고 경보만 남기며, 재실행 회수 T67 로 종결) | 해당 없음 |
+| R3 차단 1단계 후·2단계 전 (A ACTIVE v6 GRANTED, C SUSPENDED v7, 마커 상승) | T44: 거부(사본 ACTIVE 아님). A ACTIVE v6 GRANTED / C SUSPENDED v7 · 경보 1건 | T45: A ACTIVE v8 devAi REVOKED / C SUSPENDED v8 devAi REVOKED · mcpRevokedAfter 상승 · 경보는 재조정이 올림 | T46: 변화 없음 · 경보 1건(accountStatus 자동 해제 금지) | T47: A SUSPENDED v8 / C SUSPENDED v8 · 마커 상승 · 경보 없음 | 해당 없음 |
+| R4 해제 Aurora 커밋 후·2단계 전 (A ACTIVE v8 GRANTED, C SUSPENDED v7 GRANTED) | T48: 거부(사본 ACTIVE 아님). 변화 없음 · 경보 1건 | T49: A ACTIVE v9 devAi REVOKED / C SUSPENDED v9 devAi REVOKED · mcpRevokedAfter 상승 · 경보는 재조정이 올림 | T50: 변화 없음 · 경보 1건 · 복구는 같은 해제 API 재실행(§3.5 해제 실패 복구): C ACTIVE v8 · 경보 해소 | T51: A SUSPENDED v9 / C SUSPENDED v9 · 마커 상승 · 경보 없음 | 해당 없음 |
+
+R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라 회수 경보가 이미 1건 남아 있다. 표의 '경보 없음'은 끼어든 전이가 새로 올리는 경보가 없다는 뜻이다. 회수 경보는 재실행 회수(T41)로만 닫힌다.
+
+**필수 시험 상세.**
+
+- **T37 (검수 MAJOR-2 반례).** 기준 A REVOKED v5 · C REVOKED v5. 재부여 G 가 Aurora 를 GRANTED v6 으로 커밋하고 2단계 전에 멈춘다. 회수 R 은 A GRANTED v6 · C REVOKED v5 를 본다. 기대: 최종 A REVOKED v7 · C REVOKED v7 · mcpRevokedAfter 상승 · 경보 없음. G 의 2)는 조건 `version = 5` 가 실패해 쓰지 않는다. 수정 전 실패 조건: I4 의 재실행 분기를 버전 비교 없이 타면 A 가 v5 로 낮아지고(I1 위반), G 의 2)가 C GRANTED v6 을 써서 실패한다.
+- **T52 (m3 운영 경로: 부여 중 차단 → 해제 → 재조정 또는 재부여).** 기준 A ACTIVE v5 · C ACTIVE v5. G: A GRANTED v6 커밋 후 멈춤. B: A SUSPENDED v7 · C SUSPENDED v7 · 두 마커 상승. G 의 2)는 조건 실패로 쓰지 않는다. U(해제): A ACTIVE v8 · C ACTIVE v8(`devAiAccess` 속성 없음). 재조정: C 는 `GRANTED` 로 쓰지 않고 경보만 낸다(M1). 기대: 자동 GRANTED 없음, 경보 1건, 부여 API 재실행으로 C GRANTED v9(갇힘 없음). 수정 전 실패 조건: (a) G 의 2)가 `accountStatus` 조건 없이 쓰면 차단 중 GRANTED 가 살아남아 실패. (b) 부여 API 재실행이 "속성 없음 + 같은 version" 을 거부하면 영구 비GRANTED 로 실패(T61 과 같은 조건).
+- **T50 (해결됨, 검증 범위: 경보와 복구).** 재조정은 경보만 올리고 사본 `SUSPENDED` 는 자동으로 바꾸지 않는다(§3.5 해제 실패 복구). 복구는 같은 해제 API 재실행이며 기대 값은 위 표 칸이다. 복구 재실행 자체의 실측 시험은 구현 PR 에서 NOT_RUN 으로 둔다.
+
+**독립 시험 (교차 표로 흡수되지 않은 것).** 기존 번호에서 옮긴 것이다. 번호 대응은 아래 대응표를 본다.
+
+| # | 상황 | 기대 | 수정 전 실패 조건 |
+|---|---|---|---|
+| T53 | 핸드오프 기록 뒤, 소비 전에 회수 1단계가 반영됨 | 소비 거부, AS 세션 없음 | Lambda 가 `devAiAccess` 를 판정하지 않으면 통과돼 실패 |
+| T54 | 회수 1단계(DynamoDB) 실패 | 회수 실패 반환, Aurora 미커밋, 사본 `GRANTED` 유지 | Aurora 를 먼저 커밋하면 정본 `REVOKED`·사본 `GRANTED` 로 남아 실패 |
+| T55 | 회수와 재조정 동시 실행 | 최종 사본 `REVOKED`, `mcpRevokedAfter` 비감소 | 잠금 없이 재조정이 옛 Aurora 값을 쓰면 실패 |
+| T56 | 행 없음에서 회수 → 이후 가입·재조정이 행 생성 | 행에 `devAiAccess = GRANTED` 없음, 모든 판정 거부 | 행 없음 회수에 차단 값 `PutItem` 을 쓰면 계정이 차단돼 실패. 행 생성이 사본에 `GRANTED` 를 기본으로 쓰면 실패 |
+| T57 | 재부여 | `mcpRevokedAfter` 그대로, 회수 이전 grant 거부, 새 Bridge 허용 | 재부여가 마커를 지우거나 낮추면 실패 |
+| T58 | 제품 로그아웃 | `revokedAfter` 상승, `mcpRevokedAfter`·`devAiAccess` 불변, MCP refresh 계속 유효 | MCP 판정에 `revokedAfter` 를 넣으면 실패 |
+| T59 | 6개 판정 지점 × (`REVOKED`, 행 없음, 속성 없음, 알 수 없는 값, 읽기 실패, throttle) | 모두 거부(읽기 실패·throttle 은 503). 행 없음·속성 없음은 거부(401 계열). `/revoke`·메타데이터는 판정 없음 | 한 지점이라도 판정이 빠지면 실패 |
+| T60 | Snapshot 읽기 Lambda 가 `devAiAccess`·`mcpRevokedAfter` 를 읽으려 함 | IAM 속성 조건으로 거부. 기존 Terraform 테스트(`contract.tftest.hcl`) 확인으로 갈음, 신규 구현 없음 | 속성 제한이 없으면 실패 |
+| T61 | 재조정 안전망: 사본 `devAiAccess` 속성 없음, 사본 `version` = Aurora `version`, Aurora `GRANTED`·`ACTIVE` | 재조정은 사본을 `GRANTED` 로 쓰지 않고 경보 1건을 낸다(M1). 부여 API 재실행(I0·I2)으로 사본 `GRANTED` 가 된다 | 재조정이 `GRANTED` 를 쓰면(자동 여는 경로) 실패. 부여 재실행이 속성 없음·같은 version 을 거부하면 실패 |
+| T62 | 회수 | `accountStatus` `ACTIVE` 유지, `revokedAfter` 불변, 제품 refresh 세션 유지, 제품 로그인 성공 | 회수가 `accountStatus`·`revokedAfter` 를 쓰거나 refresh 세션을 지우면 실패 |
+| T63 | 계정 차단 → 해제 | `devAiAccess` 불변, 차단 이전 grant 거부 | 해제가 `devAiAccess` 를 바꾸거나 `mcpRevokedAfter` 를 낮추면 실패 |
+| T64 | DynamoDB PITR 복원 후 재조정, 그다음 재부여 | 재조정이 C 를 `REVOKED` 로 바꾸고 마커를 올림. 재부여 뒤 회수 이전에 만든 family F 는 거부 | 막는 쓰기가 `mcpRevokedAfter` 를 올리지 않으면 재부여 뒤 F 가 통과해 실패(복원된 C `GRANTED` v5 < A `REVOKED` v7 인 경우 포함) |
+| T65 | 기준 A `REVOKED` v5, C `GRANTED` v6 에서 재조정 | C `REVOKED`, `mcpRevokedAfter` 상승, A `version` 증가(v7) | 막는 방향을 `version` 비교로 막으면 C `GRANTED` 가 남아 실패. 마커를 올리지 않으면 옛 grant 가 통과해 실패 |
+| T66 | DynamoDB 복원 절차(§3.10 PITR, M-13) 실행 후 | 복원 이전에 발급된 grant·family·access 는 모두 거부 | 마커 상승 단계를 빼고 재조정만 돌리면 값이 같고 마커만 옛 값인 자격이 살아남아 실패 |
+| T67 | 회수 실패 → 차단 → 해제 → 재조정 (알려진 한계 2). 기준 A `GRANTED` v6 · C `REVOKED` v7, 회수 2단계 실패로 경보 1건 | 차단·해제·재조정 뒤에도 사본은 `REVOKED` 그대로이고(해제·재조정은 `GRANTED` 를 쓰지 않는다), 경보가 남아 있다(해제 뒤 감지: Aurora `GRANTED` 이고 사본 `devAiAccess` ≠ `GRANTED`). 같은 회수 API 를 재실행하면 A `REVOKED` · C `REVOKED`(version 은 I1 로 증가)로 종결하고 경보가 해소된다. 부여 재실행으로 닫지 않는다(회수 요청을 뒤집지 않는다, DEC-127). 회수 실패는 실패로 반환된다 | 회수 실패가 성공을 반환하거나 경보를 남기지 않으면 실패. 해제 또는 재조정이 C 를 `GRANTED` 로 쓰거나 경보를 지우면 실패. 부여 재실행으로 닫으면 실패. 재실행 회수가 멱등이 아니면 실패 |
+| T68 | 원천 `INACTIVE` 에 기존 ACTIVE 사본이 있을 때: 재조정 → 판정 → 가입 완료. 기준 A `INACTIVE`, C `accountStatus` `ACTIVE` · `devAiAccess` `GRANTED` | 재조정이 C 를 `accountStatus` `INACTIVE`, `devAiAccess` `REVOKED`, 두 마커 상승으로 쓴다(삭제 없음). 이 상태의 6개 판정 지점은 모두 거부한다. 가입 완료 뒤 INACTIVE→ACTIVE 전이는 행을 조건부로 `ACTIVE` 로 바꾸고 마커는 낮추지 않는다 | 재조정이 INACTIVE 원천을 건너뛰면 기존 ACTIVE 사본이 남아 판정이 통과해 실패. 재조정이 행을 지우거나 마커를 낮추면 실패 |
+
+**시험 번호 대응표.** 원 초안 T31~T39 → 직전 커밋 T36~T44 → 이번 번호. 직전 커밋의 T45~T48 은 신규 행으로 옮겼다.
+
+| 원 초안 | 직전 커밋 | 이번 번호 | 처리 |
+|---|---|---|---|
+| T31 | T36 | T53 | 독립 시험 |
+| T32 | T37 | T54 | 독립 시험 |
+| T33 | T38 | T42 | 교차 표 R2·재조정 칸으로 흡수 |
+| T34 | T39 | T55 | 독립 시험 |
+| T35 | T40 | T56 | 독립 시험 |
+| T36 | T41 | T57 | 독립 시험 |
+| T37 | T42 | T58 | 독립 시험 |
+| T38 | T43 | T59 | 독립 시험(m4: 행 없음·속성 없음 분리) |
+| T39 | T44 | T60 | 독립 시험(기존 Terraform 테스트 확인) |
+| (신규) | T45 | T44 | 교차 표 R3·부여 칸으로 흡수 |
+| (신규) | T46 | T61 | 독립 시험 |
+| (신규) | T47 | T62 | 독립 시험 |
+| (신규) | T48 | T63 | 독립 시험 |
+| (신규) | — | T36~T51 | 교차 표 칸 |
+| (신규) | — | T52 | m3 운영 경로 |
+
+
+**채택 후 개정 목록(2026-12-10 결정 반영, 전부 반영 완료).** 이전 남은 목록의 항목(§3.5·§3.6·§3.7·§4.3·§4.7·§8.1·§10.2·§14·§17.2.a·§17.3·§17.7·§16 O-18)은 n1~n4 개정으로 모두 반영했다. 남은 항목 없음.
+
+**기각한 안.**
+
+| 안 | 기각 이유 |
+|---|---|
+| Core 확인 + 핸드오프 `checkedAt` 기록 + Lambda 소비 시 1회 비교(이 PR 의 이전 안, HEAD 848ca8f) | Lambda 가 자격을 직접 보지 못해 정확성이 Core 쪽 장치(공유 잠금 읽기, DB 시계, 확인 시각)가 모두 맞을 때만 성립했다. 독립 검수에서 같은 유형(회수 경쟁 우회)의 MAJOR 가 세 라운드 반복됐다(격리 수준, 커밋 전 읽기, 행 생성 경로). 이 안에서는 그 장치들이 필요 없어 모두 지웠다 |
+| 자격 확인 동안 공유 잠금을 핸드오프 기록까지 유지 | 이미 기록된 60초짜리 핸드오프를 막지 못한다. 원격 호출 동안 DB 잠금을 잡는다 |
+| 별도 DynamoDB 테이블 | 테이블·IAM·조회·U-10 테스트가 모두 늘어난다 |
+| DynamoDB 사본만 두고 Aurora 정본 없음 | DynamoDB PITR 복원 시 회수된 자격이 되살아나도 되돌릴 원천이 없다 |
+| MCP 클라이언트 허용 목록(CIMD, RPL-282)으로 대신 | 클라이언트 단위 제한이라 계정 단위 베타 승인을 표현하지 못한다 |
+| 버전 비교 없는 재실행 분기(검수 MAJOR-2) | 사본이 `REVOKED` 이면 Aurora 를 무조건 `REVOKED` 로 낮춰 커밋. 재부여 커밋 뒤의 회수가 Aurora 를 옛 version 으로 되돌리고 사본 `GRANTED` 가 남는다. I1·I4 로 대체 |
+| 계정×제품 자격 테이블(지금 도입) | 제품 자격이 Dev AI 하나뿐인 현재 단계에서는 테이블·조인·마이그레이션만 늘고 얻는 것이 없다. 두 번째 제품 자격이 생기면 계약 개정으로 전환한다. 숨은 비용: 그때 마이그레이션 1회와 판정 지점 조인 변경 |
+| `external_identities` 재사용(`provider='finance-reference'` 행을 자격 판정에 씀) | 이 행은 외부 연결 기록이라 자격 의미와 섞인다. 연결 해제·재연결이 이용 권한을 바꾸는 부작용이 생기고, 판정 지점마다 조인이 필요해 ConsistentRead 한 번으로 판정하는 사본 구조와 맞지 않는다 |
+
+**숨은 비용·잔여 위험.**
+
+- **원칙(Owner 2026-12-10).** 실제 안전 경계 우회는 알려진 한계로 넘기지 않는다. 병합 전에 고치거나 MUST 로 막는다.
+- `account_status` 사본의 의미가 "계정 상태"에서 "계정 상태 + Dev AI 자격"으로 넓어진다. 다른 제품 자격을 같은 행에 계속 추가하는 선례가 되지 않도록, 추가는 계약 개정으로만 한다.
+- Lane C 는 판정 지점 6곳에 비교 1개씩을 더한다. 조회 수·IAM·U-10 권한 테스트(T1~T19)는 바뀌지 않는다.
+- DynamoDB PITR 복원 시 `devAiAccess`·마커가 과거 값으로 돌아갈 수 있다. 재조정은 막는 방향에서 `version` 과 무관하게 차단하므로, 복원 뒤 Aurora `REVOKED` 는 사본에 반영된다. 그러나 값이 같고 마커만 옛 값인 경우(회수 → 재부여 → 회수 이전 상태로 복원)는 재조정으로 감지할 수 없다. 이 잔여 위험은 M-13 PITR 절차(마커 상승 후 재조정, MUST)가 막는다. 계정 상태 재조정은 `version` 과 무관하게 차단하고 두 마커를 올린다(§3.6). 자격 재조정의 막는 방향은 `version` 과 무관하게 회수하고 `mcpRevokedAfter` 만 올린다(m3).
+- 회수 2단계(Aurora) 실패 시 정본과 사본이 어긋난다. 사본이 막는 쪽이라 안전하며, 운영자가 같은 회수 API 를 재실행해 맞춘다(회수 실패 처리, 경보가 해소될 때까지).
+
+**근거:** RPL-464 본문(사용자 흐름 7, 수용 기준 "베타 승인 상태만으로 MCP 인가가 열리지 않는다"), §3.5, §3.6, §8.2, §10.2, §14.1 N2, §17.2.a, §17.3, M-19. Owner 지시(2026-12-10, Order 전달: "기존 account-status 행을 활용하는 최소안을 우선 검토"). Dev AI MCP 조건 (a)~(d)(정보 공유, 승인 아님). 독립 검수(harness-foundation-docs#93) MAJOR-1, MAJOR-1R, MAJOR-1R2. Jira: RPL-447, RPL-449.
 
 ---
 
@@ -222,7 +413,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 1. 제출된 refresh 의 해시로 레코드를 조회한다. 없으면 `invalid_grant`.
 2. 레코드의 family 가 폐기됐거나 유휴·절대 만료를 넘었으면 `invalid_grant`. family 생성 시각이 `mcpRevokedAfter` 이하이면 MUST 거부하고 family 를 폐기한다(§3.5).
-3. `account_status` 를 MUST 조회한다. `ACTIVE` 가 아니면(또는 조회 실패 시 503) 거부하고, 차단 상태라면 grant 를 폐기한다.
+3. `account_status` 를 MUST 조회한다. `ACTIVE` 가 아니거나 `devAiAccess` 가 `"GRANTED"` 가 아니면(또는 조회 실패 시 503) 거부하고, 차단 상태라면 grant 를 폐기한다(§3.10 판정식).
 4. 이미 소비된 토큰이 다시 제출되면(재사용) MUST family 전체를 폐기하고 `invalid_grant` 를 반환한다.
 5. 새 refresh 를 발급하고 이전 refresh 를 소비 처리하는 쓰기는 MUST DynamoDB 조건부 쓰기(`TransactWriteItems`, 조건: 아직 소비되지 않음 **그리고 family 미폐기**)로 한 번에 수행한다.
 6. 조건부 consume 에서 진 요청(동시 요청의 패자)은 MUST NOT 예외로만 끝낸다. 반드시 grant 를 폐기하는 경로를 직접 호출하고 `invalid_grant` 를 반환한다. (spike 조건 2: 라이브러리는 consumed 확인과 consume 사이에 `await` 가 있어 check-then-act 경쟁이 있고, 조건부 쓰기 실패가 예외로만 끝나 grant 폐기 경로를 타지 않는다.)
@@ -265,7 +456,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 1. 토큰 레코드를 해시 키로 ConsistentRead 조회한다. 없으면 401.
 2. `kind = mcp-access`, `resource` = 자기 식별자, `scope` 충족, `expiresAt > 서버 시계` 를 확인한다. 토큰 레코드에 폐기 표시가 있으면 401 이다. 만료는 서버 시계로만 판정하며, DynamoDB TTL 삭제 여부로 판정하지 MUST NOT 한다.
 3. `grant` 레코드를 ConsistentRead 로 조회한다. 존재하고 폐기되지 않았으며, `clientId`·`accountId` 가 토큰 레코드와 일치하고, grant 의 `expiresAt > 서버 시계` 여야 한다(TTL 삭제 여부로 판정하지 MUST NOT 한다).
-4. `account_status` 를 ConsistentRead 로 조회한다. 값이 `ACTIVE` 이고 `issuedAt > mcpRevokedAfter` 여야 한다(§3.5).
+4. `account_status` 를 ConsistentRead 로 조회한다. 값이 `ACTIVE` 이고 `devAiAccess` 가 `"GRANTED"` 이며 `issuedAt > mcpRevokedAfter` 여야 한다(§3.5, §3.10).
 - 초기 구조에서 요청당 조회 3회(토큰·grant·account_status)를 허용한다. 실측 전 캐시나 비정규화(토큰 상태를 다른 항목에 복사)는 MUST NOT 한다.
 - 조회 실패·타임아웃·스로틀은 503 으로 fail-closed 한다(§3.8, §14 공통 원칙). "없음"으로 간주하지 않는다.
 
@@ -351,8 +542,13 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 
 ### 5.5 시간 검증
 
-- Snapshot JWT 검증자는 `exp` 와 `iat` 를 서버 시계로 검사한다. MCP access 의 만료는 §4.7 의 `expiresAt` 으로 판정한다. 시계 오차 허용값(leeway)은 **결정 필요(Owner) O-2** 다. 허용값이 없으면 0 으로 동작한다는 뜻이 아니라, 값이 정해지기 전에는 구현하지 않는다.
+- Snapshot JWT 검증자는 `exp` 와 `iat` 를 서버 시계로 검사한다. MCP access 의 만료는 §4.7 의 `expiresAt` 으로 판정한다. 시계 오차 허용값(leeway)은 **O-2 결정: 10초**(2026-12-10 Owner)다.
 - `iat` 가 현재 시각 + 허용값보다 미래이면 MUST 거부한다.
+
+> **결정(O-2, 2026-12-10 Owner, RPL-449).** 시계 오차 허용값은 **10초**이고 공통 적용한다.
+> - 산식: `O-2 ≥ ceil(서비스 간 시계 오차 합) + (확인 읽기 → iat 기록 최대 지연) + 여유 3초`. 값 10초는 1 + 5 + 3 = 9 이상이다.
+> - 가정: 시계 오차 합 ≤ 1초(Fargate·Lambda 의 NTP/Amazon Time Sync, **실측 NOT_RUN**). 지연 ≤ 5초. 지연 가정을 지키려면 발급 엔드포인트 요청 타임아웃을 5초 이하로 둔다.
+> - 비용: 값이 크면 로그아웃·차단 직후 새 토큰 거부 구간이 길어진다. 값이 작으면 차단 직전 토큰이 살아남을 창이 생긴다.
 
 **근거:** DEC-108(키 분리), DEC-101. 지적 기존 코드 항목(Gateway 토큰 종류 미검사, refresh JWT 통과, `/rag` UNKNOWN), 제품 토큰 `iss/aud/jti` 부재.
 
@@ -455,7 +651,7 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 
 - 마커는 계정 단위로 둔다: `accountId → revokedAfter`(초 단위 시각).
 - Snapshot 읽기 Lambda 는 MUST 토큰의 `iat ≤ revokedAfter` 이면 거부한다(`≤` 이므로 마커와 같은 초에 발급된 토큰도 거부한다).
-- 마커는 MUST 단조 증가한다. 갱신은 "기존 값이 목표 값 이상이면 변경 없이 성공, 미만이면 목표 값으로 갱신"으로 정의한다. 이 '조건 실패 = 성공' 규칙은 마커 단독 갱신(로그아웃, §8.2)에만 적용한다. 상태 전이(차단·해제)의 조건 실패는 §3.5 와 §17.2.a 의 재조회·재시도 규칙을 따른다. 값을 줄이는 쓰기는 MUST NOT 허용한다. `revokedAfter` 는 삭제하지 않는다(계정 행, §8.3).
+- 마커는 MUST 단조 증가한다. 갱신은 "기존 값이 목표 값 이상이면 변경 없이 성공, 미만이면 목표 값으로 갱신"으로 정의한다. 이 '조건 실패 = 성공' 규칙은 마커 단독 갱신(로그아웃, §8.2)에만 적용한다. Dev AI 자격 회수 1단계와 재조정의 막는 방향 조건 실패에는 적용하지 않고 재조회·재시도한다. 부여 2단계와 재조정의 여는 방향 조건 실패는 쓰지 않고 경보만 낸다(§3.10 I0). 재조정의 행 생성 조건 실패는 행을 다시 읽어 재판정한다(덮어쓰지 않는다). 상태 전이(차단·해제)의 조건 실패는 §3.5 와 §17.2.a 의 재조회·재시도 규칙을 따른다. 값을 줄이는 쓰기는 MUST NOT 허용한다. `revokedAfter` 는 삭제하지 않는다(계정 행, §8.3).
 - `revokedAfter` 의 목표 값은 서버(Identity) 시계의 `현재 시각 + 시계 오차 허용값(O-2)` 이다. 결과로 폐기 직후 허용값 길이만큼은 새로 발급한 토큰도 거부된다. 클라이언트는 재발급을 재시도한다.
 
 ### 8.2 언제 기록하는가
@@ -661,13 +857,17 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 브라우저를 거치되 서명 확인서(서명된 증명서)를 쓰지 않는다. 이전 초안·Jira RPL-449 제목의 "브라우저 경유 단명 서명 확인서" 방식은 이 계약에서 폐기됐고, 기록은 DynamoDB 1회용 핸드오프 레코드로 대체됐다. Core 가 DynamoDB 에 1회용 레코드를 쓰고, 브라우저는 불투명 nonce 만 전달한다. 키가 필요 없다(§6.1 키 구성 변경과 무관).
 
-1. `/authorize` 에서 AS 세션이 없거나, 있어도 해당 client 에 대한 동의 기록(§4.7)이 없으면 OAuth Lambda 는 브라우저를 Identity 로그인으로 보낸다(서버가 꺼져 있으면 Wake, 브라우저 단계에서 READY 를 기다린다. `/token` 에는 Spring 이 끼지 않는다).
-2. 사용자가 Identity 에서 로그인하면 Identity 는 MUST 먼저 client 와 계정을 보여 주는 명시적 동의 화면을 띄운다(MUST). 동의 전에는 핸드오프를 기록하지 않는다(R2-3). 동의 기록(clientId·accountId)은 grant 발급 조건이다(§4.7 refresh 발급 정책). 동의 후 Identity 는 MUST `account_status = ACTIVE` 를 DynamoDB 사본에서 확인한 뒤 핸드오프 레코드 `{nonce 해시 → accountId, 인가 요청 결합값, exp}` 를 기록한다. `exp - 기록 시각 ≤ 60초` 가 MUST 다.
-3. 브라우저는 불투명 nonce 만 OAuth Lambda 콜백으로 전달한다. nonce 는 MUST 암호학적 난수 128비트 이상이다.
-4. OAuth Lambda 는 MUST DynamoDB 조건부 consume(아직 소비되지 않았고 만료 전일 때만 성공)을 하고, 결합값이 대기 중인 인가 요청과 일치하는지 확인하고, `account_status` 를 다시 확인한다. 하나라도 실패하면 AS 세션을 만들지 않는다.
-5. 성공하면 AS 세션을 만든다. AS 세션에는 MUST 생성 시각을 기록하고 수명 상한을 둔다. 상한 값은 **결정 필요(Owner) O-12** 다.
+**활성화 조건(MUST, 두 가지 모두).** (1) O-18 결정됨(2026-12-10). (2) Bridge 활성화는 구현·U-10 전체 Gate·별도 Owner 활성화 승인 이후에만 한다. 자격 확인 없이 열면 모든 `ACTIVE` 제품 계정이 MCP grant 를 받는다.
 
-`/authorize` 와 code 교환에서도 MUST `account_status` 를 확인한다. AS 세션 사용과 code 교환에서 AS 세션 또는 code 의 생성 시각이 `mcpRevokedAfter`(§3.5) 이하이면 MUST 거부하고 폐기한다. 이렇게 해야 차단 중 만들어진 AS 세션·code 가 해제 뒤에 되살아나지 않는다(R1 검수 F2).
+1. `/authorize` 에서 AS 세션이 없거나, 있어도 해당 client 에 대한 동의 기록(§4.7)이 없으면 OAuth Lambda 는 브라우저를 Identity 로그인으로 보낸다(서버가 꺼져 있으면 Wake, 브라우저 단계에서 READY 를 기다린다. `/token` 에는 Spring 이 끼지 않는다).
+2. 사용자가 Identity 에서 로그인하면 Identity 는 MUST 먼저 client 와 계정을 보여 주는 명시적 동의 화면을 띄운다(MUST). 동의 전에는 핸드오프를 기록하지 않는다(R2-3). 동의 기록(clientId·accountId)은 grant 발급 조건이다(§4.7 refresh 발급 정책). 동의 후 Identity 는 MUST DynamoDB 사본에서 `account_status = ACTIVE` 와 `devAiAccess = GRANTED`(§3.10)를 확인한 뒤 핸드오프 레코드 `{nonce 해시 → accountId, 인가 요청 결합값, exp}` 를 기록한다. `exp - 기록 시각 ≤ 60초` 가 MUST 다.
+3. 브라우저는 불투명 nonce 만 OAuth Lambda 콜백으로 전달한다. nonce 는 MUST 암호학적 난수 128비트 이상이다.
+4. OAuth Lambda 는 MUST DynamoDB 조건부 consume(아직 소비되지 않았고 만료 전일 때만 성공)을 하고, 결합값이 대기 중인 인가 요청과 일치하는지 확인하고, `account_status` 와 `devAiAccess`(§3.10)를 다시 확인한다. 하나라도 실패하면 AS 세션을 만들지 않는다.
+5. 성공하면 AS 세션을 만든다. AS 세션에는 MUST 생성 시각을 기록하고 수명 상한을 둔다. 상한은 **절대 8시간**이다(O-12 결정, 2026-12-10).
+
+> **결정(O-12, 2026-12-10 Owner, RPL-449).** AS 세션은 생성 시각 기준 **절대 8시간**이고 갱신하지 않는다(자동 연장 없음). 폐기는 수명이 아니라 `mcpRevokedAfter`·`devAiAccess` 판정(§3.10)이 맡는다. oidc-provider 가 절대·무갱신 수명을 지원하는지는 **UNKNOWN** 이다(구현 전 확인, 확인 전 NOT_RUN).
+
+`/authorize` 와 code 교환에서도 MUST `account_status`·`devAiAccess` 를 확인한다(§3.10). AS 세션 사용과 code 교환에서 AS 세션 또는 code 의 생성 시각이 `mcpRevokedAfter`(§3.5) 이하이면 MUST 거부하고 폐기한다. 이렇게 해야 차단 중 만들어진 AS 세션·code 가 해제 뒤에 되살아나지 않는다(R1 검수 F2).
 
 ### 10.3 핸드오프 규칙
 
@@ -675,7 +875,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 |---|---|
 | 수명 | MUST 60초 이하 |
 | 1회용 | MUST 조건부 consume 으로 1회만 성공. 재사용은 거부. 소비된 레코드는 MUST 최대 수명 + 시계 오차 허용값(O-2) 이상 보존한다 |
-| 결합 | MUST 인가를 시작한 브라우저의 쿠키와 대기 중인 인가 요청, 둘 다에 묶는다(다른 요청에 nonce 를 재사용하거나, 공격자가 자기 로그인 nonce 를 피해자 요청에 끼워 넣는 것을 막는다). 결합값의 계산은 구현 PR 이 정하고 이 계약에 기록한다 |
+| 결합 | MUST 인가를 시작한 브라우저의 쿠키와 대기 중인 인가 요청, 둘 다에 묶는다(다른 요청에 nonce 를 재사용하거나, 공격자가 자기 로그인 nonce 를 피해자 요청에 끼워 넣는 것을 막는다). 결합값 계산은 M-9 결정(아래 블록)으로 정했다 |
 | 저장 | nonce 는 MUST 해시로만 저장한다(원문 저장·로그 금지). Core 의 핸드오프 PutItem 은 MUST `attribute_not_exists` 조건을 건다 |
 | 콜백 페이지 | MUST `Referrer-Policy: no-referrer` 로 응답하고 제3자 스크립트를 싣지 않는다(nonce 가 fragment·본문에 있으므로 유출 경로를 막는다) |
 | 권한 | Core 역할은 핸드오프 테이블에 쓰기(PutItem)만 한다. OAuth Lambda 는 consume(조건부 UpdateItem)만 한다. 서로 상대의 다른 테이블 권한을 갖지 않는다 |
@@ -683,6 +883,17 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 - Core 는 MUST DynamoDB 에 쓸 수 있어야 한다(§3.5 의 `account_status` 쓰기와 같은 전제). **네트워크 실측(2026-12-09)**: DEV Core ECS 는 public 서브넷(`subnet-0455e4d54a462cfc9`, `subnet-058cee92f2e969489`)에서 `assignPublicIp=ENABLED` 로 실행되고, 라우트 테이블 `rtb-0b47cf2fdcf451a58` 에 `0.0.0.0/0 → IGW` 가 있다. 따라서 DynamoDB 로 나가는 경로는 존재한다. 그러나 **경로 존재 ≠ 연결 성공**이다. MUST U-10 Gate(실제 연결 성공 + 권한 거부 테스트 통과, §12)를 통과하기 전에는 P1·P4 에 착수하지 않는다. NAT 는 추가하지 않는다. DynamoDB Gateway VPC 엔드포인트와 엔드포인트 정책은 필수 경로가 아니라 보안·네트워크 개선안이다(RPL-450). Core 태스크 역할에는 현재 DynamoDB 정책이 없으므로 최소 IAM(필요한 테이블·Action 만)을 새로 정의해야 한다(§12 U-10).
 - 이 방식에서 Core 가 임의 계정의 핸드오프를 쓸 수 있다는 점은 Core 가 Identity 권한자라는 기존 신뢰와 같은 수준이다. Core 침해는 어차피 제품 로그인 위조를 뜻한다. 단 Core 는 OAuth 토큰·grant 테이블에 쓰기 권한이 없으므로 MCP 토큰·grant 를 직접 만들거나 되살리지 못한다(§4.7 권한).
+
+> **결정(M-9, 2026-12-10 Owner, Lane C 방식).** 핸드오프 결합값(위 '결합' 행)은 다음으로 정한다.
+> - 결합 대상: oidc-provider interaction uid + 쿠키 `__Host-devai_bind`(32바이트 난수 base64url, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age=600`, `Domain` 없음). 같은 값을 oauth-state Interaction 레코드에 서버 측으로 저장한다.
+> - 계산식: `bindingHash = lowercase_hex(SHA-256("devai-bind-v1:" || bindSecret || ":" || interactionUid))`. 여기서 `bindSecret` 은 쿠키 값으로 읽는다(이 해석은 Lane C 와 확인 필요).
+> - `client_id`·`redirect_uri`·PKCE 는 넣지 않는다. Interaction 레코드에 이미 묶여 있기 때문이다.
+> - OAuth Lambda 가 `/authorize` 에서 계산하고 `bindingHash` 만 Core 에 넘긴다. `bindSecret` 은 Core 에 넘기지 않는다.
+> - 소비 시 Lambda 는 쿠키와 서버 레코드로 다시 계산해 소비 조건(§17.2.b `bindingHash = :binding`)에 쓰고, 쿠키 값이 레코드 값과 같은지도 확인한다.
+> - 수명: interaction 과 쿠키 600초, 핸드오프 60초(interaction 수명 안에서만 소비). 소비에 성공하면 쿠키를 삭제한다.
+> - Core 는 형식(`^[0-9a-f]{64}$`)만 검사하고 변경은 없다.
+> - **결정(M-8, 2026-12-10 Owner).** 동의 기록은 OAuth Lambda 가 담당한다. 동의는 핸드오프로 전달하고 OAuth Lambda 가 oauth-state 에 기록한다. Core 는 oauth-state 권한이 없다(§17.3). 동의 기록의 필드 형태는 구현 PR 에서 Lane C 와 확정한다(미결 세부).
+
 
 ### 10.4 Lambda 가 가지면 안 되는 것
 
@@ -806,6 +1017,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | **로그아웃 후 다른 제품 access 토큰으로 Snapshot 재발급**(F1) | 해당 없음 | 발급 엔드포인트가 마커(`iat ≤ revokedAfter`)·세션 존재·DynamoDB 사본 `ACTIVE` 를 모두 확인하므로 로그아웃 이전에 발급된 다른 access 토큰은 거부된다(§7.1). 마커 조회 실패는 503 | 해당 로그아웃으로 마커·세션이 이미 폐기된 상태 | 해당 없음 |
 | **차단 후 해제 시 MCP grant·AS 세션 부활**(F2) | 차단이 `mcpRevokedAfter` 를 기록하므로 해제 후에도 refresh·code 교환·AS 세션 사용은 생성 시각 ≤ `mcpRevokedAfter` 이면 거부·폐기된다. 사용자는 다시 로그인한다(§3.5, §10.2) | 차단이 `revokedAfter` 도 기록하므로 해제 후에도 차단 전 발급 Snapshot 토큰은 거부된다 | 해당 없음 | 차단 1단계가 상태와 두 마커를 단일 조건부 `UpdateItem`(§3.5, §17.2.a)으로 쓴다 |
 | **전이 동시 실행·재조정 경쟁**(F3) | 사본이 `ACTIVE` 로 잘못 남는 경로를 막기 위해 `ACTIVE` 쓰기는 조건부(버전·기대 값, `attribute_not_exists`)만 허용 | 같음 | 해당 없음 | 계정 행 잠금 또는 버전 잠금으로 전이를 직렬화한다. 조건 불일치로 해제 2단계가 실패하면 사본은 차단 유지, 재조정이 처리(§3.5, §3.6) |
+| **Dev AI 자격 회수 실패·재조정 경쟁**(F4) | 회수 2단계 실패 뒤 사본은 `REVOKED` 로 막는 쪽에 남아 MCP 판정이 거부한다. 같은 회수 API 재실행으로 종결(§3.10 T41·T67) | 해당 없음 | 해당 없음 | 자격 전이는 계정 행 잠금 아래에서 직렬화한다. 해제는 회수 경보를 지우지 않고 다시 올린다(§3.10 회수 실패 처리) |
 | **마커 TTL 삭제 뒤 MCP grant 부활**(R2-1) | `mcpRevokedAfter` 는 TTL 없는 `account_status` 행에 있어 삭제되지 않는다(§3.5, §17.2.a). 차단 전 만들어진 grant 는 해제 후에도 거부된다. 값 조회 실패는 503, 행 없음은 거부로 구분 | 해당 없음(`revokedAfter` 도 같은 계정 행에 TTL 없이 둔다, §8.3, §17.2.a) | 해당 없음 | 재조정이 `mcpRevokedAfter` 를 낮추거나 지우지 않는다 |
 | **서버(ECS·Aurora) 꺼짐** | MCP refresh·access 는 동작(Spring 불필요, S✗A✗R✗). 최초 연결 로그인(Bridge)만 서버 필요 | 동작(마커·데이터는 DynamoDB) | 서버 폐기 3종은 불가. Snapshot 은 폐기 Lambda 로 세션 폐기(§9.6). 거짓 성공 금지, "서버 폐기 미완료" 표시(§9.5, §9.7) | 전이 불가(Identity 메서드가 켜져 있어야 함) |
 | **클라이언트 종료·네트워크 단절 중 로그아웃** | 해당 없음 | 폐기 Lambda 도달 시 세션 마커 `PENDING` 이 서버에 남아 읽기가 거부된다 | 영속 pending-revoke 표식(클라이언트)과 `PENDING` 마커(서버)가 상태를 보존. 다음 실행·Wake 에서 멱등 재시도(§9.6.5) | 해당 없음 |
@@ -813,7 +1025,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 
 ### 14.1 수용하는 한계
 
-- N1(개정 후 해소): grant 가 폐기되면 이미 발급된 MCP access 토큰도 다음 요청에서 거부된다(§4.7 검증 3단계). Opaque 이므로 서명만 보고 통과시키는 경로가 없다. 남는 비용은 요청마다 조회 3회다.
+- N1(개정 후 해소): grant 가 폐기되면 이미 발급된 MCP access 토큰도 다음 요청에서 거부된다(§4.7 검증 3단계). 자격이 회수돼 `devAiAccess` 가 `GRANTED` 가 아니어도 다음 요청에서 거부된다(§4.7 검증 4단계, §3.10). Opaque 이므로 서명만 보고 통과시키는 경로가 없다. 남는 비용은 요청마다 조회 3회다.
 - N2: 제품 로그아웃은 MCP grant 를 폐기하지 않는다(의도). MCP 연결은 제품 세션과 별개의 권한 부여다.
 - N3: 만료 access 토큰으로 로그아웃을 받는 허용(§9.2)은, 만료 토큰을 가진 제3자가 사용자를 강제 로그아웃시킬 수 있다는 위험이 있다. 서명 유효성과 경과 상한(O-11)으로 범위를 제한하고 수용한다.
 - N4: carelog 의 비밀번호 로그인은 계정 상태를 확인하지 않는다(RPL-452). 이 계약은 제품 로그인을 바꾸지 않는다.
@@ -853,22 +1065,23 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | # | 항목 | 근거·영향 | 작성자 권고 |
 |---|---|---|---|
 | O-1 | Bridge 방식: 서명 없는 DynamoDB 1회용 핸드오프 | §10. **확정 방향**(Owner 2026-12-09). DEC-108 의 키 구성은 §6.1 에서 개정 대상이다. 결정 기록 반영은 별도 | 확정 방향 |
-| O-2 | 시계 오차 허용값 | §5.5, §4.5, §6.4, §8.3, §10.3 에서 쓰인다 | 입력 근거 없음 |
+| O-2 | 시계 오차 허용값 | §5.5, §4.5, §6.4, §8.3, §10.3 에서 쓰인다 | 결정(2026-12-10 Owner, RPL-449): 10초, 공통 적용(§5.5). 시계 실측은 NOT_RUN |
 | O-3 | Snapshot 신선도 상한 | §7.3. 결정 전에는 P4 미시작 | 입력 근거 없음 |
-| O-4 | `account_status` 재조정 주기 | §3.6. 결정 전에는 P1 미시작 | 입력 근거 없음 |
+| O-4 | `account_status` 재조정 주기 | §3.6. 결정 전에는 P1 미시작 | 결정(2026-12-10 Owner, RPL-449): Core 내부 스케줄러, 기동·Wake 직후 1회 + 실행 중 15분 주기, Aurora keyset 순회(Scan 없음), 사본 읽기 20건/초 이하(§3.6) |
 | O-5 | JWKS 캐시 유지 시간, 정기 키 회전 주기 | §6.4 | 입력 근거 없음 |
-| O-6 | 기존 `INACTIVE` 의 대응 값과 백필 방식 | §3.3, RPL-447 | 입력 근거 없음 |
+| O-6 | 기존 `INACTIVE` 의 대응 값과 백필 방식 | §3.3, RPL-447 | 결정(2026-12-10 Owner, RPL-447): INACTIVE 는 가입 대기를 유지하고 신규 상태 사본을 만들지 않으며 V2 접근을 거부한다. 기존 사본이 있으면 재조정이 막는 방향으로 INACTIVE 를 쓴다(§3.6 (c)). INACTIVE → ACTIVE 는 §3.3 대로 조건부 쓰기 |
 | O-7 | 로그아웃 클라이언트 자동 재시도 횟수·간격 | §9.4 | 입력 근거 없음 |
 | O-8 | 서버 꺼짐 중 Snapshot 토큰 원격 폐기용 서버리스 마커 쓰기 경로 | §9.5, §9.6. **결정됨 A1+B**(Owner 2026-12-09): 도입한다. 잔여 위험은 서버리스 폐기가 실패한 경우에 한정 | 결정 완료. 구성은 O-14 |
 | O-9 | OAuth Lambda 를 `identity-token-contract.md` §16 의 승인된 발급 주체로 볼지 | §15 D-1. **확정 방향**(Owner 2026-12-09): Dev AI MCP 전용 발급 주체로 인정. 별도 종류 토큰(Opaque MCP access, §4.7) | 확정 방향 |
 | O-10 | Lambda 동시 실행 상한 수치 | §11, RPL-450 | RPL-450 이 정한다 |
 | O-11 | 로그아웃에서 서명이 유효한 만료 access 토큰을 받는 경과 상한 | §9.2, §9.4, N3 | 입력 근거 없음 |
-| O-12 | AS 세션 수명 상한 | §10.2 | 입력 근거 없음 |
+| O-12 | AS 세션 수명 상한 | §10.2 | 결정(2026-12-10 Owner, RPL-449): 절대 8시간, 갱신 없음(§10.2). 폐기는 mcpRevokedAfter·devAiAccess 가 맡는다. oidc-provider 지원 여부는 UNKNOWN(구현 전 확인) |
 | O-13 | 제품 Access Token 잔여 위험과 Redis 장애 시 즉시 차단 보장 | §9.8, N6. **방향 결정됨(2026-12-09)**: 인증이 필요한 Gateway 경로의 Redis 오류는 명시적 fail-closed 를 우선 채택한다. 폐기 여부를 확인할 수 없으면 보호 API 를 거부하고, 인증 실패(401)와 저장소 장애(503)를 응답으로 구분하며, 공개·Health·Wake 경로는 불필요하게 막지 않는다. **Redis 연결 오류 차단은 blacklist 데이터 유실의 해결이 아니다.** Redis 영속성·유실 후 잔존(Access TTL 까지 재유효)은 미결 조건으로 남고 U-4 로 확인한다. Access TTL 단축·계정 상태 버전 클레임은 이번 결정에 포함되지 않는다. 실제 제품 인증 코드 변경은 별도 Owner 구현 승인 대상이다(RPL-427, RPL-452) | 방향 결정됨, 구현·유실 확인 미결 |
 | O-14 | Snapshot 폐기 경로의 함수 구성 | §9.6.6. **결정됨(2026-12-09)**: Snapshot 폐기 전용 소형 Lambda 를 채택하고 조회(읽기) Lambda 와 쓰기 권한을 분리한다 | 결정됨 |
 | O-15 | 7일 Snapshot 토큰 활성화 전 §9.6 폐기 경로 배포 | §9.6, §7.2, §13.4 G-4. **결정됨(2026-12-09)**: 활성화 전에 폐기 경로를 배포하고 E2E 검증을 통과해야 한다(MUST) | 결정됨 |
 | O-16 | §9.2 의 503 응답 본문 정보 범위 | §9.4. **결정됨(2026-12-09)**: 클라이언트가 재시도 여부와 로그아웃 상태를 판단할 최소 정보만 담는다(예: 단계 상태 코드, `retryable`). 내부 저장소·권한·오류 상세는 MUST NOT 노출한다. 구체 필드는 구현 PR 이 정한다 | 결정됨 |
 | O-17 | OAuth Lambda 기동용 Provider 키·쿠키 키 보관 방식 | 근거: Owner 지시 2026-12-09(임시 키가 불가능하거나 호환성 위험이 있으면 Parameter Store 고정 키를 대안으로 선택) + RPL-448 실측(쿠키 키 불일치 500). §4.7. **확정(2026-12-09)**: Parameter Store(SecureString) 고정 보관, 모든 인스턴스 공유. 개발용 기본 키 또는 미지정 시 기동 실패 | 확정. 결정 기록 반영은 D-14(후속) |
+| O-18 | Dev AI 이용 자격의 저장 위치와 확인 주체 | §3.10. 결정 후에도 Bridge 는 구현·U-10 Gate·별도 Owner 활성화 승인 전까지 켜지 않는다(§10.2) | 결정(2026-12-10 Owner, RPL-447): 정본은 Aurora 계정 행의 자격 컬럼(마이그레이션은 구현 PR), 사본은 account_status 행의 devAiAccess. OAuth·MCP Lambda 가 6개 지점에서 매 요청 판정. 회수는 DynamoDB 를 먼저 쓰고 mcpRevokedAfter 를 올린다. 자격 전용 version 은 지금 분리하지 않는다. IAM·조회 수 변경 없음. Shared Identity 자격만 ADR-0024 예외(DEC-119, DEC-120) |
 
 ---
 
@@ -911,11 +1124,11 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | 항목 | 값 |
 |---|---|
 | 키 | PK `accountId`(S). 정렬 키 없음 |
-| 속성 | `accountStatus`(S, 값 집합은 M-1), `version`(N, Aurora 계정 상태 버전과 같은 값, §3.5), `revokedAfter`(N, 초, 계정 전체 Snapshot 마커, §8.1), `mcpRevokedAfter`(N, 초, MCP 차단 시점, §3.5), `updatedAt`(N) |
+| 속성 | `accountStatus`(S, 값 집합은 M-1), `version`(N, Aurora 계정 상태 버전과 같은 값, §3.5), `revokedAfter`(N, 초, 계정 전체 Snapshot 마커, §8.1), `mcpRevokedAfter`(N, 초, MCP 차단 시점, §3.5), `devAiAccess`(S, `GRANTED` 또는 `REVOKED`, Dev AI 자격 사본, §3.10), `updatedAt`(N) |
 | GSI | 없음 |
 | TTL | **없음.** `ttl` 속성을 어떤 행에도 쓰지 않는다(§3.5, §8.3) |
 | 보존 | 무기한. `WITHDRAWN` 행과 `sub` 는 삭제·재사용하지 않는다(§3.3). 행 삭제 경로는 없다 |
-| 단조성 | `revokedAfter`·`mcpRevokedAfter` 는 감소하지 않는다(§8.1). 상태 전이(차단·해제)의 쓰기 절차: 앱이 ConsistentRead 로 읽은 값에서 `max(기존, 목표)` 를 계산한 뒤, 조건 `version = :readV AND (attribute_not_exists(revokedAfter) OR revokedAfter = :readRA) AND (attribute_not_exists(mcpRevokedAfter) OR mcpRevokedAfter = :readMRA)` 로 `UpdateItem` 1회를 낸다. 조건이 실패하면 재조회 후 재계산해 재시도한다. '조건 실패 = 성공'은 마커 단독 갱신(로그아웃, §8.2)에만 적용하며 상태 전이와 섞지 않는다 |
+| 단조성 | `revokedAfter`·`mcpRevokedAfter` 는 감소하지 않는다(§8.1). 상태 전이(차단·해제)의 쓰기 절차: 앱이 ConsistentRead 로 읽은 값에서 `max(기존, 목표)` 를 계산한 뒤, 조건 `version = :readV AND (attribute_not_exists(revokedAfter) OR revokedAfter = :readRA) AND (attribute_not_exists(mcpRevokedAfter) OR mcpRevokedAfter = :readMRA)` 로 `UpdateItem` 1회를 낸다. 조건이 실패하면 재조회 후 재계산해 재시도한다. '조건 실패 = 성공'은 마커 단독 갱신(로그아웃, §8.2)에만 적용하며 상태 전이와 자격 회수 1단계(§3.10, 재조회·재시도)와 섞지 않는다 |
 | 단일 행 원자성 | 차단 전이(상태 + `version` + 두 마커)는 **단일 `UpdateItem`** 으로 쓴다. 같은 항목에 `TransactWriteItems` 의 두 연산을 넣을 수 없기 때문이다 |
 | 행 없음 경로 | 행이 있으면 위 단조성 조건의 `UpdateItem` 을 쓴다. 행이 없으면 `attribute_not_exists(accountId)` 조건부 `PutItem` 으로 차단 값·`version`·두 마커를 함께 만든다. 이 `PutItem` 이 `ConditionalCheckFailed` 로 실패하면(그 사이 다른 쪽이 행을 만든 경우) 행을 다시 읽고 `UpdateItem` 경로로 재시도한다. 이 순서로 기존 행을 덮어쓰지 않으며 차단 시각을 잃지 않는다. 행 생성 조건은 §3.5 의 가입·재조정 생성 규칙과 같다 |
 
@@ -1057,15 +1270,15 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 
 | 역할 | 리소스 | 허용 Action | 금지·비고 |
 |---|---|---|---|
-| Core ECS Task Role | account-status | `GetItem`(ConsistentRead), `PutItem`(`attribute_not_exists`, 가입·재조정 행 생성), `UpdateItem`(차단·해제·마커 단조 갱신, 조건부) | `DeleteItem`, `Query`, `Scan` 금지. `ConditionCheckItem` 은 단일 `UpdateItem` 으로 충분하므로 주지 않는다 |
+| Core ECS Task Role | account-status | `GetItem`(ConsistentRead), `PutItem`(`attribute_not_exists`, 가입·재조정 행 생성), `UpdateItem`(차단·해제·자격 부여·회수·재조정·마커 단조 갱신, 조건부. §3.10) | `DeleteItem`, `Query`, `Scan` 금지. `ConditionCheckItem` 은 단일 `UpdateItem` 으로 충분하므로 주지 않는다 |
 | Core ECS Task Role | identity-handoff | `PutItem`(`attribute_not_exists(nonceHash)`) | `GetItem`, `UpdateItem`, `DeleteItem`, `Query` 금지 |
 | Core ECS Task Role | oauth-state | **없음(0)**. 모든 Action, 모든 인덱스의 `Query` 포함 | §4.7 권한. U-10 테스트 T3 |
 | Core ECS Task Role | snapshot-session-revocation | `GetItem`(ConsistentRead, 발급 확인 §7.1 5), `UpdateItem`(`PENDING`→`DONE` 전환, 조건 `serverRevokeState = PENDING`), `Query` on `pending-revoke-index`(§8.5, 재조정 §9.6.5 4) | `PutItem`, `DeleteItem`, `Scan`, 테이블 `Query` 금지. 잔여 위험: 조건 없는 `UpdateItem` 으로 Core 가 마커를 만드는 것은 IAM 이 막지 못한다 |
-| OAuth Lambda | account-status | `GetItem`(ConsistentRead, `/authorize`·code 교환·AS 세션 확인 §10.2, §3.7) | 모든 쓰기 금지(`ACTIVE` 쓰기 경로 3종은 Core 전용, §3.5) |
+| OAuth Lambda | account-status | `GetItem`(ConsistentRead, `/authorize`·code 교환·AS 세션 확인 §10.2, §3.7, `devAiAccess` 판정 §3.10) | 모든 쓰기 금지(`ACTIVE`·`GRANTED` 쓰기 경로는 Core 전용, §3.5·§3.10) |
 | OAuth Lambda | identity-handoff | `UpdateItem`(소비, 조건부) | `PutItem`(쓰기는 Core), `GetItem`, `DeleteItem`, `Query` 금지 |
 | OAuth Lambda | oauth-state | `GetItem`(ConsistentRead), `PutItem`(토큰·code·session·interaction. Grant 는 `attribute_not_exists(revoked)` 조건), `UpdateItem`(`consumed` 표시, Grant `revoked` 표시), `DeleteItem`(토큰 레코드 정리. Grant 삭제는 구현에서 금지), `ConditionCheckItem`(grant 미폐기 확인, 트랜잭션 내), `Query` on `grantId-index`·`uid-index`·`userCode-index`·`revoke-retry-index`(승인 2026-12-10, §17.2.c.1) | `Scan` 금지. 인덱스 `Query` 결과는 판정에 쓰지 않는다. `DeleteItem` 권한은 테이블 단위라 IAM 으로 Grant 삭제를 막지 못한다(잔여 위험, M-2) |
 | OAuth Lambda | snapshot-session-revocation | 없음 | 폐기 마커는 OAuth 가 다루지 않는다 |
-| MCP 리소스 Lambda | account-status | `GetItem`(ConsistentRead) | 쓰기·`Query`·`Scan` 금지 |
+| MCP 리소스 Lambda | account-status | `GetItem`(ConsistentRead, `accountStatus`·`devAiAccess`·`mcpRevokedAfter` 판정 §3.10) | 쓰기·`Query`·`Scan` 금지 |
 | MCP 리소스 Lambda | oauth-state | `GetItem`(ConsistentRead, `AccessToken#`·`Grant#` 키만 사용) | 쓰기·`Query`·`Scan` 금지. 검증은 인덱스를 쓰지 않는다(§4.7) |
 | MCP 리소스 Lambda | 그 밖의 리소스 | 없음 | |
 | 폐기 Lambda | snapshot-session-revocation | `UpdateItem`(조건 `attribute_not_exists(serverRevokeState)`, 속성·ReturnValues 조건 §17.2.d) **하나뿐** | `GetItem`, `Query`, `Scan`, `DeleteItem` 금지(§9.6.1). `ttl` 쓰기 금지. 다른 테이블 모두 금지. `kms:Sign` 금지(§9.6.1) |
@@ -1210,19 +1423,19 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 
 | # | 항목 | 왜 미결인가 | 현재 처리 |
 |---|---|---|---|
-| M-1 | `account_status` 값 집합(U-8, O-6) | `INACTIVE` 대응 값을 정해야 조건식이 확정된다 | 값이 정확히 `ACTIVE` 일 때만 허용(§3.3) |
+| M-1 | `account_status` 값 집합(U-8, O-6) | `INACTIVE` 대응 값을 정해야 조건식이 확정된다 | 해소(O-6, 2026-12-10). 판정은 accountStatus 가 정확히 ACTIVE 일 때만 허용(§3.3) |
 | M-2 | 토큰·grant 단일 테이블 대 분리 | 코드는 단일 테이블이다. 분리하면 트랜잭션 경계가 바뀐다 | 단일 유지 권고. IAM 은 테이블 단위 한계를 기록 |
 | M-3 | `revokedAfter` 계정 행 배치 | 해소됨(2026-12-10). §3.5(차단 1단계), §3.6(재조정), §8.3(계정 행 속성, TTL 없음), §14(R2-1 행)를 §17.2.a 기준으로 개정했다 | 해소 |
 | M-4 | 로그아웃 마커 위치(계정 단위 `revokedAfter` 대 세션 단위 `sid` 마커) | 계정 단위면 모든 기기가 끊긴다. 현재 코드는 계정 전체 세션을 삭제한다(§9.6.3) | 미결. 두 위치 모두 테이블이 수용한다 |
 | M-5 | `sid` 도입(U-11, G-3) | 세션 폐기 마커의 SK `sid` 는 현재 제품 모델에 없다. 제품 세션 모델 변경이 필요하고 별도 Owner 승인 대상이다 | 이 물리 계약의 SK 는 목표 상태다. `sid` 가 없으면 `snapshot-session-revocation` 은 활성화할 수 없다 |
 | M-6 | `Session`·`Interaction` 원문 키의 해시 여부 | §4.7 은 AccessToken·RefreshToken·AuthorizationCode 만 해시를 강제한다. 나머지 원문 키는 저장소 유출 시 세션 값이 노출된다 | 미결. 해시 적용 여부를 Owner 와 정한다 |
 | M-7 | PENDING 종료 조건(G-1)과 경보 임계 | `PENDING` 이 영구히 남지 않도록 정의가 필요하다 | §13.4 G-1 미결 |
-| M-8 | 동의 기록 저장 위치(§4.7 동의 관문) | 이 절의 테이블에 동의 기록 위치가 없다 | 미결. grant 레코드 또는 별도 항목 중 구현 PR 이 정하고 이 계약에 기록 |
-| M-9 | 핸드오프 결합값 계산 | §10.3 이 구현 PR 에 넘겼다 | 미결 |
+| M-8 | 동의 기록 저장 위치(§4.7 동의 관문) | 이 절의 테이블에 동의 기록 위치가 없다 | 결정(2026-12-10 Owner): 동의 기록은 OAuth Lambda 가 담당한다. 동의는 핸드오프로 전달해 oauth-state 에 기록(§10.3). 필드 형태는 구현 PR 에서 Lane C 와 확정(미결 세부) |
+| M-9 | 핸드오프 결합값 계산 | §10.3 이 구현 PR 에 넘겼다 | 결정(2026-12-10 Owner): 쿠키 기반 bindingHash, 식과 수명은 §10.3 결정 블록을 따른다 |
 | M-10 | `RevokeRetry` 보존 기간, 그리고 PR #415 에서 `RevokeRetry` 에 `grantId` 속성을 두는 것 | `grantId-index` 가 이 표식을 포함해 정리 질의에서 함께 지워진다. 의도인지 확인이 필요하다 | 해소(2026-12-10 Owner 결정). 표식 속성명은 `retryGrantId`, TTL 은 폐기 확정 뒤 `now + 7일`(실패마다 갱신)이다(§17.2.c) |
 | M-11 | 재조정이 Aurora 기준 순회인지 Scan 인지(§3.6) | Scan 여부에 따라 Core 권한이 바뀐다 | 이 절은 Scan 없이 Aurora 기준 키 조회를 가정한다 |
-| M-12 | O-2 시계 오차 허용값, O-4 재조정 주기, O-12 AS 세션 수명 | 모든 TTL 식의 상수다 | 미결. PR #415 는 O-2 를 0 으로 두었다 |
-| M-13 | PITR 복원 절차 | 복원하면 폐기 표시가 되돌아간다 | 복원 뒤 재조정·`RevokeRetry` 재처리를 필수로 한다. 절차는 미결 |
+| M-12 | O-2 시계 오차 허용값, O-4 재조정 주기, O-12 AS 세션 수명 | 모든 TTL 식의 상수다 | 해소(2026-12-10 Owner): O-2 10초, O-4 기동·Wake 1회 + 15분, O-12 절대 8시간. PR #415 의 O-2 = 0 은 구현 PR 에서 10초로 고친다 |
+| M-13 | PITR 복원 절차 | 복원하면 폐기 표시가 되돌아간다 | 절차 세부 반영(2026-12-10 Owner, m1): §3.6 PITR 절차 (1)~(3). 마커 상향은 복원된 테이블의 기존 행에만 attribute_exists 조건으로 쓰고, 끝나기 전에는 트래픽 전환을 하지 않거나 MCP 를 차단한다 |
 | M-14 | On-demand 처리량 상한 수치 | Owner 방향 확정(2026-12-10): On-demand 유지, 초기 후보 읽기 100 RRU/s · 쓰기 20 WRU/s | 최종값은 platform-infra #56 에서 정한다(미결). GSI 적용 여부는 확인 필요 |
 | M-15 | master(#413)와 PR #415 의 차이 | 해소됨(2026-12-10). PR #415 가 병합됐다(master 29f81d5 이후). 계약은 `revoked` 표시(BOOL true)와 Grant 보존 방식을 따른다 | 해소 |
 | M-16 | 공개 단가 | 비용 산식의 단가가 확인되지 않았다 | NOT_RUN |
@@ -1321,3 +1534,30 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | 2. 표식 TTL 규칙과 속성(`attempts`·`nextAt`·`lastError`·`stuckLoggedAt`) | §17.2.c 속성·TTL 표, §17.9 M-10, §17.7 T33 |
 | 3. 표식 자동 발견 `revoke-retry-index`(승인(2026-12-10 Owner, RPL-448). 인프라 적용·배포는 별도 승인) | §17.2.c GSI 표, §17.2.c.1(승인 조건 a–h), §17.3 OAuth 행, §17.5a, §17.7 T12·T32·T34·T35, §17.8, §17.9 M-20 |
 | 4. Snapshot 읽기 `account-status` `GetItem` 의 `ProjectionExpression` 필수 | §7.5 3단계, §17.3 Snapshot 행, §17.7 T31 |
+
+---
+
+## 부록 G. 2026-12-10 Owner 결정·한계 처리 반영 위치 (RPL-447·RPL-449·RPL-464)
+
+| 결정·요구 | 반영 위치 |
+|---|---|
+| O-18 자격 정본·사본·판정 | §3.10 헤더·도입·결정 문단, §10.2 활성화 조건, §16 O-18, §17.2.a devAiAccess 속성 |
+| ADR-0024 제한적 예외 | §3.10 전제 정정, decision-log DEC-120 |
+| O-6 INACTIVE 가입 대기 | §3.3 표·본문·결정 블록, §3.6 표 행, §16 O-6, §17.9 M-1 |
+| O-2 10초 | §5.5, §16 O-2, §17.9 M-12 |
+| O-4 기동·Wake 1회 + 15분 | §3.6 결정 블록, §16 O-4, §17.9 M-12 |
+| O-12 절대 8시간 | §10.2 단계 5·결정 문단, §16 O-12, §17.9 M-12 |
+| M-9 Lane C 결합값 | §10.3 결합 행·결정 블록, §17.9 M-9 |
+| M-8 동의 기록 OAuth Lambda | §10.3 결정 블록, §17.9 M-8 |
+| 자격 version 비분리 | §3.10 결정 문단, decision-log DEC-127 |
+| (a) 회수 실패 처리, T67 | §3.10 알려진 한계 항목과 회수 실패 처리 MUST, 독립 시험 T67 |
+| (b) 해제 실패 복구, T50 | §3.5 해제 실패 복구 MUST, §3.10 교차 표 T50 칸과 설명 |
+| (c) INACTIVE 사본 막는 쓰기, T68 | §3.3 O-6 결정 블록, §3.6 표 행, 독립 시험 T68 |
+| (d) 잔여 위험 원칙 | §3.10 숨은 비용·잔여 위험 첫 줄 |
+| (e) m1 PITR 절차 | §3.6 O-4 결정 블록의 PITR MUST, §17.9 M-13 |
+| (e) m2 I0 재시도 대상 | §3.10 I0 |
+| (e) m3 두 마커 구분 | §3.10 조건 b, 잔여 위험 문단 |
+| (e) m4 T64 실패 조건 | 독립 시험 T64 |
+| (e) MINOR-B 낙관적 잠금 | §3.5 직렬화, §3.10 I0 |
+| 정합 갱신(지시 밖) | §3.10 T43 칸, R2 설명 문단, §17.9 M-1·M-12·M-13 상태 칸, §3.5 해제 복구의 version 맞춤 규칙 |
+| 반영 완료(RPL-464 n1~n4·범위 추가) | §3.5·§3.6·§3.7·§4.3·§4.7·§8.1·§10.2·§14·§17.2.a·§17.3 자격 판정 문구, §3.10 개정 목록 정리(남은 항목 없음) |
