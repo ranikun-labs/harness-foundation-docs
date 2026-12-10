@@ -1005,8 +1005,8 @@ TTL 규칙:
   - 자동 발견은 후보만 찾는다. 판정에는 인덱스 결과를 쓰지 않는다. 각 후보마다 Grant에 revoked를 조건부 UpdateItem으로 멱등 확정하고(Grant가 없으면 정리만 한다), 토큰을 정리한 뒤 표식을 지운다.
 - 승인 조건(MUST):
   - (a) GSI는 최종 일관성만 보장한다. 각 후보는 원본 표식을 ConsistentRead 로 다시 읽어 존재 여부와 `nextAt` 을 확인한다. Grant 확인은 조건부 UpdateItem(`revoked` 확정, 강한 일관성)으로 하며, `revoked` 가 아니라는 이유로 건너뛰지 않는다.
-  - (b) 중복·동시 실행에 대비한다. 모든 갱신은 멱등이고 조건부 UpdateItem 으로 쓴다. 조건 실패는 재조회 후 다시 판단한다.
-  - (c) Query 는 페이지네이션한다. 실행 1회당 처리 상한은 최대 50건과 실행 시간 상한(Lambda 제한 시간 안)이다. 실행 1회 안의 쓰기 속도 상한은 테이블 상한 20 WRU/s 의 절반 이하(10 WRU/s 이하)다. throttle 이 나면 남은 후보는 다음 실행으로 미룬다. 상한을 넘은 후보도 다음 실행으로 넘긴다.
+  - (b) 중복·동시 실행에 대비한다. 모든 갱신은 멱등이고 조건부 UpdateItem 으로 쓴다. 조건 실패는 재조회 후 다시 판단한다. 조건 실패나 재확정 실패는 Grant를 ConsistentRead로 다시 읽어 판단하고, 확인할 수 없으면 `ttl` 을 REMOVE 한다(보존 우선).
+  - (c) Query 는 페이지네이션한다. 실행 1회당 처리 상한은 최대 50건과 실행 시간 상한 20초다. 실행 1회 안의 쓰기 속도 상한은 테이블 상한 20 WRU/s 의 절반 이하(10 WRU/s 이하)다. throttle 이 나면 남은 후보는 다음 실행으로 미룬다. 상한을 넘은 후보도 다음 실행으로 넘긴다.
   - (d) 폐기가 실패한 상태에서는 표식을 지우지 않는다. 표식 삭제는 토큰 정리가 끝난 뒤에만 한다.
   - (e) 5회 이상 실패하면 `revoke_retry_stuck` 경보 로그를 남긴다. 이 경보는 유지한다(§17.2.c 표식 확정 규칙).
   - (f) 예약 실행기 자체의 실패와 미실행을 감지한다. Lambda Errors 알람 1개와 "N시간 동안 실행 기록 없음"(Invocations 0) 알람 1개를 둔다. N의 값은 구현 PR 에서 정한다.
@@ -1101,7 +1101,7 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 - 가정(Beta 규모, 실측 없음): 실행 1회당 Query 1페이지. 월 후보 수 C, 표식당 토큰 레코드 수 T(기본 2: access·refresh). 실행 1회당 Lambda 0.5초, 메모리 0.5 GB. 표식 생성·삭제마다 GSI 반영 쓰기 2회, 재시도 갱신 1회.
 - 식:
   - Scheduler 호출 = 2,880 × P_sched
-  - Lambda = 2,880 × P_req + (2,880 × 0.5초 × 0.5 GB) × P_GBs (기저 720 GB·초/월)
+  - Lambda = 2,880 × P_req + (2,880 × 0.5초 × 0.5 GB) × P_GBs (기저 720 GB·초/월). 최악 = 2,880 × 20초 × 0.5 GB = 28,800 GB·초/월(실행 시간 상한 20초 가정)
   - DynamoDB 읽기 = 2,880 × 1 RRU + C × (2 + 0.5) RRU (기저 C = 0이면 2,880 RRU/월). 0.5 RRU 는 후보별 `grantId-index` Query 1회(최종 일관성, 4KB 이하 가정)다
   - DynamoDB 쓰기 = C × (T + 2) WRU + M × 2 WRU(GSI 반영) + R × 1 WRU(재시도 갱신). M은 월 표식 수, R은 월 재시도 갱신 수
   - 저장 = 표식 수 × 표식 크기 + GSI KEYS_ONLY 항목 저장(기저 0)
@@ -1109,7 +1109,8 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
   - 합계 = Scheduler + Lambda + DynamoDB(읽기·쓰기·저장) + CloudWatch
 - 단가: P_sched, P_req, P_GBs, RRU·WRU 단가, P_alarm, P_log 는 서울 리전 공개 단가 기준이며 미확정이다(NOT_RUN). 금액은 이 절에 쓰지 않는다.
 - 상한 계산(실행당 50건 상한 가정): 최악 월 RRU = 2,880 × 1 + 2,880 × 50 × 2.5 = 362,880(평균 0.14 RRU/s). 최악 월 WRU = 2,880 × 50 × (T + 2) = 576,000(T = 2, 평균 0.22 WRU/s). 두 값 모두 테이블 상한(100 RRU/s, 20 WRU/s)보다 낮다. 실제 후보 수는 DEV 실측 전 NOT_RUN 이다.
-- 순간 최대치: 실행 1회 쓰기 상한 = 10 WRU/s × 실행 시간 상한 20초 = 200 WRU. 50건 × (T + 2) = 200 WRU 와 맞다. 이 값을 넘으면 throttle 이 나고 남은 후보는 다음 실행으로 미룬다(§17.2.c.1 c).
+- 자체 속도 상한(애플리케이션): 실행 1회 쓰기는 10 WRU/s 이하다(§17.2.c.1 c). 실행 1회 순간 최대 = 10 WRU/s × 20초 = 200 WRU. 50건 × (T + 2) = 200 WRU 와 맞다.
+- DynamoDB throttle(테이블 상한): 테이블 상한 20 WRU/s 를 넘으면 throttle 이 나고 남은 후보는 다음 실행으로 미룬다(§17.2.c.1 c). 자체 상한이 테이블 상한의 절반이므로 정상 실행에서는 throttle 이 나지 않아야 한다.
 
 ### 17.6 DEV 예상 비용 산식 (가격 판단 아님)
 
@@ -1201,7 +1202,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 - RPL-448 (2026-12-10, Owner 결정): `RevokeRetry` 표식의 속성명은 `retryGrantId` 다(M-10 해소). 표식 TTL 은 §17.2.c 규칙을 따른다.
 - RPL-448 (2026-12-10, Owner 결정): 표식 경보 규칙(`attempts` 5 이상이면 `revoke_retry_stuck` 1회, `grantId` 는 해시만)은 §17.2.c 확정 규칙이다.
 - RPL-448 (2026-12-10, Owner 결정): Snapshot 읽기 역할의 `account-status` `GetItem` 은 `ProjectionExpression` 을 필수로 한다(§7.5).
-- RPL-448 (2026-12-10, Owner 승인): `RevokeRetry` 자동 발견 경로는 `revoke-retry-index`(§17.2.c.1)다. 근거: 2026-12-10 Owner 직접 지시(Dev AI MCP 세션 GOAL '보안 선행 작업 종결 및 Private Beta 실제 인증 구현' 4절), Jira RPL-448. Jira 코멘트 링크는 아직 없다(확보 시 추가). 인프라 적용·배포는 별도 승인. 승인 조건 MUST 는 §17.2.c.1 (a)–(h)다(M-20).
+- RPL-448 (2026-12-10, Owner 승인): `RevokeRetry` 자동 발견 경로는 `revoke-retry-index`(§17.2.c.1)다. 근거: Owner 지시(2026-12-10), Jira RPL-448. Jira 코멘트 링크는 아직 없다(확보 시 추가). 인프라 적용·배포는 별도 승인. 승인 조건 MUST 는 §17.2.c.1 (a)–(h)다(M-20).
 
 ### 17.9 미결 목록
 
