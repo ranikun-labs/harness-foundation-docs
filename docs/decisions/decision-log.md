@@ -5773,7 +5773,7 @@ superseded_by: []
 **Status:** accepted
 **Owner / scope:** core / Fx 공통 계약 (소통 규격의 산출물 충실도)
 **Decision date:** 2026-12-09
-**Approval source:** Owner 결정 2026-12-09 질문 박스 "최소안 진행"(추천안). 기록: [Jira RPL-485](https://ranikunlabs.atlassian.net/browse/RPL-485) 설명(상태 완료). 구현 근거: [oh-my-ai PR #404](https://github.com/ranikun-labs/oh-my-ai/pull/404)(병합됨, merge commit `5cb2aac7f4e8d8552c62763a072b25d9ab243f53`, 2026-12-09 08:51Z 병합). 관련: [RPL-482](https://ranikunlabs.atlassian.net/browse/RPL-482), [RPL-119](https://ranikunlabs.atlassian.net/browse/RPL-119)
+**Approval source:** Owner 결정 2026-12-09 질문 박스 "최소안 진행"(추천안). 기록: [Jira RPL-485](https://ranikunlabs.atlassian.net/browse/RPL-485) 설명(상태 완료). 구현 근거: [oh-my-ai PR #404](https://github.com/ranikun-labs/oh-my-ai/pull/404)(병합됨, 병합 결과 커밋(rebase, 5cb2aac, 전체 SHA `5cb2aac7f4e8d8552c62763a072b25d9ab243f53`), 2026-12-09 08:51Z 병합). 관련: [RPL-482](https://ranikunlabs.atlassian.net/browse/RPL-482), [RPL-119](https://ranikunlabs.atlassian.net/browse/RPL-119)
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계). 이 기록은 PR #404의 검수 결과를 대신하지 않는다.
 
 결정:
@@ -5841,7 +5841,7 @@ superseded_by: []
 
 구현 상태: 승인된 검수자 발행 경로는 아직 master에 없다(RPL-401 상태: 할 일). 2026-12-10에 Main이 기록을 시도했을 때 자동 권한 검사가 거부했다(코멘트 11397). 구현 완료를 주장하지 않는다.
 
-constraints: 병합 가드를 약화하는 변경이 아니어야 한다(RPL-401 위험 등급: 게이트, Owner 확인 대상). Reviewer와 Writer 분리, HEAD SHA 일치, 등급·모델 정책 확인은 RPL-401 구현에서 유지한다.
+constraints: 병합 가드를 약화하는 변경이 아니어야 한다. Reviewer와 Writer 분리, HEAD SHA 일치, 등급·모델 정책 확인은 RPL-401 구현에서 유지한다.
 consequences: 검수자가 발행 권한을 가지므로, 발행 주체와 검수 주체가 같은지 검증하는 구현이 필수다. 검증 없이 쓰기만 열면 위조 위험이 생긴다.
 affected_docs:
   - oh-my-ai instructions/harness.md (독립 검수 정의, RPL-401 구현 시 갱신)
@@ -5850,21 +5850,21 @@ superseded_by: []
 
 ---
 
-## DEC-125 — config/review-policy.json을 RPL-475 보호 대상 파일에 추가하고, 기존 보호 검사를 재사용한다. #417과 RPL-475의 병합 순서와 파일 소유권을 조율한다 (RPL-475, RPL-511)
+## DEC-125 — RPL-475 보호 대상 파일 5개(model-policy 계열 4개와 config/review-policy.json 1개)를 추가하고 기존 보호 검사를 재사용한다. oh-my-ai#417과 RPL-475의 병합 순서와 파일 소유권을 조율한다 (RPL-475, RPL-511)
 
 **Status:** accepted
-**Owner / scope:** governance / 보호 대상 규칙 파일 목록 (검수 정책 파일 추가, 총 5개)
+**Owner / scope:** governance / 보호 대상 규칙 파일 목록 (추가 5개, 기존 4개와 합쳐 총 9개)
 **Decision date:** 2026-12-10
 **Approval source:** Owner 원문 (Dev AI Order, 2026-12-10). 기록: [Jira RPL-475](https://ranikunlabs.atlassian.net/browse/RPL-475), [Jira RPL-511](https://ranikunlabs.atlassian.net/browse/RPL-511). 관련: DEC-077(검수 등급별 모델·라운드 정책 표, 정본 `config/review-policy.json`)
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
 결정:
 
-- `config/review-policy.json`을 RPL-475 보호 대상 파일에 추가한다. 보호 대상은 총 5개 파일이 된다.
+- RPL-475로 승인된 4개 파일(`model-policy.mjs` 2개, `cloud-setup-model-policy.sh`, `test-model-policy.mjs`)과 D1의 `config/review-policy.json` 1개를 보호 대상에 추가한다. 추가는 총 5개다. 기존 보호 4개와 합치면 총 9개다.
 - 보호 검사는 기존 보호 검사를 재사용한다. 새 검사기를 만들지 않는다.
 - 보호 검사를 실행하는 것과 GitHub Ruleset으로 강제하는 것은 구분한다. 이 결정은 검사 실행 범위만 정한다.
 - 최종 병합과 운영 설정 변경은 별도 Owner Gate로 둔다. 이 결정으로 병합 승인이 생기지 않는다.
-- #417과 RPL-475의 병합 순서와 파일 소유권을 조율한다. 두 변경이 같은 보호 대상 파일을 건드리면 동시에 열지 않는다.
+- [ranikun-labs/oh-my-ai#417](https://github.com/ranikun-labs/oh-my-ai/pull/417)(RPL-511)과 RPL-475의 병합 순서와 파일 소유권을 조율한다. 두 변경이 같은 보호 대상 파일을 건드리면 동시에 열지 않는다.
 
 문서 병합과 정책 발효·구현 완료는 별개다. 이 기록이 병합되어도 보호 대상 목록은 구현 전까지 발효되지 않는다.
 
@@ -5896,7 +5896,7 @@ superseded_by: []
 - 정책으로 증명한 강도와 런타임에서 관측한 강도를 구분해 기록한다.
 - 방향: 실제 실행 가능한 모든 강도가 등급 이상임을 증명한다.
 - RPL-495의 dev+low 특례는 standard 이상으로 넓히지 않는다.
-- 다음은 이 승인에 포함하지 않는다: Private Policy 값 변경, 등급 하향, ai-instructions #17 병합.
+- 다음은 이 승인에 포함하지 않는다: Private Policy 값 변경, 등급 하향, 비공개 저장소 PR(미병합 유지)의 병합.
 
 담당:
 
