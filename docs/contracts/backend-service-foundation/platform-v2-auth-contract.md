@@ -130,7 +130,8 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 - 탈퇴는 P4 폐기 경로가 완성되기 전까지 MUST `SUSPENDED` 전이로 수행한다(`WITHDRAWN` 전이 경로는 그때까지 열지 않는다). 탈퇴한 계정이 `ACTIVE` 로 남는 일이 없게 하기 위함이다.
 - `WITHDRAWN` 은 종단 상태다. 행과 `sub` 는 MUST NOT 삭제·재사용한다.
-- 현재 Aurora 의 `AccountStatus` 는 `ACTIVE / INACTIVE` 뿐이고 정지·탈퇴 전이 코드가 없다(V3 백필만 `INACTIVE` 를 설정). 기존 `INACTIVE` 를 위 값 중 무엇으로 대응시킬지는 **결정 필요(Owner) O-6** 이다. 대응이 정해지기 전에는 `ACTIVE` 가 아닌 모든 값을 거부 쪽으로 취급한다.
+- 사실(dev, platform-services `ed4a334` 기준): Aurora `AccountStatus` 는 `ACTIVE / INACTIVE` 뿐이고 정지·탈퇴 전이 코드가 없다. `INACTIVE` 는 가입 경로 `PlatformAccountEntity.createPending`(CarelogRegistrationStore)이 만들고, 가입 완료 시 `activatePendingRegistration` 이 `ACTIVE` 로 바꾼다. dev 의 CHECK 제약은 `('ACTIVE','INACTIVE')` 다. `SUSPENDED`·`WITHDRAWN` 은 dev 에 아직 없다. 미병합 Draft PR platform-services#94 에만 있으므로 현재 상태처럼 쓰지 않는다.
+- 기존 `INACTIVE` 를 위 값 중 무엇으로 대응시킬지는 **결정 필요(Owner) O-6** 이다. 대응이 정해지기 전에는 `ACTIVE` 가 아닌 모든 값을 거부 쪽으로 취급한다.
 
 ### 3.4 전이는 한 곳에서만
 
