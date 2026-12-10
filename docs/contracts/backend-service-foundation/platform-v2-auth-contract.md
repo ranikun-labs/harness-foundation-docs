@@ -160,7 +160,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 | 불일치 | 처리 |
 |---|---|
-| Aurora 차단 / DynamoDB `ACTIVE` 또는 행 없음 | DynamoDB 에 차단 값과 두 마커(`revokedAfter`, `mcpRevokedAfter`)를 §3.5 차단 1단계와 같은 낙관적 조건의 단일 `UpdateItem`(§17.2.a)으로 MUST 기록한다(막는 쪽으로 수렴) |
+| Aurora 차단 / DynamoDB `ACTIVE` 또는 행 없음 | DynamoDB 에 차단 값과 두 마커(`revokedAfter`, `mcpRevokedAfter`)를 §17.2.a 의 계정 행 절차로 MUST 기록한다(막는 쪽으로 수렴). 행이 있으면 조건부 `UpdateItem` 을 쓴다. 행이 없으면 `attribute_not_exists` 조건부 `PutItem` 으로 차단 값과 두 마커를 함께 만든다. `PutItem` 조건이 실패하면(그 사이 다른 쪽이 행을 만든 경우) 행을 다시 읽고 `UpdateItem` 경로로 재시도한다. 이 순서로 기존 행을 덮어쓰지 않으며 차단 시각(두 마커)을 잃지 않는다 |
 | Aurora `ACTIVE` / DynamoDB 차단 | MUST NOT 자동 해제한다. 경보를 올린다. 해제는 §3.5 해제 전이로만 한다 |
 | Aurora 에 계정 있음 / DynamoDB 행 없음 | 행 없음 = 거부이므로 MUST 상태에 맞는 행을 만든다. 쓰기는 MUST `attribute_not_exists` 조건으로만 한다(다른 경로가 먼저 쓴 행을 덮어쓰지 않는다). 원천이 `ACTIVE` 라면 의도된 백필이다(RPL-447) |
 
@@ -454,7 +454,7 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 
 - 마커는 계정 단위로 둔다: `accountId → revokedAfter`(초 단위 시각).
 - Snapshot 읽기 Lambda 는 MUST 토큰의 `iat ≤ revokedAfter` 이면 거부한다(`≤` 이므로 마커와 같은 초에 발급된 토큰도 거부한다).
-- 마커는 MUST 단조 증가한다. 갱신은 "기존 값이 목표 값 이상이면 변경 없이 성공, 미만이면 목표 값으로 갱신"으로 정의한다(조건부 쓰기 조건 실패를 오류로 취급하지 않는다). 값을 줄이는 쓰기는 MUST NOT 허용한다. 삭제는 TTL 만료 삭제만 예외로 허용한다(§8.3).
+- 마커는 MUST 단조 증가한다. 갱신은 "기존 값이 목표 값 이상이면 변경 없이 성공, 미만이면 목표 값으로 갱신"으로 정의한다. 이 '조건 실패 = 성공' 규칙은 마커 단독 갱신(로그아웃, §8.2)에만 적용한다. 상태 전이(차단·해제)의 조건 실패는 §3.5 와 §17.2.a 의 재조회·재시도 규칙을 따른다. 값을 줄이는 쓰기는 MUST NOT 허용한다. `revokedAfter` 는 삭제하지 않는다(계정 행, §8.3).
 - `revokedAfter` 의 목표 값은 서버(Identity) 시계의 `현재 시각 + 시계 오차 허용값(O-2)` 이다. 결과로 폐기 직후 허용값 길이만큼은 새로 발급한 토큰도 거부된다. 클라이언트는 재발급을 재시도한다.
 
 ### 8.2 언제 기록하는가
@@ -803,7 +803,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | **동시 refresh** | 조건부 consume 에서 한 요청만 성공. 패자는 grace 없이 `invalid_grant` + grant 폐기(DEC-105, spike 조건 2). 정상 사용자의 두 탭이 겹쳐도 재로그인 필요 | 해당 없음 | 해당 없음 | 해당 없음 |
 | **응답 유실** | 서버가 회전을 마쳤으나 클라이언트가 새 refresh 를 못 받음 → 이전 토큰 재시도는 재사용으로 판정돼 family 폐기, 재로그인(DEC-105 의 비용으로 인정) | 읽기는 멱등. 재시도 가능 | 서버가 성공했으나 응답이 유실되면 클라이언트는 미완료로 보고 재시도한다. 멱등이므로 안전 | 전이 호출자는 재호출할 수 있어야 한다. 전이는 멱등이다 |
 | **로그아웃 후 다른 제품 access 토큰으로 Snapshot 재발급**(F1) | 해당 없음 | 발급 엔드포인트가 마커(`iat ≤ revokedAfter`)·세션 존재·DynamoDB 사본 `ACTIVE` 를 모두 확인하므로 로그아웃 이전에 발급된 다른 access 토큰은 거부된다(§7.1). 마커 조회 실패는 503 | 해당 로그아웃으로 마커·세션이 이미 폐기된 상태 | 해당 없음 |
-| **차단 후 해제 시 MCP grant·AS 세션 부활**(F2) | 차단이 `mcpRevokedAfter` 를 기록하므로 해제 후에도 refresh·code 교환·AS 세션 사용은 생성 시각 ≤ `mcpRevokedAfter` 이면 거부·폐기된다. 사용자는 다시 로그인한다(§3.5, §10.2) | 차단이 `revokedAfter` 도 기록하므로 해제 후에도 차단 전 발급 Snapshot 토큰은 거부된다 | 해당 없음 | 차단 1단계가 상태와 두 마커를 하나의 트랜잭션으로 쓴다 |
+| **차단 후 해제 시 MCP grant·AS 세션 부활**(F2) | 차단이 `mcpRevokedAfter` 를 기록하므로 해제 후에도 refresh·code 교환·AS 세션 사용은 생성 시각 ≤ `mcpRevokedAfter` 이면 거부·폐기된다. 사용자는 다시 로그인한다(§3.5, §10.2) | 차단이 `revokedAfter` 도 기록하므로 해제 후에도 차단 전 발급 Snapshot 토큰은 거부된다 | 해당 없음 | 차단 1단계가 상태와 두 마커를 단일 조건부 `UpdateItem`(§3.5, §17.2.a)으로 쓴다 |
 | **전이 동시 실행·재조정 경쟁**(F3) | 사본이 `ACTIVE` 로 잘못 남는 경로를 막기 위해 `ACTIVE` 쓰기는 조건부(버전·기대 값, `attribute_not_exists`)만 허용 | 같음 | 해당 없음 | 계정 행 잠금 또는 버전 잠금으로 전이를 직렬화한다. 조건 불일치로 해제 2단계가 실패하면 사본은 차단 유지, 재조정이 처리(§3.5, §3.6) |
 | **마커 TTL 삭제 뒤 MCP grant 부활**(R2-1) | `mcpRevokedAfter` 는 TTL 없는 `account_status` 행에 있어 삭제되지 않는다(§3.5, §17.2.a). 차단 전 만들어진 grant 는 해제 후에도 거부된다. 값 조회 실패는 503, 행 없음은 거부로 구분 | 해당 없음(`revokedAfter` 도 같은 계정 행에 TTL 없이 둔다, §8.3, §17.2.a) | 해당 없음 | 재조정이 `mcpRevokedAfter` 를 낮추거나 지우지 않는다 |
 | **서버(ECS·Aurora) 꺼짐** | MCP refresh·access 는 동작(Spring 불필요, S✗A✗R✗). 최초 연결 로그인(Bridge)만 서버 필요 | 동작(마커·데이터는 DynamoDB) | 서버 폐기 3종은 불가. Snapshot 은 폐기 Lambda 로 세션 폐기(§9.6). 거짓 성공 금지, "서버 폐기 미완료" 표시(§9.5, §9.7) | 전이 불가(Identity 메서드가 켜져 있어야 함) |
@@ -873,7 +873,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 
 ## 17. DynamoDB 물리 계약과 IAM 권한 매트릭스 (RPL-449, U-10 입력)
 
-- Status: Owner 승인됨 (2026-12-10, PR #87 병합 a36f702). 미결 M-* 는 미결로 둔다. 구현·Terraform 적용·AWS 리소스 생성은 이 절의 범위 밖이다.
+- Status: Owner 승인됨 (2026-12-10, #88 Owner 직접 병합 0e692e3). 미결 M-* 는 미결로 둔다. 구현·Terraform 적용·AWS 리소스 생성은 이 절의 범위 밖이다.
 - 대상: §4.7(MCP Opaque 토큰), §3.5·§8(계정 상태·폐기 마커), §8.5·§9.6(세션 폐기 마커), §10.3(Identity Bridge 핸드오프)의 논리 리소스를 DynamoDB 물리 리소스로 옮긴다.
 - 근거 코드(읽기만): oh-my-ai `server/oauth/dynamo-adapter.mjs`, master(#415 병합 29f81d5 이후). #415 와 master 의 차이는 M-15 에 적었고 M-15 는 해소됐다.
 
@@ -916,6 +916,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | 보존 | 무기한. `WITHDRAWN` 행과 `sub` 는 삭제·재사용하지 않는다(§3.3). 행 삭제 경로는 없다 |
 | 단조성 | `revokedAfter`·`mcpRevokedAfter` 는 감소하지 않는다(§8.1). 상태 전이(차단·해제)의 쓰기 절차: 앱이 ConsistentRead 로 읽은 값에서 `max(기존, 목표)` 를 계산한 뒤, 조건 `version = :readV AND (attribute_not_exists(revokedAfter) OR revokedAfter = :readRA) AND (attribute_not_exists(mcpRevokedAfter) OR mcpRevokedAfter = :readMRA)` 로 `UpdateItem` 1회를 낸다. 조건이 실패하면 재조회 후 재계산해 재시도한다. '조건 실패 = 성공'은 마커 단독 갱신(로그아웃, §8.2)에만 적용하며 상태 전이와 섞지 않는다 |
 | 단일 행 원자성 | 차단 전이(상태 + `version` + 두 마커)는 **단일 `UpdateItem`** 으로 쓴다. 같은 항목에 `TransactWriteItems` 의 두 연산을 넣을 수 없기 때문이다 |
+| 행 없음 경로 | 행이 있으면 위 단조성 조건의 `UpdateItem` 을 쓴다. 행이 없으면 `attribute_not_exists(accountId)` 조건부 `PutItem` 으로 차단 값·`version`·두 마커를 함께 만든다. 이 `PutItem` 이 `ConditionalCheckFailed` 로 실패하면(그 사이 다른 쪽이 행을 만든 경우) 행을 다시 읽고 `UpdateItem` 경로로 재시도한다. 이 순서로 기존 행을 덮어쓰지 않으며 차단 시각을 잃지 않는다. 행 생성 조건은 §3.5 의 가입·재조정 생성 규칙과 같다 |
 
 배치 근거(§8.3과의 관계): §8.3 의 보존 하한은 삭제가 없으므로 충족된다. §3.5(차단 1단계), §3.6(재조정), §8.3, §14 는 이 배치를 따르도록 개정했다(M-3 해소).
 
@@ -1135,7 +1136,11 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 
 NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정책은 만들지 않았다. 모든 테스트 T1–T30 은 U-10 실행 시점까지 NOT_RUN 이다.
 
-### 17.8 Owner 확인 전 결정 권고(요약)
+### 17.8 결정 기록
+
+- Owner 승인 근거: 2026-12-10 Owner 승인, #88 Owner 직접 병합(0e692e3). #87 병합은 승인 증거로 쓰지 않는다.
+
+아래는 결정 요약이다.
 
 - 단일 테이블 대 분리(M-2): 단일 유지를 권고한다. 어댑터 구조와 트랜잭션 경계를 바꾸지 않는다. 버리는 것은 테이블 단위 IAM 세분화다. 숨은 비용: OAuth 역할이 침해되면 토큰·grant 전체가 노출된다.
 - `revokedAfter` 위치(M-3, 해소됨): 계정 행 배치를 §17.2.a 기준으로 §3.5·§3.6·§8.3·§14 에 반영했다. 버리는 것은 '삭제 없는 단순함'의 반대급부(행이 무기한 남음)다.
