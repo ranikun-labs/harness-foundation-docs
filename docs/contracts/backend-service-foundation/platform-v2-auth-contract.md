@@ -7,6 +7,7 @@
 - Decisions: DEC-101 ~ DEC-108 (`docs/decisions/decision-log.md`). 잠정: DEC-102, DEC-103, DEC-104, DEC-106
 - Owner 결정 반영(2026-12-09): O-8 Snapshot 서버리스 폐기(A1+B, §9.6), 로그아웃 순서·상태 구분(§9.2, §9.7), 제품 Access Token 잔여 위험(§9.8, O-13), O-1·O-9 확정 방향, U-10 정정. 결정 기록 파일(`decision-log.md`) 반영은 이 PR 범위 밖이다
 - 변경 이력(2026-12-09, RPL-448·RPL-282, Owner 승인 범위): MCP access 토큰을 ES256 JWT 에서 Opaque 로 개정(§4.7). Snapshot 토큰·Snapshot KMS 키·제품 HMAC·Shared Identity·Bridge·refresh·폐기 마커·로그아웃 의미는 유지. 상태는 Draft 유지
+- 시안(2026-12-10, RPL-447·RPL-449, Owner 확정 대기): §3.10 Dev AI 자격 보강(시험 T36~T48, 옛 T31~T39 재번호), §3.3 INACTIVE 사실 정정, O-6·O-2·O-4·O-12·M-9·M-8 추천안 기록(§16·§17.9 권고 칸과 본문 '제안(O-x 채택 시)' 블록). 결정·승인 아님
 - 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
 - Implementation completed: No
 - Runtime supported: No
@@ -133,6 +134,13 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 - 사실(dev, platform-services `ed4a334` 기준): Aurora `AccountStatus` 는 `ACTIVE / INACTIVE` 뿐이고 정지·탈퇴 전이 코드가 없다. `INACTIVE` 는 가입 경로 `PlatformAccountEntity.createPending`(CarelogRegistrationStore)이 만들고, 가입 완료 시 `activatePendingRegistration` 이 `ACTIVE` 로 바꾼다. dev 의 CHECK 제약은 `('ACTIVE','INACTIVE')` 다. `SUSPENDED`·`WITHDRAWN` 은 dev 에 아직 없다. 미병합 Draft PR platform-services#94 에만 있으므로 현재 상태처럼 쓰지 않는다.
 - 기존 `INACTIVE` 를 위 값 중 무엇으로 대응시킬지는 **결정 필요(Owner) O-6** 이다. 대응이 정해지기 전에는 `ACTIVE` 가 아닌 모든 값을 거부 쪽으로 취급한다.
 
+> **제안(O-6 채택 시, 확정 아님).**
+> - `INACTIVE` 는 "가입 대기"로 유지한다. `account_status` 사본에는 행을 만들지 않는다(행 없음 = 거부, 현재 제품 동작 보존).
+> - `INACTIVE → ACTIVE` 는 Identity 전이 메서드 한 곳에서만 수행한다(§3.4). 마커는 쓰지 않고 `version` 을 1 올린다. 순서: Aurora 커밋 뒤 사본에 `ACTIVE` 행을 `attribute_not_exists` 조건으로 생성한다. 사본 생성이 실패하면 행 없음 = 거부이므로 안전하다. 이 경로는 §3.5 의 "`ACTIVE` 를 쓰는 경로" 목록에 네 번째로 추가된다.
+> - §3.6 의 "행 없음" 행은 `INACTIVE` 원천에 적용하지 않는다. 재조정은 `INACTIVE` 계정에 사본을 쓰지 않는다(MUST NOT).
+> - `INACTIVE` 에는 차단 전이를 허용하지 않는다.
+> - 대안과 기각 이유: (a) 사본에 별도 값을 쓴다 → 가입마다 DynamoDB 쓰기가 생기고 허용 값 집합이 늘어난다. (b) `SUSPENDED` 로 매핑한다 → 가입 대기와 정지의 의미가 섞이고, 사용자에게 영구 정지처럼 보인다.
+
 ### 3.4 전이는 한 곳에서만
 
 모든 전이는 MUST Identity 의 메서드 한 곳에서만 일어난다(RPL-447). Aurora·DynamoDB 를 직접 수정하는 운영 절차, 다른 서비스의 직접 쓰기, 이벤트 소비자에 의한 쓰기는 MUST NOT 허용한다. 이 메서드가 §3.5 의 쓰기 순서와 §8 폐기 마커 기록을 함께 수행한다.
@@ -169,6 +177,16 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 - 재조정은 Aurora 값을 읽은 뒤 쓰므로 MUST §3.5 의 직렬화(행 잠금 또는 버전 조건) 아래에서 실행한다. 조건 없는 `ACTIVE` 쓰기는 MUST NOT 안 된다.
 - 재조정 주기는 **결정 필요(Owner) O-4** 다. 주기가 정해지기 전에는 P1 을 켜지 않는다.
 - 재조정이 반영 지연의 상한이 되려면 재조정 실패도 경보 대상이다.
+
+> **제안(O-4 채택 시, 확정 아님).** 재조정은 Core 프로세스 안에서 돌린다.
+> - 실행 시점: 기동·Wake 직후 1회(Aurora 연결 성공까지 재시도) + 실행 중 15분 주기(직전 종료 기준). 겹쳐도 계정 잠금·조건부 쓰기로 안전하다.
+> - 대상 순회: Aurora `id` 순 keyset 으로 순회하고 DynamoDB `Scan`·`Query` 는 쓰지 않는다(현재 Core IAM 과 일치, M-11). `INACTIVE` 는 건너뛴다. 사본 읽기는 초당 20건 이하.
+> - SHOULD: 핸드오프 생성 시 행이 없으면 그 계정만 즉시 재조정한다.
+> - 실패는 로그 메트릭으로 경보한다.
+> - MUST: PITR 복원 직후 재조정 1회를 실행한다(M-13 에 포함).
+> - 상시 인프라는 추가하지 않는다. Lambda 는 VPC 밖이라 Aurora 에 닿지 못하므로 외부 구동은 불가다.
+> - Core 가 중간에 꺼져도 안전한 근거: 차단·회수는 DynamoDB 를 Aurora 보다 먼저 쓰므로, 중단되면 사본이 막는 쪽으로 남는다. 예외는 PITR 복원과 운영자 직접 수정이다. 이 두 경우에 재조정이 안전망이 된다.
+> - 이 절의 값 결정은 **결정 게이트**를 푼다. **구현 게이트**(스케줄러·열거·경보·복원 절차)는 남는다.
 
 ### 3.7 경로별 반영 지연
 
@@ -469,6 +487,12 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 
 - Snapshot JWT 검증자는 `exp` 와 `iat` 를 서버 시계로 검사한다. MCP access 의 만료는 §4.7 의 `expiresAt` 으로 판정한다. 시계 오차 허용값(leeway)은 **결정 필요(Owner) O-2** 다. 허용값이 없으면 0 으로 동작한다는 뜻이 아니라, 값이 정해지기 전에는 구현하지 않는다.
 - `iat` 가 현재 시각 + 허용값보다 미래이면 MUST 거부한다.
+
+> **제안(O-2 채택 시, 확정 아님).** 허용값은 10초로 공통 적용한다.
+> - 산식: `O-2 ≥ ceil(서비스 간 시계 오차 합) + (확인 읽기 → iat 기록 최대 지연)`.
+> - 가정: 시계 오차 합 ≤ 1초(Fargate·Lambda 의 NTP/Amazon Time Sync, **실측 NOT_RUN**). 지연 ≤ 5초. 지연 가정을 지키려면 발급 엔드포인트 요청 타임아웃을 5초 이하로 둔다.
+> - 비용: 값이 크면 로그아웃·차단 직후 새 토큰 거부 구간이 길어진다. 값이 작으면 차단 직전 토큰이 살아남을 창이 생긴다.
+> - 대안: 5초, 30초.
 
 **근거:** DEC-108(키 분리), DEC-101. 지적 기존 코드 항목(Gateway 토큰 종류 미검사, refresh JWT 통과, `/rag` UNKNOWN), 제품 토큰 `iss/aud/jti` 부재.
 
@@ -785,6 +809,8 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 4. OAuth Lambda 는 MUST DynamoDB 조건부 consume(아직 소비되지 않았고 만료 전일 때만 성공)을 하고, 결합값이 대기 중인 인가 요청과 일치하는지 확인하고, `account_status` 를 다시 확인한다. 하나라도 실패하면 AS 세션을 만들지 않는다.
 5. 성공하면 AS 세션을 만든다. AS 세션에는 MUST 생성 시각을 기록하고 수명 상한을 둔다. 상한 값은 **결정 필요(Owner) O-12** 다.
 
+> **제안(O-12 채택 시, 확정 아님).** AS 세션은 생성 시각 기준 **절대 8시간**이고 갱신하지 않는다. 근거는 약하다(추정). 폐기는 수명이 아니라 `mcpRevokedAfter`·`devAiAccess` 판정(§3.10)이 맡는다. 대안: 1시간, 24시간. oidc-provider 가 절대·무갱신 수명을 지원하는지는 **UNKNOWN** 이다(확인 전 NOT_RUN).
+
 `/authorize` 와 code 교환에서도 MUST `account_status` 를 확인한다. AS 세션 사용과 code 교환에서 AS 세션 또는 code 의 생성 시각이 `mcpRevokedAfter`(§3.5) 이하이면 MUST 거부하고 폐기한다. 이렇게 해야 차단 중 만들어진 AS 세션·code 가 해제 뒤에 되살아나지 않는다(R1 검수 F2).
 
 ### 10.3 핸드오프 규칙
@@ -801,6 +827,17 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 - Core 는 MUST DynamoDB 에 쓸 수 있어야 한다(§3.5 의 `account_status` 쓰기와 같은 전제). **네트워크 실측(2026-12-09)**: DEV Core ECS 는 public 서브넷(`subnet-0455e4d54a462cfc9`, `subnet-058cee92f2e969489`)에서 `assignPublicIp=ENABLED` 로 실행되고, 라우트 테이블 `rtb-0b47cf2fdcf451a58` 에 `0.0.0.0/0 → IGW` 가 있다. 따라서 DynamoDB 로 나가는 경로는 존재한다. 그러나 **경로 존재 ≠ 연결 성공**이다. MUST U-10 Gate(실제 연결 성공 + 권한 거부 테스트 통과, §12)를 통과하기 전에는 P1·P4 에 착수하지 않는다. NAT 는 추가하지 않는다. DynamoDB Gateway VPC 엔드포인트와 엔드포인트 정책은 필수 경로가 아니라 보안·네트워크 개선안이다(RPL-450). Core 태스크 역할에는 현재 DynamoDB 정책이 없으므로 최소 IAM(필요한 테이블·Action 만)을 새로 정의해야 한다(§12 U-10).
 - 이 방식에서 Core 가 임의 계정의 핸드오프를 쓸 수 있다는 점은 Core 가 Identity 권한자라는 기존 신뢰와 같은 수준이다. Core 침해는 어차피 제품 로그인 위조를 뜻한다. 단 Core 는 OAuth 토큰·grant 테이블에 쓰기 권한이 없으므로 MCP 토큰·grant 를 직접 만들거나 되살리지 못한다(§4.7 권한).
+
+> **제안(Lane C, Owner 확정 대기 — M-9 채택 시).** 핸드오프 결합값(위 '결합' 행)은 다음으로 정한다.
+> - 결합 대상: oidc-provider interaction uid + 쿠키 `__Host-devai_bind`(32바이트 난수 base64url, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age=600`, `Domain` 없음). 같은 값을 oauth-state Interaction 레코드에 서버 측으로 저장한다.
+> - 계산식: `bindingHash = lowercase_hex(SHA-256("devai-bind-v1:" || bindSecret || ":" || interactionUid))`. 여기서 `bindSecret` 은 쿠키 값으로 읽는다(이 해석은 Lane C 와 확인 필요).
+> - `client_id`·`redirect_uri`·PKCE 는 넣지 않는다. Interaction 레코드에 이미 묶여 있기 때문이다.
+> - OAuth Lambda 가 `/authorize` 에서 계산하고 `bindingHash` 만 Core 에 넘긴다. `bindSecret` 은 Core 에 넘기지 않는다.
+> - 소비 시 Lambda 는 쿠키와 서버 레코드로 다시 계산해 소비 조건(§17.2.b `bindingHash = :binding`)에 쓰고, 쿠키 값이 레코드 값과 같은지도 확인한다.
+> - 수명: interaction 과 쿠키 600초, 핸드오프 60초(interaction 수명 안에서만 소비). 소비에 성공하면 쿠키를 삭제한다.
+> - Core 는 형식(`^[0-9a-f]{64}$`)만 검사하고 변경은 없다.
+> - **M-8(동의 기록 위치)도 함께 제안한다.** 동의는 핸드오프로 전달하고 OAuth Lambda 가 oauth-state 에 기록한다. Core 는 oauth-state 권한이 없다(§17.3). 필드 형태는 Lane C 와 확정한다.
+
 
 ### 10.4 Lambda 가 가지면 안 되는 것
 
@@ -971,17 +1008,17 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | # | 항목 | 근거·영향 | 작성자 권고 |
 |---|---|---|---|
 | O-1 | Bridge 방식: 서명 없는 DynamoDB 1회용 핸드오프 | §10. **확정 방향**(Owner 2026-12-09). DEC-108 의 키 구성은 §6.1 에서 개정 대상이다. 결정 기록 반영은 별도 | 확정 방향 |
-| O-2 | 시계 오차 허용값 | §5.5, §4.5, §6.4, §8.3, §10.3 에서 쓰인다 | 입력 근거 없음 |
+| O-2 | 시계 오차 허용값 | §5.5, §4.5, §6.4, §8.3, §10.3 에서 쓰인다 | 추천: 10초(산식: 시계 오차 합 ≤ 1초 + 확인→iat 지연 ≤ 5초, §5.5 제안). 대안 5초·30초. 추천값, Owner 확정 대기. 시계 실측 NOT_RUN |
 | O-3 | Snapshot 신선도 상한 | §7.3. 결정 전에는 P4 미시작 | 입력 근거 없음 |
-| O-4 | `account_status` 재조정 주기 | §3.6. 결정 전에는 P1 미시작 | 입력 근거 없음 |
+| O-4 | `account_status` 재조정 주기 | §3.6. 결정 전에는 P1 미시작 | 추천: Core 내부 스케줄러, 기동·Wake 직후 1회 + 15분 주기, Aurora keyset 순회(Scan 없음), 사본 읽기 20건/초 이하(§3.6 제안). 추천값, Owner 확정 대기 |
 | O-5 | JWKS 캐시 유지 시간, 정기 키 회전 주기 | §6.4 | 입력 근거 없음 |
-| O-6 | 기존 `INACTIVE` 의 대응 값과 백필 방식 | §3.3, RPL-447 | 입력 근거 없음 |
+| O-6 | 기존 `INACTIVE` 의 대응 값과 백필 방식 | §3.3, RPL-447 | 추천: `INACTIVE` 는 가입 대기로 두고 사본 행을 만들지 않는다(행 없음 = 거부). `INACTIVE → ACTIVE` 는 Identity 메서드 한 곳에서 Aurora 커밋 뒤 사본을 `attribute_not_exists` 로 생성. 별도 값·`SUSPENDED` 매핑은 기각(§3.3 제안). 추천값, Owner 확정 대기 |
 | O-7 | 로그아웃 클라이언트 자동 재시도 횟수·간격 | §9.4 | 입력 근거 없음 |
 | O-8 | 서버 꺼짐 중 Snapshot 토큰 원격 폐기용 서버리스 마커 쓰기 경로 | §9.5, §9.6. **결정됨 A1+B**(Owner 2026-12-09): 도입한다. 잔여 위험은 서버리스 폐기가 실패한 경우에 한정 | 결정 완료. 구성은 O-14 |
 | O-9 | OAuth Lambda 를 `identity-token-contract.md` §16 의 승인된 발급 주체로 볼지 | §15 D-1. **확정 방향**(Owner 2026-12-09): Dev AI MCP 전용 발급 주체로 인정. 별도 종류 토큰(Opaque MCP access, §4.7) | 확정 방향 |
 | O-10 | Lambda 동시 실행 상한 수치 | §11, RPL-450 | RPL-450 이 정한다 |
 | O-11 | 로그아웃에서 서명이 유효한 만료 access 토큰을 받는 경과 상한 | §9.2, §9.4, N3 | 입력 근거 없음 |
-| O-12 | AS 세션 수명 상한 | §10.2 | 입력 근거 없음 |
+| O-12 | AS 세션 수명 상한 | §10.2 | 추천: 절대 8시간, 갱신 없음(근거 약함, 추정). 폐기는 `mcpRevokedAfter`·`devAiAccess` 가 맡는다. 대안 1시간·24시간. oidc-provider 지원 여부 UNKNOWN. 추천값, Owner 확정 대기 |
 | O-13 | 제품 Access Token 잔여 위험과 Redis 장애 시 즉시 차단 보장 | §9.8, N6. **방향 결정됨(2026-12-09)**: 인증이 필요한 Gateway 경로의 Redis 오류는 명시적 fail-closed 를 우선 채택한다. 폐기 여부를 확인할 수 없으면 보호 API 를 거부하고, 인증 실패(401)와 저장소 장애(503)를 응답으로 구분하며, 공개·Health·Wake 경로는 불필요하게 막지 않는다. **Redis 연결 오류 차단은 blacklist 데이터 유실의 해결이 아니다.** Redis 영속성·유실 후 잔존(Access TTL 까지 재유효)은 미결 조건으로 남고 U-4 로 확인한다. Access TTL 단축·계정 상태 버전 클레임은 이번 결정에 포함되지 않는다. 실제 제품 인증 코드 변경은 별도 Owner 구현 승인 대상이다(RPL-427, RPL-452) | 방향 결정됨, 구현·유실 확인 미결 |
 | O-14 | Snapshot 폐기 경로의 함수 구성 | §9.6.6. **결정됨(2026-12-09)**: Snapshot 폐기 전용 소형 Lambda 를 채택하고 조회(읽기) Lambda 와 쓰기 권한을 분리한다 | 결정됨 |
 | O-15 | 7일 Snapshot 토큰 활성화 전 §9.6 폐기 경로 배포 | §9.6, §7.2, §13.4 G-4. **결정됨(2026-12-09)**: 활성화 전에 폐기 경로를 배포하고 E2E 검증을 통과해야 한다(MUST) | 결정됨 |
@@ -1336,8 +1373,8 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | M-5 | `sid` 도입(U-11, G-3) | 세션 폐기 마커의 SK `sid` 는 현재 제품 모델에 없다. 제품 세션 모델 변경이 필요하고 별도 Owner 승인 대상이다 | 이 물리 계약의 SK 는 목표 상태다. `sid` 가 없으면 `snapshot-session-revocation` 은 활성화할 수 없다 |
 | M-6 | `Session`·`Interaction` 원문 키의 해시 여부 | §4.7 은 AccessToken·RefreshToken·AuthorizationCode 만 해시를 강제한다. 나머지 원문 키는 저장소 유출 시 세션 값이 노출된다 | 미결. 해시 적용 여부를 Owner 와 정한다 |
 | M-7 | PENDING 종료 조건(G-1)과 경보 임계 | `PENDING` 이 영구히 남지 않도록 정의가 필요하다 | §13.4 G-1 미결 |
-| M-8 | 동의 기록 저장 위치(§4.7 동의 관문) | 이 절의 테이블에 동의 기록 위치가 없다 | 미결. grant 레코드 또는 별도 항목 중 구현 PR 이 정하고 이 계약에 기록 |
-| M-9 | 핸드오프 결합값 계산 | §10.3 이 구현 PR 에 넘겼다 | 미결 |
+| M-8 | 동의 기록 저장 위치(§4.7 동의 관문) | 이 절의 테이블에 동의 기록 위치가 없다 | 미결. 추천(Lane C 제안, Owner 확정 대기): 동의는 핸드오프로 전달하고 OAuth Lambda 가 oauth-state 에 기록(§10.3 제안 블록). 필드 형태는 Lane C 와 확정 |
+| M-9 | 핸드오프 결합값 계산 | §10.3 이 구현 PR 에 넘겼다 | 미결. 추천(Lane C 제안, Owner 확정 대기): 쿠키 기반 `bindingHash`, 식과 수명은 §10.3 제안 블록 |
 | M-10 | `RevokeRetry` 보존 기간, 그리고 PR #415 에서 `RevokeRetry` 에 `grantId` 속성을 두는 것 | `grantId-index` 가 이 표식을 포함해 정리 질의에서 함께 지워진다. 의도인지 확인이 필요하다 | 해소(2026-12-10 Owner 결정). 표식 속성명은 `retryGrantId`, TTL 은 폐기 확정 뒤 `now + 7일`(실패마다 갱신)이다(§17.2.c) |
 | M-11 | 재조정이 Aurora 기준 순회인지 Scan 인지(§3.6) | Scan 여부에 따라 Core 권한이 바뀐다 | 이 절은 Scan 없이 Aurora 기준 키 조회를 가정한다 |
 | M-12 | O-2 시계 오차 허용값, O-4 재조정 주기, O-12 AS 세션 수명 | 모든 TTL 식의 상수다 | 미결. PR #415 는 O-2 를 0 으로 두었다 |
