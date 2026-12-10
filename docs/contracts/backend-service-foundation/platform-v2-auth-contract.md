@@ -968,7 +968,7 @@ GSI:
 | 이름 | 키 | 투영 | 용도 | 제약 |
 |---|---|---|---|---|
 | `grantId-index` | PK `grantId` | KEYS_ONLY | grant 폐기 시 같은 `grantId` 의 토큰 정리(§4.7 폐기) | 검증 경로에 쓰지 않는다. 최종 판정은 `GetItem` 으로 한다 |
-| `revoke-retry-index`(제안, Owner 승인 대기) | PK `retryPending`(S, 고정값), SK `nextAt`(N) | KEYS_ONLY | `RevokeRetry` 표식 자동 발견(§17.2.c.1) | sparse. 표식에만 `retryPending` 을 둔다. 검증 경로에 쓰지 않는다 |
+| `revoke-retry-index`(승인(2026-12-10 Owner, RPL-448). 인프라 적용·배포는 별도 승인) | PK `retryPending`(S, 고정값), SK `nextAt`(N) | KEYS_ONLY | `RevokeRetry` 표식 자동 발견(§17.2.c.1) | sparse. 표식에만 `retryPending` 을 둔다. 검증 경로에 쓰지 않는다 |
 | `uid-index` | PK `uid` | ALL | `findByUid`(Interaction) | 해시 모델 미사용 |
 | `userCode-index` | PK `userCode` | ALL | `findByUserCode`(Interaction) | 해시 모델 미사용 |
 
@@ -993,16 +993,25 @@ TTL 규칙:
 - `Grant` 는 폐기 뒤에도 TTL 만료까지 남긴다. 삭제하지 않는다. `DeleteItem` 은 토큰 레코드 정리에만 쓴다.
 - 폐기된 `Grant` 를 같은 `grantId` 로 다시 쓰지 않는다. 쓰기 조건 `attribute_not_exists(revoked)` 를 건다(PR #415).
 
-#### 17.2.c.1 RevokeRetry 표식 자동 발견 (제안, Owner 승인 대기)
+#### 17.2.c.1 RevokeRetry 표식 자동 발견 (승인(2026-12-10 Owner, RPL-448). 인프라 적용·배포는 별도 승인)
 
-- 상태: 제안이다. Owner 승인 전에는 인덱스 생성·IAM 변경·구현을 하지 않는다(M-20).
-- 문제: 정리 실패 표식을 찾을 경로가 없으면 토큰 정리가 누락된다. Beta 출시 전 필수다. §17.3 은 Scan 을 금지하므로 현재 계약에는 발견 경로가 없다.
-- 추천안: `oauth-state` 에 sparse GSI `revoke-retry-index`(PK `retryPending` S 고정값, SK `nextAt` N, KEYS_ONLY)를 둔다. 표식에만 두 속성을 넣는다.
+- 상태: 설계 승인이다. Terraform 적용, 배포, 실제 AWS 리소스 생성은 별도 승인 대상이며 이 절의 범위 밖이다(M-20).
+- 문제: 정리 실패 표식을 찾을 경로가 없으면 토큰 정리가 누락된다. Beta 출시 전 필수다. §17.3 은 Scan 을 금지하므로 발견 경로가 필요하다.
+- 승인된 안: `oauth-state` 에 sparse GSI `revoke-retry-index`(PK `retryPending` S 고정값, SK `nextAt` N, KEYS_ONLY)를 둔다. 표식에만 두 속성을 넣는다.
   - OAuth Lambda 에 이 인덱스 `Query` 권한을 추가한다(§17.3 표).
-  - 실행 주체는 기존 OAuth Lambda 의 예약 호출(EventBridge Scheduler)이다. 상시 서버·큐·NAT 는 추가하지 않는다.
+  - 실행 주체는 기존 OAuth Lambda 의 예약 호출(EventBridge Scheduler)이다. 상시 서버·큐·NAT 는 추가하지 않는다. 주기는 15분이다(§17.5a 비용 추정).
   - 용량 상한은 §17.2 의 100 RRU/20 WRU 규칙을 따른다.
-  - 경보 리소스: CloudWatch 로그 메트릭 필터 1개와 알람 1개다. 규칙은 §17.2.c 표식 확정 규칙을 따른다.
+  - 경보 리소스: CloudWatch 로그 메트릭 필터 1개와 재시도 경보 알람 1개다. 재시도 규칙은 §17.2.c 표식 확정 규칙을 따른다.
   - 자동 발견은 후보만 찾는다. 판정에는 인덱스 결과를 쓰지 않는다. 각 후보마다 Grant에 revoked를 조건부 UpdateItem으로 멱등 확정하고(Grant가 없으면 정리만 한다), 토큰을 정리한 뒤 표식을 지운다.
+- 승인 조건(MUST):
+  - (a) GSI는 최종 일관성만 보장한다. 각 후보는 원본 표식과 Grant를 ConsistentRead 로 다시 읽어 확인한 뒤에만 정리한다.
+  - (b) 중복·동시 실행에 대비한다. 모든 갱신은 멱등이고 조건부 UpdateItem 으로 쓴다. 조건 실패는 재조회 후 다시 판단한다.
+  - (c) Query 는 페이지네이션한다. 실행 1회당 처리 상한은 최대 50건과 실행 시간 상한(Lambda 제한 시간 안)이다. 상한을 넘은 후보는 다음 실행으로 넘긴다.
+  - (d) 폐기가 실패한 상태에서는 표식을 지우지 않는다. 표식 삭제는 토큰 정리가 끝난 뒤에만 한다.
+  - (e) 5회 이상 실패하면 `revoke_retry_stuck` 경보 로그를 남긴다. 이 경보는 유지한다(§17.2.c 표식 확정 규칙).
+  - (f) 예약 실행기 자체의 실패와 미실행을 감지한다. Lambda Errors 알람 1개와 "N시간 동안 실행 기록 없음"(Invocations 0) 알람 1개를 둔다. N의 값은 구현 PR 에서 정한다.
+  - (g) 내부 예약 경로는 외부 HTTP 로 호출할 수 없다. 예약 이벤트는 HTTP 핸들러와 다른 진입 분기로 받고, 이벤트 출처(예약 이벤트 소스 필드)가 맞을 때만 그 분기를 탄다. Function URL 이나 API 경로로 이 분기에 도달해서는 안 된다(§17.7 T34).
+  - (h) IAM 은 최소 권한이다. Scheduler 역할은 대상 Lambda 1개의 `lambda:InvokeFunction` 만 가진다. OAuth Lambda 에는 이 인덱스 `Query` 만 추가한다(§17.7 T35).
 - 버리는 안:
   - Scan: 테이블 전체 순회 권한을 OAuth 역할에 준다. §17.4 와 같은 이유로 버린다.
   - 전용 테이블: 물리 리소스와 IAM 항목이 늘고 §17.0 의 리소스 4개 구성을 깬다.
@@ -1052,13 +1061,13 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | Core ECS Task Role | snapshot-session-revocation | `GetItem`(ConsistentRead, 발급 확인 §7.1 5), `UpdateItem`(`PENDING`→`DONE` 전환, 조건 `serverRevokeState = PENDING`), `Query` on `pending-revoke-index`(§8.5, 재조정 §9.6.5 4) | `PutItem`, `DeleteItem`, `Scan`, 테이블 `Query` 금지. 잔여 위험: 조건 없는 `UpdateItem` 으로 Core 가 마커를 만드는 것은 IAM 이 막지 못한다 |
 | OAuth Lambda | account-status | `GetItem`(ConsistentRead, `/authorize`·code 교환·AS 세션 확인 §10.2, §3.7) | 모든 쓰기 금지(`ACTIVE` 쓰기 경로 3종은 Core 전용, §3.5) |
 | OAuth Lambda | identity-handoff | `UpdateItem`(소비, 조건부) | `PutItem`(쓰기는 Core), `GetItem`, `DeleteItem`, `Query` 금지 |
-| OAuth Lambda | oauth-state | `GetItem`(ConsistentRead), `PutItem`(토큰·code·session·interaction. Grant 는 `attribute_not_exists(revoked)` 조건), `UpdateItem`(`consumed` 표시, Grant `revoked` 표시), `DeleteItem`(토큰 레코드 정리. Grant 삭제는 구현에서 금지), `ConditionCheckItem`(grant 미폐기 확인, 트랜잭션 내), `Query` on `grantId-index`·`uid-index`·`userCode-index` | `Scan` 금지. 제안(Owner 승인 대기, M-20): 승인 시 revoke-retry-index Query 추가. 인덱스 `Query` 결과는 판정에 쓰지 않는다. `DeleteItem` 권한은 테이블 단위라 IAM 으로 Grant 삭제를 막지 못한다(잔여 위험, M-2) |
+| OAuth Lambda | oauth-state | `GetItem`(ConsistentRead), `PutItem`(토큰·code·session·interaction. Grant 는 `attribute_not_exists(revoked)` 조건), `UpdateItem`(`consumed` 표시, Grant `revoked` 표시), `DeleteItem`(토큰 레코드 정리. Grant 삭제는 구현에서 금지), `ConditionCheckItem`(grant 미폐기 확인, 트랜잭션 내), `Query` on `grantId-index`·`uid-index`·`userCode-index`·`revoke-retry-index`(승인 2026-12-10, §17.2.c.1) | `Scan` 금지. 인덱스 `Query` 결과는 판정에 쓰지 않는다. `DeleteItem` 권한은 테이블 단위라 IAM 으로 Grant 삭제를 막지 못한다(잔여 위험, M-2) |
 | OAuth Lambda | snapshot-session-revocation | 없음 | 폐기 마커는 OAuth 가 다루지 않는다 |
 | MCP 리소스 Lambda | account-status | `GetItem`(ConsistentRead) | 쓰기·`Query`·`Scan` 금지 |
 | MCP 리소스 Lambda | oauth-state | `GetItem`(ConsistentRead, `AccessToken#`·`Grant#` 키만 사용) | 쓰기·`Query`·`Scan` 금지. 검증은 인덱스를 쓰지 않는다(§4.7) |
 | MCP 리소스 Lambda | 그 밖의 리소스 | 없음 | |
 | 폐기 Lambda | snapshot-session-revocation | `UpdateItem`(조건 `attribute_not_exists(serverRevokeState)`, 속성·ReturnValues 조건 §17.2.d) **하나뿐** | `GetItem`, `Query`, `Scan`, `DeleteItem` 금지(§9.6.1). `ttl` 쓰기 금지. 다른 테이블 모두 금지. `kms:Sign` 금지(§9.6.1) |
-| Snapshot 읽기 Lambda | account-status | `GetItem`(ConsistentRead). `dynamodb:Attributes` Null 가드(Null=false)와 허용 속성 `accountId`·`revokedAfter`(N3)를 **MUST** 로 권고(N2, N3, M-19) | 쓰기·`Query`·`Scan` 금지. `kms:Sign` 금지(§7.1, §11). `GetItem` 은 `ProjectionExpression` 필수(§7.5 3단계) |
+| Snapshot 읽기 Lambda | account-status | `GetItem`(ConsistentRead). `dynamodb:Attributes` Null 가드(Null=false)와 허용 속성 `accountId`·`revokedAfter`(platform-infra PR 59 F2, M-19)를 **MUST** 로 권고(N2) | 쓰기·`Query`·`Scan` 금지. `kms:Sign` 금지(§7.1, §11). `GetItem` 은 `ProjectionExpression` 필수(§7.5 3단계) |
 | Snapshot 읽기 Lambda | snapshot-session-revocation | `GetItem`(ConsistentRead) | 쓰기·`Query` 금지 |
 | Snapshot 읽기 Lambda | oauth-state, identity-handoff | 없음 | |
 
@@ -1084,6 +1093,21 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
   - 처리량 값의 근거: 위 Owner 방향과 platform-infra #56 실측으로 정한다.
   - 트레이드오프: 상한을 낮추면 폭주 비용은 줄지만, 상한을 넘는 정상 요청이 503 으로 막힌다. MCP 경로에서는 이것이 곧 장애다.
   - 상한이 GSI 쓰기에도 적용되는지는 확인이 필요하다(M-14).
+
+### 17.5a 예약 실행 주기와 Beta 비용 추정 (승인분, 단가 미확정)
+
+- 주기: 15분(§17.2.c.1). 월 실행 수 = 60 ÷ 15 × 24 × 30 = 2,880회(30일 가정).
+- 가정(Beta 규모, 실측 없음): 실행 1회당 Query 1페이지. 월 후보 수 C, 표식당 토큰 레코드 수 T(기본 2: access·refresh). 실행 1회당 Lambda 0.5초, 메모리 0.5 GB. 표식 생성·삭제마다 GSI 반영 쓰기 2회, 재시도 갱신 1회.
+- 식:
+  - Scheduler 호출 = 2,880 × P_sched
+  - Lambda = 2,880 × P_req + (2,880 × 0.5초 × 0.5 GB) × P_GBs (기저 720 GB·초/월)
+  - DynamoDB 읽기 = 2,880 × 1 RRU + C × 2 RRU (기저 C = 0이면 2,880 RRU/월)
+  - DynamoDB 쓰기 = C × (T + 2) WRU + M × 2 WRU(GSI 반영) + R × 1 WRU(재시도 갱신). M은 월 표식 수, R은 월 재시도 갱신 수
+  - 저장 = 표식 수 × 표식 크기 + GSI KEYS_ONLY 항목 저장(기저 0)
+  - CloudWatch = 알람 3개 × P_alarm + 로그 메트릭 필터 1개 + 로그 수집량 × P_log
+  - 합계 = Scheduler + Lambda + DynamoDB(읽기·쓰기·저장) + CloudWatch
+- 단가: P_sched, P_req, P_GBs, RRU·WRU 단가, P_alarm, P_log 는 서울 리전 공개 단가 기준이며 미확정이다(NOT_RUN). 금액은 이 절에 쓰지 않는다.
+- 상한 계산(실행당 50건 상한 가정): 최악 월 RRU = 2,880 × 50 × 2 = 288,000, 최악 월 WRU = 2,880 × 50 × (T + 2) = 576,000(T = 2). 평균 0.22 WRU/s 수준이라 20 WRU/s 상한보다 낮다. 실제 후보 수는 DEV 실측 전 NOT_RUN 이다.
 
 ### 17.6 DEV 예상 비용 산식 (가격 판단 아님)
 
@@ -1137,7 +1161,7 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | T9 | OAuth | identity-handoff 에 `PutItem` | 거부 |
 | T10 | OAuth | account-status 에 `GetItem` 허용, `PutItem`·`UpdateItem` 거부 | 허용·거부 각각 확인 |
 | T11 | OAuth | oauth-state `TransactWriteItems`(Update 소비 + Put 토큰 + ConditionCheck grant) | 허용. 각 항목 Action 이 검사되는지 확인 |
-| T12 | OAuth | oauth-state 에 `Query` on `grantId-index` | 허용 |
+| T12 | OAuth | oauth-state 에 `Query` on `grantId-index`, `revoke-retry-index`(승인 2026-12-10) | 허용 |
 | T13 | OAuth | snapshot-session-revocation 모든 Action | 거부 |
 | T14 | MCP 리소스 | oauth-state `GetItem`, account-status `GetItem`(ConsistentRead) | 허용 |
 | T15 | MCP 리소스 | 모든 테이블의 `PutItem`·`UpdateItem`·`DeleteItem`·`Query`·`Scan` | 거부 |
@@ -1156,11 +1180,13 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | T28 | 기능 | 차단 전이 단일 `UpdateItem` 의 `version` 또는 마커 조건 실패 | 조건 실패를 성공으로 보지 않음. 재조회 후 재계산·재시도. 재시도 중 마커 값이 줄지 않음 |
 | T29 | 기능 | 로그아웃 마커 갱신 직후 같은 `accountId` 의 차단 전이 실행 | 두 마커 모두 목표 이상. 차단 실패 시 전체 실패(Aurora 미커밋). 로그아웃으로 쓴 마커가 차단 뒤에도 줄지 않음 |
 | T30 | 데이터 | 폐기 Lambda 가 만든 항목 중 `pendingRevoke` 가 없는 항목 수 | 0건 |
+| T34 | 기능 | 예약 실행기 호출 분기에 Function URL 또는 API 경로로 도달 | 도달 불가. 외부 HTTP 요청은 예약 분기에 들어가지 않는다(§17.2.c.1 g). 실제 동작은 NOT_RUN |
+| T35 | 기능 | Scheduler 역할로 대상 Lambda 외 함수 호출, 또는 대상 Lambda 의 `lambda:InvokeFunction` 외 Action | 거부(§17.2.c.1 h). 실제 동작은 NOT_RUN |
 | T31 | 기능 | Snapshot 읽기 Lambda 의 `account-status` `GetItem` 을 `ProjectionExpression` 없이 실행 | 거부. 실제 동작은 NOT_RUN(§7.5 구현 요구) |
-| T32 | 기능 | OAuth Lambda 의 `revoke-retry-index`(제안) `Query` 와 `Scan` 실행 | `Query` 허용, `Scan` 거부(승인 후 확인, M-20) |
+| T32 | 기능 | OAuth Lambda 의 `revoke-retry-index` `Query` 와 `Scan` 실행 | `Query` 허용, `Scan` 거부. 인프라 적용 시 확인(M-20) |
 | T33 | 데이터 | `RevokeRetry` 표식 항목 전체 | `grantId` 속성 없음. `retryGrantId` 만 있음. 폐기 확정 전 표식에 `ttl` 없음 |
 
-NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정책은 만들지 않았다. 모든 테스트 T1–T33 은 U-10 실행 시점까지 NOT_RUN 이다.
+NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정책은 만들지 않았다. 모든 테스트 T1–T35 은 U-10 실행 시점까지 NOT_RUN 이다.
 
 ### 17.8 결정 기록
 
@@ -1173,7 +1199,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 - RPL-448 (2026-12-10, Owner 결정): `RevokeRetry` 표식의 속성명은 `retryGrantId` 다(M-10 해소). 표식 TTL 은 §17.2.c 규칙을 따른다.
 - RPL-448 (2026-12-10, Owner 결정): 표식 경보 규칙(`attempts` 5 이상이면 `revoke_retry_stuck` 1회, `grantId` 는 해시만)은 §17.2.c 확정 규칙이다.
 - RPL-448 (2026-12-10, Owner 결정): Snapshot 읽기 역할의 `account-status` `GetItem` 은 `ProjectionExpression` 을 필수로 한다(§7.5).
-- RPL-448 (2026-12-10, 제안 · Owner 승인 대기): `RevokeRetry` 자동 발견 경로는 `revoke-retry-index`(§17.2.c.1)를 추천한다. 승인 전에는 적용하지 않는다(M-20).
+- RPL-448 (2026-12-10, 승인(2026-12-10 Owner, RPL-448). 인프라 적용·배포는 별도 승인): `RevokeRetry` 자동 발견 경로는 `revoke-retry-index`(§17.2.c.1)다. 승인 조건 MUST 는 §17.2.c.1 (a)–(h)다(M-20).
 
 ### 17.9 미결 목록
 
@@ -1197,8 +1223,8 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | M-16 | 공개 단가 | 비용 산식의 단가가 확인되지 않았다 | NOT_RUN |
 | M-17 | Grant 의 `expiresAt` 부여 여부 | 검증 3단계가 grant `expiresAt` 을 쓴다. 어댑터가 Grant 에 만료를 주는지 코드에서 확인되지 않았다 | 구현 PR 확인. 없으면 `iiat + 90일` 을 준다 |
 | M-18 | 배포 단위(N1) | 여러 역할을 한 Lambda 로 합치면 IAM 권한이 합집합이 된다(폐기 쓰기 + Snapshot 읽기 등). 함수를 역할별로 나눈다(§9.6.6 (라)) | 잔여 위험으로 기록. 합치는 배포는 허용하지 않는다 |
-| M-19 | Snapshot 읽기 Lambda 의 속성 제한(N2) | 속성 제한이 없으면 계정 행 전체(계정 식별·상태)를 읽을 수 있다 | `dynamodb:Attributes` 를 `revokedAfter` 로 제한하는 것을 MUST 로 권고. 구현 PR 확인 |
-| M-20 | `RevokeRetry` 표식 자동 발견 경로(§17.2.c.1) | 발견 경로가 없으면 정리가 누락된다. Beta 출시 전 필수다. 추천안(sparse GSI `revoke-retry-index` + 기존 OAuth Lambda 예약 호출)은 Owner 승인을 받지 않았다 | 제안, Owner 승인 대기. 승인 전까지 인덱스·IAM·구현을 바꾸지 않는다 |
+| M-19 | Snapshot 읽기 Lambda 의 속성 제한(N2) | 속성 제한이 없으면 계정 행 전체(계정 식별·상태)를 읽을 수 있다 | `dynamodb:Attributes` Null 가드(Null=false)와 허용 속성 `accountId`·`revokedAfter` 를 MUST 로 권고(§17.3). 구현 PR 확인 |
+| M-20 | `RevokeRetry` 표식 자동 발견 경로(§17.2.c.1) | 발견 경로가 없으면 정리가 누락된다. Beta 출시 전 필수다. 추천안(sparse GSI `revoke-retry-index` + 기존 OAuth Lambda 예약 호출)은 2026-12-10 Owner 승인됐다 | 승인(2026-12-10 Owner, RPL-448). 인프라 적용·배포는 별도 승인. 승인 조건은 §17.2.c.1 MUST |
 
 - 확인된 사실: 같은 항목에 두 연산을 넣는 트랜잭션은 불가능하다. 그래서 계정 행 차단 전이는 단일 `UpdateItem` 이다(§17.2.a). 마커 단조 갱신과 상태 전이를 같은 `UpdateItem` 에 넣으면 조건 실패 사유가 섞인다. 구현은 실패 사유를 분리해 처리한다(재조회 후 판단).
 - 미확인: 이 절의 Action 목록은 설계상의 최소 집합이다. 실제 어댑터 호출 목록과 비교한 검증은 U-10 에서 한다.
@@ -1288,5 +1314,5 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 |---|---|
 | 1. `RevokeRetry` 표식 속성명 `retryGrantId`(M-10 해소) | §17.2.c 키·속성·`grantId` 행, §17.9 M-10, §17.8 |
 | 2. 표식 TTL 규칙과 속성(`attempts`·`nextAt`·`lastError`·`stuckLoggedAt`) | §17.2.c 속성·TTL 표, §17.9 M-10, §17.7 T33 |
-| 3. 표식 자동 발견 `revoke-retry-index`(제안, Owner 승인 대기) | §17.2.c GSI 표, §17.2.c.1, §17.3 OAuth 행, §17.7 T12·T32, §17.8, §17.9 M-20 |
+| 3. 표식 자동 발견 `revoke-retry-index`(승인(2026-12-10 Owner, RPL-448). 인프라 적용·배포는 별도 승인) | §17.2.c GSI 표, §17.2.c.1(승인 조건 a–h), §17.3 OAuth 행, §17.5a, §17.7 T12·T32·T34·T35, §17.8, §17.9 M-20 |
 | 4. Snapshot 읽기 `account-status` `GetItem` 의 `ProjectionExpression` 필수 | §7.5 3단계, §17.3 Snapshot 행, §17.7 T31 |
