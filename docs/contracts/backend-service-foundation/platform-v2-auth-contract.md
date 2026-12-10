@@ -871,6 +871,290 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 
 ---
 
+## 17. DynamoDB 물리 계약과 IAM 권한 매트릭스 (RPL-449, U-10 입력, 초안)
+
+- Status: 제안(초안). 구현·Terraform 적용·AWS 리소스 생성은 이 절의 범위 밖이다.
+- 대상: §4.7(MCP Opaque 토큰), §3.5·§8(계정 상태·폐기 마커), §8.5·§9.6(세션 폐기 마커), §10.3(Identity Bridge 핸드오프)의 논리 리소스를 DynamoDB 물리 리소스로 옮긴다.
+- 근거 코드(읽기만): oh-my-ai `server/oauth/dynamo-adapter.mjs`(master, #413), PR #415 브랜치 `claude/trusting-brown-npv1e1-rpl448-harden`(open). 두 코드의 차이는 M-15 에 적는다.
+
+### 17.0 결론
+
+- 논리 리소스 4개를 물리 테이블 4개로 1:1 대응시킨다.
+- 계정 상태와 계정 단위 마커(`revokedAfter`, `mcpRevokedAfter`)는 계정당 1행에 둔다. 차단 전이는 그 행 하나에 대한 `UpdateItem` 1회로 쓴다. 같은 항목에 두 연산을 트랜잭션으로 넣을 수 없기 때문이다.
+- OAuth 상태(토큰·grant·code·session·interaction)는 어댑터 구조대로 테이블 1개에 둔다. 토큰 테이블과 grant 테이블을 나누지 않는다(M-2).
+- Identity Bridge 핸드오프는 OAuth 상태 테이블과 물리 분리한다.
+- Core 역할은 OAuth 상태 테이블에 접근하지 않는다(접근 0). 세션 폐기 마커에는 읽기·PENDING 조회·DONE 전환만 한다.
+- 폐기 Lambda 는 세션 폐기 마커 테이블에 `UpdateItem` 만 가진다.
+
+### 17.1 이름 규칙
+
+- 형식: `<env>-platform-<name>`. `<env>` 는 배포 환경 식별자다.
+- 리소스 이름 4개: `account-status`, `identity-handoff`, `oauth-state`, `snapshot-session-revocation`.
+- 실제 이름, ARN, 계정 ID, 실제 URL 은 Terraform 출력과 Runtime 설정으로만 주입한다. 계약 문서·코드·테스트 fixture 에 하드코딩하지 않는다. 문서와 테스트는 `<env>` 같은 placeholder 를 쓴다.
+- 정책의 리소스 식별자는 Terraform 이 만든 값을 참조한다(수동 기재 금지).
+
+### 17.2 공통 설정
+
+| 항목 | 제안 | 근거 |
+|---|---|---|
+| 과금 모드 | On-demand (`PAY_PER_REQUEST`) | 트래픽 예측이 없는 P1 초기 단계. 용량 예약 없이 시작한다 |
+| 최대 처리량 | 테이블별 `MaxReadRequestUnits`·`MaxWriteRequestUnits` 설정(수치 M-14) | 폭주 시 비용 상한. 초과 시 `ThrottlingException` → 503 fail-closed(§3.8, §4.7) |
+| 암호화 | AWS 소유 키(기본값). 고객 관리형 KMS 키를 새로 만들지 않는다 | DEC-117: Auth KMS 키 제거. Snapshot 서명 키만 남는다. 추가 KMS 키는 키 정책·권한·비용을 늘린다 |
+| 삭제 보호 | `account-status`, `snapshot-session-revocation`, `oauth-state` 에 켠다 | 실수 삭제 시 `WITHDRAWN` 행 소실, 폐기 마커 소실(= 폐기된 토큰 부활)이 된다 |
+| PITR | §17.5 에 따라 3개 테이블은 켜고, `identity-handoff` 는 끈다 | 복원 시 폐기 표시가 과거로 돌아가는 위험이 있어 복원 절차가 필수다(M-13) |
+| 일관성 | 판정용 조회는 모두 `ConsistentRead: true`. GSI 는 검증 판정에 쓰지 않는다 | §4.7 검증 3단계, §8.4. GSI 는 강한 일관성을 지원하지 않는다 |
+| TTL 속성 | 리소스별로 §17.2.x 에 정한 속성만 `ttl` 로 쓴다 | TTL 삭제는 정리용이다. 판정은 서버 시계 속성(`expiresAt` 등)으로 한다(§4.7) |
+
+### 17.2.a 리소스 (a) `<env>-platform-account-status`
+
+| 항목 | 값 |
+|---|---|
+| 키 | PK `accountId`(S). 정렬 키 없음 |
+| 속성 | `accountStatus`(S, 값 집합은 M-1), `version`(N, Aurora 계정 상태 버전과 같은 값, §3.5), `revokedAfter`(N, 초, 계정 전체 Snapshot 마커, §8.1), `mcpRevokedAfter`(N, 초, MCP 차단 시점, §3.5), `updatedAt`(N) |
+| GSI | 없음 |
+| TTL | **없음.** `ttl` 속성을 어떤 행에도 쓰지 않는다(§3.5, §8.3) |
+| 보존 | 무기한. `WITHDRAWN` 행과 `sub` 는 삭제·재사용하지 않는다(§3.3). 행 삭제 경로는 없다 |
+| 단조성 | `revokedAfter`·`mcpRevokedAfter` 는 감소하지 않는다. 조건부 갱신: `attribute_not_exists(x) OR x < :target`. 조건 실패(= 기존 값이 목표 이상)는 성공으로 본다(§8.1) |
+| 단일 행 원자성 | 차단 전이(상태 + `version` + 두 마커)는 **단일 `UpdateItem`** 으로 쓴다. 같은 항목에 `TransactWriteItems` 의 두 연산을 넣을 수 없기 때문이다 |
+
+주의(§8.3과의 차이): 계약 §8.3 은 `revokedAfter` 를 "7일 + O-2 보존, TTL 삭제만 허용"으로 적었다. 이 절은 `revokedAfter` 를 계정 행에 두고 TTL 을 주지 않는 것을 제안한다. 삭제가 없으므로 "폐기 마커가 너무 일찍 사라져 토큰이 부활하는" 위험이 구조적으로 없다. §8.3 개정이 필요하며 Owner 확인 대상이다(M-3).
+
+### 17.2.b 리소스 (b) `<env>-platform-identity-handoff`
+
+| 항목 | 값 |
+|---|---|
+| 키 | PK `nonceHash`(S) = SHA-256 hex(nonce 원문). 원문은 저장·로그 금지(§10.3). 정렬 키 없음 |
+| 속성 | `accountId`(S), `bindingHash`(S, 결합값 해시. 결합값 계산은 구현 PR 이 정한다, §10.3, M-9), `createdAt`(N), `expiresAt`(N, `createdAt` + 60초 이하, §10.3), `consumedAt`(N, 소비 후에만 존재하는 sparse 속성), `ttl`(N) |
+| GSI | 없음 |
+| TTL | `ttl = createdAt + 60 + O-2`. 소비된 항목도 같은 시점에 삭제된다. 재사용 시도는 `expiresAt` 조건과 항목 부재로 거부된다(M-12) |
+| 쓰기 | Core: `PutItem`, 조건 `attribute_not_exists(nonceHash)`(§10.3) |
+| 소비 | OAuth Lambda: 조건부 `UpdateItem` 1회. 조건식은 `attribute_exists(nonceHash) AND attribute_not_exists(consumedAt) AND expiresAt > :now AND bindingHash = :binding` 이다. 성공하면 1회 소비, 하나라도 실패하면 AS 세션을 만들지 않는다(§10.2 4단계) |
+| PITR | 끈다. 60초짜리 1회용 데이터는 복원 가치가 없고, 복원하면 소비된 nonce 가 되살아날 수 있다 |
+
+설계 근거: 소비 판정을 `UpdateItem` 의 조건식 한 번으로 끝내면 "소비 여부 확인 → 결합값 확인 → 소비"의 경쟁 구간이 없다. 그래서 OAuth Lambda 에 `GetItem` 권한을 주지 않는다.
+
+### 17.2.c 리소스 (c) `<env>-platform-oauth-state`
+
+이 테이블은 어댑터의 현재 키 구조를 그대로 쓴다. 해시 모델(AccessToken·RefreshToken·AuthorizationCode)만 SHA-256 키를 쓴다.
+
+| pk 형식 | 모델 | 키 값 | 비고 |
+|---|---|---|---|
+| `AccessToken#<sha256hex>` | MCP access(Opaque) | 원문의 해시 | 원문 저장 금지(§4.7) |
+| `RefreshToken#<sha256hex>` | MCP refresh | 원문의 해시 | 회전·재사용 탐지(§4.3) |
+| `AuthorizationCode#<sha256hex>` | 인가 코드 | 원문의 해시 | 1회용 |
+| `Grant#<grantId>` | grant(family) | grantId 원문 | 폐기는 `revoked` 표시로 한다. 삭제하지 않는다(M-15) |
+| `Session#<id>`, `Interaction#<id>` | AS 세션, 인가 상호작용 | 원문 키(현재 master 동작) | 해시 여부는 미결(M-6). 이 절은 해시를 강제하지 않는다 |
+| `RevokeRetry#<grantId>` | grant 정리 재시도 표식(PR #415) | grantId | 재시도 대상 표식 |
+
+속성:
+
+| 속성 | 타입 | 의미 |
+|---|---|---|
+| `model`(S), `kind`(S) | S | `mcp-access` · `mcp-refresh` · `mcp-code` 등. 레코드 필드 §4.7 |
+| `accountId`(S), `clientId`(S), `resource`(S), `scope`(S) | S | §4.7 레코드 필드. 토큰 레코드에 둔다 |
+| `grantId`(S) | S | 토큰 레코드에 있다. Grant 레코드에는 없다. `grantId-index` 의 키. `RevokeRetry` 에 있는지는 M-10 |
+| `payload`(M) | M | oidc-provider 페이로드. `jti` 는 원문을 저장하지 않고 해시로 치환한다(§4.7) |
+| `issuedAt`(N), `expiresAt`(N) | N | 서버 시계 epoch 초. 판정은 이 값으로 한다(§4.7 검증 2·3단계) |
+| `consumed`(N) | N | 소비 시각. sparse |
+| `revoked`(N) | N | Grant 폐기 표시. sparse. 값이 있으면 폐기다(PR #415) |
+| `uid`(S), `userCode`(S) | S | `Interaction` 과 `Session` 에만 둔다. sparse. 해시 모델 레코드에는 두지 않는다 |
+| `ttl`(N) | N | 정리용. 판정에 쓰지 않는다 |
+
+GSI:
+
+| 이름 | 키 | 투영 | 용도 | 제약 |
+|---|---|---|---|---|
+| `grantId-index` | PK `grantId` | KEYS_ONLY | grant 폐기 시 같은 `grantId` 의 토큰 정리(§4.7 폐기) | 검증 경로에 쓰지 않는다. 최종 판정은 `GetItem` 으로 한다 |
+| `uid-index` | PK `uid` | ALL | `findByUid`(Interaction) | 해시 모델 미사용 |
+| `userCode-index` | PK `userCode` | ALL | `findByUserCode`(Interaction) | 해시 모델 미사용 |
+
+해시 모델의 uid·userCode 미사용: 어댑터는 `findByUid`·`findByUserCode` 를 해시 모델에서 throw 로 막는다. 이 절은 한 걸음 더 나아가, 해시 모델 레코드에 `uid`·`userCode` 속성을 두지 않는 것을 MUST 로 둔다. 어댑터 `upsert` 가 `payload.uid` 를 그대로 옮기므로, 해시 모델 payload 에 uid 가 들어오면 구현 테스트에서 실패해야 한다.
+
+TTL 규칙:
+
+| 레코드 | `ttl` | 불변식 |
+|---|---|---|
+| `AccessToken` | `expiresAt + O-2` (수명 30분, §3.1) | 판정은 `expiresAt`(서버 시계)로 한다 |
+| `AuthorizationCode`, `Session`, `Interaction` | `expiresAt + O-2` | 같은 |
+| `RefreshToken` | `iiat + 90일 + O-2`(절대 수명, PR #415 기준) | 회전해도 절대 수명을 늘리지 않는다 |
+| `Grant` | `expiresAt + O-2`, `expiresAt` 은 `iiat + 90일` 이하 | **자식 레코드의 `ttl` 은 Grant 의 `ttl` 을 넘지 않는다.** 폐기 표시가 자식 토큰보다 먼저 사라지면 폐기된 토큰이 다시 유효해 보일 수 있다 |
+| `RevokeRetry` | `createdAt + 7일`(제안, M-10) | 정리가 끝나면 표식을 지운다 |
+
+보존 규칙(MUST):
+- `Grant` 는 폐기 뒤에도 TTL 만료까지 남긴다. 삭제하지 않는다. `DeleteItem` 은 토큰 레코드 정리에만 쓴다.
+- 폐기된 `Grant` 를 같은 `grantId` 로 다시 쓰지 않는다. 쓰기 조건 `attribute_not_exists(revoked)` 를 건다(PR #415).
+
+### 17.2.d 리소스 (d) `<env>-platform-snapshot-session-revocation`
+
+| 항목 | 값 |
+|---|---|
+| 키 | PK `accountId`(S), SK `sid`(S) (§8.5) |
+| 속성 | `revokedAt`(N), `serverRevokeState`(S, `PENDING` 또는 `DONE`), `pendingRevoke`(S, `PENDING` 일 때만 존재하는 sparse 속성), `doneAt`(N), `ttl`(N, `DONE` 일 때만) |
+| GSI | `pending-revoke-index`: PK `pendingRevoke`(S), SK `revokedAt`(N), 투영 KEYS_ONLY. 희소 |
+| TTL | `PENDING` 동안 `ttl` 을 두지 않는다(§8.5 MUST NOT). `DONE` 전환 시 `ttl = doneAt + 7일 + O-2` |
+
+`serverRevokeState` 를 GSI 키로 직접 쓰지 않는 이유: `DONE` 항목도 인덱스에 들어가 희소 인덱스가 아니게 된다. 그래서 `pendingRevoke` 속성을 따로 둔다. `DONE` 으로 바꿀 때 `REMOVE pendingRevoke` 를 같은 `UpdateItem` 에 넣으면 항목이 인덱스에서 빠진다.
+
+쓰기 규칙:
+- 폐기 Lambda: 조건부 `UpdateItem`, 조건 `attribute_not_exists(serverRevokeState)`. 이미 있으면 `ConditionalCheckFailed` 를 멱등 성공(200)으로 처리한다(§8.5, §9.6.4). `DONE` 을 `PENDING` 으로 되돌리지 않는다.
+- Core(Identity): §9.6.5 4-1 의 2xx 이후 조건부 `UpdateItem`, 조건 `serverRevokeState = PENDING`. `DONE` 전환, `REMOVE pendingRevoke`, `ttl` 부여.
+- Core 는 마커를 새로 만들지 않는다(생성은 폐기 Lambda 만). 이 점은 M-5 와 함께 확인한다.
+
+잔여 위험(§8.5 와 같다): IAM 은 속성 값 조건을 강제하지 못한다. 침해된 폐기 Lambda 가 `UpdateItem` 으로 `DONE` 항목을 덮어쓸 수 있다. 마커 존재 판정은 풀리지 않는다(삭제 권한 없음). 그러나 `ttl` 을 조작할 수 있다. 알려진 한계로 둔다.
+
+### 17.2.e 핸드오프와 OAuth 테이블의 물리 분리
+
+§4.7 권한 조건에 따라 `identity-handoff` 는 `oauth-state` 와 다른 테이블이다. 분리할 수 없는 상황이 생기면 `dynamodb:LeadingKeys` 로 Core 쓰기를 핸드오프 키 형식으로만 제한한다. 이 경우에도 Core 의 `oauth-state` 권한은 0 이어야 한다(U-10 테스트 T3).
+
+### 17.3 Role × Resource × Action 매트릭스
+
+Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항목의 Action 으로 검사된다.
+
+| 역할 | 리소스 | 허용 Action | 금지·비고 |
+|---|---|---|---|
+| Core ECS Task Role | account-status | `GetItem`(ConsistentRead), `PutItem`(`attribute_not_exists`, 가입·재조정 행 생성), `UpdateItem`(차단·해제·마커 단조 갱신, 조건부) | `DeleteItem`, `Query`, `Scan` 금지. `ConditionCheckItem` 은 단일 `UpdateItem` 으로 충분하므로 주지 않는다 |
+| Core ECS Task Role | identity-handoff | `PutItem`(`attribute_not_exists(nonceHash)`) | `GetItem`, `UpdateItem`, `DeleteItem`, `Query` 금지 |
+| Core ECS Task Role | oauth-state | **없음(0)**. 모든 Action, 모든 인덱스의 `Query` 포함 | §4.7 권한. U-10 테스트 T3 |
+| Core ECS Task Role | snapshot-session-revocation | `GetItem`(ConsistentRead, 발급 확인 §7.1 5), `UpdateItem`(`PENDING`→`DONE` 전환, 조건부), `Query` on `pending-revoke-index`(§8.5, 재조정 §9.6.5 4) | `PutItem`, `DeleteItem`, `Scan`, 테이블 `Query` 금지 |
+| OAuth Lambda | account-status | `GetItem`(ConsistentRead, `/authorize`·code 교환·AS 세션 확인 §10.2, §3.7) | 모든 쓰기 금지(`ACTIVE` 쓰기 경로 3종은 Core 전용, §3.5) |
+| OAuth Lambda | identity-handoff | `UpdateItem`(소비, 조건부) | `PutItem`(쓰기는 Core), `GetItem`, `DeleteItem`, `Query` 금지 |
+| OAuth Lambda | oauth-state | `GetItem`(ConsistentRead), `PutItem`(토큰·code·session·interaction. Grant 는 `attribute_not_exists(revoked)` 조건), `UpdateItem`(`consumed` 표시, Grant `revoked` 표시), `DeleteItem`(토큰 레코드 정리. Grant 삭제는 구현에서 금지), `ConditionCheckItem`(grant 미폐기 확인, 트랜잭션 내), `Query` on `grantId-index`·`uid-index`·`userCode-index` | `Scan` 금지. 인덱스 `Query` 결과는 판정에 쓰지 않는다. `DeleteItem` 권한은 테이블 단위라 IAM 으로 Grant 삭제를 막지 못한다(잔여 위험, M-2) |
+| OAuth Lambda | snapshot-session-revocation | 없음 | 폐기 마커는 OAuth 가 다루지 않는다 |
+| MCP 리소스 Lambda | account-status | `GetItem`(ConsistentRead) | 쓰기·`Query`·`Scan` 금지 |
+| MCP 리소스 Lambda | oauth-state | `GetItem`(ConsistentRead, `AccessToken#`·`Grant#` 키만 사용) | 쓰기·`Query`·`Scan` 금지. 검증은 인덱스를 쓰지 않는다(§4.7) |
+| MCP 리소스 Lambda | 그 밖의 리소스 | 없음 | |
+| 폐기 Lambda | snapshot-session-revocation | `UpdateItem`(조건 `attribute_not_exists(serverRevokeState)`) **하나뿐** | `GetItem`, `Query`, `Scan`, `DeleteItem` 금지(§9.6.1). 다른 테이블 모두 금지. `kms:Sign` 금지(§9.6.1) |
+| Snapshot 읽기 Lambda | account-status | `GetItem`(ConsistentRead, `revokedAfter` 속성만 읽도록 제한 가능하면 제한) | 쓰기·`Query`·`Scan` 금지. `kms:Sign` 금지(§7.1, §11) |
+| Snapshot 읽기 Lambda | snapshot-session-revocation | `GetItem`(ConsistentRead) | 쓰기·`Query` 금지 |
+| Snapshot 읽기 Lambda | oauth-state, identity-handoff | 없음 | |
+
+매트릭스 검증 메모:
+- 쓰기 권한이 있는 역할은 Core, OAuth Lambda, 폐기 Lambda 셋뿐이다. 각 쓰기는 §3.5·§4.7·§9.6.1·§10.3 에서 정한 주체와 같다.
+- 폐기 Lambda 가 계정 마커(`account-status`)에 쓸 수 없고 제품 세션·MCP grant 를 건드릴 수 없다는 §9.6.1 조건을 매트릭스가 만족한다.
+- `identity-handoff` 는 Core 가 쓰고 OAuth 가 소비한다. 서로 상대의 다른 Action 을 갖지 않는다(§10.3 권한 행).
+
+### 17.4 Core 의 PENDING 희소 GSI Query 포함 여부
+
+- 포함한다. 근거는 §8.5(Core 역할은 이 GSI 에 `Query` 만 갖는다. U-10 Gate 에 포함)과 §9.6.5 4(Identity 는 기동·Wake 시와 주기적 재조정에서 `PENDING` 마커를 찾아 **상태 확인과 경보만** 한다).
+- 재조정이 제품 세션을 지우지 않는다는 제한은 IAM 이 아니라 Core 코드가 지킨다. 이 권한이 있어도 제품 refresh 세션 삭제는 §9.2 인증 호출에서만 일어난다(§9.6.5 4-1).
+- 대안(Scan)은 채택하지 않는다. 테이블 전체 순회 권한을 Core 에 주게 된다.
+
+### 17.5 암호화·백업·용량 제안
+
+- 암호화: AWS 소유 키. 추가 KMS 키 없음(DEC-117). 키 정책 작업과 `kms:Decrypt` 권한이 추가로 생기지 않는다. 숨은 비용: 키를 고객이 통제하지 못한다. 키 통제 요구가 생기면 DEC-117 을 다시 연다.
+- PITR 제안:
+  - `account-status`, `snapshot-session-revocation`, `oauth-state`: 켠다. 계정 상태와 폐기 마커를 잃으면 폐기된 토큰이 살아난다.
+  - `identity-handoff`: 끈다(§17.2.b).
+  - 숨은 위험: 복원하면 과거 시점의 `revokedAfter`·`mcpRevokedAfter`·`revoked` 가 되돌아간다. 복원 뒤에는 Aurora 계정 상태 기준 재조정(§3.6)과 `RevokeRetry` 재처리를 반드시 돌린다. 이 절차는 M-13 에 미결로 둔다.
+- 처리량 상한(On-demand `MaxRead/WriteRequestUnits`):
+  - 제안: DEV 시작 값을 테이블별로 설정하고 실측 뒤 조정한다. 수치는 M-14 에서 Owner·운영이 정한다.
+  - 트레이드오프: 상한을 낮추면 폭주 비용은 줄지만, 상한을 넘는 정상 요청이 503 으로 막힌다. MCP 경로에서는 이것이 곧 장애다.
+  - 상한이 GSI 쓰기에도 적용되는지는 확인이 필요하다(M-14).
+
+### 17.6 DEV 예상 비용 산식 (가격 판단 아님)
+
+단가는 리전·날짜에 따라 달라서 이 문서에 숫자를 적지 않는다. 확인 전까지 단가는 NOT_RUN(미확인)이다.
+
+변수:
+- `RRU(항목 크기)` = 강한 일관성 읽기 1회의 읽기 단위 = `ceil(항목 크기 / 4KB)`
+- `WRU(항목 크기)` = 쓰기 1회의 쓰기 단위 = `ceil(항목 크기 / 1KB)`
+- 트랜잭션 쓰기 = 항목별 WRU 의 2배(`TransactWriteItems`)
+- GSI 쓰기 = 인덱싱된 속성이 바뀔 때 인덱스마다 WRU 추가(희소 인덱스는 해당 항목에서만)
+- TTL 삭제 = 쓰기 단위 과금 없음(확인 필요)
+- 단가: `P_R`(백만 RRU), `P_W`(백만 WRU), `P_S`(GB·월 저장), `P_PITR`(GB·월, PITR 켠 테이블만)
+
+월 비용 산식:
+
+```
+월 읽기 비용  = Σ(리소스별 월 읽기 호출수 × 호출당 RRU) × P_R / 1,000,000
+월 쓰기 비용  = Σ(리소스별 월 쓰기 호출수 × 호출당 WRU, 트랜잭션은 2배, GSI 포함) × P_W / 1,000,000
+저장 비용     = 저장 GB × P_S + (PITR 켠 테이블의 저장 GB × P_PITR)
+합계          = 월 읽기 비용 + 월 쓰기 비용 + 저장 비용
+```
+
+호출당 단위(설계 기준, 항목 크기 1KB 이하 가정):
+
+| 흐름 | 읽기 호출당 | 쓰기 호출당 | 비고 |
+|---|---|---|---|
+| MCP 요청 1회 검증(§4.7 3단계) | 3 RRU(토큰·Grant·account-status 각 1) | 0 | 요청마다 3회. 캐시 금지 |
+| MCP refresh 1회(§4.3 트랜잭션) | Grant·토큰 조회 약 2 RRU | 트랜잭션 3항목(소비 Update, 새 토큰 Put, grant ConditionCheck)의 WRU 합 × 2 | 실제 항목 크기 실측 필요 |
+| 로그인 핸드오프 1회 | 0 | Put 1 WRU + 소비 Update 1 WRU | 60초 보존 |
+| Snapshot 발급 1회(§7.1 5) | 2 RRU(세션 마커 + account-status) | 0 | |
+| Snapshot 읽기 1회(§7.5) | 2 RRU | 0 | |
+| 세션 폐기 1회(§9.6) | 0 | 1 WRU(UpdateItem) | 멱등 재호출도 1회 과금 |
+| 계정 차단 1회 | 0 | 1 WRU(account-status 단일 UpdateItem) | |
+
+입력 변수: 월 MCP 요청 수, 월 refresh 수, 월 로그인 수, 활성 계정 수, 저장량. 이 값들은 DEV 실측이 없어 NOT_RUN 이다.
+
+### 17.7 U-10 실제 허용·거부 테스트 조건 (NOT_RUN, 실행 전)
+
+허용은 성공 응답, 거부는 `AccessDeniedException` 을 기대한다. 실행 결과는 U-10 증거로 기록한다.
+
+| # | 주체 | 조건 | 기대 |
+|---|---|---|---|
+| T1 | Core | account-status 에 `GetItem`·`PutItem`(조건부)·`UpdateItem`(조건부) 실행 | 허용. 실제 연결 성공(U-10 (1)) |
+| T2 | Core | identity-handoff 에 `PutItem`(조건부) 실행 | 허용 |
+| T3 | Core | oauth-state 에 `GetItem`(`AccessToken#`, `Grant#`), `PutItem`, `Query`(`grantId-index`) 실행 | 전부 거부 |
+| T4 | Core | identity-handoff 에 `GetItem`, `UpdateItem`, `DeleteItem` 실행 | 전부 거부 |
+| T5 | Core | snapshot-session-revocation `Query` on `pending-revoke-index` | 허용 |
+| T6 | Core | snapshot-session-revocation `PutItem`, `DeleteItem`, 테이블 `Query`·`Scan` | 거부 |
+| T7 | Core | account-status 에 `DeleteItem`, `Query`, `Scan` | 거부 |
+| T8 | OAuth | identity-handoff 에 `UpdateItem`(조건부 소비) | 허용. 같은 nonce 재소비는 조건 실패 |
+| T9 | OAuth | identity-handoff 에 `PutItem` | 거부 |
+| T10 | OAuth | account-status 에 `GetItem` 허용, `PutItem`·`UpdateItem` 거부 | 허용·거부 각각 확인 |
+| T11 | OAuth | oauth-state `TransactWriteItems`(Update 소비 + Put 토큰 + ConditionCheck grant) | 허용. 각 항목 Action 이 검사되는지 확인 |
+| T12 | OAuth | oauth-state 에 `Query` on `grantId-index` | 허용 |
+| T13 | OAuth | snapshot-session-revocation 모든 Action | 거부 |
+| T14 | MCP 리소스 | oauth-state `GetItem`, account-status `GetItem`(ConsistentRead) | 허용 |
+| T15 | MCP 리소스 | 모든 테이블의 `PutItem`·`UpdateItem`·`DeleteItem`·`Query`·`Scan` | 거부 |
+| T16 | 폐기 | snapshot-session-revocation `UpdateItem`(조건부) | 허용 |
+| T17 | 폐기 | snapshot-session-revocation `GetItem`, `Query`, `Scan`, `DeleteItem`, 다른 3개 리소스 모든 Action | 거부 |
+| T18 | Snapshot 읽기 | account-status `GetItem`, snapshot-session-revocation `GetItem`(ConsistentRead) | 허용 |
+| T19 | Snapshot 읽기 | 쓰기 Action 전부, `Query`, `Scan` | 거부 |
+| T20 | 기능 | 폐기 Lambda 같은 `(accountId, sid)` 중복 호출 | 200 멱등. `DONE` 항목이 `PENDING` 으로 바뀌지 않음 |
+| T21 | 기능 | 차단 전이 단일 `UpdateItem` 실패 | 전체 실패. Aurora 미커밋(§3.5) |
+| T22 | 기능 | 마커 조건 실패(기존 값 ≥ 목표) | 성공 처리. 값이 줄지 않음 |
+| T23 | 데이터 | 모든 토큰 레코드 덤프 | 원문 access·refresh·code 없음. `jti` 원문 없음(§4.7, U-12) |
+| T24 | 데이터 | 해시 모델 레코드에 `uid`·`userCode` 없음 | 없음 |
+| T25 | 판정 | 검증 경로에서 GSI 미사용 | 검증 로그에 `Query` 없음 |
+| T26 | 판정 | 판정용 조회 전부 ConsistentRead | 모든 판정용 조회가 강한 일관성 |
+| T27 | 응답 | 조회 실패·권한 실패 응답 | 조회 실패는 503, 검증 실패는 401 로 구분 |
+
+NOT_RUN 사유: 이 PR 은 문서 초안이다. AWS 리소스와 IAM 정책은 만들지 않았다. 모든 테스트 T1–T27 은 U-10 실행 시점까지 NOT_RUN 이다.
+
+### 17.8 Owner 확인 전 결정 권고(요약)
+
+- 단일 테이블 대 분리(M-2): 단일 유지를 권고한다. 어댑터 구조와 트랜잭션 경계를 바꾸지 않는다. 버리는 것은 테이블 단위 IAM 세분화다. 숨은 비용: OAuth 역할이 침해되면 토큰·grant 전체가 노출된다.
+- `revokedAfter` 위치(M-3): 계정 행에 두고 TTL 을 주지 않는 것을 권고한다. 버리는 것은 §8.3 의 "7일 TTL" 문구다.
+
+### 17.9 미결 목록
+
+| # | 항목 | 왜 미결인가 | 현재 처리 |
+|---|---|---|---|
+| M-1 | `account_status` 값 집합(U-8, O-6) | `INACTIVE` 대응 값을 정해야 조건식이 확정된다 | 값이 정확히 `ACTIVE` 일 때만 허용(§3.3) |
+| M-2 | 토큰·grant 단일 테이블 대 분리 | 코드는 단일 테이블이다. 분리하면 트랜잭션 경계가 바뀐다 | 단일 유지 권고. IAM 은 테이블 단위 한계를 기록 |
+| M-3 | `revokedAfter` 위치와 §8.3 TTL 문구 | 계정 행 배치는 §8.3 과 다르다 | 이 절은 계정 행·TTL 없음을 제안. §8.3 개정 필요, Owner 확인 |
+| M-4 | 로그아웃 마커 위치(계정 단위 `revokedAfter` 대 세션 단위 `sid` 마커) | 계정 단위면 모든 기기가 끊긴다. 현재 코드는 계정 전체 세션을 삭제한다(§9.6.3) | 미결. 두 위치 모두 테이블이 수용한다 |
+| M-5 | `sid` 도입(U-11, G-3) | 세션 폐기 마커의 SK `sid` 는 현재 제품 모델에 없다. 제품 세션 모델 변경이 필요하고 별도 Owner 승인 대상이다 | 이 물리 계약의 SK 는 목표 상태다. `sid` 가 없으면 `snapshot-session-revocation` 은 활성화할 수 없다 |
+| M-6 | `Session`·`Interaction` 원문 키의 해시 여부 | §4.7 은 AccessToken·RefreshToken·AuthorizationCode 만 해시를 강제한다. 나머지 원문 키는 저장소 유출 시 세션 값이 노출된다 | 미결. 해시 적용 여부를 Owner 와 정한다 |
+| M-7 | PENDING 종료 조건(G-1)과 경보 임계 | `PENDING` 이 영구히 남지 않도록 정의가 필요하다 | §13.4 G-1 미결 |
+| M-8 | 동의 기록 저장 위치(§4.7 동의 관문) | 이 절의 테이블에 동의 기록 위치가 없다 | 미결. grant 레코드 또는 별도 항목 중 구현 PR 이 정하고 이 계약에 기록 |
+| M-9 | 핸드오프 결합값 계산 | §10.3 이 구현 PR 에 넘겼다 | 미결 |
+| M-10 | `RevokeRetry` 보존 기간, 그리고 PR #415 에서 `RevokeRetry` 에 `grantId` 속성을 두는 것 | `grantId-index` 가 이 표식을 포함해 정리 질의에서 함께 지워진다. 의도인지 확인이 필요하다 | 7일 제안. 구현 PR 확인 |
+| M-11 | 재조정이 Aurora 기준 순회인지 Scan 인지(§3.6) | Scan 여부에 따라 Core 권한이 바뀐다 | 이 절은 Scan 없이 Aurora 기준 키 조회를 가정한다 |
+| M-12 | O-2 시계 오차 허용값, O-4 재조정 주기, O-12 AS 세션 수명 | 모든 TTL 식의 상수다 | 미결. PR #415 는 O-2 를 0 으로 두었다 |
+| M-13 | PITR 복원 절차 | 복원하면 폐기 표시가 되돌아간다 | 복원 뒤 재조정·`RevokeRetry` 재처리를 필수로 한다. 절차는 미결 |
+| M-14 | On-demand 처리량 상한 수치 | 상한이 낮으면 정상 요청이 503 이 된다 | 실측 뒤 정한다. GSI 적용 여부 확인 필요 |
+| M-15 | master(#413)와 PR #415 의 차이 | master 는 폐기 때 Grant 레코드를 삭제하고, 정리 질의 결과를 폐기 판정 근거로 남겨 둔다. PR #415 는 Grant 를 `revoked` 표시로 바꾸고 회전을 `TransactWriteItems` 로 묶는다. PR #415 는 아직 open 이다 | 이 절은 PR #415 방향을 따른다. 머지 전 재확인 필요 |
+| M-16 | 공개 단가 | 비용 산식의 단가가 확인되지 않았다 | NOT_RUN |
+| M-17 | Grant 의 `expiresAt` 부여 여부 | 검증 3단계가 grant `expiresAt` 을 쓴다. 어댑터가 Grant 에 만료를 주는지 코드에서 확인되지 않았다 | 구현 PR 확인. 없으면 `iiat + 90일` 을 준다 |
+
+- 확인된 사실: 같은 항목에 두 연산을 넣는 트랜잭션은 불가능하다. 그래서 계정 행 차단 전이는 단일 `UpdateItem` 이다(§17.2.a). 마커 단조 갱신과 상태 전이를 같은 `UpdateItem` 에 넣으면 조건 실패 사유가 섞인다. 구현은 실패 사유를 분리해 처리한다(재조회 후 판단).
+- 미확인: 이 절의 Action 목록은 설계상의 최소 집합이다. 실제 어댑터 호출 목록과 비교한 검증은 U-10 에서 한다.
+
+
+---
+
 ## 부록 A. RPL-433 검수 지적 대조 (코멘트 11264)
 
 | 등급 | 지적 | 반영 절 | 상태 |
