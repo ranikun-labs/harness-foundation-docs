@@ -142,7 +142,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 | 방향 | 순서 | 이유 |
 |---|---|---|
-| 차단(`ACTIVE→SUSPENDED/WITHDRAWN` 등) | 1) MUST 하나의 DynamoDB `TransactWriteItems` 로 (a) `account_status` 를 차단 값·새 `version` 으로 기록하고 (b) §8 `revokedAfter` 와 MCP 폐기 시각 `mcpRevokedAfter` 를 갱신한다. 2) Aurora 커밋 | 중간에 실패해도 사본이 먼저 막혀 있어 안전한 쪽으로 어긋난다. 상태와 마커가 따로 쓰이면 한쪽만 반영될 수 있다 |
+| 차단(`ACTIVE→SUSPENDED/WITHDRAWN` 등) | 1) MUST 계정 행 하나에 대한 단일 조건부 `UpdateItem` 으로 (a) `account_status` 를 차단 값·새 `version` 으로 기록하고 (b) `revokedAfter`·`mcpRevokedAfter` 를 낙관적 조건(읽은 `version`과 읽은 마커 값)으로 `max(기존, 목표)` 갱신한다. 조건 실패 시 재조회·재계산 후 재시도한다. 조건식과 절차는 §17.2.a 가 정본이다(`TransactWriteItems` 를 쓰지 않는다. 같은 항목에 두 연산을 넣을 수 없기 때문이다). 2) Aurora 커밋 | 중간에 실패해도 사본이 먼저 막혀 있어 안전한 쪽으로 어긋난다. 상태와 마커를 한 항목에 묶어 한쪽만 반영되는 일을 막는다 |
 | 해제(`SUSPENDED→ACTIVE`) | 1) Aurora 커밋 2) DynamoDB 를 `ACTIVE` 로 쓰되 MUST 조건부: 현재 값이 기대 값(`SUSPENDED`)이고 `version` 이 기대 `version` 이하일 때만 | 중간에 실패하거나 다른 전이가 끼어들어도 사본이 막혀 있다 |
 
 - `mcpRevokedAfter` 는 차단 전이만 기록한다. 로그아웃은 기록하지 않는다(제품 로그아웃은 MCP grant 를 폐기하지 않는다. 의도된 동작이다, §14.1 N2). 값은 MUST `현재 시각 + 시계 오차 허용값(O-2)` 이다(`revokedAfter` 도 같다. 서버 간 시계가 앞서 있어도 방금 발급된 토큰이 살아남지 않게 한다). 두 값 모두 단조 증가(§8.1)한다.
@@ -160,7 +160,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 | 불일치 | 처리 |
 |---|---|
-| Aurora 차단 / DynamoDB `ACTIVE` 또는 행 없음 | DynamoDB 에 차단 값과 두 마커(`revokedAfter`, `mcpRevokedAfter`)를 §3.5 와 같은 `TransactWriteItems` 로 MUST 기록한다(막는 쪽으로 수렴) |
+| Aurora 차단 / DynamoDB `ACTIVE` 또는 행 없음 | DynamoDB 에 차단 값과 두 마커(`revokedAfter`, `mcpRevokedAfter`)를 §3.5 차단 1단계와 같은 낙관적 조건의 단일 `UpdateItem`(§17.2.a)으로 MUST 기록한다(막는 쪽으로 수렴) |
 | Aurora `ACTIVE` / DynamoDB 차단 | MUST NOT 자동 해제한다. 경보를 올린다. 해제는 §3.5 해제 전이로만 한다 |
 | Aurora 에 계정 있음 / DynamoDB 행 없음 | 행 없음 = 거부이므로 MUST 상태에 맞는 행을 만든다. 쓰기는 MUST `attribute_not_exists` 조건으로만 한다(다른 경로가 먼저 쓴 행을 덮어쓰지 않는다). 원천이 `ACTIVE` 라면 의도된 백필이다(RPL-447) |
 
@@ -470,10 +470,10 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 
 ### 8.3 보존
 
-- 이 절의 7일 보존 규칙은 `revokedAfter`(Snapshot 용) 에만 적용된다. `mcpRevokedAfter` 는 §3.5 에 따라 TTL 이 없는 `account_status` 행에 두며 이 절의 보존 규칙 대상이 아니다.
+- 이 절의 7일 보존 규칙은 `revokedAfter`(Snapshot 용)의 **보존 하한**을 정한다. `revokedAfter` 와 `mcpRevokedAfter` 는 계정 행(`account_status`)의 속성으로 TTL 없이 보존한다(§17.2.a). 삭제가 없으므로 하한은 충족된다. `mcpRevokedAfter` 는 §3.5 에 따라 같은 행에 둔다.
 - `revokedAfter` 보존 기간은 MUST (Snapshot 토큰 최대 수명 7일 + 시계 오차 허용값(O-2)) 이상이다. 이보다 일찍 삭제되면 폐기된 토큰이 다시 유효해진다.
 - 토큰 수명이 줄면(§7.2) 보존 하한은 줄어든 수명에 맞출 수 있으나, 이미 발급된 7일 토큰이 모두 만료된 뒤에만 줄일 수 있다.
-- `revokedAfter` 의 삭제는 TTL 만료 삭제만 허용한다. 그 외 삭제·감소는 MUST NOT 한다. `account_status` 행(`mcpRevokedAfter` 포함)에 TTL 속성을 설정해서는 안 된다(MUST NOT). 특히 `WITHDRAWN` 행은 `sub` 재사용 금지를 위해 영구 보존한다.
+- `revokedAfter` 는 삭제하지 않는다(계정 행에 TTL 없음, §17.2.a). `account_status` 행(`revokedAfter`·`mcpRevokedAfter` 포함)에 TTL 속성을 설정해서는 안 된다(MUST NOT). 특히 `WITHDRAWN` 행은 `sub` 재사용 금지를 위해 영구 보존한다.
 
 ### 8.4 조회 실패와 캐시
 
@@ -483,12 +483,12 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 ### 8.5 세션 폐기 마커 (`snapshot_session_revocation`, §9.6)
 
 - 키: `(accountId, sid)`. 존재 여부로 판정한다(시각 비교가 아니다). 있으면 그 `sid` 로 발급된 모든 Snapshot 토큰은 `iat` 와 무관하게 MUST 거부한다. 같은 `sid` 로의 재발급도 §7.1 5 에 따라 거부한다.
-- 속성: `revokedAt`, `serverRevokeState`(`PENDING` | `DONE`), `ttl`. `PENDING`(서버 측 폐기 미완료 = 서버측 pending 레코드)인 동안에는 MUST NOT `ttl` 을 두지 않는다. Identity 가 서버 폐기(§9.6.5 4단계 완료)를 마치면 `DONE` 으로 바꾸고 `ttl = 완료 시각 + 7일 + O-2` 를 둔다(§8.3 과 같은 하한).
+- 속성: `revokedAt`, `serverRevokeState`(`PENDING` | `DONE`), `pendingRevoke`(`PENDING` 일 때만 존재하는 sparse 속성. 희소 GSI 의 키, §17.2.d), `ttl`. `PENDING`(서버 측 폐기 미완료 = 서버측 pending 레코드)인 동안에는 MUST NOT `ttl` 을 두지 않는다. Identity 가 서버 폐기(§9.6.5 4단계 완료)를 마치면 `DONE` 으로 바꾸고 `REMOVE pendingRevoke` 를 함께 쓴 뒤 `ttl = 완료 시각 + 7일 + O-2` 를 둔다(§8.3 과 같은 하한).
 - 저장 위치는 `revokedAfter` 계정 마커와 **별도 테이블**이다. 폐기 Lambda(§9.6)는 이 테이블에만 쓸 수 있고 계정 마커에는 쓸 수 없다.
 - 읽기 쪽(Snapshot 읽기 Lambda, Core 발급 엔드포인트)은 §8.4 와 같이 요청마다 ConsistentRead 로 조회하고 캐시하지 않으며, 조회 실패는 503 이다.
 - **희소 GSI 와 경보.** `PENDING` 재조정(§9.6.5)용으로 `serverRevokeState=PENDING` 항목만 담는 희소 GSI 를 둔다. Core 역할은 이 GSI 에 `Query` 만 갖는다(U-10 Gate 에 포함). `PENDING` 이 임계 시간을 넘어 남으면 경보를 올린다(임계값은 구현 PR 이 정한다).
 - **ConditionalCheckFailed.** 폐기 Lambda 의 조건부 생성이 `ConditionalCheckFailedException` 으로 실패하면(이미 항목이 있음) 오류가 아니라 **멱등 성공(200)** 으로 처리한다. `DONE` 항목은 `PENDING` 으로 되돌리지 않는다.
-- **잔여 위험.** "`DONE` 을 되돌리지 않음"과 단조성은 IAM 이 아니라 애플리케이션의 조건식으로만 보장된다(IAM 은 `UpdateItem` 을 허용하므로 침해된 함수가 속성을 덮어쓸 수 있다). 덮어써도 마커 존재 판정은 풀리지 않으나(삭제 권한 없음) `ttl` 조작은 가능하다는 점을 알려진 한계로 둔다.
+- **잔여 위험.** "`DONE` 을 되돌리지 않음"과 단조성은 IAM 이 아니라 애플리케이션의 조건식으로만 보장된다(IAM 은 `UpdateItem` 을 허용하므로 침해된 함수가 속성을 덮어쓸 수 있다). 덮어써도 마커 존재 판정은 풀리지 않는다(삭제 권한 없음). `ttl` 쓰기는 IAM 속성 조건으로 막는다(§17.2.d). 침해된 폐기 함수는 `REMOVE pendingRevoke` 로 재조정 경보에서 항목을 숨길 수 있다(폐기 자체는 풀리지 않는다, §17.2.d). 이 잔여 위험은 §14.1 N7 과 같다.
 
 **근거:** V2 통합 설계 §4(5), §9 S-P4. 지적 BLOCKER·MAJOR(P4 폐기), MINOR(응답 캐시 금지). DEC-102 의 7일.
 
@@ -548,7 +548,7 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 
 #### 9.6.1 권한 한계 (MUST)
 
-- 폐기 Lambda 의 DynamoDB 권한은 세션 폐기 마커 테이블(§8.5)에 대한 `UpdateItem` 하나뿐이다(속성 조건: `revokedAt`, `serverRevokeState`). 읽기(`GetItem`·`Query`·`Scan`), 삭제, 다른 테이블(`account_status`, `revokedAfter`, refresh, 핸드오프, Snapshot 데이터)은 MUST NOT 허용한다.
+- 폐기 Lambda 의 DynamoDB 권한은 세션 폐기 마커 테이블(§8.5)에 대한 `UpdateItem` 하나뿐이다(속성 조건: `accountId`, `sid`, `revokedAt`, `serverRevokeState`, `pendingRevoke`. `ttl` 은 제외한다. `dynamodb:ReturnValues = NONE`, §17.2.d). 읽기(`GetItem`·`Query`·`Scan`), 삭제, 다른 테이블(`account_status`, `revokedAfter`, refresh, 핸드오프, Snapshot 데이터)은 MUST NOT 허용한다. `pendingRevoke` 는 이 속성 목록에 추가했다(§17.2.d 개정 반영).
 - `kms:Sign` 은 MUST NOT 갖는다. 검증은 Snapshot 공개키(`kms:GetPublicKey` 또는 JWKS 사본)로만 한다.
 - 제품 refresh 세션·MCP grant·MCP 토큰·계정 상태·계정 `revokedAfter`·`mcpRevokedAfter` 는 MUST NOT 쓴다. **Snapshot 토큰 탈취만으로 다른 제품 세션이나 MCP 세션까지 폐기할 수 있게 권한을 넓히지 않는다.** 폐기 Lambda 의 쓰기가 간접적으로(예: Identity 재조정을 통해) 제품 세션 삭제를 일으키는 경로도 MUST NOT 만들지 않는다.
 
@@ -805,7 +805,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | **로그아웃 후 다른 제품 access 토큰으로 Snapshot 재발급**(F1) | 해당 없음 | 발급 엔드포인트가 마커(`iat ≤ revokedAfter`)·세션 존재·DynamoDB 사본 `ACTIVE` 를 모두 확인하므로 로그아웃 이전에 발급된 다른 access 토큰은 거부된다(§7.1). 마커 조회 실패는 503 | 해당 로그아웃으로 마커·세션이 이미 폐기된 상태 | 해당 없음 |
 | **차단 후 해제 시 MCP grant·AS 세션 부활**(F2) | 차단이 `mcpRevokedAfter` 를 기록하므로 해제 후에도 refresh·code 교환·AS 세션 사용은 생성 시각 ≤ `mcpRevokedAfter` 이면 거부·폐기된다. 사용자는 다시 로그인한다(§3.5, §10.2) | 차단이 `revokedAfter` 도 기록하므로 해제 후에도 차단 전 발급 Snapshot 토큰은 거부된다 | 해당 없음 | 차단 1단계가 상태와 두 마커를 하나의 트랜잭션으로 쓴다 |
 | **전이 동시 실행·재조정 경쟁**(F3) | 사본이 `ACTIVE` 로 잘못 남는 경로를 막기 위해 `ACTIVE` 쓰기는 조건부(버전·기대 값, `attribute_not_exists`)만 허용 | 같음 | 해당 없음 | 계정 행 잠금 또는 버전 잠금으로 전이를 직렬화한다. 조건 불일치로 해제 2단계가 실패하면 사본은 차단 유지, 재조정이 처리(§3.5, §3.6) |
-| **마커 TTL 삭제 뒤 MCP grant 부활**(R2-1) | `mcpRevokedAfter` 는 TTL 없는 `account_status` 행에 있어 7일 뒤에도 남는다. 차단 전 만들어진 grant 는 해제 후 90일 안에도 거부된다. 값 조회 실패는 503, 행 없음은 거부로 구분 | 해당 없음(`revokedAfter` 는 7일 TTL, §8.3) | 해당 없음 | 재조정이 `mcpRevokedAfter` 를 낮추거나 지우지 않는다 |
+| **마커 TTL 삭제 뒤 MCP grant 부활**(R2-1) | `mcpRevokedAfter` 는 TTL 없는 `account_status` 행에 있어 삭제되지 않는다(§3.5, §17.2.a). 차단 전 만들어진 grant 는 해제 후에도 거부된다. 값 조회 실패는 503, 행 없음은 거부로 구분 | 해당 없음(`revokedAfter` 도 같은 계정 행에 TTL 없이 둔다, §8.3, §17.2.a) | 해당 없음 | 재조정이 `mcpRevokedAfter` 를 낮추거나 지우지 않는다 |
 | **서버(ECS·Aurora) 꺼짐** | MCP refresh·access 는 동작(Spring 불필요, S✗A✗R✗). 최초 연결 로그인(Bridge)만 서버 필요 | 동작(마커·데이터는 DynamoDB) | 서버 폐기 3종은 불가. Snapshot 은 폐기 Lambda 로 세션 폐기(§9.6). 거짓 성공 금지, "서버 폐기 미완료" 표시(§9.5, §9.7) | 전이 불가(Identity 메서드가 켜져 있어야 함) |
 | **클라이언트 종료·네트워크 단절 중 로그아웃** | 해당 없음 | 폐기 Lambda 도달 시 세션 마커 `PENDING` 이 서버에 남아 읽기가 거부된다 | 영속 pending-revoke 표식(클라이언트)과 `PENDING` 마커(서버)가 상태를 보존. 다음 실행·Wake 에서 멱등 재시도(§9.6.5) | 해당 없음 |
 | **로그아웃 중 Redis 쓰기 실패·Redis 소실** | 영향 없음 | 영향 없음 | 503 + 재시도(§9.7). 소실 시 이미 등록된 blacklist 가 사라질 수 있음 → 잔여 위험 §9.8, Owner 결정 O-13 | 해당 없음 |
@@ -817,7 +817,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 - N3: 만료 access 토큰으로 로그아웃을 받는 허용(§9.2)은, 만료 토큰을 가진 제3자가 사용자를 강제 로그아웃시킬 수 있다는 위험이 있다. 서명 유효성과 경과 상한(O-11)으로 범위를 제한하고 수용한다.
 - N4: carelog 의 비밀번호 로그인은 계정 상태를 확인하지 않는다(RPL-452). 이 계약은 제품 로그인을 바꾸지 않는다.
 - N6: 로그아웃 뒤(또는 Redis 소실 뒤) 이미 발급된 제품 access 토큰은 blacklist 가 없으면 Access TTL(실값 UNKNOWN)까지 유효하다. 수용 여부와 대안은 O-13 이 정한다(§9.8). 현재는 수용 확정이 아니다.
-- N7: 폐기 Lambda 가 침해돼도 영향은 **Snapshot 토큰 무효화로만** 제한된다. 계정 마커·`account_status`·제품 세션·MCP 에는 권한이 없다(§9.6.1). 다만 IAM 이 `UpdateItem` 을 허용하므로 침해 Lambda 는 `DONE` 마커를 `PENDING` 으로 되돌려 `ttl` 이 남은 `PENDING` 행을 만들 수 있다(조건식은 정상 코드만 지킨다, §8.5). 결과는 잔존 경보 오탐과 재조정 부하이며 폐기 해제는 아니다(마커는 삭제 불가). 마커 생성은 `(accountId, sid)` 를 알아야 하고 `sid` 는 추측 불가능이다.
+- N7: 폐기 Lambda 가 침해돼도 영향은 **Snapshot 토큰 무효화로만** 제한된다. 계정 마커·`account_status`·제품 세션·MCP 에는 권한이 없다(§9.6.1). IAM 속성 조건으로 `ttl` 쓰기와 `ReturnValues` 조회는 막힌다(§17.2.d). 남는 잔여 위험: 침해 Lambda 는 `serverRevokeState` 를 `DONE`↔`PENDING` 으로 덮어쓸 수 있고, `REMOVE pendingRevoke` 로 재조정 경보 GSI 에서 항목을 숨길 수 있다. 폐기 자체(마커 존재)는 풀리지 않는다. 마커 생성은 `(accountId, sid)` 를 알아야 하고 `sid` 는 추측 불가능이다.
 - N5: §4.3 5단계 consume 조건에 "family 미폐기"가 포함돼, 폐기된 family 의 미소비 토큰도 회전되지 않는다.
 
 공통 원칙: 판단에 필요한 저장소를 읽지 못하면 허용하지 않는다(fail-closed). 거부로 인한 가용성 저하는 받아들인다.
@@ -871,11 +871,11 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 
 ---
 
-## 17. DynamoDB 물리 계약과 IAM 권한 매트릭스 (RPL-449, U-10 입력, 초안)
+## 17. DynamoDB 물리 계약과 IAM 권한 매트릭스 (RPL-449, U-10 입력)
 
-- Status: 제안(초안). 구현·Terraform 적용·AWS 리소스 생성은 이 절의 범위 밖이다.
+- Status: Owner 승인됨 (2026-12-10, PR #87 병합 a36f702). 미결 M-* 는 미결로 둔다. 구현·Terraform 적용·AWS 리소스 생성은 이 절의 범위 밖이다.
 - 대상: §4.7(MCP Opaque 토큰), §3.5·§8(계정 상태·폐기 마커), §8.5·§9.6(세션 폐기 마커), §10.3(Identity Bridge 핸드오프)의 논리 리소스를 DynamoDB 물리 리소스로 옮긴다.
-- 근거 코드(읽기만): oh-my-ai `server/oauth/dynamo-adapter.mjs`(master, #413), PR #415 브랜치 `claude/trusting-brown-npv1e1-rpl448-harden`(open). 두 코드의 차이는 M-15 에 적는다.
+- 근거 코드(읽기만): oh-my-ai `server/oauth/dynamo-adapter.mjs`, master(#415 병합 29f81d5 이후). #415 와 master 의 차이는 M-15 에 적었고 M-15 는 해소됐다.
 
 ### 17.0 결론
 
@@ -898,7 +898,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | 항목 | 제안 | 근거 |
 |---|---|---|
 | 과금 모드 | On-demand (`PAY_PER_REQUEST`) | 트래픽 예측이 없는 P1 초기 단계. 용량 예약 없이 시작한다 |
-| 최대 처리량 | 테이블별 `MaxReadRequestUnits`·`MaxWriteRequestUnits` 설정(수치 M-14) | 폭주 시 비용 상한. 초과 시 `ThrottlingException` → 503 fail-closed(§3.8, §4.7) |
+| 최대 처리량 | On-demand 를 유지하고 테이블별 최대 처리량(`MaxReadRequestUnits`·`MaxWriteRequestUnits`)을 설정한다. Owner 방향(2026-12-10): 초기 후보 읽기 100 RRU/s, 쓰기 20 WRU/s. 최종값은 platform-infra #56 에서 정한다(M-14). 초과하면 throttle 이 나며, 이때 MCP·Snapshot 경로는 503 으로 실패를 닫는다(fail-closed). 클라이언트 재시도는 backoff 로 제한해 재시도 폭주를 막아야 한다 | 폭주 시 비용 상한. 503 은 장애다(§3.8, §4.7) |
 | 암호화 | AWS 소유 키(기본값). 고객 관리형 KMS 키를 새로 만들지 않는다 | DEC-117: Auth KMS 키 제거. Snapshot 서명 키만 남는다. 추가 KMS 키는 키 정책·권한·비용을 늘린다 |
 | 삭제 보호 | `account-status`, `snapshot-session-revocation`, `oauth-state` 에 켠다 | 실수 삭제 시 `WITHDRAWN` 행 소실, 폐기 마커 소실(= 폐기된 토큰 부활)이 된다 |
 | PITR | §17.5 에 따라 3개 테이블은 켜고, `identity-handoff` 는 끈다 | 복원 시 폐기 표시가 과거로 돌아가는 위험이 있어 복원 절차가 필수다(M-13) |
@@ -917,7 +917,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | 단조성 | `revokedAfter`·`mcpRevokedAfter` 는 감소하지 않는다(§8.1). 상태 전이(차단·해제)의 쓰기 절차: 앱이 ConsistentRead 로 읽은 값에서 `max(기존, 목표)` 를 계산한 뒤, 조건 `version = :readV AND (attribute_not_exists(revokedAfter) OR revokedAfter = :readRA) AND (attribute_not_exists(mcpRevokedAfter) OR mcpRevokedAfter = :readMRA)` 로 `UpdateItem` 1회를 낸다. 조건이 실패하면 재조회 후 재계산해 재시도한다. '조건 실패 = 성공'은 마커 단독 갱신(로그아웃, §8.2)에만 적용하며 상태 전이와 섞지 않는다 |
 | 단일 행 원자성 | 차단 전이(상태 + `version` + 두 마커)는 **단일 `UpdateItem`** 으로 쓴다. 같은 항목에 `TransactWriteItems` 의 두 연산을 넣을 수 없기 때문이다 |
 
-배치 근거(§8.3과의 관계): §8.3 은 `revokedAfter` 의 보존 하한(7일 + O-2 이상)과 TTL 삭제만 허용하는 규칙을 정한다. 이 절은 계정 행에 TTL 없이 두므로 삭제가 없고 하한을 충족한다. §8.3 과는 충돌하지 않는다. 다만 계정 행 배치를 전제로 한 문구는 §3.5(:145, 두 마커 기록 위치), §3.6(:163, 재조정의 `TransactWriteItems` 문구), §14(:808)에 있어 개정 대상이다(M-3, Owner 확인).
+배치 근거(§8.3과의 관계): §8.3 의 보존 하한은 삭제가 없으므로 충족된다. §3.5(차단 1단계), §3.6(재조정), §8.3, §14 는 이 배치를 따르도록 개정했다(M-3 해소).
 
 ### 17.2.b 리소스 (b) `<env>-platform-identity-handoff`
 
@@ -942,7 +942,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | `AccessToken#<sha256hex>` | MCP access(Opaque) | 원문의 해시 | 원문 저장 금지(§4.7) |
 | `RefreshToken#<sha256hex>` | MCP refresh | 원문의 해시 | 회전·재사용 탐지(§4.3) |
 | `AuthorizationCode#<sha256hex>` | 인가 코드 | 원문의 해시 | 1회용 |
-| `Grant#<grantId>` | grant(family) | grantId 원문 | 폐기는 `revoked` 표시로 한다. 삭제하지 않는다(M-15) |
+| `Grant#<grantId>` | grant(family) | grantId 원문 | 폐기는 `revoked` 표시로 한다. 삭제하지 않는다(PR #415 방식, M-15 해소) |
 | `Session#<id>`, `Interaction#<id>` | AS 세션, 인가 상호작용 | 원문 키(현재 master 동작) | 해시 여부는 미결(M-6). 이 절은 해시를 강제하지 않는다 |
 | `RevokeRetry#<grantId>` | grant 정리 재시도 표식(PR #415) | grantId | 재시도 대상 표식 |
 
@@ -956,7 +956,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | `payload`(M) | M | oidc-provider 페이로드. `jti` 는 원문을 저장하지 않고 해시로 치환한다(§4.7) |
 | `issuedAt`(N), `expiresAt`(N) | N | 서버 시계 epoch 초. 판정은 이 값으로 한다(§4.7 검증 2·3단계) |
 | `consumed`(N) | N | 소비 시각. sparse |
-| `revoked`(BOOL) | BOOL | Grant 폐기 표시. sparse. `true` 이면 폐기다(PR #415 는 값 타입을 정하지 않았다. 구현 PR 이 BOOL 로 맞춘다, M-15) |
+| `revoked`(BOOL) | BOOL | Grant 폐기 표시. sparse. `true` 이면 폐기다. master(#415 병합 29f81d5 이후)는 `revokeGrantRecord` 에서 `:t = true` 로 쓴다(해소, M-15) |
 | `uid`(S), `userCode`(S) | S | `Interaction` 과 `Session` 에만 둔다. sparse. 해시 모델 레코드에는 두지 않는다 |
 | `ttl`(N) | N | 정리용. 판정에 쓰지 않는다 |
 
@@ -1007,10 +1007,10 @@ TTL 규칙:
 | `dynamodb:Attributes`(ForAllValues:StringEquals) | `accountId`, `sid`, `revokedAt`, `serverRevokeState`, `pendingRevoke` (`ttl` 제외) | 쓸 수 있는 속성을 고정하고 TTL 조작을 막는다 |
 | `dynamodb:ReturnValues` | `NONE` | 응답으로 항목 내용을 읽지 못하게 한다 |
 
-- §9.6.1 의 속성 목록(`revokedAt`, `serverRevokeState`)에 `pendingRevoke` 를 추가하는 개정이 필요하다(개정 대상).
-- §8.5 의 'ttl 조작 가능' 잔여 위험 문구와 §14.1 N7 은 이 조건으로 바뀌므로 개정 대상이다.
+- §9.6.1 의 속성 목록에 `pendingRevoke` 를 추가했다(해소).
+- §8.5 의 잔여 위험 문구와 §14.1 N7 은 이 조건에 맞춰 개정했다(해소).
 
-잔여 위험: IAM 은 속성 **값** 조건을 강제하지 못한다. 침해된 폐기 Lambda 는 `serverRevokeState` 를 `DONE` 으로 덮어쓰거나 되돌릴 수 있다. 마커 존재 판정은 풀리지 않는다(삭제 권한 없음). `ttl` 은 속성 조건으로 막는다.
+잔여 위험: IAM 은 속성 **값** 조건을 강제하지 못한다. 침해된 폐기 Lambda 는 `serverRevokeState` 를 `DONE` 과 `PENDING` 사이에서 덮어쓸 수 있고, `REMOVE pendingRevoke` 로 재조정 경보 GSI 에서 항목을 숨길 수 있다. 폐기 자체(마커 존재 판정)는 풀리지 않는다(삭제 권한 없음). `ttl` 쓰기는 속성 조건으로 막는다. 이미 설정된 `ttl` 은 이 함수가 바꿀 수 없다. 이 잔여 위험은 §8.5·§14.1 N7 과 같다.
 
 ### 17.2.e 핸드오프와 OAuth 테이블의 물리 분리
 
@@ -1056,8 +1056,8 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
   - `account-status`, `snapshot-session-revocation`, `oauth-state`: 켠다. 계정 상태와 폐기 마커를 잃으면 폐기된 토큰이 살아난다.
   - `identity-handoff`: 끈다(§17.2.b).
   - 숨은 위험: 복원하면 과거 시점의 `revokedAfter`·`mcpRevokedAfter`·`revoked` 가 되돌아간다. 복원 뒤에는 Aurora 계정 상태 기준 재조정(§3.6)과 `RevokeRetry` 재처리를 반드시 돌린다. 이 절차는 M-13 에 미결로 둔다.
-- 처리량 상한(On-demand `MaxRead/WriteRequestUnits`):
-  - 제안: DEV 시작 값을 테이블별로 설정하고 실측 뒤 조정한다. 수치는 M-14 에서 Owner·운영이 정한다.
+- 처리량 상한(On-demand `MaxRead/WriteRequestUnits`): Owner 방향(M-14, 2026-12-10)으로 On-demand 를 유지하고 테이블별 최대 처리량을 설정한다. 초기 후보는 읽기 100 RRU/s, 쓰기 20 WRU/s 이며 최종값은 platform-infra #56 에서 정한다. 초과하면 throttle 이 나므로 MCP·Snapshot 경로는 503 으로 실패를 닫는다(fail-closed). 클라이언트 재시도는 backoff 로 제한한다.
+  - 처리량 값의 근거: 위 Owner 방향과 platform-infra #56 실측으로 정한다.
   - 트레이드오프: 상한을 낮추면 폭주 비용은 줄지만, 상한을 넘는 정상 요청이 503 으로 막힌다. MCP 경로에서는 이것이 곧 장애다.
   - 상한이 GSI 쓰기에도 적용되는지는 확인이 필요하다(M-14).
 
@@ -1133,12 +1133,12 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | T29 | 기능 | 로그아웃 마커 갱신 직후 같은 `accountId` 의 차단 전이 실행 | 두 마커 모두 목표 이상. 차단 실패 시 전체 실패(Aurora 미커밋). 로그아웃으로 쓴 마커가 차단 뒤에도 줄지 않음 |
 | T30 | 데이터 | 폐기 Lambda 가 만든 항목 중 `pendingRevoke` 가 없는 항목 수 | 0건 |
 
-NOT_RUN 사유: 이 PR 은 문서 초안이다. AWS 리소스와 IAM 정책은 만들지 않았다. 모든 테스트 T1–T30 은 U-10 실행 시점까지 NOT_RUN 이다.
+NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정책은 만들지 않았다. 모든 테스트 T1–T30 은 U-10 실행 시점까지 NOT_RUN 이다.
 
 ### 17.8 Owner 확인 전 결정 권고(요약)
 
 - 단일 테이블 대 분리(M-2): 단일 유지를 권고한다. 어댑터 구조와 트랜잭션 경계를 바꾸지 않는다. 버리는 것은 테이블 단위 IAM 세분화다. 숨은 비용: OAuth 역할이 침해되면 토큰·grant 전체가 노출된다.
-- `revokedAfter` 위치(M-3): 계정 행에 두고 TTL 을 주지 않는 것을 권고한다. 개정 대상은 §3.5·§3.6·§14 의 계정 행 배치 문구이고, §8.3 과는 충돌하지 않는다. 버리는 것은 이 배치로 얻는 '삭제 없는 단순함'의 반대급부(행이 무기한 남음)다.
+- `revokedAfter` 위치(M-3, 해소됨): 계정 행 배치를 §17.2.a 기준으로 §3.5·§3.6·§8.3·§14 에 반영했다. 버리는 것은 '삭제 없는 단순함'의 반대급부(행이 무기한 남음)다.
 
 ### 17.9 미결 목록
 
@@ -1146,7 +1146,7 @@ NOT_RUN 사유: 이 PR 은 문서 초안이다. AWS 리소스와 IAM 정책은 �
 |---|---|---|---|
 | M-1 | `account_status` 값 집합(U-8, O-6) | `INACTIVE` 대응 값을 정해야 조건식이 확정된다 | 값이 정확히 `ACTIVE` 일 때만 허용(§3.3) |
 | M-2 | 토큰·grant 단일 테이블 대 분리 | 코드는 단일 테이블이다. 분리하면 트랜잭션 경계가 바뀐다 | 단일 유지 권고. IAM 은 테이블 단위 한계를 기록 |
-| M-3 | `revokedAfter` 계정 행 배치의 개정 대상 | §3.5(두 마커 기록 위치, :145), §3.6(재조정의 `TransactWriteItems` 문구, :163), §14(:808)가 계정 행 배치와 맞지 않는다. §8.3 과는 충돌하지 않는다(보존 하한 충족, 삭제 없음) | §3.5·§3.6·§14 개정 필요, Owner 확인 |
+| M-3 | `revokedAfter` 계정 행 배치 | 해소됨(2026-12-10). §3.5(차단 1단계), §3.6(재조정), §8.3(계정 행 속성, TTL 없음), §14(R2-1 행)를 §17.2.a 기준으로 개정했다 | 해소 |
 | M-4 | 로그아웃 마커 위치(계정 단위 `revokedAfter` 대 세션 단위 `sid` 마커) | 계정 단위면 모든 기기가 끊긴다. 현재 코드는 계정 전체 세션을 삭제한다(§9.6.3) | 미결. 두 위치 모두 테이블이 수용한다 |
 | M-5 | `sid` 도입(U-11, G-3) | 세션 폐기 마커의 SK `sid` 는 현재 제품 모델에 없다. 제품 세션 모델 변경이 필요하고 별도 Owner 승인 대상이다 | 이 물리 계약의 SK 는 목표 상태다. `sid` 가 없으면 `snapshot-session-revocation` 은 활성화할 수 없다 |
 | M-6 | `Session`·`Interaction` 원문 키의 해시 여부 | §4.7 은 AccessToken·RefreshToken·AuthorizationCode 만 해시를 강제한다. 나머지 원문 키는 저장소 유출 시 세션 값이 노출된다 | 미결. 해시 적용 여부를 Owner 와 정한다 |
@@ -1157,8 +1157,8 @@ NOT_RUN 사유: 이 PR 은 문서 초안이다. AWS 리소스와 IAM 정책은 �
 | M-11 | 재조정이 Aurora 기준 순회인지 Scan 인지(§3.6) | Scan 여부에 따라 Core 권한이 바뀐다 | 이 절은 Scan 없이 Aurora 기준 키 조회를 가정한다 |
 | M-12 | O-2 시계 오차 허용값, O-4 재조정 주기, O-12 AS 세션 수명 | 모든 TTL 식의 상수다 | 미결. PR #415 는 O-2 를 0 으로 두었다 |
 | M-13 | PITR 복원 절차 | 복원하면 폐기 표시가 되돌아간다 | 복원 뒤 재조정·`RevokeRetry` 재처리를 필수로 한다. 절차는 미결 |
-| M-14 | On-demand 처리량 상한 수치 | 상한이 낮으면 정상 요청이 503 이 된다 | 실측 뒤 정한다. GSI 적용 여부 확인 필요 |
-| M-15 | master(#413)와 PR #415 의 차이 | master 는 폐기 때 Grant 레코드를 삭제하고, 정리 질의 결과를 폐기 판정 근거로 남겨 둔다. PR #415 는 Grant 를 `revoked` 표시로 바꾸고 회전을 `TransactWriteItems` 로 묶는다. PR #415 는 아직 open 이다 | 이 절은 PR #415 방향을 따른다. 머지 전 재확인 필요 |
+| M-14 | On-demand 처리량 상한 수치 | Owner 방향 확정(2026-12-10): On-demand 유지, 초기 후보 읽기 100 RRU/s · 쓰기 20 WRU/s | 최종값은 platform-infra #56 에서 정한다(미결). GSI 적용 여부는 확인 필요 |
+| M-15 | master(#413)와 PR #415 의 차이 | 해소됨(2026-12-10). PR #415 가 병합됐다(master 29f81d5 이후). 계약은 `revoked` 표시(BOOL true)와 Grant 보존 방식을 따른다 | 해소 |
 | M-16 | 공개 단가 | 비용 산식의 단가가 확인되지 않았다 | NOT_RUN |
 | M-17 | Grant 의 `expiresAt` 부여 여부 | 검증 3단계가 grant `expiresAt` 을 쓴다. 어댑터가 Grant 에 만료를 주는지 코드에서 확인되지 않았다 | 구현 PR 확인. 없으면 `iiat + 90일` 을 준다 |
 | M-18 | 배포 단위(N1) | 여러 역할을 한 Lambda 로 합치면 IAM 권한이 합집합이 된다(폐기 쓰기 + Snapshot 읽기 등). 함수를 역할별로 나눈다(§9.6.6 (라)) | 잔여 위험으로 기록. 합치는 배포는 허용하지 않는다 |
