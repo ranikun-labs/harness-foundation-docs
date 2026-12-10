@@ -3,7 +3,7 @@ title: Decision Log
 status: draft
 implementation_status: partial
 owner: core
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-10
 supersedes: []
 superseded_by: []
 related_adrs:
@@ -5679,6 +5679,155 @@ superseded_by: []
 constraints: 쿠키 키를 인스턴스별로 두면 시작한 인터랙션을 다른 인스턴스가 찾지 못해 500이 난다(실측).
 consequences: 기동 경로에 Parameter Store 조회가 추가된다. 키 회전 시 모든 인스턴스가 같은 새 값을 읽도록 별도 절차가 필요하다(미정).
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §4.7·§16 O-17·§15 D-14]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-119 — 새 기능·범위는 Jira 티켓으로 등록하고, 기존 티켓 코멘트는 경과·결정 기록에만 쓴다 (RPL-483)
+
+**Status:** accepted
+**Owner / scope:** governance / 새 범위를 티켓과 코멘트 중 어디에 남기는지 (대화 규칙)
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09 질문 박스(자유 입력). 기록: [Jira RPL-483](https://ranikunlabs.atlassian.net/browse/RPL-483). 관련: [RPL-481](https://ranikunlabs.atlassian.net/browse/RPL-481), [RPL-205](https://ranikunlabs.atlassian.net/browse/RPL-205) 코멘트 11329, [RPL-364](https://ranikunlabs.atlassian.net/browse/RPL-364)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 새 기능·새 범위·후속 구현은 Jira 티켓으로 등록한다.
+- 기존 티켓의 코멘트는 경과와 결정 기록만 쓴다.
+- 티켓 생성 지시와 "신규 티켓 없음" 같은 지시가 충돌하면 생성 전에 1회 묻는다.
+
+구현 상태: 규칙 문구와 훅 advisory는 아직 구현 전이다(RPL-483 상태: 할 일). 이 기록은 방향만 남긴다.
+
+constraints: 코멘트 차단과 Jira 워크플로 변경은 범위 밖이다. 훅은 차단하지 않고 advisory 1줄만 낸다.
+consequences: 새 범위 감지는 문장 패턴 기반이라 오탐이 있을 수 있다. 차단이 아니라 안내로 둔다.
+affected_docs:
+  - oh-my-ai instructions/harness.md (대화 규칙, RPL-483 구현 시 갱신)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-120 — RPL-482 실행 비용 개선은 진행하되, 개선 설계 전에 현재 구조를 먼저 실측한다 (RPL-482)
+
+**Status:** accepted
+**Owner / scope:** core / 실행 비용(요청당 입력 토큰) 개선의 진행 순서
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09 질문 박스 "진행(먼저 실측)"(추천안). 기록: [Jira RPL-484](https://ranikunlabs.atlassian.net/browse/RPL-484) 코멘트 11333(Owner 결정 원문), [Jira RPL-482](https://ranikunlabs.atlassian.net/browse/RPL-482) 코멘트 11334(기준선 실측).
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- RPL-482 실행 비용 개선을 진행한다.
+- 개선안을 고르기 전에 현재 구조의 기준선을 먼저 실측한다.
+- 실측 결과가 나오기 전에는 코드를 바꾸지 않는다.
+
+구현 상태: 기준선 실측은 완료됐다(RPL-482 코멘트 11334, 8,791개 요청 집계, 읽기 전용). 개선 구현은 시작하지 않았다. 비용의 원·달러 환산은 NOT_RUN이다.
+
+constraints: 비교는 누적 합계가 아니라 새로 시작한 세션의 첫 요청 입력 총합으로 한다. 같은 진입점과 대조군 세션을 둔다.
+consequences: 실측 결과에 따라 개선 범위가 줄거나 없어질 수 있다. 강제 Compact, 신규 캐시 서버, 검수 완화는 RPL-482 범위에서 제외된다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-121 — 지침 중복 로딩(RPL-484)은 설계를 먼저 하고, 구현은 설계 승인 뒤로 미룬다 (RPL-484)
+
+**Status:** accepted
+**Owner / scope:** core / 세션 지침 중복 주입 정리 (전역 지침 파일과 저장소 지침 파일)
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09 질문 박스 "티켓 만들고 설계부터"(추천안). 기록: [Jira RPL-484](https://ranikunlabs.atlassian.net/browse/RPL-484) 설명 및 코멘트 11331·11333. 관련: [RPL-482](https://ranikunlabs.atlassian.net/browse/RPL-482)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 지침 중복 로딩은 RPL-484 티켓으로 관리한다.
+- 설계안(어느 쪽을 남길지, 영향 표, 측정 계획)을 먼저 만든다.
+- 설계를 승인받기 전에는 전역 설치를 바꾸거나 파일을 삭제하지 않는다.
+
+구현 상태: 설계 조사는 완료됐다(코멘트 11331). 추천안 A는 "먼저 실측" 결정(코멘트 11333)에 따라 실측 결과를 본 뒤 판단하기로 보류됐다. 구현은 없다.
+
+constraints: 지침 내용 자체를 줄이는 일은 이 기록 범위 밖이다.
+consequences: 추천안 A는 저장소를 clone만 한 Community 사용자에게 공유 지침 공백을 만든다(미해결, 실측 뒤 Owner 판단). 저장소 Skill 중복 노출의 실제 토큰 비용은 UNKNOWN이다.
+affected_docs:
+  - oh-my-ai CLAUDE.md, claude/CLAUDE.md, setup.sh (조사 대상, 변경 없음)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-122 — Fx 공통 계약은 최소안으로 진행한다. 소통 규격에 산출물 충실도 절 1개를 두고, 상세 문서가 요약본으로 줄지 않게 한다 (RPL-485)
+
+**Status:** accepted
+**Owner / scope:** core / Fx 공통 계약 (소통 규격의 산출물 충실도)
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09 질문 박스 "최소안 진행"(추천안). 기록: [Jira RPL-485](https://ranikunlabs.atlassian.net/browse/RPL-485) 설명(상태 완료). 관련: [RPL-482](https://ranikunlabs.atlassian.net/browse/RPL-482), [RPL-119](https://ranikunlabs.atlassian.net/browse/RPL-119)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 소통 규격(`docs/harness/communication-spec.md`)에 "산출물 충실도" 절 1개를 둔다.
+- F1의 간결성과 상세 산출물의 정보 충실도를 분리한다. F1은 첫 화면만 짧게 유지하고 상세 문서의 깊이를 줄이는 근거로 쓰지 않는다.
+- 게시 후에는 저장본을 다시 조회해 내용이 줄지 않았는지 확인한다.
+- 새 Skill, 새 검증 계층, 추가 AI 검수 강제는 만들지 않는다.
+
+구현 상태: Jira RPL-485는 완료 상태다. 이 기록 작성 시점에 PR과 HEAD는 확인하지 않았다.
+
+constraints: 기존 Fx 의미와 안전 계약은 바꾸지 않는다(RPL-485 완료 조건).
+consequences: 상세 산출물 분량이 늘어난다. 간결 보고와 충돌하면 첫 화면은 짧게, 본문은 충실하게 둔다.
+affected_docs:
+  - oh-my-ai docs/harness/communication-spec.md (산출물 충실도 절)
+  - tech-hive, f1, engineering-communication-ko Skill (중복 문구를 링크로 대체)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-123 — RPL-444 디자인 Skill 작업은 기존 티켓으로 관리하고, 열린 PR 상한이 풀린 뒤 착수한다 (RPL-444)
+
+**Status:** accepted
+**Owner / scope:** core / 디자인 Skill 착수 순서 (동시 진행 PR 상한과 연동)
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09 질문 박스 "티켓 생성, PR 상한 해소 후 착수"(추천안). 기록: [Jira RPL-444](https://ranikunlabs.atlassian.net/browse/RPL-444)(이미 등록된 티켓 확인). 관련: [RPL-445](https://ranikunlabs.atlassian.net/browse/RPL-445)(보류 중인 후속 티켓)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 디자인 Skill 작업은 RPL-444 티켓으로 관리한다. 티켓은 새로 만들지 않는다.
+- 착수는 한 워크스트림의 열린 PR이 3개 이하로 내려간 뒤에 한다.
+
+구현 상태: 착수 전이다. Jira RPL-444는 할 일 상태이고, 본문에 BLOCKED 착수 조건(제안 원문 전달, 저장소 연결, RPL-438 후속 PR 등록)이 적혀 있다.
+
+constraints: PR 상한 조건을 추가해도 Jira 본문의 BLOCKED 조건은 지우지 않는다. 두 조건이 모두 풀려야 착수한다.
+consequences: 착수 시점이 늦어진다. 디자인 Skill이 같은 공유 파일을 고치는 PR과 겹치면 동시에 열지 않는다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-124 — 독립 검수 AI는 자기 판정의 검수 영수증(review-receipt) 기록을 1회만 쓸 수 있고, 소스 수정과 병합은 계속 금지한다 (RPL-401)
+
+**Status:** accepted
+**Owner / scope:** core / 병합 게이트의 검수 기록 경로 (검수 영수증 쓰기 권한)
+**Decision date:** 2026-12-10
+**Approval source:** Owner 결정 2026-12-10 질문 박스 "한정 허용"(추천안). 기록: [Jira RPL-401](https://ranikunlabs.atlassian.net/browse/RPL-401) 코멘트 11397(2026-12-10, 재현과 Owner 요구: 검수자가 승인 경로로 기록하고 Main은 소비·병합). 관련: RPL-511(정책·승인 권한, 책임 비중복)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 독립 검수 AI는 자기 판정에 대한 review-receipt 기록을 1회 쓸 수 있다. 쓰기 권한은 이 기록 1회로 한정한다.
+- 소스 수정과 병합은 계속 금지한다.
+- Main은 기록을 읽기만 한다. Main이 검수 영수증을 대신 기록하지 않는다.
+
+구현 상태: 승인된 검수자 기록 경로는 아직 master에 없다(RPL-401 상태: 할 일). 2026-12-10에 Main이 기록을 시도했을 때 자동 권한 검사가 거부했다(코멘트 11397). 구현 완료를 주장하지 않는다.
+
+constraints: 병합 가드를 약화하는 변경이 아니어야 한다(RPL-401 위험 등급: 게이트, Owner 확인 대상). Reviewer와 Writer 분리, HEAD SHA 일치, 등급·모델 정책 확인은 RPL-401 구현에서 유지한다.
+consequences: 검수자가 기록 쓰기를 가지므로, 기록 주체와 검수 주체가 같은지 검증하는 구현이 필수다. 검증 없이 쓰기만 열면 위조 위험이 생긴다.
+affected_docs:
+  - oh-my-ai instructions/harness.md (독립 검수 정의, RPL-401 구현 시 갱신)
 supersedes: []
 superseded_by: []
 
