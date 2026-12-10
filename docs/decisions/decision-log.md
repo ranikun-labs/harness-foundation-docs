@@ -5826,26 +5826,30 @@ superseded_by: []
 
 ---
 
-## DEC-124 — 독립 Reviewer는 승인된 검수 라운드에서 자기 판정 영수증만 발행한다. Main의 대리 발행과 Reviewer의 소스 수정·병합은 금지한다 (RPL-401)
+## DEC-124 — 독립 Reviewer는 승인된 검수 라운드에서 자기 판정의 검수 영수증을 직접 기록한다. Main은 기록을 소비만 하고, Writer의 자기 기록과 Main의 대리 기록, Reviewer의 소스 수정·병합은 금지한다 (RPL-401)
 
-**Status:** accepted (1회 한정 허용 문구는 확정 보류(근거 미확인))
-**Owner / scope:** core / 병합 게이트의 검수 기록 경로 (검수 영수증 발행 권한)
+**Status:** accepted (방향 확정. "한정 허용"과 "기록 1회" 문구는 확정 보류)
+**Owner / scope:** core / 병합 게이트의 검수 기록 경로 (검수 영수증 기록 주체와 검증)
 **Decision date:** 2026-12-10
-**Approval source:** Owner 결정 2026-12-10 질문 박스 "한정 허용"(추천안). Jira 원문 근거: [RPL-401](https://ranikunlabs.atlassian.net/browse/RPL-401) 코멘트 11397(2026-12-10, Owner 요구: 검수자가 승인 경로로 기록하고 Main은 소비·병합), 코멘트 11285(2026-12-09, PR 영수증 검증과 체크 발행 주체). 관련: RPL-511(정책·승인 권한, 책임 비중복), 코멘트 11392. "한정 허용"과 "기록 1회"라는 문구는 Jira에서 찾지 못했다. 이 문구는 확정 보류(근거 미확인)로 둔다.
-**Document review:** 독립 검수 MERGE_READY (standard, BLOCKER 0 / MAJOR 0 / MINOR 0, 고정 HEAD `b73e4fe`, 전달받은 결과). 이번 정정 커밋은 Delta 재검수 대상이다.
+**Approval source:** Owner 확인 기록 [Jira RPL-401](https://ranikunlabs.atlassian.net/browse/RPL-401) 코멘트 11397(2026-12-10, Owner가 원문과 범위를 확인함). 11397의 요구사항: (1) Reviewer가 직접 기록한다, (2) Main은 기록을 소비(확인)만 한다, (3) Writer의 자기 기록은 금지한다, (4) 정확한 HEAD·등급·모델·CI를 확인한다, (5) RPL-511과 책임을 분리한다. 관련: [RPL-511](https://ranikunlabs.atlassian.net/browse/RPL-511) 코멘트 11392·11400(책임 분담), 코멘트 11285(2026-12-09, 체크 발행 주체).
+**확정 보류(근거 미확인):** "한정 허용"과 "기록 1회" 문구는 11397에 없다. 이 두 문구는 확정 보류로 둔다.
+**Document review:** 독립 검수 MERGE_READY (standard, BLOCKER 0 / MAJOR 0 / MINOR 0, 고정 HEAD `b73e4fe`, 전달받은 결과). 이후 정정 커밋은 Delta 재검수 대상이다.
 
 결정:
 
-- 독립 Reviewer는 승인된 검수 라운드에서 자기 판정의 영수증만 발행한다. 발행 권한은 이 범위로 한정한다.
-- 중복 발행 방지, 재시도, Delta 검수 기록은 RPL-401 계약에서 처리한다.
-- Main은 영수증을 대신 발행하지 않는다. Reviewer는 소스를 수정하지 않으며 병합하지도 않는다.
+- 독립 Reviewer는 승인된 검수 라운드에서 자기 판정의 검수 영수증을 직접 기록한다.
+- Main은 기록을 소비(확인)만 한다. Main이 영수증을 대신 기록하지 않는다.
+- Writer의 자기 기록은 금지한다. 영수증은 정확한 HEAD·등급·모델·CI를 확인한 뒤에만 인정한다.
+- 발행 횟수 한정("1회")은 확정 보류다. 중복 발행 방지, 재시도, Delta 검수 기록은 RPL-401 계약에서 처리한다.
+- Reviewer는 소스를 수정하지 않으며 병합하지도 않는다.
+- 검수 등급과 승인 권한의 분리는 RPL-511이 맡는다. RPL-401은 기록 경로와 서버 검증을 맡는다.
 
 문서 병합과 정책 발효·구현 완료는 별개다. 이 기록이 병합되어도 발행 경로가 구현되었다는 뜻은 아니다.
 
-구현 상태: 승인된 검수자 발행 경로는 아직 master에 없다(RPL-401 상태: 할 일). 2026-12-10에 Main이 기록을 시도했을 때 자동 권한 검사가 거부했다(코멘트 11397). 구현 완료를 주장하지 않는다.
+구현 상태: 승인된 검수자 기록 경로는 아직 master에 없다(RPL-401 상태: 할 일). 2026-12-10에 Main이 기록을 시도했을 때 자동 권한 검사가 거부했다(코멘트 11397). 구현 완료를 주장하지 않는다.
 
 constraints: 병합 가드를 약화하는 변경이 아니어야 한다. Reviewer와 Writer 분리, HEAD SHA 일치, 등급·모델 정책 확인은 RPL-401 구현에서 유지한다.
-consequences: 검수자가 발행 권한을 가지므로, 발행 주체와 검수 주체가 같은지 검증하는 구현이 필수다. 검증 없이 쓰기만 열면 위조 위험이 생긴다.
+consequences: 검수자가 기록 권한을 가지므로, 기록 주체와 검수 주체가 같은지 검증하는 구현이 필수다. 검증 없이 쓰기만 열면 위조 위험이 생긴다.
 affected_docs:
   - oh-my-ai instructions/harness.md (독립 검수 정의, RPL-401 구현 시 갱신)
 supersedes: []
@@ -5858,9 +5862,9 @@ superseded_by: []
 **Status:** 확정 보류(근거 미확인)
 **Owner / scope:** governance / 보호 대상 규칙 파일 목록 (추가 5개, 기존 4개와 합쳐 총 9개)
 **Decision date:** 2026-12-10
-**Approval source:** Owner 전달 원문 요지(Dev AI Order, 2026-12-10). Jira 근거는 찾지 못했다. [RPL-475](https://ranikunlabs.atlassian.net/browse/RPL-475) 설명(install-approved 경로 목표)과 코멘트 11321(v5.3 승인 확인)에는 보호 파일 목록이 없다. 관련: [RPL-511](https://ranikunlabs.atlassian.net/browse/RPL-511) 코멘트 11392, DEC-077(검수 등급별 모델·라운드 정책 표, 정본 `config/review-policy.json`).
+**Approval source:** Owner 전달 원문 요지(Dev AI Order, 2026-12-10). Jira 근거는 찾지 못했다. [RPL-475](https://ranikunlabs.atlassian.net/browse/RPL-475) 설명(install-approved 경로 목표)과 코멘트 11321(v5.3 승인 확인), 11399(승인 SHA 정확 일치)에도 보호 파일 목록이 없다. 관련: [RPL-511](https://ranikunlabs.atlassian.net/browse/RPL-511) 코멘트 11392, DEC-077(검수 등급별 모델·라운드 정책 표, 정본 `config/review-policy.json`).
 **확정 보류(근거 미확인):** 보호 파일 목록 5개와 "RPL-475로 승인된 4개" 문구는 Jira에서 확인하지 못했다. 목록 확정 전까지 보호 대상으로 간주하지 않는다.
-**Document review:** 독립 검수 MERGE_READY (standard, BLOCKER 0 / MAJOR 0 / MINOR 0, 고정 HEAD `b73e4fe`, 전달받은 결과). 이번 정정 커밋은 Delta 재검수 대상이다.
+**Document review:** 독립 검수 MERGE_READY (standard, BLOCKER 0 / MAJOR 0 / MINOR 0, 고정 HEAD `b73e4fe`, 전달받은 결과). 이후 정정 커밋은 Delta 재검수 대상이다.
 
 결정 (확정 보류 중인 방향):
 
@@ -5883,49 +5887,78 @@ superseded_by: []
 
 ---
 
-## DEC-126 — standard 등급 자율 병합의 설계와 구현 착수를 시점별로 나눠 기록한다. 검수 기준은 낮추지 않는다 (RPL-511, RPL-401, RPL-495)
+## DEC-126 — standard 등급 자율 병합은 구현 착수를 승인하되, 설계 승인(1차)은 근거 미확인으로 보류한다. 검수 기준은 낮추지 않는다 (RPL-511, RPL-401, RPL-495)
 
-**Status:** 설계 승인과 구현 착수 승인 모두 확정 보류(근거 미확인). Jira 근거는 방향 확인만 된다.
+**Status:** 구현 착수 승인 확정(근거 RPL-511 코멘트 11400). 설계 승인(1차)은 확정 보류(근거 미확인).
 **Owner / scope:** core / standard 등급 PR의 자율 병합 (검수 강도 증명 방식)
-**Decision date:** 2026-12-10 (설계 승인 1차), 2026-12-10 (구현 착수 승인, 후속 오더, 설계 승인과 별도)
-**Approval source:** Owner 전달 원문 요지(Dev AI Order, 2026-12-10). Jira 근거: [RPL-511](https://ranikunlabs.atlassian.net/browse/RPL-511) 코멘트 11392(2026-12-10 Owner 방향: 검수 강도와 Owner 승인 권한 분리, 위험도에 맞는 독립 검수·CI 충족 시 AI가 dev에 rebase merge). [RPL-495](https://ranikunlabs.atlassian.net/browse/RPL-495) 설명(2026-12-09 Owner 결정 "dev만 완화": dev 대상 PR은 강도 UNKNOWN이어도 검수·CI 조건 충족 시 병합). 코멘트 11385(정책 완화 병합, oh-my-ai #414 `29db3afa`), 11389(종결 판단, 실제 강도 자동 수집은 완료 조건 아님), 11391(후속 MAJOR 병합, oh-my-ai #416 `40fbab5e`). 관련: [RPL-460](https://ranikunlabs.atlassian.net/browse/RPL-460)(검수 영수증 요청값·런타임 확인값 분리, 완료), RPL-481(실제 Runtime 강제), RPL-401(검수 기록 경로).
-**확정 보류(근거 미확인):**
-- 설계 승인(2026-12-10 1차): Jira에서 명시적 설계 승인 문구를 찾지 못했다. 위 코멘트는 방향 근거일 뿐 승인 근거가 아니다.
-- 구현 착수 승인(후속 오더, "F4 RESUME 자율 병합 실효화"): Jira에서 찾지 못했다.
+**Decision date:** 2026-12-10 (구현 착수 승인). 설계 승인(1차)은 날짜 확인 보류.
+**Approval source:** 구현 착수 승인: [RPL-511](https://ranikunlabs.atlassian.net/browse/RPL-511) 코멘트 11400(2026-12-10, "DEC-126의 기존 설계 방향을 유지하며 실제 구현 착수를 승인한다"). 11400은 설계 승인과 구현 승인을 구분해 기록하라고 명시한다. 설계 방향 근거: RPL-511 코멘트 11392(2026-12-10 Owner 방향), [RPL-495](https://ranikunlabs.atlassian.net/browse/RPL-495) 설명(2026-12-09 "dev만 완화" 결정), 코멘트 11385(정책 완화 병합, oh-my-ai #414 `29db3afa`), 11389(종결 판단), 11391(후속 병합, oh-my-ai #416 `40fbab5e`). 관련: [RPL-460](https://ranikunlabs.atlassian.net/browse/RPL-460)(검수 영수증 요청값·런타임 확인값 분리, 완료).
+**확정 보류(근거 미확인):** 설계 승인(1차)의 명시 문구는 Jira에서 찾지 못했다. 11400이 "앞서 받은 D2 설계 승인"을 언급하지만 그 기록은 찾지 못했다. 11392와 RPL-495 코멘트는 방향 근거일 뿐 승인 근거가 아니다.
+**Document review:** 독립 검수 MERGE_READY (standard, BLOCKER 0 / MAJOR 0 / MINOR 0, 고정 HEAD `b73e4fe`, 전달받은 결과). 이후 정정 커밋은 Delta 재검수 대상이다.
 
-설계 범위 (Owner 전달 원문 요지, 설계 승인 시점):
+설계 범위 (확정 보류 중인 설계 승인 시점의 방향):
 
-- standard 등급 PR의 자율 병합을 설계한다. 이 승인은 설계 승인이며 구현 승인이 아니다.
+- standard 등급 PR의 자율 병합을 설계한다.
 - 기존 검수 기준은 낮추지 않는다.
-- RPL-460 PR #400과 `effortIndependentCover()`를 재사용한다.
 - 실제 검수 강도를 알 수 없으면(UNKNOWN) 그대로 UNKNOWN으로 기록한다. 추정값으로 메우지 않는다.
 - 정책으로 증명한 강도와 런타임에서 관측한 강도를 구분해 기록한다.
 - RPL-495의 dev+low 특례는 standard 이상으로 넓히지 않는다.
 
-구현 착수 범위 (Owner 전달 원문 요지, 구현 착수 시점, 확정 보류):
+구현 착수 범위 (RPL-511 코멘트 11400, 확정):
 
-- `effortIndependentCover()`를 재사용한다.
-- 실행 가능한 모든 강도가 등급 이상임을 증명한다.
-- 새 검수 엔진은 만들지 않는다.
-- Runtime 근거가 없으면 정책 증명을 인정하지 않는다.
-- UNKNOWN을 유지한다.
-- 범위 밖: 기준 하향, RPL-495 확대, 비공개 정책 변경, 비공개 PR 병합. 비공개 저장소 PR(미병합 유지)의 병합도 포함하지 않는다.
+- RPL-460의 `effortIndependentCover()`를 재사용한다.
+- 실제 실행 가능한 모든 강도가 요구 검수 등급 이상임을 증명한다.
+- 새로운 검수 엔진은 만들지 않는다.
+- Runtime에서 금지된 강도로 실행할 수 없다는 근거가 없으면 정책 증명을 인정하지 않는다.
+- UNKNOWN을 관측된 강도로 바꾸지 않는다.
+- 범위 밖: 기존 검수 기준 하향, RPL-495 특례 확대, Private Policy 값 변경, 비공개 저장소 PR 병합.
+- 후속 오더("검수 자동화 순환 의존성 해소")에서 "기존 D2 구현 승인을 유지한다"는 확인이 있었다(코멘트 11400).
 
-담당:
+담당 (RPL-511 코멘트 11400):
 
-- RPL-401: 증거 전달과 서버 검증
-- RPL-475: 승인 정책 설치
-- RPL-481: 실제 Runtime 강제
-- RPL-511: 승인 권한 분리
+- RPL-401: 검수 증거 발행·공유·서버 검증
+- RPL-475: 승인된 모델 정책 설치
+- RPL-481: 실제 Runtime 강제 검증
+- RPL-511: 검수 등급과 Owner 승인 권한 분리
 
-문서 병합과 정책 발효·구현 완료는 별개다. 이 기록이 병합되어도 자율 병합은 발효되지 않는다. 이 기록으로 어떤 PR도 자율 병합되지 않는다.
+문서 병합과 정책 발효·구현 완료는 별개다. 이 기록이 병합되어도 자율 병합은 발효되지 않는다. 이 기록으로 어떤 PR도 자율 병합되지 않는다. 소스 병합, 보호 규칙 적용, Private Policy 변경, 운영 설정은 기존 Owner 확인 절차를 그대로 거친다.
 
-구현 상태: 설계 단계다. 구현은 시작하지 않았다.
+구현 상태: 구현 착수는 승인됐다. 구현 완료는 주장하지 않는다.
 
 constraints: 등급 하향과 검수 기준 완화는 금지다. dev+low 특례 범위를 넓히지 않는다. 정책 값 변경은 별도 승인 대상이다.
 consequences: 강도 증명이 정책과 런타임 관측 중 어느 쪽인지 구분하지 않으면 과신이 생긴다. 관측이 없으면 UNKNOWN으로 남아 자율 병합 조건을 충족하지 못한다.
 affected_docs:
-  - oh-my-ai instructions/harness.md (린 개발·병합 규칙, 설계 확정 후 갱신 대상)
+  - oh-my-ai instructions/harness.md (린 개발·병합 규칙, 구현 시 갱신 대상)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-127 — 승인 SHA는 정확 일치일 때만 설치하고, 조상 허용과 설치 로직 재설계는 하지 않는다. 승인 SHA가 없거나 다르면 설치를 거부한다 (RPL-475)
+
+**Status:** accepted
+**Owner / scope:** governance / 승인된 모델 정책 설치 기준 (정책 저장소 커밋을 세션이 설치하는 조건)
+**Decision date:** 2026-12-10
+**Approval source:** Owner 결정 2026-12-10 질문 박스 답변. 기록: [RPL-475](https://ranikunlabs.atlassian.net/browse/RPL-475) 코멘트 11399("승인 SHA 정확 일치 유지", 2026-12-10). 관련: 코멘트 11321(2026-12-09, 승인 근거가 설치 과정에 남지 않는 구조 문제 확인), DEC-077.
+**Document review:** 독립 검수 NOT_RUN(이 기록 PR의 정정 커밋 기준, Delta 검수 대상).
+
+결정:
+
+- 정책 설치는 승인 SHA와 신뢰 브랜치 최신 HEAD가 정확히 같을 때만 한다.
+- 조상 커밋 허용과 설치 로직 재설계는 하지 않는다.
+- 승인 SHA가 없거나 다르면 설치를 거부한다(fail-closed). 지금의 거부 동작을 유지한다.
+- 최신 HEAD를 승인 SHA로 자동 반영하지 않는다. 승인 SHA는 Owner가 지정한다.
+- Owner가 관리하는 지속 설정 경로, 최초 설정 절차, 이후 갱신 절차를 문서로 남긴다. 기존 정상 정책은 보존하고, 신규 세션 설치 실패 시의 복구 절차를 분명히 한다.
+- 재검토 조건: 정책 저장소 커밋 빈도나 신규 세션 설치 차단 비용이 커질 때 승인 SHA 고정 설치 방식을 다시 검토한다.
+
+문서 병합과 정책 발효는 별개다. 이 기록이 병합되어도 승인 SHA가 자동으로 바뀌거나 정책이 발효되지 않는다. 최종 병합과 Owner 설정 변경은 기존 Owner 확인 절차를 그대로 거친다.
+
+구현 상태: RPL-475 코멘트 11399 기준으로 구현 브랜치가 있다(HEAD `6da4bd7`, 검수 기록 `4c1b2bc` MERGE_READY, gate 등급). 이 문서 기록은 구현 완료를 뜻하지 않는다.
+
+constraints: FX-MP-090의 검증 근거를 재사용한다(코멘트 11399).
+consequences: 정책 저장소에 새 커밋이 올라가면 승인 SHA를 Owner가 갱신하기 전까지 설치가 멈춘다(fail-closed). 복구 절차를 문서로 남겨야 한다.
+affected_docs:
+  - oh-my-ai docs/contracts/model-policy.md (install-approved 계약, 구현 시 갱신 대상)
 supersedes: []
 superseded_by: []
 
