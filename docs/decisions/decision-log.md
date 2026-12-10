@@ -5833,6 +5833,61 @@ superseded_by: []
 
 ---
 
+## DEC-125 — config/review-policy.json을 RPL-475 보호 대상 파일에 추가하고, 기존 보호 검사를 재사용한다 (RPL-475, RPL-511)
+
+**Status:** accepted
+**Owner / scope:** governance / 보호 대상 규칙 파일 목록 (검수 정책 파일 추가, 총 5개)
+**Decision date:** 2026-12-10
+**Approval source:** Owner 원문 (Dev AI Order, 2026-12-10). 기록: [Jira RPL-475](https://ranikunlabs.atlassian.net/browse/RPL-475), [Jira RPL-511](https://ranikunlabs.atlassian.net/browse/RPL-511). 관련: DEC-077(검수 등급별 모델·라운드 정책 표, 정본 `config/review-policy.json`)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- `config/review-policy.json`을 RPL-475 보호 대상 파일에 추가한다. 보호 대상은 총 5개 파일이 된다.
+- 보호 검사는 기존 보호 검사를 재사용한다. 새 검사기를 만들지 않는다.
+- 보호 검사를 실행하는 것과 GitHub Ruleset으로 강제하는 것은 구분한다. 이 결정은 검사 실행 범위만 정한다.
+- 최종 병합과 운영 설정 변경은 별도 Owner Gate로 둔다. 이 결정으로 병합 승인이 생기지 않는다.
+
+구현 상태: 보호 대상 목록 반영은 아직 구현 전이다. 이 기록은 방향만 남긴다. GitHub Ruleset 강제 적용 여부는 확인하지 않았다(NOT_RUN).
+
+constraints: 보호 검사 로직을 새로 만들거나 약화하지 않는다. 정책 파일 변경은 보호 대상 파일 변경으로 보고 Owner 확인 대상으로 처리한다.
+consequences: 검수 정책 값을 바꾸는 PR은 보호 검사를 거친다. Ruleset 강제는 별도 운영 세션에서 정하므로, 검사 통과만으로 병합이 보장되지는 않는다.
+affected_docs:
+  - oh-my-ai config/review-policy.json (보호 대상 목록 반영 대상)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-126 — standard 등급 자율 병합은 설계를 승인하되, 기존 검수 기준은 낮추지 않는다 (RPL-511, RPL-401)
+
+**Status:** accepted
+**Owner / scope:** core / standard 등급 PR의 자율 병합 설계 (검수 강도 증명 방식)
+**Decision date:** 2026-12-10
+**Approval source:** Owner 원문 (Dev AI Order, 2026-12-10). 기록: [Jira RPL-511](https://ranikunlabs.atlassian.net/browse/RPL-511), [Jira RPL-401](https://ranikunlabs.atlassian.net/browse/RPL-401). 관련: RPL-460(PR #400), RPL-495(dev+low 특례)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- standard 등급 PR의 자율 병합을 설계하는 것을 승인한다. 이 승인은 설계 승인이며 구현 승인이 아니다.
+- 기존 검수 기준은 낮추지 않는다.
+- RPL-460 PR #400과 `effortIndependentCover()`를 재사용한다.
+- 실제 검수 강도를 알 수 없으면(UNKNOWN) 그대로 UNKNOWN으로 기록한다. 추정값으로 메우지 않는다.
+- 정책으로 증명한 강도와 런타임에서 관측한 강도를 구분해 기록한다.
+- RPL-495의 dev+low 특례는 standard 이상으로 넓히지 않는다.
+- 다음은 이 승인에 포함하지 않는다: Private Policy 값 변경, 등급 하향, ai-instructions #17 병합.
+
+구현 상태: 설계 단계다. 구현은 시작하지 않았다. 이 승인으로 어떤 PR도 자율 병합되지 않는다.
+
+constraints: 등급 하향이나 검수 기준 완화는 금지다. dev+low 특례 범위를 넓히지 않는다. 정책 값 변경은 별도 승인 대상이다.
+consequences: 강도 증명이 정책과 런타임 관측 중 어느 쪽인지 구분하지 않으면 과신이 생긴다. 관측이 없으면 UNKNOWN으로 남아 자율 병합 조건을 충족하지 못한다.
+affected_docs:
+  - oh-my-ai instructions/harness.md (린 개발·병합 규칙, 설계 확정 후 갱신 대상)
+supersedes: []
+superseded_by: []
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
