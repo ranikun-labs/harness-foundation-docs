@@ -441,6 +441,7 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 1. 헤더 `alg`, `kid`, 서명(§5.1)
 2. `iss`, `aud=snapshot-read`, `typ=snapshot`, 필수 claim, `exp`, `iat`(§5)
 3. §8 폐기 마커 조회(ConsistentRead): 계정 마커 `revokedAfter` 와 세션 폐기 마커(§8.5, 토큰의 `sub`·`sid`). 하나라도 조회 실패하면 503
+   - 구현 요구(MUST): `account-status` 의 `GetItem` 은 `ProjectionExpression` 으로 `revokedAfter` 만 지정한다. Snapshot 읽기 역할은 IAM Null 가드 때문에 `ProjectionExpression` 이 없으면 거부된다(§17.3, 확인은 §17.7 T18).
 4. 신선도 확인(§7.3)
 5. 데이터 읽기
 
@@ -945,7 +946,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | `AuthorizationCode#<sha256hex>` | 인가 코드 | 원문의 해시 | 1회용 |
 | `Grant#<grantId>` | grant(family) | grantId 원문 | 폐기는 `revoked` 표시로 한다. 삭제하지 않는다(PR #415 방식, M-15 해소) |
 | `Session#<id>`, `Interaction#<id>` | AS 세션, 인가 상호작용 | 원문 키(현재 master 동작) | 해시 여부는 미결(M-6). 이 절은 해시를 강제하지 않는다 |
-| `RevokeRetry#<grantId>` | grant 정리 재시도 표식(PR #415) | grantId | 재시도 대상 표식 |
+| `RevokeRetry#<grantId>` | grant 정리 재시도 표식(PR #415) | grantId | 재시도 대상 표식. 표식의 grantId 속성명은 `retryGrantId` 다(M-10 해소) |
 
 속성:
 
@@ -953,7 +954,8 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 |---|---|---|
 | `model`(S), `kind`(S) | S | `mcp-access` · `mcp-refresh` · `mcp-code` 등. 레코드 필드 §4.7 |
 | `accountId`(S), `clientId`(S), `resource`(S), `scope`(S) | S | §4.7 레코드 필드. 토큰 레코드에 둔다 |
-| `grantId`(S) | S | 토큰 레코드에 있다. Grant 레코드에는 없다. `grantId-index` 의 키. `RevokeRetry` 에 있는지는 M-10 |
+| `grantId`(S) | S | 토큰 레코드에 있다. Grant 레코드에는 없다. `grantId-index` 의 키. `RevokeRetry` 표식에는 두지 않는다(M-10 해소, 2026-12-10). 표식이 이 인덱스에 섞여 정리 질의에 걸리지 않도록 같은 값을 `retryGrantId`(S)로 쓴다 |
+| `retryGrantId`(S), `attempts`(N), `nextAt`(N), `lastError`(S), `stuckLoggedAt`(N) | S·N | `RevokeRetry` 표식 전용. 다른 레코드에는 두지 않는다. `attempts`: 정리 실패 횟수. `nextAt`: 다음 재시도 시각(서버 시계 epoch 초). `lastError`: 마지막 실패의 분류 코드(원문·토큰 값 금지). `stuckLoggedAt`: `revoke_retry_stuck` 로그를 남긴 시각(§17.2.c.1, 한 번만 남기는 기준) |
 | `payload`(M) | M | oidc-provider 페이로드. `jti` 는 원문을 저장하지 않고 해시로 치환한다(§4.7) |
 | `issuedAt`(N), `expiresAt`(N) | N | 서버 시계 epoch 초. 판정은 이 값으로 한다(§4.7 검증 2·3단계) |
 | `consumed`(N) | N | 소비 시각. sparse |
@@ -966,6 +968,7 @@ GSI:
 | 이름 | 키 | 투영 | 용도 | 제약 |
 |---|---|---|---|---|
 | `grantId-index` | PK `grantId` | KEYS_ONLY | grant 폐기 시 같은 `grantId` 의 토큰 정리(§4.7 폐기) | 검증 경로에 쓰지 않는다. 최종 판정은 `GetItem` 으로 한다 |
+| `revoke-retry-index`(제안, Owner 승인 대기) | PK `retryPending`(S, 고정값), SK `nextAt`(N) | KEYS_ONLY | `RevokeRetry` 표식 자동 발견(§17.2.c.1) | sparse. 표식에만 `retryPending` 을 둔다. 검증 경로에 쓰지 않는다 |
 | `uid-index` | PK `uid` | ALL | `findByUid`(Interaction) | 해시 모델 미사용 |
 | `userCode-index` | PK `userCode` | ALL | `findByUserCode`(Interaction) | 해시 모델 미사용 |
 
@@ -979,11 +982,26 @@ TTL 규칙:
 | `AuthorizationCode`, `Session`, `Interaction` | `expiresAt + O-2` | 같은 |
 | `RefreshToken` | `iiat + 90일 + O-2`(절대 수명, PR #415 기준) | 회전해도 절대 수명을 늘리지 않는다 |
 | `Grant` | `expiresAt + O-2`, `expiresAt` 은 `iiat + 90일` 이하 | **자식 레코드의 `ttl` 은 Grant 의 `ttl` 을 넘지 않는다.** 폐기 표시가 자식 토큰보다 먼저 사라지면 폐기된 토큰이 다시 유효해 보일 수 있다 |
-| `RevokeRetry` | `createdAt + 7일`(제안, M-10) | 정리가 끝나면 표식을 지운다 |
+| `RevokeRetry` | 폐기(`revoked`)가 확정되기 전에는 `ttl` 을 두지 않는다. 확정 뒤 토큰 정리만 남으면 `ttl = now + 7일` 이고, 정리가 실패할 때마다 갱신한다(M-10 해소, 2026-12-10) | 정리가 끝나면 표식을 지운다. `ttl` 은 정리 누락 때의 안전망이다 |
 
 보존 규칙(MUST):
 - `Grant` 는 폐기 뒤에도 TTL 만료까지 남긴다. 삭제하지 않는다. `DeleteItem` 은 토큰 레코드 정리에만 쓴다.
 - 폐기된 `Grant` 를 같은 `grantId` 로 다시 쓰지 않는다. 쓰기 조건 `attribute_not_exists(revoked)` 를 건다(PR #415).
+
+#### 17.2.c.1 RevokeRetry 표식 자동 발견 (제안, Owner 승인 대기)
+
+- 상태: 제안이다. Owner 승인 전에는 인덱스 생성·IAM 변경·구현을 하지 않는다(M-20).
+- 문제: 정리 실패 표식을 찾을 경로가 없으면 토큰 정리가 누락된다. Beta 출시 전 필수다. §17.3 은 Scan 을 금지하므로 현재 계약에는 발견 경로가 없다.
+- 추천안: `oauth-state` 에 sparse GSI `revoke-retry-index`(PK `retryPending` S 고정값, SK `nextAt` N, KEYS_ONLY)를 둔다. 표식에만 두 속성을 넣는다.
+  - OAuth Lambda 에 이 인덱스 `Query` 권한을 추가한다(§17.3 표).
+  - 실행 주체는 기존 OAuth Lambda 의 예약 호출(EventBridge Scheduler)이다. 상시 서버·큐·NAT 는 추가하지 않는다.
+  - 용량 상한은 §17.2 의 100 RRU/20 WRU 규칙을 따른다.
+  - 경보: CloudWatch 로그 메트릭 필터 1개와 알람 1개다. `attempts` 가 5 이상이면 `revoke_retry_stuck` 로그를 1회 남기고 `grantId` 는 해시로만 남긴다.
+  - 자동 발견은 후보만 찾는다. 정리 여부는 Grant 의 `revoked` 를 ConsistentRead 로 확인한 뒤 정한다.
+- 버리는 안:
+  - Scan: 테이블 전체 순회 권한을 OAuth 역할에 준다. §17.4 와 같은 이유로 버린다.
+  - 전용 테이블: 물리 리소스와 IAM 항목이 늘고 §17.0 의 리소스 4개 구성을 깬다.
+- 숨은 비용: 표식 생성·갱신 때 sparse GSI 쓰기가 추가된다(§17.6 산식 적용). 표식 `ttl` 이 Grant `ttl` 보다 길어질 수 있다. 검증은 Grant 와 토큰 레코드로 하므로 판정에는 영향이 없다.
 
 ### 17.2.d 리소스 (d) `<env>-platform-snapshot-session-revocation`
 
@@ -1029,13 +1047,13 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | Core ECS Task Role | snapshot-session-revocation | `GetItem`(ConsistentRead, 발급 확인 §7.1 5), `UpdateItem`(`PENDING`→`DONE` 전환, 조건 `serverRevokeState = PENDING`), `Query` on `pending-revoke-index`(§8.5, 재조정 §9.6.5 4) | `PutItem`, `DeleteItem`, `Scan`, 테이블 `Query` 금지. 잔여 위험: 조건 없는 `UpdateItem` 으로 Core 가 마커를 만드는 것은 IAM 이 막지 못한다 |
 | OAuth Lambda | account-status | `GetItem`(ConsistentRead, `/authorize`·code 교환·AS 세션 확인 §10.2, §3.7) | 모든 쓰기 금지(`ACTIVE` 쓰기 경로 3종은 Core 전용, §3.5) |
 | OAuth Lambda | identity-handoff | `UpdateItem`(소비, 조건부) | `PutItem`(쓰기는 Core), `GetItem`, `DeleteItem`, `Query` 금지 |
-| OAuth Lambda | oauth-state | `GetItem`(ConsistentRead), `PutItem`(토큰·code·session·interaction. Grant 는 `attribute_not_exists(revoked)` 조건), `UpdateItem`(`consumed` 표시, Grant `revoked` 표시), `DeleteItem`(토큰 레코드 정리. Grant 삭제는 구현에서 금지), `ConditionCheckItem`(grant 미폐기 확인, 트랜잭션 내), `Query` on `grantId-index`·`uid-index`·`userCode-index` | `Scan` 금지. 인덱스 `Query` 결과는 판정에 쓰지 않는다. `DeleteItem` 권한은 테이블 단위라 IAM 으로 Grant 삭제를 막지 못한다(잔여 위험, M-2) |
+| OAuth Lambda | oauth-state | `GetItem`(ConsistentRead), `PutItem`(토큰·code·session·interaction. Grant 는 `attribute_not_exists(revoked)` 조건), `UpdateItem`(`consumed` 표시, Grant `revoked` 표시), `DeleteItem`(토큰 레코드 정리. Grant 삭제는 구현에서 금지), `ConditionCheckItem`(grant 미폐기 확인, 트랜잭션 내), `Query` on `grantId-index`·`uid-index`·`userCode-index`·`revoke-retry-index`(제안, §17.2.c.1) | `Scan` 금지. 인덱스 `Query` 결과는 판정에 쓰지 않는다. `DeleteItem` 권한은 테이블 단위라 IAM 으로 Grant 삭제를 막지 못한다(잔여 위험, M-2) |
 | OAuth Lambda | snapshot-session-revocation | 없음 | 폐기 마커는 OAuth 가 다루지 않는다 |
 | MCP 리소스 Lambda | account-status | `GetItem`(ConsistentRead) | 쓰기·`Query`·`Scan` 금지 |
 | MCP 리소스 Lambda | oauth-state | `GetItem`(ConsistentRead, `AccessToken#`·`Grant#` 키만 사용) | 쓰기·`Query`·`Scan` 금지. 검증은 인덱스를 쓰지 않는다(§4.7) |
 | MCP 리소스 Lambda | 그 밖의 리소스 | 없음 | |
 | 폐기 Lambda | snapshot-session-revocation | `UpdateItem`(조건 `attribute_not_exists(serverRevokeState)`, 속성·ReturnValues 조건 §17.2.d) **하나뿐** | `GetItem`, `Query`, `Scan`, `DeleteItem` 금지(§9.6.1). `ttl` 쓰기 금지. 다른 테이블 모두 금지. `kms:Sign` 금지(§9.6.1) |
-| Snapshot 읽기 Lambda | account-status | `GetItem`(ConsistentRead). `dynamodb:Attributes` 를 `revokedAfter` 로 제한하는 것을 **MUST** 로 권고(N2, M-19) | 쓰기·`Query`·`Scan` 금지. `kms:Sign` 금지(§7.1, §11) |
+| Snapshot 읽기 Lambda | account-status | `GetItem`(ConsistentRead). `dynamodb:Attributes` 를 `revokedAfter` 로 제한하는 것을 **MUST** 로 권고(N2, M-19) | 쓰기·`Query`·`Scan` 금지. `kms:Sign` 금지(§7.1, §11). `GetItem` 은 `ProjectionExpression` 필수(§7.5 3단계) |
 | Snapshot 읽기 Lambda | snapshot-session-revocation | `GetItem`(ConsistentRead) | 쓰기·`Query` 금지 |
 | Snapshot 읽기 Lambda | oauth-state, identity-handoff | 없음 | |
 
@@ -1114,7 +1132,7 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | T9 | OAuth | identity-handoff 에 `PutItem` | 거부 |
 | T10 | OAuth | account-status 에 `GetItem` 허용, `PutItem`·`UpdateItem` 거부 | 허용·거부 각각 확인 |
 | T11 | OAuth | oauth-state `TransactWriteItems`(Update 소비 + Put 토큰 + ConditionCheck grant) | 허용. 각 항목 Action 이 검사되는지 확인 |
-| T12 | OAuth | oauth-state 에 `Query` on `grantId-index` | 허용 |
+| T12 | OAuth | oauth-state 에 `Query` on `grantId-index`, `revoke-retry-index`(제안, 승인 후) | 허용 |
 | T13 | OAuth | snapshot-session-revocation 모든 Action | 거부 |
 | T14 | MCP 리소스 | oauth-state `GetItem`, account-status `GetItem`(ConsistentRead) | 허용 |
 | T15 | MCP 리소스 | 모든 테이블의 `PutItem`·`UpdateItem`·`DeleteItem`·`Query`·`Scan` | 거부 |
@@ -1133,6 +1151,9 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | T28 | 기능 | 차단 전이 단일 `UpdateItem` 의 `version` 또는 마커 조건 실패 | 조건 실패를 성공으로 보지 않음. 재조회 후 재계산·재시도. 재시도 중 마커 값이 줄지 않음 |
 | T29 | 기능 | 로그아웃 마커 갱신 직후 같은 `accountId` 의 차단 전이 실행 | 두 마커 모두 목표 이상. 차단 실패 시 전체 실패(Aurora 미커밋). 로그아웃으로 쓴 마커가 차단 뒤에도 줄지 않음 |
 | T30 | 데이터 | 폐기 Lambda 가 만든 항목 중 `pendingRevoke` 가 없는 항목 수 | 0건 |
+| T31 | 기능 | Snapshot 읽기 Lambda 의 `account-status` `GetItem` 을 `ProjectionExpression` 없이 실행 | 거부. 실제 동작은 NOT_RUN(§7.5 구현 요구) |
+| T32 | 기능 | OAuth Lambda 의 `revoke-retry-index`(제안) `Query` 와 `Scan` 실행 | `Query` 허용, `Scan` 거부(승인 후 확인, M-20) |
+| T33 | 데이터 | `RevokeRetry` 표식 항목 전체 | `grantId` 속성 없음. `retryGrantId` 만 있음. 폐기 확정 전 표식에 `ttl` 없음 |
 
 NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정책은 만들지 않았다. 모든 테스트 T1–T30 은 U-10 실행 시점까지 NOT_RUN 이다.
 
@@ -1144,6 +1165,9 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 
 - 단일 테이블 대 분리(M-2): 단일 유지를 권고한다. 어댑터 구조와 트랜잭션 경계를 바꾸지 않는다. 버리는 것은 테이블 단위 IAM 세분화다. 숨은 비용: OAuth 역할이 침해되면 토큰·grant 전체가 노출된다.
 - `revokedAfter` 위치(M-3, 해소됨): 계정 행 배치를 §17.2.a 기준으로 §3.5·§3.6·§8.3·§14 에 반영했다. 버리는 것은 '삭제 없는 단순함'의 반대급부(행이 무기한 남음)다.
+- RPL-448 (2026-12-10, Owner 결정): `RevokeRetry` 표식의 속성명은 `retryGrantId` 다(M-10 해소). 표식 TTL 은 §17.2.c 규칙을 따른다.
+- RPL-448 (2026-12-10, Owner 결정): Snapshot 읽기 역할의 `account-status` `GetItem` 은 `ProjectionExpression` 을 필수로 한다(§7.5).
+- RPL-448 (2026-12-10, 제안 · Owner 승인 대기): `RevokeRetry` 자동 발견 경로는 `revoke-retry-index`(§17.2.c.1)를 추천한다. 승인 전에는 적용하지 않는다(M-20).
 
 ### 17.9 미결 목록
 
@@ -1158,7 +1182,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | M-7 | PENDING 종료 조건(G-1)과 경보 임계 | `PENDING` 이 영구히 남지 않도록 정의가 필요하다 | §13.4 G-1 미결 |
 | M-8 | 동의 기록 저장 위치(§4.7 동의 관문) | 이 절의 테이블에 동의 기록 위치가 없다 | 미결. grant 레코드 또는 별도 항목 중 구현 PR 이 정하고 이 계약에 기록 |
 | M-9 | 핸드오프 결합값 계산 | §10.3 이 구현 PR 에 넘겼다 | 미결 |
-| M-10 | `RevokeRetry` 보존 기간, 그리고 PR #415 에서 `RevokeRetry` 에 `grantId` 속성을 두는 것 | `grantId-index` 가 이 표식을 포함해 정리 질의에서 함께 지워진다. 의도인지 확인이 필요하다 | 7일 제안. 구현 PR 확인 |
+| M-10 | `RevokeRetry` 보존 기간, 그리고 PR #415 에서 `RevokeRetry` 에 `grantId` 속성을 두는 것 | `grantId-index` 가 이 표식을 포함해 정리 질의에서 함께 지워진다. 의도인지 확인이 필요하다 | 해소(2026-12-10 Owner 결정). 표식 속성명은 `retryGrantId`, TTL 은 폐기 확정 뒤 `now + 7일`(실패마다 갱신)이다(§17.2.c) |
 | M-11 | 재조정이 Aurora 기준 순회인지 Scan 인지(§3.6) | Scan 여부에 따라 Core 권한이 바뀐다 | 이 절은 Scan 없이 Aurora 기준 키 조회를 가정한다 |
 | M-12 | O-2 시계 오차 허용값, O-4 재조정 주기, O-12 AS 세션 수명 | 모든 TTL 식의 상수다 | 미결. PR #415 는 O-2 를 0 으로 두었다 |
 | M-13 | PITR 복원 절차 | 복원하면 폐기 표시가 되돌아간다 | 복원 뒤 재조정·`RevokeRetry` 재처리를 필수로 한다. 절차는 미결 |
@@ -1168,6 +1192,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | M-17 | Grant 의 `expiresAt` 부여 여부 | 검증 3단계가 grant `expiresAt` 을 쓴다. 어댑터가 Grant 에 만료를 주는지 코드에서 확인되지 않았다 | 구현 PR 확인. 없으면 `iiat + 90일` 을 준다 |
 | M-18 | 배포 단위(N1) | 여러 역할을 한 Lambda 로 합치면 IAM 권한이 합집합이 된다(폐기 쓰기 + Snapshot 읽기 등). 함수를 역할별로 나눈다(§9.6.6 (라)) | 잔여 위험으로 기록. 합치는 배포는 허용하지 않는다 |
 | M-19 | Snapshot 읽기 Lambda 의 속성 제한(N2) | 속성 제한이 없으면 계정 행 전체(계정 식별·상태)를 읽을 수 있다 | `dynamodb:Attributes` 를 `revokedAfter` 로 제한하는 것을 MUST 로 권고. 구현 PR 확인 |
+| M-20 | `RevokeRetry` 표식 자동 발견 경로(§17.2.c.1) | 발견 경로가 없으면 정리가 누락된다. Beta 출시 전 필수다. 추천안(sparse GSI `revoke-retry-index` + 기존 OAuth Lambda 예약 호출)은 Owner 승인을 받지 않았다 | 제안, Owner 승인 대기. 승인 전까지 인덱스·IAM·구현을 바꾸지 않는다 |
 
 - 확인된 사실: 같은 항목에 두 연산을 넣는 트랜잭션은 불가능하다. 그래서 계정 행 차단 전이는 단일 `UpdateItem` 이다(§17.2.a). 마커 단조 갱신과 상태 전이를 같은 `UpdateItem` 에 넣으면 조건 실패 사유가 섞인다. 구현은 실패 사유를 분리해 처리한다(재조회 후 판단).
 - 미확인: 이 절의 Action 목록은 설계상의 최소 집합이다. 실제 어댑터 호출 목록과 비교한 검증은 U-10 에서 한다.
@@ -1250,3 +1275,12 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | Discovery·CIMD 의 openid 차단 | §4.7, §12 U-14 |
 | jti 원문 제거, 검증 401·grant 만료, 핸드오프 테이블 분리 | §4.7, §10.3, §12 U-10·U-12 |
 | Opaque 기준 정리(외부 서명 ack 삭제, 고정 버전, KMS 문구) | §4.3, §4.6, §9.6.6, §11, §12 U-6·U-7, §14 |
+
+## 부록 F. RPL-448 §17 Owner 결정 반영 (2026-12-10)
+
+| 결정 | 반영 위치 |
+|---|---|
+| 1. `RevokeRetry` 표식 속성명 `retryGrantId`(M-10 해소) | §17.2.c 키·속성·`grantId` 행, §17.9 M-10, §17.8 |
+| 2. 표식 TTL 규칙과 속성(`attempts`·`nextAt`·`lastError`·`stuckLoggedAt`) | §17.2.c 속성·TTL 표, §17.9 M-10, §17.7 T33 |
+| 3. 표식 자동 발견 `revoke-retry-index`(제안, Owner 승인 대기) | §17.2.c GSI 표, §17.2.c.1, §17.3 OAuth 행, §17.7 T12·T32, §17.8, §17.9 M-20 |
+| 4. Snapshot 읽기 `account-status` `GetItem` 의 `ProjectionExpression` 필수 | §7.5 3단계, §17.3 Snapshot 행, §17.7 T31 |
