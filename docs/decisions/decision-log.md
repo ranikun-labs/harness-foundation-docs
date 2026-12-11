@@ -5827,7 +5827,7 @@ superseded_by: []
 constraints: bindSecret은 Core에 넘기지 않는다. client_id·redirect_uri·PKCE는 결합값에 넣지 않는다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.3·§17.9 M-9]
 supersedes: []
-superseded_by: []
+superseded_by: [DEC-131 (client_id 미저장 부분만 부분 대체. 쿠키 기반 bindingHash 계산 방식은 유지)]
 
 ---
 
@@ -5942,6 +5942,8 @@ superseded_by: []
 
 - MUST 문구 "U-10 통과 전 P1·P4 미착수"를 "U-10 통과 전 실제 인증 활성화 미착수. 기능 OFF 상태의 코드 구현·병합 준비는 허용"으로 개정한다(§12 U-10, §10.3).
 - 기존 U-10 필수 검증(T1–T68, G-1–G-5)과 활성화 승인 경계는 완화하지 않는다.
+- 승인 범위 분리: "기능 OFF 구현 승인"(이 결정)은 해당 O-18 범위의 코드 작성 위임만 뜻한다. "Source Merge 승인"(각 PR 의 병합)은 이 결정에 포함되지 않으며, 별도 승인 또는 dev-main-flow 게이트를 따른다.
+- DEC-099 독립 설계 검수 조건과 기존 구현 위임 경계는 그대로 둔다.
 
 구현 상태: 계약 문구만 개정했다. 구현은 기능 OFF 상태에서 허용되며 활성화는 DEC-133 조건을 따른다.
 constraints: DEC-099 독립 설계 검수 조건 유지(P1·P4는 독립 설계 검수 통과 전 구현을 시작하지 않는다). 이 결정은 개별 병합 승인이 아니다. Order 전달 Owner 문구(원문 인용, 출처 원문 대조 미확인): "이번 승인은 해당 O-18 범위의 기능 OFF 구현 위임이다. 다른 YOU-CORE 범위, 인증 활성화, 실제 권한 부여, Source Merge 및 PROD 적용까지 승인하는 것은 아니다."
@@ -6133,6 +6135,117 @@ superseded_by: []
 constraints: ④b는 L-3 PASS와 Owner 승인을 모두 요구한다.
 consequences: 실패 시 외부 개방이 지연된다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §17.7.b E절]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-138 — 동의 재사용 상한은 동의 시각 기준 8시간이다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core·OAuth / Identity Bridge 동의 재사용 기간(§10.2 2단계 결정 블록)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정, 2026-12-11, Order 세션 원문
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 동의 재사용 상한 R은 동의 시각(`consentedAt`) 기준 8시간이다. 상한이 지나면 그 동의를 재사용하지 않고 새로 동의를 받는다.
+
+구현 상태: 계약 본문에만 정했다. 구현은 아직 없다.
+constraints: 로그인(AS) 세션 수명 8시간(O-12)과 값이 같지만 서로 다른 기간이다. 하나를 바꿔도 다른 것은 바뀌지 않는다(DEC-140 대비 구분).
+consequences: 동의 뒤 8시간이 지나면 다시 동의 화면을 거친다. 재동의 빈도가 늘어난다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-139 — 동의 기록 보관 기간은 동의 시각 + 8시간 + 90일 + 10초다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** OAuth / 동의 기록(oauth-state Consent) 보관 TTL(§10.2 본문 설명, §17.7.b F절)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정, 2026-12-11, Order 세션 원문
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 동의 기록 보관 기간(TTL)은 `consentedAt + 8시간 + 90일 + 10초`로 한다. 10초는 시계 오차 허용값 O-2(DEC-122)다.
+- 보관 값은 판정에 쓰지 않는다. 동의 유효 판정은 DEC-138 의 재사용 상한을 따른다.
+
+구현 상태: 계약 본문에만 정했다. Consent 키 형식은 §17.7.b F절 제안 상태로 남아 있다.
+constraints: 보관 기간과 재사용 상한(8시간)과 refresh 수명(90일)은 서로 다른 값이다(§10.2 기간 구분).
+consequences: 동의 기록은 보관 기간 동안 남는다. 보관 TTL 이 판정을 대신하지 않도록 구현 시험에서 확인해야 한다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2, §17.7.b F절]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-140 — 연결을 해제한 뒤 다시 연결하면 새로 동의해야 한다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core·OAuth / 연결 해제 이후 재연결 조건(§10.2 본문, §17.7.b F절)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정, 2026-12-11, Order 세션 원문
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 사용자가 연결을 해제한 뒤 다시 연결하면 이전 동의를 쓰지 않고 새로 동의해야 한다(MUST).
+- 연결 해제 시작 경로(진입점)는 이 결정에 포함되지 않는다. 미정(제안)으로 남긴다.
+
+구현 상태: 계약 본문에만 정했다.
+constraints: RFC 7009 토큰 폐기(`/revoke`)는 완화하지 않는다. 연결 해제와 구분한다.
+consequences: 해제 후 재연결 때마다 동의 화면이 뜬다. 해제 진입점과 폐기 주체가 확정돼야 이 조건을 시험할 수 있다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2, §17.7.b F절]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-141 — §17.3 OAuth Consent 권한은 조건부 쓰기와 갱신만 허용하고 삭제는 주지 않는다. Core에는 oauth-state 권한을 추가하지 않는다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** OAuth·Core / §17.3 Role × Resource × Action 매트릭스(oauth-state 행, 최소 변경)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정, 2026-12-11, Order 세션 원문
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- OAuth Lambda 의 oauth-state 권한에 Consent 기록용 조건부 `PutItem`과 조건부 `UpdateItem`(갱신)만 추가한다.
+- Consent 기록에는 `DeleteItem` 을 주지 않는다.
+- Core ECS Task Role 의 oauth-state 권한은 0 으로 유지한다. Core 에 oauth-state 권한을 추가하지 않는다.
+- 권한표 변경은 이 행으로 최소화한다.
+
+구현 상태: 계약 매트릭스만 바꿨다. IAM 정책 적용은 platform-infra 에서 별도 진행한다.
+constraints: DEC-126(M-8)과 §17.3 Core oauth-state "없음(0)" 행을 유지한다. 테이블 단위 `DeleteItem` 잔여 위험(M-2)은 그대로 남는다.
+consequences: IAM 은 테이블 단위라 Consent 항목의 삭제를 IAM 으로 막지 못한다. 구현 시험과 코드 검사로 막아야 한다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §17.3]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-142 — 동의 제출 검증은 Core가, 동의 기록 소유와 최종 바인딩 검증은 OAuth가 맡는다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core·OAuth / 동의 제출 책임 분리(§10.2 2단계, §10.3 M-8·M-9)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정, 2026-12-11, Order 세션 원문
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 동의 제출 검증(세션·interaction·CSRF)은 Core 가 맡는다.
+- 동의 기록 소유(oauth-state 기록 작성)와 최종 바인딩 검증(bindingHash·clientId 대조)은 OAuth 가 맡는다.
+
+구현 상태: 계약 본문과 DEC-131·DEC-134 의 책임 분리와 같다. 새 동작은 없다.
+constraints: Core 는 oauth-state 에 쓰지 않는다(§17.3). 쿠키 기반 bindingHash 방식은 DEC-125 대로 유지한다.
+consequences: 쓰기 주체가 OAuth 한 곳으로 모인다. 제출 검증과 최종 판정이 다른 주체라 두 주체 모두 시험해야 한다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2, §10.3]
 supersedes: []
 superseded_by: []
 
