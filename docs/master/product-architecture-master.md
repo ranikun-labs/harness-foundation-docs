@@ -1339,7 +1339,7 @@ Local Invocation PoC의 선결 조건은 아니다.
 Canonical 논리 서비스명은 `Shared Identity`다 (`DEC-059`). 기존
 `identity-platform` 후보는 `DEC-067`로 부분 대체됐고, 물리 Target은
 `ranikun-labs/platform-services`의 `platform-core/identity`다. Repository container는
-존재하고 visibility `public`은 관찰 사실일 뿐 정책은 `not_decided`다. Current
+존재하고 visibility `public`은 관찰 사실일 뿐 정책은 `not_decided`다([DEC-128](../decisions/decision-log.md), proposed: Public-first 기본값과 예외 목록). Current
 Platform Services main에는 `gateway-app`, `platform-core/identity`,
 `platform-core/shared-ai`가 있다. 현재 Carelog 경로는 여전히
 `ranikun-labs/carelog-be`에 있고 Gateway·Identity의 승인된 extraction/cutover와
@@ -1600,7 +1600,7 @@ Self-hosted
 11. 정식 SessionBinding Identifier Schema
 12. Managed Memory 저장 모델
 13. Enterprise Self-hosted 배포 방식
-14. Public / Private Repository 최종 목록
+14. Public / Private Repository 최종 목록 — Public-first 기본값 + 예외, 최종 목록은 Owner 확정(DEC-128 proposed)
 15. Product KPI 목표 수치
 
 미결정 사항을 구현자가 임의로 확정하지 않는다.
