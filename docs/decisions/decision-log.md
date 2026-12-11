@@ -6205,7 +6205,7 @@ superseded_by: []
 
 ---
 
-## DEC-141 — §17.3 OAuth Consent 권한은 조건부 쓰기와 갱신만 허용하고 삭제는 주지 않는다. Core에는 oauth-state 권한을 추가하지 않는다 (RPL-464, RPL-447)
+## DEC-141 — §17.3 OAuth Consent 권한은 조건부 UpdateItem만 허용하고 삭제는 주지 않는다. Core에는 oauth-state 권한을 추가하지 않는다 (RPL-464, RPL-447)
 
 **Status:** accepted
 **Owner / scope:** OAuth·Core / §17.3 Role × Resource × Action 매트릭스(oauth-state 행, 최소 변경)
@@ -6215,7 +6215,7 @@ superseded_by: []
 
 결정:
 
-- OAuth Lambda 의 oauth-state 권한에 Consent 기록용 조건부 `PutItem`과 조건부 `UpdateItem`(갱신)만 추가한다.
+- OAuth Lambda 의 oauth-state 권한에 Consent 기록용 조건부 `UpdateItem`(동의 기록·연결 해제 `disconnectedAt`)만 추가한다. `PutItem` 은 주지 않는다. 기록 방식은 §10.2 (f)·(h)다(근거: 보안 불변식 정합화, oh-my-ai#450 외부 검수 M-01, Owner 결정 2026-12-11 "#98에 반영 후 병합"). 방향은 바꾸지 않는다.
 - Consent 기록에는 `DeleteItem` 을 주지 않는다.
 - Core ECS Task Role 의 oauth-state 권한은 0 으로 유지한다. Core 에 oauth-state 권한을 추가하지 않는다.
 - 권한표 변경은 이 행으로 최소화한다.
