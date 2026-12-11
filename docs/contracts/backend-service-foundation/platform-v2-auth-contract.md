@@ -1000,6 +1000,8 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | G-4 | §9.6 서버리스 폐기 경로 배포와 E2E 검증(O-15, 결정됨) | 미결 |
 | G-5 | U-10 Gate(연결 성공 + 권한 거부 테스트) | 미결 |
 
+> 개정안(Owner 승인 전 효력 없음): U-10 을 ①구현 착수·②Source Merge·③DEV 통합·④실제 활성화 4단으로 나누고 시험 담당을 배정하는 안은 §17.7.a 에 있다. 위 표의 MUST 는 그대로 유지된다.
+
 
 ---
 
@@ -1406,6 +1408,98 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 
 NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정책은 만들지 않았다. 모든 테스트 T1–T35 은 U-10 실행 시점까지 NOT_RUN 이다.
 
+### 17.7.a U-10 4단 분할과 시험 담당 (개정안, Owner 승인 전 효력 없음)
+
+> 상태: 개정안(Draft). Owner 승인 전에는 효력이 없다. 결정 기록 파일은 고치지 않는다.
+> 원칙: 바뀌는 것은 **시점과 담당**뿐이다. §10.3·§12·§13.4·§17.7 의 기존 MUST 는 지우거나 약하게 바꾸지 않는다(대조표 참고). 전체 U-10 검증 의무 T1–T35 는 삭제하거나 면제하지 않는다. 담당은 Core·OAuth·Snapshot 으로 나누며, T20–T30 전체를 한 구현 PR(예: platform-services#94)에 종속시키지 않는다.
+
+**① U-10 조건의 4단**
+
+| 단 | 이름 | 통과 조건 | 이 단이 막는 대상 |
+|---|---|---|---|
+| ① | 구현 착수 | 시험 계획 확정, 담당 Lane 배정, §17.7 기대값과 대조 완료 | 구현 시작의 전제. 코드 작성 자체는 D-A 결정 전까지 기존 MUST 대로 막는다 |
+| ② | Source Merge | 아래 표의 ② 시험 PASS, 기능은 기본 OFF 상태로 병합 | 코드 병합 |
+| ③ | DEV 통합 검증 | 아래 표의 ③ 시험 PASS, U-10 (1)(2) 증거 기록 | 실제 DEV 연결과 권한 증거 |
+| ④ | 실제 인증 활성화 | T1–T35 전부 PASS, §13.4 G-1–G-5 종결, Owner 별도 활성화 승인 | Identity Bridge·MCP 인증 활성화(§3.10, §10.2) |
+
+- ④ 활성화는 T1–T35 전부를 요구한다. 일부 PASS 로 활성화하지 않는다.
+- 기존 §12 문구 "통과 전 P1·P4 미착수"는 그대로 둔다. ②의 코드 병합이 그 '착수'에 해당하는지는 D-A 로 Owner 가 정한다.
+
+**② 시험 담당 배정** (내용은 §17.7 원문, 단계는 이 개정안의 배정)
+
+| 시험 | 담당 | 단계 | 내용 (§17.7 기대값 요약) |
+|---|---|---|---|
+| T1 | Core | ③ | account-status GetItem·PutItem(조건부)·UpdateItem(조건부) 허용, 실제 연결 성공(U-10 (1)) |
+| T2 | Core | ③ | identity-handoff PutItem(조건부) 허용 |
+| T3 | Core | ③ | oauth-state 의 GetItem(AccessToken#·Grant#)·PutItem·UpdateItem·DeleteItem·ConditionCheckItem·Query(grantId-index)·Scan·BatchGet/WriteItem·ExecuteStatement 전부 거부 |
+| T4 | Core | ③ | identity-handoff GetItem·UpdateItem·DeleteItem·Query 거부 |
+| T5 | Core | ③ | snapshot-session-revocation GetItem·UpdateItem(PENDING→DONE 조건)·Query(pending-revoke-index) 허용 |
+| T6 | Core | ② ③ | snapshot-session-revocation PutItem·DeleteItem·Query·Scan·조건 없는 UpdateItem 거부. 조건 없는 생성은 IAM 이 못 막으므로 ②에서 애플리케이션 조건으로 확인 |
+| T7 | Core | ③ | account-status DeleteItem·Query·Scan 거부 |
+| T8 | OAuth | ③ | identity-handoff UpdateItem(조건부 소비, ReturnValues=ALL_NEW) 허용, 재소비는 조건 실패. GetItem 거부 상태의 accountId 반환 여부는 UNKNOWN |
+| T9 | OAuth | ③ | identity-handoff PutItem 거부 |
+| T10 | OAuth | ③ | account-status GetItem 허용, PutItem·UpdateItem 거부 |
+| T11 | OAuth | ③ | oauth-state TransactWriteItems(Update 소비 + Put 토큰 + ConditionCheck grant) 허용, 항목별 Action 검사 |
+| T12 | OAuth | ③ | oauth-state Query(grantId-index, revoke-retry-index) 허용. 선행: platform-infra #64 의 revoke-retry-index 실제 적용 |
+| T13 | OAuth | ③ | snapshot-session-revocation 모든 Action 거부 |
+| T14 | MCP 리소스 | ③ | oauth-state GetItem, account-status GetItem(ConsistentRead) 허용 |
+| T15 | MCP 리소스 | ③ | 모든 테이블의 PutItem·UpdateItem·DeleteItem·Query·Scan 거부 |
+| T16 | Snapshot 폐기 | ③ | snapshot-session-revocation UpdateItem(조건부) 허용 |
+| T17 | Snapshot 폐기 | ③ | GetItem·Query·Scan·DeleteItem·ttl 을 쓰는 UpdateItem·ReturnValues 가 NONE 이 아닌 UpdateItem·다른 3개 리소스의 모든 Action 거부 |
+| T18 | Snapshot 읽기 | ③ | ProjectionExpression=revokedAfter 를 지정한 account-status GetItem, snapshot-session-revocation GetItem(ConsistentRead) 허용 |
+| T19 | Snapshot 읽기 | ③ | 쓰기 Action 전부, Query, Scan 거부 |
+| T20 | Snapshot 폐기 | ② | (accountId, sid) 중복 호출 200 멱등. DONE 항목이 PENDING 으로 바뀌지 않음 |
+| T21 | Core | ② | 차단 전이 단일 UpdateItem 실패 시 전체 실패, Aurora 미커밋(§3.5) |
+| T22 | 담당 확정 필요 | ② | 로그아웃 마커 단독 갱신의 조건 실패(기존 값 ≥ 목표) 는 성공 처리, 값이 줄지 않음. §9.2 1단계 마커의 쓰는 주체는 §9.6.6 구성에 따라 정한다(D-H) |
+| T23 | OAuth | ② ③ | 모든 토큰 레코드 덤프에 원문 access·refresh·code 없음, jti 원문 없음(§4.7, U-12). ③ 은 DEV 덤프로 확인 |
+| T24 | OAuth | ② | 해시 모델 레코드에 uid·userCode 없음 |
+| T25 | OAuth·MCP 리소스 | ② ③ | 검증 경로에서 GSI 미사용(검증 로그에 Query 없음). ③ 은 DEV 로그로 확인 |
+| T26 | MCP 리소스·OAuth | ② | 판정용 조회 전부 ConsistentRead |
+| T27 | Snapshot 읽기·MCP 리소스 | ② | 조회 실패는 503, 검증 실패는 401 로 구분 |
+| T28 | Core | ② | 차단 전이 단일 UpdateItem 의 version 또는 마커 조건 실패를 성공으로 보지 않음. 재조회 후 재계산·재시도, 마커가 줄지 않음 |
+| T29 | Core | ② | 로그아웃 마커 직후 차단 전이 → 두 마커 모두 목표 이상, 차단 실패 시 전체 실패(Aurora 미커밋) |
+| T30 | Snapshot 폐기 | ③ | 폐기 Lambda 가 만든 항목 중 pendingRevoke 없는 항목 0건(DEV 데이터) |
+| T31 | Snapshot 읽기 | ② ③ | ProjectionExpression 없는 account-status GetItem 거부. ② 는 코드 구현(§7.5), ③ 은 IAM 실측. 실제 동작은 NOT_RUN |
+| T32 | OAuth | ③ | revoke-retry-index Query 허용, Scan 거부(M-20). 인프라 적용 후 확인. 선행: platform-infra #64 |
+| T33 | OAuth | ② ③ | RevokeRetry 표식: grantId 속성 없음, retryGrantId 만 있음, 폐기 확정 전 ttl 없음. ③ 은 DEV 데이터로 확인 |
+| T34 | OAuth | ③ | 예약 실행기 호출 분기에 Function URL 또는 API 경로로 도달 불가(§17.2.c.1 g). 실제 동작은 NOT_RUN |
+| T35 | OAuth·인프라 | ③ | Scheduler 역할로 대상 외 함수 호출, 또는 InvokeFunction 외 Action 거부(§17.2.c.1 h). 실제 동작은 NOT_RUN |
+
+- 담당 범위: T1–T19 는 Core·OAuth·MCP 리소스·Snapshot 역할별 IAM 시험이다. T20–T30 은 기능·데이터 시험으로 담당을 시험마다 나눴다. T31–T35 중 T31 은 Snapshot 조회 제한이고, T32–T35 는 M-20 예약 실행기(OAuth Lambda) 경로다. 주 담당을 원문 §17.7 과 맞춘 것이며, Main 브리프의 "T31~T35 Snapshot"과 다르다.
+- T8–T15 의 선행 조건: platform-infra #62 가 먼저다(Main 지정, 이 PR 에서 내용은 확인하지 않았다).
+- G-5 증거 재사용: T1–T7 의 Core 증거(34건, Main 보고 수치)는 재사용 대상이다. 증거 경로는 비공개라 이 계약 본문에 적지 않는다. 수치는 이 PR 에서 검증하지 않았다.
+
+**대조표 (기존 MUST → 개정 후 위치)**
+
+| 기존 MUST (원문 위치) | 개정 후 위치 | 완화 여부 |
+|---|---|---|
+| §12 U-10 "Gate(MUST, 통과 전 P1·P4 미착수)" | ① 행. 문구는 그대로 유지. ① 해석은 D-A | 없음 |
+| §12 U-10 (1) 허용 테이블·Action 으로 실제 연결 성공 | ③ 의 T1·T2 및 ④ 전체 | 없음 (검증 시점만 ③ 으로 지정, 기존 조건은 ④ 까지 유지) |
+| §12 U-10 (2) 권한 거부 테스트 통과 | ③ 의 T3–T7·T9–T10·T13·T15·T17·T19 및 ④ 전체 | 없음 |
+| §12 U-10 "핸드오프 테이블 물리 분리 또는 LeadingKeys 제한이 실제 적용됐는지 같은 테스트에서 확인" | T4·T9·T10 (③) | 없음 |
+| §10.3 "MUST U-10 Gate 통과 전 P1·P4 에 착수하지 않는다" | ① 과 같은 문구 유지 | 없음 |
+| §3.10 "Identity Bridge 는 구현·U-10 Gate·별도 Owner 활성화 승인 전까지 켜지 않는다" | ④ (활성화 승인 포함) | 없음 |
+| §13.4 "P4 활성화 전 해결 조건(MUST) — G-5 U-10 Gate" | ④ 의 G-5 조건, 표 자체는 그대로 | 없음 |
+| §13.4 G-1–G-4 (PENDING 종료, sid 교차 거부, sid 승인, 서버리스 폐기 E2E) | ④ 조건, 표는 그대로 | 없음 |
+| §17.7 T1–T35 기대값과 NOT_RUN 사유 | §17.7 원표 그대로. 단계와 담당만 이 절에서 배정 | 없음 |
+| §3.10 부여·회수 순서 (부여 Aurora 먼저, 회수 DynamoDB 먼저) | ② 의 커밋 b, 부록 H | 없음 |
+
+**§3.10 교차 시험 T36–T68 (U-10 목록 밖)**
+
+- T36–T68 은 T1–T35 와 별개다. 자격 전이 교차 표·독립 시험이며, ④ 활성화 기준(T1–T35)에는 들어 있지 않다.
+- 이 개정안은 T36–T68 의 실행 단계를 정하지 않는다. D-D 로 Owner 가 정한다.
+
+**결정 필요 (Owner)**
+
+- **D-A (① 해석).** 기존 "통과 전 P1·P4 미착수"가 코드 병합을 막는지, 기능 활성화만 막는지 정해야 한다. 추천: 기존 문구를 그대로 두고 ①은 코드 없는 준비만 허용. 이유: 문구 완화를 피한다. 버리는 것: 병합 전 병렬 구현 속도. 숨은 비용: 구현 브랜치 수명이 길어질 수 있다.
+- **D-B (g 운영자 API).** 운영자 인증·인가 계약이 없다. 확인 결과는 부록 H 의 g 절을 본다. 추천: 당분간 HTTP 운영자 API를 만들지 않고, Core Identity 메서드를 승인된 runbook 으로 수동 호출하며 호출마다 감사 기록을 남긴다. 이유: 인증·인가 계약 없이 HTTP 를 열면 새 공격 면이 생긴다. 버리는 것: 자동화와 운영 편의. 숨은 비용: 수동 절차 실수 위험, runbook 필요.
+- **D-C (Carelog·Finance 인증 회귀 시험 없음).** §3.10 조건 f 의 "제품 로그인 경로가 devAiAccess 를 읽지 않는다"를 검증하는 시험이 T1–T35 에 없다. 추천: 제품 로그인 회귀 시험을 별도 번호로 신설한다(T36 이상은 교차 표가 쓰므로 번호를 새로 부여). 버리는 것: 기존 번호 재사용. 숨은 비용: U-10 시험 수 증가.
+- **D-D (T36–T68 실행 단계).** 추천: ② Source Merge 의 필수 시험으로 둔다(로컬 실행 가능). 버리는 것: 구현 PR 범위 축소. 숨은 비용: ② 의 시험량 증가.
+- **D-E (기존 계정상태 스위치 기본 OFF).** 근거: platform-services `IdentityAccountStatusProperties.java` 는 "Everything is disabled by default"로 기본 OFF 를 명시한다. 계약 본문에는 같은 문장이 없다. 추천: 계약 §3.10 에 "기본 OFF 유지, ② 병합 때도 켜지 않는다"를 다음 개정에 명시하고, 기본 OFF 를 확인하는 시험을 ② 에 추가한다.
+- **D-F (O-4 실행 기록).** §3.6 은 겹쳐 실행돼도 계정 잠금과 조건부 쓰기로 안전하다고 한다. 추천: 분산락과 DB 실행 기록을 두지 않는다. 버리는 것: 실행 이력 관측성. 숨은 비용: 실행 이력이 없어 장애 원인 추적은 로그에 의존한다. O-4 의 ≤20/s 사본 읽기 상한을 확인하는 시험도 현재 목록에 없다.
+- **D-G (미시험 항목).** 사본 읽기 상한(≤20/s), 기본 OFF 확인, Carelog·Finance 회귀는 T1–T35 밖이다. D-C·D-E·D-F 로 Owner 가 시험을 추가할지 정한다.
+- **D-H (T22 담당).** 로그아웃 1단계 마커를 Core 가 쓰는지 폐기 Lambda 가 쓰는지 §9.6.6 구성 결정 뒤에 정한다.
+
 ### 17.8 결정 기록
 
 - Owner 승인 근거: 2026-12-10 Owner 승인, #88 Owner 직접 병합(0e692e3). #87 병합은 승인 증거로 쓰지 않는다.
@@ -1561,3 +1655,50 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | (e) MINOR-B 낙관적 잠금 | §3.5 직렬화, §3.10 I0 |
 | 정합 갱신(지시 밖) | §3.10 T43 칸, R2 설명 문단, §17.9 M-1·M-12·M-13 상태 칸, §3.5 해제 복구의 version 맞춤 규칙 |
 | 반영 완료(RPL-464 n1~n4·범위 추가) | §3.5·§3.6·§3.7·§4.3·§4.7·§8.1·§10.2·§14·§17.2.a·§17.3 자격 판정 문구, §3.10 개정 목록 정리(남은 항목 없음) |
+
+## 부록 H. O-18 구현 계획 대조 (참고, 비규범)
+
+> 비규범이다. 커밋 순서와 시험 짝은 구현 계획이며, 규범은 §3.10·§3.6·§17.7 이다. 구현 PR 이 이 표와 다르게 가면 규범 절과 다시 대조한다. 이 절은 계약 MUST 를 추가·완화하지 않는다.
+
+### H.1 커밋 단위 (구현 계획)
+
+| 커밋 | 범위 | 규범 근거 | 막는 것 |
+|---|---|---|---|
+| a | V5 마이그레이션: 자격 칼럼 추가. V1–V4 는 바꾸지 않는다 | §3.10 정본 행(마이그레이션 1개) | 기존 행의 계정 상태 변경, V1–V4 수정 |
+| b | 부여·회수 서비스(Core Identity 메서드 한 곳, §3.4) | §3.10 부여·회수 순서, I0–I4, 회수 실패 처리 | 순서 역전, 회수 실패의 성공 반환 |
+| c | 차단·해제가 devAiAccess 를 건드리지 않게 함 | §3.10 조건 f, I6 | 계정 전이에 의한 자격 변경 |
+| d | 재조정 확장: 막는 방향은 회수, 여는 방향은 경보만(INACTIVE 포함) | §3.10 재조정 행, I5, M1, O-6 | 재조정의 자동 GRANTED 복구 |
+| e | O-4 스케줄러(Core 프로세스 내부) | §3.6 O-4 결정 블록 | 상시 인프라·분산락 도입 |
+| f | PITR runbook | §3.6 PITR 절차 (1)–(3), M-13 | 마커 상승 전 트래픽 전환 |
+| g | 운영자 API | §3.10 "운영자가 재실행", 인증 계약 없음(H.3) | 인증 계약 없는 구현 |
+
+### H.2 안전 조건과 담당 커밋·시험
+
+| 안전 조건 | 담당 커밋 | 대응 시험 |
+|---|---|---|
+| Aurora 정본 / DynamoDB 사본 | a, b | T1, T2, T10, T56, T61 |
+| 공유 version 과 조건부 쓰기(I1, I2) | b, d | T28, T55 |
+| 부여는 Aurora 먼저, 회수는 DynamoDB 먼저(계약 원문 순서) | b | T36, T37, T52, T54 |
+| 회수 실패는 성공이 아니다 | b | T54, T67 |
+| 재조정이 GRANTED 를 자동 복구하지 않는다 | d | T38, T52, T61 |
+| 회수 API 재실행으로 종결한다 | b | T41, T67 |
+| INACTIVE→ACTIVE, T68 반례 | d | T68 |
+| Carelog·Finance 인증 회귀 없음 | c, d | T62, T63. 제품 로그인 회귀 시험은 목록에 없다(D-C) |
+| O-4: 기동·Wake 1회, 직전 종료 기준 15분, 사본 읽기 20건/초 이하 | e | T68(재조정 경로). 20건/초 시험은 없다(D-F, D-G) |
+| 상시 인프라·분산락 금지 | e | 시험 없음, 구현 리뷰로 확인(D-F) |
+| 기존 계정상태 스위치 기본 OFF 유지 | 구현 설정(② 병합 때 확인) | 시험 없음(D-E) |
+| 운영자 API | g | 계약 없음(D-B) |
+
+- e 의 분산락 없는 방법: 재조정은 계정마다 §3.10 I0 계정 행 잠금(`SELECT ... FOR UPDATE`) 아래에서 처리하고, 사본 쓰기는 I2 조건부로 한다. §3.6 은 실행이 겹쳐도 안전하다고 한다. DB 실행 기록(조건부 갱신 기반)은 계약에 근거가 없어 "결정 필요"(D-F)다.
+
+### H.3 g 운영자 인증·인가 계약 확인 (2026-12-11, 읽기 전용 검색)
+
+- harness-foundation-docs: 운영자(admin/operator) 인증·인가 계약은 없다. 근접 문구는 두 가지다. ADR-0021 의 감사 원장 조회 권한("명시적으로 인가된 ADMIN / SECURITY Human Principal", ADR-0021 606행 부근)과 shared-audit-event-contract.md 의 `roles` 값 `ADMIN`이다. 둘 다 감사 조회·감사 이벤트 값이며, Dev AI 자격 부여·회수 API 의 인증 계약이 아니다.
+- platform-services: 운영자 인증·인가 계약이나 코드 근거를 찾지 못했다(운영자 권한 문구 검색 무일치).
+- shared-ai-architecture: 운영자 인증·인가 문구 무일치.
+- 결과: g 는 구현하지 않는다. 결정 필요 D-B 로 남긴다. 인증 방식과 접근 권한을 이 PR 에서 임의로 정하지 않는다.
+
+### H.4 기존 계정상태 스위치 기본 OFF 근거
+
+- platform-services `platform-core/identity/src/main/java/com/ranikunlabs/platform/identity/IdentityAccountStatusProperties.java` 의 Javadoc: "Everything is disabled by default." 설정 키는 `platform.identity.account-status.enabled`다.
+- 계약 본문에는 같은 문장이 없다. 결정 필요 D-E 로 남긴다.
