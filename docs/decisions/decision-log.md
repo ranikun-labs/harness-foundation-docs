@@ -5886,6 +5886,7 @@ superseded_by: []
 - 기존 Private 우선 전략을 Public-first로 바꾼다. 기본값은 공개이고, 예외만 비공개로 둔다.
 - Public-first + GitHub Free 전략을 유지한다.
 - 비공개 예외는 개인 정책, 비밀정보, 고객 데이터, 외부 공개 금지 정보로 한정한다.
+- 일반 개발 로드맵·기술 설계·기능 구현 계획의 공개는 허용한다. 비공개 유지 기준은 문서 종류가 아니라 실제 민감정보 포함 여부다. 민감정보는 위 비공개 예외(개인 정책, 비밀정보·인증정보, 개인정보·고객 데이터, 외부 공개 금지 정보)를 말하며, 가격·매출 등 비공개 사업 정보와 제3자 비공개 정보를 포함한다. (Owner 결정 2026-12-11)
 - 레포명 변경과 git 이력 재작성은 하지 않는다.
 - 보안·검수·Owner Gate는 완화하지 않는다. Terraform 정본 체계(DEC-085)는 유지한다. platform-infra의 자기 보호 경계도 유지한다.
 - visibility는 Terraform으로 바꾸지 않는다. Owner가 수동으로 바꾸고, 이후 REST 읽기로 점검한다(읽기 점검 절차는 (제안)).
@@ -5907,6 +5908,7 @@ superseded_by: []
 상충(Owner 재결정 대기):
 - design-system `PUBLISHING.md` §13(2026-11-26 Finance·Carelog 비공개 전환 방향)과 상충한다. Owner 재결정 대기.
 - oh-my-ai `docs/architecture/remote-harness-server.md` D1·D2·D7(상품화 시 비공개 전환)과 상충한다. Owner 재결정 대기.
+- oh-my-ai `instructions/harness.md:221`(internal planning docs를 비공개로 두는 방침)과 상충한다. Owner 재결정 대기.
 
 관련 DEC(본문 미수정): DEC-085(GitHub·OIDC·IAM 정본은 platform-infra Terraform), DEC-067(Shared Gateway·Identity 물리화, platform-services visibility 미결 근거).
 
@@ -5915,9 +5917,9 @@ constraints:
 - visibility 변경을 Terraform으로 하지 않는다. 변경 뒤에는 REST 읽기로 실제 상태를 확인한다.
 - 비공개 예외 목록을 넓히거나 줄이는 변경은 새 DEC로 한다(제안).
 - DEC-085 예외는 저장소 visibility 변경에 한정한다. 다른 설정 변경으로 넓히지 않는다.
-- 상충 2건이 Owner 재결정으로 정리되기 전에는 해당 저장소의 기존 비공개 문서 방향을 바꾸지 않는다.
+- 상충 3건이 Owner 재결정으로 정리되기 전에는 해당 저장소의 기존 비공개 문서 방향을 바꾸지 않는다.
 
-consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 상충 2건이 남는 동안 저장소별 공개 방향이 문서마다 다를 수 있다.
+consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 상충 3건이 남는 동안 저장소별 공개 방향이 문서마다 다를 수 있다.
 affected_docs:
 - docs/master/product-architecture-master.md (미결 14, visibility 정책 문장)
 - docs/governance/portfolio-work-management-governance.md (platform-services visibility 행)
