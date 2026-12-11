@@ -1418,9 +1418,9 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | 단 | 이름 | 통과 조건 | 이 단이 막는 대상 |
 |---|---|---|---|
 | ① | 구현 착수 | 시험 계획 확정, 담당 Lane 배정, §17.7 기대값과 대조 완료 | 구현 시작의 전제. 코드 작성 자체는 D-A 결정 전까지 기존 MUST 대로 막는다 |
-| ② | Source Merge | 아래 표의 ② 시험 PASS, 기능은 기본 OFF 상태로 병합 | 코드 병합 |
-| ③ | DEV 통합 검증 | 아래 표의 ③ 시험 PASS, U-10 (1)(2) 증거 기록 | 실제 DEV 연결과 권한 증거 |
-| ④ | 실제 인증 활성화 | T1–T35 전부 PASS, §13.4 G-1–G-5 종결, Owner 별도 활성화 승인. 제안 차단 조건: createHandoff 의 GRANTED 확인 구현과 L-2 PASS(A-3), L-1 PASS(A-2) | Identity Bridge·MCP 인증 활성화(§3.10, §10.2) |
+| ② | Source Merge | 아래 표의 ② 시험 PASS. 기능 OFF 유지로 병합 | 코드 병합 |
+| ③ | DEV 통합 검증 | 아래 표의 ③ 시험 PASS, U-10 (1)(2) 증거 기록. 기능 OFF 유지, ③은 IAM·연결 시험만 한다. 외부 클라이언트는 활성화하지 않는다 | 실제 DEV 연결과 권한 증거 |
+| ④ | 실제 인증 활성화 | T1–T35 전부 PASS. T36–T68 교차 표·독립 시험 전부 PASS(실행 단계는 D-D가 정한다. D-D 가 미결이면 ④ 통과 불가). §13.4 G-1–G-5 종결. §10.2 2단계 MUST(createHandoff 의 devAiAccess=GRANTED 확인) 구현 확인. Owner 별도 활성화 승인. 제안 시험 L-1·L-2 는 Owner 결정 후 ④ 조건에 넣는다 | Identity Bridge·MCP 인증 활성화(§3.10, §10.2) |
 
 - ④ 활성화는 T1–T35 전부를 요구한다. 일부 PASS 로 활성화하지 않는다.
 - 기존 §12 문구 "통과 전 P1·P4 미착수"는 그대로 둔다. ②의 코드 병합이 그 '착수'에 해당하는지는 D-A 로 Owner 가 정한다.
@@ -1465,9 +1465,9 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | T34 | OAuth | ③ | 예약 실행기 호출 분기에 Function URL 또는 API 경로로 도달 불가(§17.2.c.1 g). 실제 동작은 NOT_RUN |
 | T35 | OAuth·인프라 | ③ | Scheduler 역할로 대상 외 함수 호출, 또는 InvokeFunction 외 Action 거부(§17.2.c.1 h). 실제 동작은 NOT_RUN |
 
-- 담당 범위: T1–T19 는 Core·OAuth·MCP 리소스·Snapshot 역할별 IAM 시험이다. T20–T30 은 기능·데이터 시험으로 담당을 시험마다 나눴다. T31–T35 중 T31 은 Snapshot 조회 제한이고, T32–T35 는 M-20 예약 실행기(OAuth Lambda) 경로다. 주 담당을 원문 §17.7 과 맞춘 것이며, Main 브리프의 "T31~T35 Snapshot"과 다르다.
-- T8–T15 의 선행 조건: platform-infra #62 가 먼저다(Main 지정, 이 PR 에서 내용은 확인하지 않았다).
-- G-5 증거 재사용: T1–T7 의 Core 증거(34건, Main 보고 수치)는 재사용 대상이다. 증거 경로는 비공개라 이 계약 본문에 적지 않는다. 수치는 이 PR 에서 검증하지 않았다.
+- 담당 범위: T1–T19 는 Core·OAuth·MCP 리소스·Snapshot 역할별 IAM 시험이다. T20–T30 은 기능·데이터 시험으로 담당을 시험마다 나눴다. T31 은 Snapshot 조회 제한이고, T32–T35 는 M-20 예약 실행기(OAuth Lambda) 경로다. 주 담당은 §17.7 원문 기준으로 배정했다.
+- T8–T15 의 선행 조건: platform-infra #62 가 먼저다(이 PR 에서 내용은 확인하지 않았다).
+- G-5 증거 재사용: T1–T7 의 Core 증거 34건은 재사용 대상이다. 재사용 조건은 같은 IAM 정책 버전·같은 DEV 환경에서 얻은 증거일 때만이다. 증거 위치는 이 계약 본문에 적지 않는다. 수치는 이 PR 에서 검증하지 않았다.
 
 **대조표 (기존 MUST → 개정 후 위치)**
 
@@ -1475,8 +1475,8 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 |---|---|---|
 | §12 U-10 "Gate(MUST, 통과 전 P1·P4 미착수)" | ① 행. 문구는 그대로 유지. ① 해석은 D-A | 없음 |
 | §12 U-10 (1) 허용 테이블·Action 으로 실제 연결 성공 | ③ 의 T1·T2 및 ④ 전체 | 없음 (검증 시점만 ③ 으로 지정, 기존 조건은 ④ 까지 유지) |
-| §12 U-10 (2) 권한 거부 테스트 통과 | ③ 의 T3–T7·T9–T10·T13·T15·T17·T19 및 ④ 전체 | 없음 |
-| §12 U-10 "핸드오프 테이블 물리 분리 또는 LeadingKeys 제한이 실제 적용됐는지 같은 테스트에서 확인" | T4·T9·T10 (③) | 없음 |
+| §12 U-10 (2) 권한 거부 테스트 통과 | ③ 의 T3·T4·T6·T7·T9·T10·T13·T15·T17·T19·T31·T32·T35 및 ④ 전체 | 없음 |
+| §12 U-10 "핸드오프 테이블 물리 분리 또는 LeadingKeys 제한이 실제 적용됐는지 같은 테스트에서 확인" | T3·T4·T9 (③). §17.2.e 의 T3 참조는 원문 그대로다 | 없음 |
 | §10.3 "MUST U-10 Gate 통과 전 P1·P4 에 착수하지 않는다" | ① 과 같은 문구 유지 | 없음 |
 | §3.10 "Identity Bridge 는 구현·U-10 Gate·별도 Owner 활성화 승인 전까지 켜지 않는다" | ④ (활성화 승인 포함) | 없음 |
 | §13.4 "P4 활성화 전 해결 조건(MUST) — G-5 U-10 Gate" | ④ 의 G-5 조건, 표 자체는 그대로 | 없음 |
@@ -1526,7 +1526,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 *A-3. createHandoff 의 devAiAccess 확인 미구현*
 
 - Core #94 `createHandoff` 는 `devAiAccess = GRANTED` 를 확인하지 않는다(TODO, Lane C 보고).
-- §10.2 2단계 MUST 이므로 부록 H 의 커밋 b·c 대조와 ④ 활성화 차단 조건에 넣었다(제안).
+- §10.2 2단계 MUST 이므로 ④ 통과 조건(MUST)과 부록 H 의 커밋 b·c 대조에 넣었다. 구현 확인은 MUST 다. 시험 L-2 는 그 확인을 검증하는 제안 시험이다.
 - 제안 시험 L-2: `GRANTED` 가 아니면 createHandoff 가 거부하는지 확인. 단계 ③.
 
 **B. 계약 변경 후보 12개 (제안, Owner 결정 필요 여부 표기)**
@@ -1538,7 +1538,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | ① accountStatus 속성명 | §17.2.a·§3.10 판정식은 `accountStatus` 를 읽는다 | 구현 누락 (MCP 가 `status` 를 읽는다는 Lane C 보고) | MCP 리소스·OAuth, Core 기록 | 불필요. 계약 원문대로 구현 |
 | ② devAiAccess 부여·회수 I0–I6 | §3.10 I0–I6, 부여·회수 순서 | 구현 상태 미확인 (Lane C 보고에 없음) | Core | 불필요 |
 | ③ 재조정 I5·주기 작업 | §3.6, O-4, §3.10 I5 | 구현 상태 미확인 (Lane C 보고에 없음) | Core | 불필요 |
-| ④ createHandoff 의 GRANTED 확인 | §10.2 2단계 MUST | 구현 누락 (#94 TODO) | Core | 불필요. ④ 활성화 차단 조건 |
+| ④ createHandoff 의 GRANTED 확인 | §10.2 2단계 MUST | 구현 누락 (#94 TODO) | Core | 불필요. ④ 통과 조건(MUST) |
 | ⑤ boolean → consentedAt | 현재 계약은 동의를 핸드오프 인자로 전달한다 (M-8 결정) | 계약 변경 후보 | Core (동의 화면·제출 검증), OAuth (기록) | 필요 |
 | ⑥ /authorize 동의 확인 | §4.7 동의 관문, §10.3 | 구현 누락 (Lane C: 동의 기록 미확인) | OAuth | 불필요 |
 | ⑦ 핸드오프 소비·M-9 쿠키 | §10.3 M-9 결정 블록 | 구현 누락 (소비 미구현) | OAuth (소비), Core (PutItem·쿠키) | 불필요 |
@@ -1739,7 +1739,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | 상시 인프라·분산락 금지 | e | 시험 없음, 구현 리뷰로 확인(D-F) |
 | 기존 계정상태 스위치 기본 OFF 유지 | 구현 설정(② 병합 때 확인) | 시험 없음(D-E) |
 | 운영자 API | g | 계약 없음(D-B) |
-| 핸드오프 발급 시 Core 가 devAiAccess = GRANTED 확인 (§10.2 2단계 MUST, Lane C 보고: #94 createHandoff TODO) | b, c (제안) | 제안 L-2, T53 |
+| 핸드오프 발급 시 Core 가 devAiAccess = GRANTED 확인 (§10.2 2단계 MUST, Lane C 보고: #94 createHandoff TODO) | b, c (MUST) | 검증 시험 제안 L-2, T53 |
 | 판정 지점 상태(Lane C 보고): /authorize 와 AS 재개의 동의·세션 수명, 핸드오프 소비 미구현 | 구현 계획 밖 (구현 누락으로 추적) | 제안 L-1, §3.10 판정 표 |
 
 - e 의 분산락 없는 방법: 재조정은 계정마다 §3.10 I0 계정 행 잠금(`SELECT ... FOR UPDATE`) 아래에서 처리하고, 사본 쓰기는 I2 조건부로 한다. §3.6 은 실행이 겹쳐도 안전하다고 한다. DB 실행 기록(조건부 갱신 기반)은 계약에 근거가 없어 "결정 필요"(D-F)다.
@@ -1749,7 +1749,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 - harness-foundation-docs: 운영자(admin/operator) 인증·인가 계약은 없다. 근접 문구는 두 가지다. ADR-0021 의 감사 원장 조회 권한("명시적으로 인가된 ADMIN / SECURITY Human Principal", ADR-0021 606행 부근)과 shared-audit-event-contract.md 의 `roles` 값 `ADMIN`이다. 둘 다 감사 조회·감사 이벤트 값이며, Dev AI 자격 부여·회수 API 의 인증 계약이 아니다.
 - platform-services: 운영자 인증·인가 계약이나 코드 근거를 찾지 못했다(운영자 권한 문구 검색 무일치).
 - shared-ai-architecture: 운영자 인증·인가 문구 무일치.
-- 결과: g 는 구현하지 않는다. 결정 필요 D-B 로 남긴다. 인증 방식과 접근 권한을 이 PR 에서 임의로 정하지 않는다.
+- 결과: D-B 결정 전까지 g 구현은 보류(제안)한다. 인증 방식과 접근 권한을 이 PR 에서 임의로 정하지 않는다.
 
 ### H.4 기존 계정상태 스위치 기본 OFF 근거
 
