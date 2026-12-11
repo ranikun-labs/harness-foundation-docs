@@ -5879,7 +5879,7 @@ superseded_by: []
 **Status:** proposed
 **Owner / scope:** governance / Ranikun Labs 저장소 공개 범위 기본값·예외 목록·공개 전 선행 조건
 **Decision date:** 2026-12-11
-**Approval source:** Owner 결정 2026-12-11(요지 기록). 확정 전이라 status는 proposed다. 공개 범위의 실제 변경은 기존 Owner 승인 절차를 따른다. 기록 티켓: 미지정.
+**Approval source:** Owner 결정 2026-12-11(요지 기록). 확정 전이라 status는 proposed다. 공개 범위의 실제 변경은 기존 Owner 승인 절차를 따른다. 기록 티켓: [Jira RPL-393](https://ranikunlabs.atlassian.net/browse/RPL-393).
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
 결정:
