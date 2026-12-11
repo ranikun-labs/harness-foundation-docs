@@ -5932,6 +5932,83 @@ superseded_by: []
 
 ---
 
+## DEC-143 — RPL-482 작업을 진행한다 (Context 사용률 권고 기준 정본화 포함)
+
+**Status:** accepted
+**Owner / scope:** governance / oh-my-ai Context 사용률 권고 기준(Resume·인계 고려 40·60·80%)
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "진행 (추천)". 기록: [Jira RPL-482](https://ranikunlabs.atlassian.net/browse/RPL-482)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: RPL-482 작업을 진행한다. 수치 정본은 RPL-482 작업 결과로 정한다.
+
+constraints: 40·60·80%는 권고 기준이며 강제하지 않는다. 측정값이 없으면 UNKNOWN이고 사용량 상한(usageCeilingPercent)과 다르다. 현재 정본 미정 상태(oh-my-ai `instructions/harness.md` Core 플랫폼 계약).
+consequences: 정본 미정 상태가 이어지는 동안 권고 수치를 확정 기준으로 쓰지 않는다.
+affected_docs:
+- oh-my-ai `instructions/harness.md` (Context 사용률 항목, RPL-482 표기)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-144 — RPL-444는 티켓을 만든 뒤 동시 진행 PR 상한이 풀린 다음 착수한다
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai 착수 순서와 동시 진행 PR 상한
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "티켓 생성, PR 상한 해소 후 착수 (추천)". 기록: [Jira RPL-444](https://ranikunlabs.atlassian.net/browse/RPL-444)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: RPL-444 티켓을 생성하고, 한 워크스트림의 열린 PR이 상한(3개 이하) 안으로 줄어든 뒤 착수한다.
+
+constraints: 착수 전 상한 해소를 확인한다. 같은 공유 파일을 고치는 PR은 동시에 1개만 연다(oh-my-ai `instructions/harness.md` 동시 진행 PR 상한).
+consequences: 상한이 풀리기 전에는 RPL-444 구현을 시작하지 않는다.
+affected_docs:
+- oh-my-ai `instructions/harness.md` (동시 진행 PR 상한)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-145 — 검수 기록은 한정 허용한다
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai 독립 검수 기록(receipt) 허용 범위
+**Decision date:** 2026-12-10
+**Approval source:** Owner 결정 2026-12-10, 결정 질문 박스 응답 "한정 허용 (추천)". 기록: [Jira RPL-511](https://ranikunlabs.atlassian.net/browse/RPL-511) 코멘트 11409
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 검수 기록은 한정된 범위에서만 허용한다. 허용 범위의 세부 조건은 Jira 코멘트 원문을 따르며, 이 기록은 세부 조건을 추정하지 않는다.
+
+constraints: 현재 oh-my-ai `skills/agent-review/SKILL.md` 문구는 이 결정의 근거 키를 RPL-401로 인용한다. 키 정합성은 Main 확인 대기 상태다.
+consequences: 허용 범위 세부가 확인되기 전까지 이 결정을 넓게 해석하지 않는다.
+affected_docs:
+- oh-my-ai `skills/agent-review/SKILL.md` (검수 기록 항목)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-146 — 출처를 알 수 없는 외부 스킬 3개는 보류한다
+
+**Status:** deferred
+**Owner / scope:** governance / oh-my-ai 외부 스킬 출처·라이선스 확인 대상 3개
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11, 결정 질문 박스 응답 "보류". 관련 Jira: [RPL-214](https://ranikunlabs.atlassian.net/browse/RPL-214)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 출처가 확인되지 않은 외부 스킬 3개는 보류한다. 대상 3개의 목록과 식별 근거는 이 기록에 적지 않으며 RPL-214에서 확인한다.
+
+defer_reason: Owner 결정 원문이 "보류"다. 보류 사유는 원문에 없다.
+revisit_condition: UNKNOWN (Owner 확인 필요)
+constraints: deferred 상태는 현재 Scope에 포함하지 않는다(Part II §5). 재개하려면 revisit_condition 충족과 새 Decision이 필요하다.
+consequences: 출처 미확인 상태가 유지되는 동안 라이선스 근거가 없는 스킬이 남을 수 있다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
