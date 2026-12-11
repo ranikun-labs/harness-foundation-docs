@@ -895,25 +895,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 > - **결정(M-8, 2026-12-10 Owner).** 동의 기록은 OAuth Lambda 가 담당한다. 동의는 핸드오프로 전달하고 OAuth Lambda 가 oauth-state 에 기록한다. Core 는 oauth-state 권한이 없다(§17.3). 동의 기록의 필드 형태는 구현 PR 에서 Lane C 와 확정한다(미결 세부).
 
 
-> **제안 (Lane C, Owner 결정 필요, 정본 아님).**
-> 출처: Dev AI MCP(OAuth, Lane C) 세션 보고, 2026-12-11. 보고 원문: "Dev AI MCP 세션 보고: Owner 방향 확정(2026-12-11). 이 세션은 Owner 원문을 확인하지 못했다(미검증). 세부 문안은 Owner 확인 필요."
->
-> Owner 방향 메모(출처 동일, 미검증):
-> - D2: M-9 우선, oauth-state Interaction 재사용.
-> - D3: OAuth 가 계정+클라이언트 기준으로 동의를 기록하고 90일 보관 방향. 기록 보관 기간, 동의 재사용 기간, refresh family 절대 수명은 서로 구분한다.
-> - D1: 동의 뒤 회수·재승인·소비가 겹치는 경쟁 조건 검증이 필요하다. 아래 §10.2 4a 가 이 요구를 구현한다.
->
-> **D4 콜백 (제안).** Core 는 동의를 확정한 뒤 303 으로 OAuth 콜백으로 보낸다. nonce 는 `#nonce=` fragment 에만 담고 query 는 금지한다. 콜백 페이지는 같은 origin 스크립트로 fragment 를 읽고 `replaceState` 로 지운 뒤 같은 origin 으로 POST 한다. POST 는 Origin 을 검사한다(이유: `__Host-devai_bind` 가 SameSite=Lax 라서). 관련 응답에 `Referrer-Policy: no-referrer` 와 `Cache-Control: no-store` 를 붙인다. nonce 는 `^[A-Za-z0-9_-]{43}$`, 60초, 1회용이다.
-> - 기존 계약 대조: `Referrer-Policy: no-referrer`(콜백 페이지 MUST)와 일치. nonce 128비트 이상·60초·1회용은 §10.2 3단계와 §10.3 수명 표와 일치. fragment 전달과 query 금지는 §10.3 "전달" 행과 일치. 신규: POST 의 Origin 검사, `Cache-Control: no-store`, 형식 정규식(기존 계약에 없음).
->
-> **§10.2 4a (제안).** 4단계 소비 뒤, 같은 ConsistentRead 결과로 `consentedAt > mcpRevokedAfter` 를 판정하고, 통과할 때만 동의 기록과 AS 세션을 만든다. D1 의 경쟁 조건 요구를 구현한다. 기존 5단계 앞에 추가되는 판정이며 §3.5 `mcpRevokedAfter` 와 충돌하지 않는다.
->
-> **Consent 키와 bindSecret (제안, §17.2.c 하위).** 키 `Consent#<accountId>#<clientId>`(oauth-state). OAuth 만 쓴다. 조건부 Put(`attribute_not_exists OR consentedAt < :new`), 갱신 금지. Interaction 최상위 sparse 속성 `bindSecret`(SHA-256 저장 SHOULD). 이 속성이 없으면 거부한다.
-> - 충돌 점검(§17.2·§17.3): (a) §17.3 의 OAuth oauth-state PutItem 은 "토큰·code·session·interaction" 항목만 열거한다. Consent 항목은 열거에 없어 권한 표에 추가가 필요하다. Owner 결정 필요이며 이 PR 은 §17.3 을 바꾸지 않았다. (b) Core 의 oauth-state 권한 0 과 충돌하지 않는다. (c) M-9 식은 원문 bindSecret 을 쓰므로 SHA-256 으로 저장하면 소비 대조는 해시끼리 해야 한다. 구현 시 확인한다.
->
-> **TODO (Owner 결정 전, 추천만 적음).** 동의 재사용 상한 R(추천 8h). Consent TTL(추천 `consentedAt + R + 90일 + 10초`). /revoke 이후 재사용 여부(추천: 금지).
->
-> 확인 미완: GetItem 없이 ALL_NEW 로 `consentedAt`·`clientId`·`accountId` 를 읽는지는 확인하지 못했다. T8 에서 확인한다(UNKNOWN).
+> 제안 블록(Lane C, 미검증)은 §17.7.b F절로 옮겼다. 정본이 아니며 DEC 가 아니다.
 
 ### 10.4 Lambda 가 가지면 안 되는 것
 
@@ -1020,7 +1002,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | G-4 | §9.6 서버리스 폐기 경로 배포와 E2E 검증(O-15, 결정됨) | 미결 |
 | G-5 | U-10 Gate(연결 성공 + 권한 거부 테스트) | 미결 |
 
-> 개정안(Owner 승인 전 효력 없음): U-10 을 ①구현 착수·②Source Merge·③DEV 통합·④실제 활성화 4단으로 나누고 시험 담당을 배정하는 안은 §17.7.a 에 있다. 위 표의 MUST 는 그대로 유지된다.
+> 채택 반영(DEC-129–137, 2026-12-11, 효력 있음): U-10 을 ①구현 착수·②Source Merge·③DEV 통합·④실제 활성화 4단으로 나누고 시험 담당을 배정하는 안은 §17.7.a 에 있다. 위 표의 MUST 는 그대로 유지되며, 착수 문구만 DEC-129 로 개정됐다.
 
 
 ---
@@ -1428,22 +1410,22 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 
 NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정책은 만들지 않았다. 모든 테스트 T1–T35 은 U-10 실행 시점까지 NOT_RUN 이다.
 
-### 17.7.a U-10 4단 분할과 시험 담당 (개정안, Owner 승인 전 효력 없음)
+### 17.7.a U-10 4단 분할과 시험 담당 (DEC-129–137 채택 반영, 2026-12-11, 효력 있음)
 
-> 상태: 개정안(Draft). Owner 승인 전에는 효력이 없다. 결정 기록 파일은 고치지 않는다.
+> 상태: DEC-129–137 채택 반영(2026-12-11), 효력 있음. 결정 기록은 decision-log 에 있다. 이 절의 표는 채택 결정의 사본이며, 충돌 시 §17.7.b 정본을 따른다.
 > 원칙: 바뀌는 것은 **시점과 담당**뿐이다. §10.3·§12·§13.4·§17.7 의 기존 MUST 는 지우거나 약하게 바꾸지 않는다(대조표 참고). 전체 U-10 검증 의무 T1–T35 는 삭제하거나 면제하지 않는다. 담당은 Core·OAuth·Snapshot 으로 나누며, T20–T30 전체를 한 구현 PR(예: platform-services#94)에 종속시키지 않는다.
 
 **① U-10 조건의 4단 (요약. 정본: §17.7.b A절)**
 
 | 단 | 이름 | 통과 조건 | 이 단이 막는 대상 |
 |---|---|---|---|
-| ① | 구현 착수 | 시험 계획 확정, 담당 Lane 배정, §17.7 기대값과 대조 완료 | 구현 시작의 전제. 코드 작성 자체는 D-A 결정 전까지 기존 MUST 대로 막는다 |
+| ① | 구현 착수 | 시험 계획 확정, 담당 Lane 배정, §17.7 기대값과 대조 완료 | 구현 시작의 전제. 코드 작성은 기능 OFF 상태에서 허용된다(DEC-129) |
 | ② | Source Merge | 아래 표의 ② 시험 PASS. 기능 OFF 유지로 병합 | 코드 병합 |
 | ③ | DEV 통합 검증 | 아래 표의 ③ 시험 PASS, U-10 (1)(2) 증거 기록. 기능 OFF 유지, ③은 DEV 실연결 시험(IAM·연결·DEV 데이터·로그 확인)만 하고 외부 클라이언트는 활성화하지 않는다 | 실제 DEV 연결과 권한 증거 |
 | ④ | 실제 인증 활성화 | ④a 제한 활성화: T1–T68 전부 PASS, D-D 확정, createHandoff GRANTED 확인(MUST), G-1–G-5 종결, Owner 승인. GRANTED 는 내부 계정에만 부여. ④b 외부 개방: L-3 PASS 후 Owner 승인. 정본 §17.7.b A절과 E절(노출 차단) | Identity Bridge·MCP 인증 활성화(§3.10, §10.2) |
 
 - ④ 활성화는 T1–T35와 T36–T68 전부를 요구한다. 일부 PASS 로 활성화하지 않는다.
-- 기존 §12 문구 "통과 전 P1·P4 미착수"는 그대로 둔다. ②의 코드 병합이 그 '착수'에 해당하는지는 D-A 로 Owner 가 정한다.
+- §12 문구는 DEC-129 로 개정됐다(통과 전 실제 인증 활성화 미착수, 기능 OFF 구현 허용). ②의 코드 병합은 기능 OFF 상태에서 허용된다.
 
 **② 시험 담당 배정 (사본. 정본: §17.7.b C절 표 C, 불일치 시 표 C 우선)**
 
@@ -1456,7 +1438,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | T5 | Core | ③ | snapshot-session-revocation GetItem·UpdateItem(PENDING→DONE 조건)·Query(pending-revoke-index) 허용 |
 | T6 | Core | ③ | snapshot-session-revocation PutItem·DeleteItem·Query·Scan·조건 없는 UpdateItem 거부. 조건 없는 생성은 IAM 이 못 막으므로 애플리케이션 조건 확인도 ③에서 수행(표 C 우선) |
 | T7 | Core | ③ | account-status DeleteItem·Query·Scan 거부 |
-| T8 | OAuth | ③ | identity-handoff UpdateItem(조건부 소비, ReturnValues=ALL_NEW) 허용, 재소비는 조건 실패. GetItem 거부 상태의 accountId 반환 여부는 UNKNOWN. consentedAt·clientId 도 ALL_NEW 로 읽는다(DEC-131) |
+| T8 | OAuth | ③ | identity-handoff UpdateItem(조건부 소비, ReturnValues=ALL_NEW) 허용, 재소비는 조건 실패. GetItem 거부 상태의 accountId 반환 여부는 UNKNOWN. consentedAt·clientId 도 ALL_NEW 로 읽는다(DEC-131). clientId 불일치 거부 시험을 T8 에 확장한다 |
 | T9 | OAuth | ③ | identity-handoff PutItem 거부 |
 | T10 | OAuth | ③ | account-status GetItem 허용, PutItem·UpdateItem 거부 |
 | T11 | OAuth | ③ | oauth-state TransactWriteItems(Update 소비 + Put 토큰 + ConditionCheck grant) 허용, 항목별 Action 검사 |
@@ -1493,11 +1475,11 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 
 | 기존 MUST (원문 위치) | 개정 후 위치 | 완화 여부 |
 |---|---|---|
-| §12 U-10 "Gate(MUST, 통과 전 P1·P4 미착수)" (원문) | ① 행. DEC-129 로 "통과 전 실제 인증 활성화 미착수, 기능 OFF 구현 허용"으로 개정 | 없음 |
+| §12 U-10 "Gate(MUST, 통과 전 P1·P4 미착수)" (원문) | ① 행. DEC-129 로 "통과 전 실제 인증 활성화 미착수, 기능 OFF 구현 허용"으로 개정 | 착수 조건 완화(DEC-129), 활성화 경계 유지 |
 | §12 U-10 (1) 허용 테이블·Action 으로 실제 연결 성공 | ③ 의 T1·T2 및 ④ 전체 | 없음 (검증 시점만 ③ 으로 지정, 기존 조건은 ④ 까지 유지) |
 | §12 U-10 (2) 권한 거부 테스트 통과 | ③ 의 T3·T4·T6·T7·T9·T10·T13·T15·T17·T19·T31·T32·T35 및 ④ 전체 | 없음 |
 | §12 U-10 "핸드오프 테이블 물리 분리 또는 LeadingKeys 제한이 실제 적용됐는지 같은 테스트에서 확인" | T3·T4·T9 (③). §17.2.e 의 T3 참조는 원문 그대로다 | 없음 |
-| §10.3 "MUST U-10 Gate 통과 전 P1·P4 에 착수하지 않는다" | 원문 인용. DEC-129 로 "통과 전 실제 인증 활성화 미착수, 기능 OFF 구현 허용"으로 개정 | 없음 |
+| §10.3 "MUST U-10 Gate 통과 전 P1·P4 에 착수하지 않는다" | 원문 인용. DEC-129 로 "통과 전 실제 인증 활성화 미착수, 기능 OFF 구현 허용"으로 개정 | 착수 조건 완화(DEC-129), 활성화 경계 유지 |
 | §3.10 "Identity Bridge 는 구현·U-10 Gate·별도 Owner 활성화 승인 전까지 켜지 않는다" | ④ (활성화 승인 포함) | 없음 |
 | §13.4 "P4 활성화 전 해결 조건(MUST) — G-5 U-10 Gate" | ④ 의 G-5 조건, 표 자체는 그대로 | 없음 |
 | §13.4 G-1–G-4 (PENDING 종료, sid 교차 거부, sid 승인, 서버리스 폐기 E2E) | ④ 조건, 표는 그대로 | 없음 |
@@ -1540,7 +1522,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 
 | 시험 | 담당 | 단계 | 내용 |
 |---|---|---|---|
-| L-1 (제안) | MCP 리소스·OAuth | ③ | 실연결에서 판정 대상 속성명 `accountStatus` 를 Lambda 가 읽는지 확인. Lane C 는 MCP 가 `status` 를 읽는 불일치를 보고했다. 막는 대상: ③·④ |
+| L-1 (채택, DEC-135) | MCP 리소스·OAuth | ③ | 실연결에서 판정 대상 속성명 `accountStatus` 를 Lambda 가 읽는지 확인. Lane C 는 MCP 가 `status` 를 읽는 불일치를 보고했다. 막는 대상: ③·④ |
 
 - L-1 은 제안이다. 시험 추가 여부는 Owner 가 정한다.
 
@@ -1572,9 +1554,9 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 - ⑤ 세부 (채택, DEC-131): 서버가 핸드오프 레코드에 `consentedAt` 을 기록하고 boolean 인자는 없앤다. 동의 기록(oauth-state)은 OAuth Lambda 만 쓴다. 소비 조건에 `attribute_exists(consentedAt)` 을 넣는다. §17.2.b 에 `consentedAt` 을 추가한다. 동의 화면·제출 검증(세션·interaction 결합·CSRF)은 Core 가 맡는다.
 - 추천: ⑤ 는 제안대로 진행한다. 이유: boolean 인자는 호출자 위조가 쉽고, 기록을 OAuth 로 모으면 쓰기 주체가 한 곳이 된다. 버리는 것: 핸드오프 형식 단순성. 숨은 비용: §17.2.b 와 Core-OAuth 계약 문서 두 곳을 함께 고쳐야 한다.
 
-### 17.7.b U-10 단계 추천안, 시험별 실행 시점, 정합화 (Owner 2차 요청 반영, 개정안)
+### 17.7.b U-10 단계 추천안, 시험별 실행 시점, 정합화 (Owner 2차 요청 및 DEC-129–137 채택 반영, 효력 있음)
 
-> 상태: 개정안(Draft). Owner 승인 전에는 효력이 없다. 기존 MUST 문구는 바꾸지 않았다. 바꾸려면 Owner 결정이 필요하며 아래 E절에 적었다.
+> 상태: DEC-129–137 채택 반영(2026-12-11), 효력 있음. 기존 MUST 중 바꾼 것은 §12 U-10 과 §10.3 착수 문구(DEC-129)뿐이다. 나머지 MUST 는 그대로다. 결정 근거는 E절과 decision-log 에 있다.
 > 유지 조건: ④ 전에 T1–T68 전부 PASS가 필요하다. D-D가 미결이면 활성화하지 않는다. createHandoff 의 devAiAccess=GRANTED 확인은 MUST다. ②·③은 기능 OFF 상태다. G-5 증거는 같은 IAM 정책 버전·같은 DEV 환경·유효한 근거일 때만 재사용한다.
 > Lane 명칭: Core, OAuth(외부 보고의 "Lane C" 쪽으로 가정, Owner 확인 필요), MCP 리소스, 폐기 Lambda, 읽기 Lambda, Infra(IAM·실제 AWS·인프라 적용).
 > 표 우선: §17.7.a 와 값이 다르면 표 C 가 우선한다. T6 단계, T22 담당, L-2 단계는 표 C 값으로 §17.7.a 를 정정했다.
@@ -1583,11 +1565,11 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 
 | 단계 | 의미 | 들어갈 시험 | 기존 MUST 와의 관계 |
 |---|---|---|---|
-| ① 구현 착수 | 계약 병합과 담당·시험 계획 확정 뒤 각 Lane 이 코드를 작성한다. 기능 OFF가 기본이다 | 없음(준비) | "U-10 통과 전 P1·P4 미착수"와 문구가 충돌한다. 아래 D-A 참고 |
+| ① 구현 착수 | 계약 병합과 담당·시험 계획 확정 뒤 각 Lane 이 코드를 작성한다. 기능 OFF가 기본이다 | 없음(준비) | DEC-129 로 해소됐다(기능 OFF 코드 구현 허용, 활성화는 ④) |
 | ② Source Merge | 해당 Lane 이 단독으로 실행할 수 있는 시험(의존 없음, 로컬·Testcontainers·로컬 DynamoDB)만 PASS하면 병합한다. 기능 OFF 유지 | 순수 ② 36행 + 분할 5행의 코드 부분 | 기능 활성화가 아니므로 활성화 MUST 를 건드리지 않는다 |
 | ③ 격리된 DEV 통합 시험 | 다른 Lane 구현이나 실제 AWS·IAM·인프라가 필요한 시험만 한다. 외부 클라이언트는 활성화하지 않는다 | 순수 ③ 32행 + 분할 5행의 데이터·IAM 부분 | 실연결·권한 증거 |
-| ④a 제한 활성화 | 전부 PASS여야 한다. T1–T68 전부 PASS, D-D 확정, createHandoff GRANTED 확인 구현(MUST), G-1–G-5 종결, Owner 별도 승인. 필수 검증 조건 L-1·L-2·L-4·L-5·L-6 PASS(DEC-135). GRANTED 는 내부 테스트 계정에만 부여한다. 활성화 직전 Aurora 와 사본의 GRANTED 계정 목록이 승인된 내부 계정 목록과 같음을 증거로 기록한다(DEC-133) | 통과 조건 목록(L-3 제외) | §3.10·§10.2 활성화 조건 그대로. 외부 사용자 노출 없음은 위 목록 대조가 PASS이고 RPL-464 부여 호출이 ④b 승인 전까지 보류된 경우에만 성립한다 |
-| L-3 사후 확인 | ④a 직후 실행. 실패 시 즉시 기능 OFF(롤백) | L-3 PASS | 제안 |
+| ④a 제한 활성화 | 전부 PASS여야 한다. T1–T68 전부 PASS, D-D 확정, createHandoff GRANTED 확인 구현(MUST), G-1–G-5 종결, Owner 별도 승인. 필수 검증 조건 L-1·L-2·L-4·L-5·L-6 PASS(DEC-135). GRANTED 는 내부 테스트 계정에만 부여하고, CIMD 클라이언트도 내부 클라이언트로 한정한다(DEC-133). 활성화 직전 Aurora 와 사본의 GRANTED 계정 목록이 승인된 내부 계정 목록과 같음을 증거로 기록한다(DEC-133) | 통과 조건 목록(L-3 제외) | §3.10·§10.2 활성화 조건 그대로. 외부 사용자 노출 없음은 위 목록 대조가 PASS이고 RPL-464 부여 호출이 ④b 승인 전까지 보류된 경우에만 성립한다 |
+| L-3 사후 확인 | ④a 직후 실행. L-3 직전 GRANTED 목록 재대조. 실패 시 즉시 기능 OFF(롤백), ④b 미진행(DEC-132, DEC-137) | L-3 PASS | 채택(DEC-132) |
 | ④b 외부 개방 | L-3 PASS 이후에만. 별도 Owner 승인 | L-3 PASS + Owner 승인 | 외부 사용자 노출 시작 |
 
 - 순환 방지 규칙: 시험은 **실제 의존이 있는 가장 이른 단계**에 둔다. 다른 Lane 구현이 필요하면 ③ 이다. 같은 Lane 안에서만 돌면 ②다. 모든 시험을 일괄 ②에 넣거나 일괄 ③에 넣지 않는다.
@@ -1651,7 +1633,7 @@ flowchart LR
 | T5 | Core | 인프라 | ③ | §17.7 |
 | T6 | Core | 인프라(IAM·실제 DynamoDB). 조건 검사도 ③ 에서 수행 | ③ | §17.7 잔여 위험 |
 | T7 | Core | 인프라 | ③ | §17.7 |
-| T8 | OAuth | 인프라. 시드 데이터로 실행, Core 불필요 | ③ | §17.7 |
+| T8 | OAuth | 인프라. 시드 데이터로 실행, Core 불필요 | ③ | §17.7. clientId 불일치 거부 시험을 T8 에 확장(DEC-131) |
 | T9 | OAuth | 인프라 | ③ | §17.7 |
 | T10 | OAuth | 인프라 | ③ | §17.7 |
 | T11 | OAuth | 인프라 | ③ | §17.7 |
@@ -1712,12 +1694,12 @@ flowchart LR
 | T66 | Core·OAuth | OAuth 판정, 인프라(PITR) | ③ | §3.10 독립 시험, §3.6 PITR |
 | T67 | Core | 없음 | ② | §3.10 독립 시험, 회수 실패 처리 |
 | T68 | Core·OAuth·MCP | 판정 6지점 구현(Core 상태 부분은 ②) | ③ | §3.10 독립 시험 |
-| L-1 (제안) | MCP·OAuth | Core 시드 데이터, 인프라(실제 DynamoDB) | ③ | §3.10 판정식, §17.2.a (외부 보고: MCP 가 `status` 를 읽음) |
-| L-2 (제안) | Core | 없음(로컬 DynamoDB). MUST 구현 확인 | ② | §10.2 2단계 MUST (createHandoff GRANTED) |
-| L-3 (제안) | 전 Lane | 활성화 직후 실제 트래픽으로 6개 판정 지점 확인. 실패 시 즉시 OFF·롤백 | 사후 확인(④a 이후, ④b 개방의 입력. ④a 통과 조건 아님) | §3.10·§10.2 활성화 조건. E절 |
-| L-4 (제안) | Core | 없음(제품 서비스 코드 정적 검사) | ② | §3.10 조건 f MUST (제품 로그인이 devAiAccess 를 읽지 않음). D-C |
-| L-5 (제안) | Core | 인프라(실제 DynamoDB 부하) | ③ | §3.6, §16 O-4 (사본 읽기 20건/초 이하). D-G |
-| L-6 (제안) | 각 Lane | 없음(설정 기본값 검사, 로컬). Lane 별 독립 실행 | ② | §3.10 헤더·유지 조건(기능 기본 OFF). D-E |
+| L-1 (채택, DEC-135) | MCP·OAuth | Core 시드 데이터, 인프라(실제 DynamoDB) | ③ | §3.10 판정식, §17.2.a (외부 보고: MCP 가 `status` 를 읽음) |
+| L-2 (채택, DEC-135) | Core | 없음(로컬 DynamoDB). MUST 구현 확인 | ② | §10.2 2단계 MUST (createHandoff GRANTED) |
+| L-3 (채택, DEC-132) | 전 Lane | 활성화 직후 실제 트래픽으로 6개 판정 지점 확인. 실패 시 즉시 OFF·롤백 | 사후 확인(④a 이후, ④b 개방의 입력. ④a 통과 조건 아님) | §3.10·§10.2 활성화 조건. E절 |
+| L-4 (채택, DEC-135) | Core | 없음(제품 서비스 코드 정적 검사) | ② | §3.10 조건 f MUST (제품 로그인이 devAiAccess 를 읽지 않음). D-C |
+| L-5 (채택, DEC-135) | Core | 인프라(실제 DynamoDB 부하) | ③ | §3.6, §16 O-4 (사본 읽기 20건/초 이하). D-G |
+| L-6 (채택, DEC-135) | 각 Lane | 없음(설정 기본값 검사, 로컬). Lane 별 독립 실행 | ② | §3.10 헤더·유지 조건(기능 기본 OFF). D-E |
 
 - 집계(세 가지로 나눠 셈): 순수 ② 36행 = T 33행(T20–T29 중 T23·T25 제외 8행, T36–T52 17행, T54–T56 3행, T61–T63 3행, T65, T67) + 제안 L-2·L-4·L-6. 분할 5행 = T23·T25·T31·T33·T60(코드 ②, 데이터·IAM ③). 순수 ③ 32행 = T30 행 포함 T 30행(T1–T19, T30, T32, T34, T35, T53, T57–T59, T64, T66, T68) + 제안 L-1·L-5. 사후 확인 1행 = L-3(④a 이후, ④b 개방의 입력, ④a 통과 조건 아님). 합계 74행.
 - T 검산: 순수 ② 33 + 분할 5 + 순수 ③ 30 = 68. T1–T68 은 빠짐없이 배정됐다.
@@ -1728,7 +1710,7 @@ flowchart LR
 | 항목 | 결정 근거 (계약 원문) | 반영 |
 |---|---|---|
 | D-C 제품 로그인 회귀 | §3.10 조건 f: Carelog·Finance·Gateway·제품 로그인 경로는 `devAiAccess` 를 읽지 MUST NOT 한다 | 시험 L-4 를 추가했다(MUST 의 검증). 결정 목록에서 뺌 |
-| D-E 기본 OFF | §3.10 헤더: "구현·U-10 Gate·별도 Owner 활성화 승인 전까지 켜지 않는다". §12 U-10 "통과 전 P1·P4 미착수" | ②·③ 기본 OFF 는 §17.7.b 유지 조건(A절·헤더, Draft)에 명시했다. 확인 시험 L-6(② 기본 OFF 확인, 담당 각 Lane)을 추가했다. 결정 목록에서 뺌 |
+| D-E 기본 OFF | §3.10 헤더: "구현·U-10 Gate·별도 Owner 활성화 승인 전까지 켜지 않는다". §12 U-10 "통과 전 P1·P4 미착수" | ②·③ 기본 OFF 는 §17.7.b 유지 조건(A절·헤더, DEC-129 채택 후에도 유지)에 명시했다. 확인 시험 L-6(② 기본 OFF 확인, 담당 각 Lane)을 추가했다. 결정 목록에서 뺌 |
 | D-F 분산락 | §3.6: "상시 인프라는 추가하지 않는다", 겹쳐 실행돼도 계정 잠금·조건부 쓰기로 안전하다 | 분산락·실행 기록 없음으로 정합화. 결정 목록에서 뺌 |
 | D-G 미시험 항목 | §16 O-4·§3.6: 사본 읽기 20건/초 이하(MUST). 기본 OFF 는 D-E. 제품 로그인 회귀는 D-C | 시험 L-5(20건/초)와 L-4 로 정합화. 결정 목록에서 뺌 |
 | D-H T22 담당 | §17.3: account-status 쓰기 주체는 Core 전용, 폐기 Lambda 는 account-status 에 쓸 수 없다 | T22 담당은 Core. 단서: M-4(§17.9, 로그아웃 마커 위치)가 계정 단위로 확정되는 조건에서다. 결정 목록에서 뺌 |
@@ -1742,17 +1724,17 @@ flowchart LR
 - **D-D (시험 배치 규칙). 채택(2026-12-11, DEC-130).** A절의 규칙. 추천: 승인. 근거: 실제 의존이 있는 가장 이른 단계에 둬야 순환이 없다. 버리는 것: 교차 시험을 병합 전에 모두 확인하는 방식. 숨은 비용: 교차 실패 시 되돌리기 필요.
 - **⑤ boolean → consentedAt (형식 변경). 채택(2026-12-11, DEC-131).** 추천: 진행. 서버가 핸드오프에 consentedAt 을 기록하고 boolean 인자를 없앤다. 근거: 호출자 위조를 줄이고 기록 주체를 OAuth 한 곳으로 모은다. 버리는 것: 핸드오프 형식의 단순성. 숨은 비용: §17.2.b 와 Core·OAuth 계약 두 곳을 같이 고친다. 계약 형식이 바뀌므로 정합화가 아니라 Owner 결정이다.
 - **L-3 (사후 확인) 정의. 채택(2026-12-11, DEC-132, 실패 시 ④b 미진행은 DEC-137).** 추천: ④a 활성화 직후 실제 트래픽으로 6개 판정 지점을 확인하고, 실패하면 즉시 기능을 OFF로 되돌린다(롤백 기준). L-3 PASS 가 ④b(외부 개방)의 입력이다. 근거: 활성화 전에는 실제 트래픽을 만들 수 없어, L-3 을 ④a 조건으로 두면 ④a 가 자기 자신을 기다리는 순환이 생긴다. 버리는 것: 활성화 전 확정 보장. 숨은 비용: ④a 직후 내부 계정 구간의 짧은 노출이 생기며, 롤백 절차를 미리 준비해야 한다.
-- **노출 차단 (④a/④b 분할). 채택(2026-12-11, DEC-133).** 추천: ④a 는 GRANTED 를 내부 테스트 계정에만 부여하고, CIMD 허용 목록(제안)을 내부 클라이언트로 제한한 뒤 L-3 를 돌린다. L-3 PASS 후에만 ④b(외부 개방)를 Owner 가 승인한다. L-3 실패 시 기능 OFF(롤백)한다. 근거(계약 원문): §3.10 은 devAiAccess 를 Core 식별 메서드만 쓴다고 정한다. §17.3 은 account-status 쓰기를 Core 전용으로 정한다. §10.2 활성화 MUST 는 자격 확인 없이 열면 모든 ACTIVE 계정이 MCP grant 를 받는다고 명시한다. §3.10 은 Identity Bridge 를 별도 Owner 활성화 승인 전까지 켜지 않는다고 정한다. 판정식 `accountStatus=="ACTIVE" AND devAiAccess=="GRANTED"` 이므로, GRANTED 가 내부 계정에만 있을 때만 외부 사용자는 판정을 통과하지 못한다. 대기 중 외부 계정에 GRANTED 가 기록되는 경로(예: RPL-464 베타 승인)가 있으면 이 보장은 깨지므로 아래 조건을 함께 둔다(제안, E절 Owner 결정): (a) ④a 활성화 직전 Aurora 와 사본의 GRANTED 계정 목록을 승인된 내부 계정 목록과 대조해 같음을 증거로 기록한다. (b) ④b 승인 전까지 RPL-464 부여 호출(외부 계정)을 보류한다. (c) L-3 직전에 (a)의 목록 대조를 다시 한다. 기능 OFF 기본값은 platform-services 구현(부록 H)에서 확인했다. 버리는 것: 활성화 즉시 외부 개방. 숨은 비용: ④a 동안은 내부 계정만 검증되므로 외부 트래픽 검증은 ④b 이후에야 가능하다. Canary 대안(제안): 내부 계정 집합과 단일 클라이언트로 제한하는 축소 노출이다. 신규 상시 인프라 없이 기존 기능 OFF 스위치와 허용 목록으로 구현한다. 활성화 절차 변경이므로 Owner 결정이다. L-3 가 거부되면 ④b 조건은 Owner 가 다시 정한다.
+- **노출 차단 (④a/④b 분할). 채택(2026-12-11, DEC-133).** 추천: ④a 는 GRANTED 를 내부 테스트 계정에만 부여하고, CIMD 허용 목록을 내부 클라이언트로 제한한 뒤(DEC-133) L-3 를 돌린다. L-3 PASS 후에만 ④b(외부 개방)를 Owner 가 승인한다. L-3 실패 시 기능 OFF(롤백)한다. 근거(계약 원문): §3.10 은 devAiAccess 를 Core 식별 메서드만 쓴다고 정한다. §17.3 은 account-status 쓰기를 Core 전용으로 정한다. §10.2 활성화 MUST 는 자격 확인 없이 열면 모든 ACTIVE 계정이 MCP grant 를 받는다고 명시한다. §3.10 은 Identity Bridge 를 별도 Owner 활성화 승인 전까지 켜지 않는다고 정한다. 판정식 `accountStatus=="ACTIVE" AND devAiAccess=="GRANTED"` 이므로, GRANTED 가 내부 계정에만 있을 때만 외부 사용자는 판정을 통과하지 못한다. 대기 중 외부 계정에 GRANTED 가 기록되는 경로(예: RPL-464 베타 승인)가 있으면 이 보장은 깨지므로 아래 조건을 함께 둔다(제안, E절 Owner 결정): (a) ④a 활성화 직전 Aurora 와 사본의 GRANTED 계정 목록을 승인된 내부 계정 목록과 대조해 같음을 증거로 기록한다. (b) ④b 승인 전까지 RPL-464 부여 호출(외부 계정)을 보류한다. (c) L-3 직전에 (a)의 목록 대조를 다시 한다. 기능 OFF 기본값은 platform-services 구현(부록 H)에서 확인했다. 버리는 것: 활성화 즉시 외부 개방. 숨은 비용: ④a 동안은 내부 계정만 검증되므로 외부 트래픽 검증은 ④b 이후에야 가능하다. Canary 대안(제안): 내부 계정 집합과 단일 클라이언트로 제한하는 축소 노출이다. 신규 상시 인프라 없이 기존 기능 OFF 스위치와 허용 목록으로 구현한다. 활성화 절차 변경이므로 Owner 결정이다. L-3 가 거부되면 ④b 조건은 Owner 가 다시 정한다.
 - **⑪ clientId 검증. 채택(2026-12-11, DEC-134).** 근거: §4 CIMD 허용 목록·SSRF 가드 MUST 는 OAuth 쪽 요구다. §10.2 2단계 MUST 는 Core 가 client 를 표시하고, ACTIVE·GRANTED 를 빠르게 거절하며, 핸드오프 기록에 bindingHash 를 넘기도록 요구한다. 바인딩 대조는 §10.2 4단계(865)와 M-9(891–892)에 따라 OAuth 가 한다. 계약에는 clientId 를 누가 대조하는지 명시되어 있지 않다. CIMD 는 동적 메타데이터라 Core 등록 목록에 없을 수 있다.
 
   | 항목 | 주체 | 근거 | 상태 |
   |---|---|---|---|
   | CIMD 메타데이터 가져오기·검증(SSRF 가드, 허용 목록, scope 제한) | OAuth Lambda | §4 MUST | 계약 원문 |
-  | 신뢰할 client 정보 출처 | OAuth 설정의 허용 CIMD URL 목록 | §4 허용 목록 | 제안 |
+  | 신뢰할 client 정보 출처 | OAuth 설정의 허용 CIMD URL 목록 | §4 허용 목록(원문), DEC-133 | 채택 |
   | client 표시, ACTIVE·GRANTED 빠른 거절, 핸드오프 기록(bindingHash 전달) | Core | §10.2 2단계(863) | 계약 원문 |
   | 동의 기록 작성(clientId 포함) | OAuth | §10.3 M-8 | 계약 원문 |
   | bindingHash(interactionUid 포함) 대조 | OAuth | §10.2 4단계(865), §17.2.b, M-9(891–892) | 계약 원문 |
-  | consume 시 clientId 대조(동의 기록의 clientId 와 같은지) | OAuth | 제안 | 제안 |
+  | consume 시 clientId 대조(핸드오프 clientId 와 Interaction 의 clientId 가 같은지) | OAuth | DEC-131 소비 조건, DEC-134 | 채택. clientId 불일치 거부 시험은 T8 확장 |
 
   - 제안 바인딩 조건: (1) 동의 기록의 clientId 와 핸드오프 consume 시점의 clientId 가 같다. (2) bindingHash(interactionUid 포함, §10.3 M-9)가 일치한다(계약 원문). 하나라도 다르면 거부한다.
   - 제약: §17.3 에서 Core 는 oauth-state 를 읽을 수 없다. 따라서 Core 가 표시하는 client 정보는 리디렉션으로 전달된 값이며 신뢰하지 않는다. 실제 대조는 OAuth 가 한다.
@@ -1763,6 +1745,17 @@ flowchart LR
 **F. 교차 확인 메모**
 - 외부 보고(Lane C) 사실은 검증하지 않았다. 판정 지점 미구현 항목(T57–T59, T68)과 소비 미구현(T53)은 ③ 의존으로 표시했다.
 - Lane 명칭 "Lane C = OAuth"는 가정이다. Owner 또는 Main 이 다르게 지정하면 C절의 담당 열을 바꾼다. 의존 그래프의 구조는 바뀌지 않는다.
+- **Lane C 미검증 전달 (DEC 아님, F절로 이동).** 출처: Dev AI MCP(OAuth, Lane C) 세션 경유 전달. 이 세션은 Owner 원문을 확인하지 못했다(미검증). 세부 문안은 Owner 확인 필요. DEC-129–137 채택 범위 밖이므로 이 항목은 결정이 아니다.
+  - 방향 메모: D2 M-9 우선, oauth-state Interaction 재사용. D3 OAuth 가 계정+클라이언트 기준으로 동의를 기록하고 90일 보관 방향. D1 동의 뒤 회수·재승인·소비가 겹치는 경쟁 조건 검증 요구. §10.2 4a 가 이를 구현한다고 보고되었으나 "구현한다"는 단정하지 않고 제안으로 둔다.
+  - D4 콜백(제안): Core 는 동의를 확정한 뒤 303 으로 OAuth 콜백으로 보낸다. nonce 는 `#nonce=` fragment 에만 담고 query 는 금지한다. 콜백 페이지는 같은 origin 스크립트로 fragment 를 읽고 `replaceState` 로 지운 뒤 같은 origin 으로 POST 한다. POST 는 Origin 을 검사한다(이유: `__Host-devai_bind` 가 SameSite=Lax 라서). 관련 응답에 `Referrer-Policy: no-referrer` 와 `Cache-Control: no-store` 를 붙인다. nonce 는 `^[A-Za-z0-9_-]{43}$`, 60초, 1회용이다.
+    - 기존 계약 대조: `Referrer-Policy: no-referrer`(§10.3 콜백 페이지 MUST)와 일치. nonce 128비트 이상·60초·1회용은 §10.2 3단계, §10.3 수명 표와 일치. fragment 전달과 query 금지는 §10.3 "전달" 행과 일치. 신규: POST 의 Origin 검사, `Cache-Control: no-store`, 형식 정규식은 기존 계약에 없다.
+  - §10.2 4a(제안): 4단계 소비 뒤, 같은 ConsistentRead 결과로 `consentedAt > mcpRevokedAfter` 를 판정하고, 통과할 때만 동의 기록과 AS 세션을 만든다. §3.5 `mcpRevokedAfter` 와 충돌하지 않는다.
+  - Consent 키와 bindSecret(제안): 키 `Consent#<accountId>#<clientId>`(oauth-state). OAuth 만 쓴다. 조건부 Put(`attribute_not_exists OR consentedAt < :new`), 갱신 금지. Interaction 최상위 sparse 속성 `bindSecret`. 이 속성이 없으면 거부한다.
+    - 충돌 1(§17.3 Consent 항목, 미해결): 같은 oauth-state 테이블이고, 키 접두사만 추가하며, 조건부 Put·Update 만 있고 Delete 는 없으며, 쓰기 주체는 OAuth Lambda 뿐이다(M-8). §17.3 의 OAuth PutItem 열거("토큰·code·session·interaction")에 Consent 가 없으므로 권한 표 보완이 필요하다. 이 PR 은 §17.3 을 바꾸지 않는다. 후속 티켓 제안: §17.3 권한 표에 Consent 항목 추가 (Owner 결정 후).
+    - 충돌 2 철회: bindingHash 재계산 입력은 쿠키 원문 bindSecret, 레코드 비교는 SHA-256끼리 한다(미검증 전달).
+  - 미검증 전달 값(Owner 결정 전 추천): 동의 재사용 상한 R=8h. Consent TTL = consentedAt + 8h + 90일 + 10초. 명시적 연결 해제 뒤 새 동의 MUST.
+  - 네 기간은 구분한다: (1) 보관 TTL(판정에 쓰지 않음, consentedAt + R + 90일 + 10초), (2) 동의 재사용 R=8h, (3) AS 세션 절대 8h(O-12, §10.2 확정), (4) refresh family 절대 90일(§4.2 기존 값).
+  - /revoke(RFC 7009, 토큰 1개 폐기, 동의 불변)와 연결 해제는 다르다. 연결 해제는 accountId+clientId family 전체를 폐기하고 disconnectedAt 을 조건부 Update 로 기록한다. 동의 유효 조건은 `consentedAt > max(mcpRevokedAfter, disconnectedAt)`(미검증 전달). 해제 진입점은 미정(제안).
 
 ### 17.8 결정 기록
 
@@ -1964,7 +1957,7 @@ flowchart LR
 - harness-foundation-docs: 운영자(admin/operator) 인증·인가 계약은 없다. 근접 문구는 두 가지다. ADR-0021 의 감사 원장 조회 권한("명시적으로 인가된 ADMIN / SECURITY Human Principal", ADR-0021 606행 부근)과 shared-audit-event-contract.md 의 `roles` 값 `ADMIN`이다. 둘 다 감사 조회·감사 이벤트 값이며, Dev AI 자격 부여·회수 API 의 인증 계약이 아니다.
 - platform-services: 운영자 인증·인가 계약이나 코드 근거를 찾지 못했다(운영자 권한 문구 검색 무일치).
 - shared-ai-architecture: 운영자 인증·인가 문구 무일치.
-- 결과: D-B 결정 전까지 g 구현은 보류(제안)한다. 인증 방식과 접근 권한을 이 PR 에서 임의로 정하지 않는다.
+- 결과: DEC-136 채택. 운영자 HTTP API 는 만들지 않고, 승인된 runbook 으로 Core 메서드를 수동 호출하며 호출마다 감사 기록을 남긴다. 운영자 인증·인가 계약은 여전히 없다.
 
 ### H.4 기존 계정상태 스위치 기본 OFF 근거
 

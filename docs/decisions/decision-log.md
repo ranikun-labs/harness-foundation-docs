@@ -5930,8 +5930,6 @@ superseded_by: []
 
 ---
 
-# Part III. Workflow Decisions
-
 ## DEC-129 — U-10 통과 전에는 실제 인증 활성화를 미룬다. 기능 OFF 상태의 코드 구현은 허용한다 (RPL-464, RPL-447)
 
 **Status:** accepted
@@ -5946,10 +5944,10 @@ superseded_by: []
 - 기존 U-10 필수 검증(T1–T68, G-1–G-5)과 활성화 승인 경계는 완화하지 않는다.
 
 구현 상태: 계약 문구만 개정했다. 구현은 기능 OFF 상태에서 허용되며 활성화는 DEC-133 조건을 따른다.
-constraints: 이번 승인은 O-18 범위의 기능 OFF 구현 위임이다. 다른 YOU-CORE 범위, 인증 활성화, 실제 권한 부여, Source Merge, PROD 적용은 승인하지 않는다.
+constraints: DEC-099 독립 설계 검수 조건 유지(P1·P4는 독립 설계 검수 통과 전 구현을 시작하지 않는다). 이 결정은 개별 병합 승인이 아니다. Order 전달 Owner 문구(원문 인용, 출처 원문 대조 미확인): "이번 승인은 해당 O-18 범위의 기능 OFF 구현 위임이다. 다른 YOU-CORE 범위, 인증 활성화, 실제 권한 부여, Source Merge 및 PROD 적용까지 승인하는 것은 아니다."
 consequences: 코드는 기능 OFF로 병합될 수 있다. 활성화는 여전히 U-10·G-1–G-5·Owner 승인 뒤에만 가능하다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.3, §12, §17.7.a, §17.7.b]
-supersedes: [DEC-099 의 "P1·P4 구현 시작 금지" 해석 중 기능 OFF 구현 부분]
+supersedes: []
 superseded_by: []
 
 ---
@@ -5988,13 +5986,15 @@ superseded_by: []
 
 - Core가 명시 동의를 확정한 시각 `consentedAt`(N)을 핸드오프 레코드에 기록한다. 확정 요청마다 1회 기록하고, 재시도해도 바꾸지 않는다.
 - 핸드오프 레코드에 `clientId`(S)를 추가한다. OAuth는 소비 조건에 `clientId = :clientId`와 `attribute_exists(consentedAt)`를 넣는다.
-- 기존 계약의 "핸드오프에 clientId 를 넣지 않는다"(M-9 결정 블록) 문구는 이 결정에 따라 바뀐다. 동의 기록(oauth-state) 작성과 동의 검증은 OAuth가 계속 담당한다(M-8, DEC-126). Core는 oauth-state에 쓰지 않는다(§17.3).
+- 기존 계약의 "핸드오프에 clientId 를 넣지 않는다"(M-9 결정 블록) 문구는 이 결정에 따라 바뀐다. 이 결정은 DEC-125(M-9) 중 "client_id 미저장" 부분만 부분 대체한다. 쿠키 기반 bindingHash 방식은 DEC-125 대로 유지한다.
+- 책임 분리: Core는 동의 화면 표시, 제출 검증(세션·interaction·CSRF), consentedAt 을 담은 핸드오프 기록을 맡는다. OAuth는 소비 시 `attribute_exists(consentedAt)`·clientId·bindingHash 판정을 맡는다. OAuth는 동의 기록(oauth-state) 작성을 맡는다(M-8, DEC-126). Core는 oauth-state에 쓰지 않는다(§17.3).
+- clientId 대조의 근거와 최종 검증 주체는 DEC-134 참조.
 
 구현 상태: 계약 형식만 정했다. GetItem 없이 `accountId`·`consentedAt`을 ALL_NEW로 읽을 수 있는지는 UNKNOWN이며 T8에서 확인한다.
 constraints: 핸드오프 PutItem은 `attribute_not_exists(nonceHash)` 조건을 유지한다.
 consequences: 필드가 늘어 §17.2.b 와 Core-OAuth 두 계약을 함께 고친다. 호출자 위조는 줄고, 쓰기 주체는 Core(핸드오프)·OAuth(동의 기록) 두 곳으로 나뉜다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2, §10.3(M-9), §17.2.b, §17.7.a T8]
-supersedes: []
+supersedes: [DEC-125 의 "client_id 미저장" 부분(부분 대체). 쿠키 기반 bindingHash 는 유지]
 superseded_by: []
 
 ---
@@ -6060,6 +6060,8 @@ superseded_by: []
 - clientId와 bindingHash의 최종 검증은 OAuth가 한다(§10.2 4단계, M-9).
 - Core는 client 표시, ACTIVE·GRANTED 빠른 거절, 핸드오프 기록(bindingHash·clientId·consentedAt 전달)만 한다.
 - Core 정적 클라이언트 목록은 만들지 않는다.
+- consume 시 clientId 대조는 OAuth가 한다(DEC-131 소비 조건). 근거: CIMD 는 동적 메타데이터라 Core 가 신뢰할 목록을 볼 수 없다. 버리는 것: Core 정적 목록으로 얻는 단일 진입점. 숨은 비용: OAuth 허용 목록 갱신이 누락되면 거부 누락이 생긴다.
+- clientId 불일치 거부 시험은 T8 을 확장한다(DEC-131).
 
 구현 상태: 책임만 정했다.
 constraints: Core는 oauth-state를 읽지 않는다(§17.3).
@@ -6135,6 +6137,8 @@ supersedes: []
 superseded_by: []
 
 ---
+
+# Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
 
