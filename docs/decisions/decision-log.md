@@ -5917,9 +5917,9 @@ constraints:
 - visibility 변경을 Terraform으로 하지 않는다. 변경 뒤에는 REST 읽기로 실제 상태를 확인한다.
 - 비공개 예외 목록을 넓히거나 줄이는 변경은 새 DEC로 한다(제안).
 - DEC-085 예외는 저장소 visibility 변경에 한정한다. 다른 설정 변경으로 넓히지 않는다.
-- 상충 2건이 Owner 재결정으로 정리되기 전에는 해당 저장소의 기존 비공개 문서 방향을 바꾸지 않는다.
+- 상충 3건이 Owner 재결정으로 정리되기 전에는 해당 저장소의 기존 비공개 문서 방향을 바꾸지 않는다.
 
-consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 상충 2건이 남는 동안 저장소별 공개 방향이 문서마다 다를 수 있다.
+consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 상충 3건이 남는 동안 저장소별 공개 방향이 문서마다 다를 수 있다.
 affected_docs:
 - docs/master/product-architecture-master.md (미결 14, visibility 정책 문장)
 - docs/governance/portfolio-work-management-governance.md (platform-services visibility 행)
