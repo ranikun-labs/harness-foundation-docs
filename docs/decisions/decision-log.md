@@ -5932,6 +5932,328 @@ superseded_by: []
 
 ---
 
+## DEC-129 — U-10 통과 전에는 실제 인증 활성화를 미룬다. 기능 OFF 상태의 코드 구현은 허용한다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core / Platform V2 인증 U-10 Gate 착수 기준(§12, §10.3)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11(Order 전달, 원문 인용: "U-10 계약 §17.7.b E절의 남은 결정 8건을 문서 추천안대로 일괄 채택한다." 1항 "U-10 통과 전 미착수를 실제 인증 활성화 미착수로 개정한다. 기능 OFF 상태의 코드 구현을 허용한다."). 근거: [harness-foundation-docs PR #94](https://github.com/ranikun-labs/harness-foundation-docs/pull/94) (merge 253f79a). 기록: [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464), [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- MUST 문구 "U-10 통과 전 P1·P4 미착수"를 "U-10 통과 전 실제 인증 활성화 미착수. 기능 OFF 상태의 코드 구현·병합 준비는 허용"으로 개정한다(§12 U-10, §10.3).
+- 기존 U-10 필수 검증(T1–T68, G-1–G-5)과 활성화 승인 경계는 완화하지 않는다.
+- 승인 범위 분리: "기능 OFF 구현 승인"(이 결정)은 해당 O-18 범위의 코드 작성 위임만 뜻한다. "Source Merge 승인"(각 PR 의 병합)은 이 결정에 포함되지 않으며, 별도 승인 또는 dev-main-flow 게이트를 따른다.
+- DEC-099 독립 설계 검수 조건과 기존 구현 위임 경계는 그대로 둔다.
+
+구현 상태: 계약 문구만 개정했다. 구현은 기능 OFF 상태에서 허용되며 활성화는 DEC-133 조건을 따른다.
+constraints: DEC-099 독립 설계 검수 조건 유지(P1·P4는 독립 설계 검수 통과 전 구현을 시작하지 않는다). 이 결정은 개별 병합 승인이 아니다. Order 전달 Owner 문구(원문 인용, 출처 원문 대조 미확인): "이번 승인은 해당 O-18 범위의 기능 OFF 구현 위임이다. 다른 YOU-CORE 범위, 인증 활성화, 실제 권한 부여, Source Merge 및 PROD 적용까지 승인하는 것은 아니다."
+consequences: 코드는 기능 OFF로 병합될 수 있다. 활성화는 여전히 U-10·G-1–G-5·Owner 승인 뒤에만 가능하다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.3, §12, §17.7.a, §17.7.b]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-130 — 시험 배치는 실제 의존이 있는 가장 이른 단계에 둔다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core / U-10 시험 실행 시점 배치 규칙(§17.7.b A절)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11(Order 전달, 2항 "추천한 시험 배치 규칙을 채택한다."). 근거: [harness-foundation-docs PR #94](https://github.com/ranikun-labs/harness-foundation-docs/pull/94) (merge 253f79a). 기록: [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464), [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 시험은 실제 의존(다른 Lane 구현, AWS·IAM·인프라)이 있는 가장 이른 단계에 둔다. 같은 Lane 안에서만 돌면 ②, 그 밖이면 ③, 활성화 확인은 ④다.
+- 교차 시험은 ③에 둔다. 기준 집계는 §17.7.b C절 표 C를 따른다.
+
+구현 상태: 규칙만 채택했다. 시험 실행은 구현 PR에서 한다.
+constraints: 시험 대상과 기대값은 바꾸지 않는다. 배치만 정한다.
+consequences: 교차 실패는 병합 뒤 DEV에서 발견되므로 해당 Lane을 되돌릴 수 있어야 한다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §17.7.b A·C절]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-131 — 동의 확정 시각을 Core가 핸드오프에 기록하고, boolean 인자와 OAuth 쪽 동의 판정 방식을 바꾼다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core·OAuth / Identity Bridge 핸드오프 형식(§10.2 2단계, §10.3, §17.2.b)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11(Order 전달, 3항 "boolean 인자를 제거하고 서버가 consentedAt을 기록하는 계약을 채택한다."). 근거: [harness-foundation-docs PR #94](https://github.com/ranikun-labs/harness-foundation-docs/pull/94) (merge 253f79a), 계약 §17.7.b E절 ⑤. 기록: [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464), [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- Core가 명시 동의를 확정한 시각 `consentedAt`(N)을 핸드오프 레코드에 기록한다. 확정 요청마다 1회 기록하고, 재시도해도 바꾸지 않는다.
+- 핸드오프 레코드에 `clientId`(S)를 추가한다. OAuth는 소비 조건에 `clientId = :clientId`와 `attribute_exists(consentedAt)`를 넣는다.
+- 기존 계약의 "핸드오프에 clientId 를 넣지 않는다"(M-9 결정 블록) 문구는 이 결정에 따라 바뀐다. 이 결정은 DEC-125(M-9)를 확장한다(대체하지 않는다). 결합값·bindingHash 계산식은 DEC-125 대로 그대로 두고, 핸드오프 레코드 필드만 추가한다. 쿠키 기반 bindingHash 방식은 DEC-125 대로 유지한다.
+- 책임 분리: Core는 동의 화면 표시, 제출 검증(세션·interaction·CSRF), consentedAt 을 담은 핸드오프 기록을 맡는다. OAuth는 소비 시 `attribute_exists(consentedAt)`·clientId·bindingHash 판정을 맡는다. OAuth는 동의 기록(oauth-state) 작성을 맡는다(M-8, DEC-126). Core는 oauth-state에 쓰지 않는다(§17.3).
+- clientId 대조의 근거와 최종 검증 주체는 DEC-134 참조.
+
+구현 상태: 계약 형식만 정했다. GetItem 없이 `accountId`·`consentedAt`을 ALL_NEW로 읽을 수 있는지는 UNKNOWN이며 T8에서 확인한다.
+constraints: 핸드오프 PutItem은 `attribute_not_exists(nonceHash)` 조건을 유지한다.
+consequences: 필드가 늘어 §17.2.b 와 Core-OAuth 두 계약을 함께 고친다. 호출자 위조는 줄고, 쓰기 주체는 Core(핸드오프)·OAuth(동의 기록) 두 곳으로 나뉜다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2, §10.3(M-9), §17.2.b, §17.7.a T8]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-132 — L-3 실제 트래픽 확인은 ④a 직후 실행하고, 실패하면 즉시 기능을 OFF로 되돌린다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core / 활성화 후 확인 절차(§17.7.b E절 L-3)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11(Order 전달, 4항 "④a 직후 실제 트래픽 6개 판정 지점을 확인한다. 실패하면 즉시 기능 OFF로 복구한다."). 근거: [harness-foundation-docs PR #94](https://github.com/ranikun-labs/harness-foundation-docs/pull/94) (merge 253f79a). 기록: [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464), [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- L-3는 ④a 직후 실제 트래픽으로 6개 판정 지점을 확인한다.
+- 실패하면 즉시 기능 OFF로 복구한다(롤백).
+- L-3는 ④a 통과 조건이 아니다. ④b의 입력이다.
+
+구현 상태: 절차만 정했다. 실행은 활성화 시점에 한다(NOT_RUN).
+constraints: L-3 실행 전 GRANTED 목록 대조를 다시 한다(DEC-133).
+consequences: ④a 직후 내부 계정 구간에 짧은 노출이 생긴다. 롤백 절차를 미리 준비해야 한다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §17.7.b B·C·E절]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-133 — ④a/④b 외부 노출 조건: 내부 GRANTED 계정과 CIMD 클라이언트만 허용하고, 목록 대조 뒤에만 열며, RPL-464 부여는 ④b 전까지 보류한다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core·OAuth / Identity Bridge 활성화 단계 분할(§17.7.b A·E절, §3.10, §10.2)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11(Order 전달, 5항 "내부 GRANTED 계정 및 CIMD 클라이언트만 허용한다. 활성화 직전과 L-3 직전에 Aurora·사본의 GRANTED 목록을 대조한다. ④b 전 외부 계정에 대한 RPL-464 부여를 보류한다."). 근거: [harness-foundation-docs PR #94](https://github.com/ranikun-labs/harness-foundation-docs/pull/94) (merge 253f79a). 기록: [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464), [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- ④a(제한 활성화)는 GRANTED를 내부 테스트 계정에만 두고, 클라이언트는 CIMD 허용 목록의 내부 클라이언트로 한정한다.
+- 활성화 직전과 L-3 직전에 Aurora와 사본의 GRANTED 계정 목록을 승인된 내부 목록과 대조해 증거로 기록한다.
+- ④b 승인 전까지 외부 계정에 대한 RPL-464 부여를 보류한다.
+- "외부 사용자 노출 없음"은 위 조건이 충족될 때만 성립한다.
+
+구현 상태: 조건만 정했다. 목록 대조 절차와 증거 형식은 활성화 runbook에서 정한다.
+constraints: T1–T68, G-1–G-5, 활성화 필수 조건은 완화하지 않는다(§3.10, §10.2 MUST 원문 유지).
+consequences: 외부 베타 부여가 ④b 이후로 밀린다. 목록 대조가 빠지면 외부 계정 통과가 가능하므로 대조를 필수 증거로 둔다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §3.10, §10.2, §17.7.a ④, §17.7.b A·E절]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-134 — clientId와 bindingHash의 최종 검증은 OAuth가 맡고, Core는 표시·빠른 거절·핸드오프 기록만 한다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core·OAuth / 클라이언트 식별 검증 책임(§4.7, §10.2 2단계·4단계, §10.3 M-9)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11(Order 전달, 6항 "clientId 및 bindingHash의 최종 검증은 OAuth가 담당한다. Core는 표시·빠른 거절·핸드오프 기록을 담당한다. Core 정적 클라이언트 목록은 만들지 않는다."). 근거: [harness-foundation-docs PR #94](https://github.com/ranikun-labs/harness-foundation-docs/pull/94) (merge 253f79a). 기록: [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464), [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- CIMD 메타데이터 가져오기·검증은 OAuth Lambda가 한다(§4 MUST).
+- clientId와 bindingHash의 최종 검증은 OAuth가 한다(§10.2 4단계, M-9).
+- Core는 client 표시, ACTIVE·GRANTED 빠른 거절, 핸드오프 기록(bindingHash·clientId·consentedAt 전달)만 한다.
+- Core 정적 클라이언트 목록은 만들지 않는다.
+- consume 시 clientId 대조는 OAuth가 한다(DEC-131 소비 조건). 근거: CIMD 는 동적 메타데이터라 Core 가 신뢰할 목록을 볼 수 없다. 버리는 것: Core 정적 목록으로 얻는 단일 진입점. 숨은 비용: OAuth 허용 목록 갱신이 누락되면 거부 누락이 생긴다.
+- clientId 불일치 거부 시험은 T8 을 확장한다(DEC-131).
+
+구현 상태: 책임만 정했다.
+constraints: Core는 oauth-state를 읽지 않는다(§17.3).
+consequences: 허용 목록 갱신이 OAuth 설정에만 있으므로 갱신 누락은 거부 누락으로 나타난다. Core 표시값은 신뢰하지 않는다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §4, §10.2, §10.3, §17.7.b E절 ⑪]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-135 — L-1·L-2·L-4·L-5·L-6을 ④a의 필수 검증 조건에 포함한다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core / ④a 통과 조건(§17.7.b A절)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11(Order 전달, 7항 "L-1·L-2·L-4·L-5·L-6을 ④a의 필수 검증 조건에 포함한다."). 근거: [harness-foundation-docs PR #94](https://github.com/ranikun-labs/harness-foundation-docs/pull/94) (merge 253f79a). 기록: [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464), [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 제안 시험 L-1·L-2·L-4·L-5·L-6을 ④a의 필수 검증 조건에 넣는다. L-3는 ④a 뒤 사후 확인이므로 제외한다.
+
+구현 상태: 시험 항목 확정. 실행은 구현 PR에서 한다(NOT_RUN).
+constraints: T1–T68 필수 조건을 바꾸지 않는다.
+consequences: 추가 시험 5개 중 L-2·L-4·L-6은 ②, L-1·L-5는 ③ 작업이다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §17.7.a ④, §17.7.b A·C절]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-136 — 별도 운영자 HTTP API를 만들지 않고, 승인된 runbook의 Core 수동 호출과 감사 기록을 쓴다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core / g 운영자 경로(부록 H.3, §17.7.b E절 D-B)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11(Order 전달, 8항 "별도 운영자 HTTP API를 만들지 않는다. 승인된 runbook을 통한 Core 수동 호출 및 감사 기록을 사용한다."). 근거: [harness-foundation-docs PR #94](https://github.com/ranikun-labs/harness-foundation-docs/pull/94) (merge 253f79a). 기록: [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464), [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 운영자 HTTP API를 만들지 않는다.
+- 승인된 runbook으로 Core 메서드를 수동 호출하고, 호출마다 감사 기록을 남긴다.
+
+구현 상태: 방식만 정했다. 세 레포에 운영자 인증·인가 계약이 없으므로 그 계약은 별도 결정 대상이다(부록 H.3).
+constraints: 이 결정은 운영자 인증·인가 계약을 새로 정하지 않는다.
+consequences: 수동 절차의 실수 위험이 있으므로 runbook이 필요하다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md 부록 H.3, §17.7.b E절]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-137 — L-3 실패 또는 거부 시 ④b를 진행하지 않는다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core / ④b 외부 개방의 진행 조건(§17.7.b E절 L-3)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11(Order 전달, 추가 원문 "L-3 실패·거부 시 ④b를 진행하지 않는다."). 근거: [harness-foundation-docs PR #94](https://github.com/ranikun-labs/harness-foundation-docs/pull/94) (merge 253f79a). 기록: [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464), [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- L-3가 실패하거나 거부되면 ④b를 진행하지 않는다.
+- 실패 시 기능은 즉시 OFF로 복구한다(DEC-132).
+- 이후 ④b 조건은 Owner가 다시 정한다.
+
+구현 상태: 규칙만 정했다.
+constraints: ④b는 L-3 PASS와 Owner 승인을 모두 요구한다.
+consequences: 실패 시 외부 개방이 지연된다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §17.7.b E절]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-138 — 동의 재사용 상한은 동의 시각 기준 8시간이다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core·OAuth / Identity Bridge 동의 재사용 기간(§10.2 2단계 결정 블록)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정, 2026-12-11, Order 세션 원문
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 동의 재사용 상한 R은 동의 시각(`consentedAt`) 기준 8시간이다. 상한이 지나면 그 동의를 재사용하지 않고 새로 동의를 받는다.
+
+구현 상태: 계약 본문에만 정했다. 구현은 아직 없다.
+constraints: 로그인(AS) 세션 수명 8시간(O-12)과 값이 같지만 서로 다른 기간이다. 하나를 바꿔도 다른 것은 바뀌지 않는다(DEC-140 대비 구분).
+consequences: 동의 뒤 8시간이 지나면 다시 동의 화면을 거친다. 재동의 빈도가 늘어난다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-139 — 동의 기록 보관 기간은 동의 시각 + 8시간 + 90일 + 10초다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** OAuth / 동의 기록(oauth-state Consent) 보관 TTL(§10.2 본문 설명, §17.7.b F절)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정, 2026-12-11, Order 세션 원문
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 동의 기록 보관 기간(TTL)은 `consentedAt + 8시간 + 90일 + 10초`로 한다. 10초는 시계 오차 허용값 O-2(DEC-122)다.
+- 보관 값은 판정에 쓰지 않는다. 동의 유효 판정은 DEC-138 의 재사용 상한을 따른다.
+- 연결 해제 레코드는 §10.2 (h)에 따라 해제 시각 + 80초의 마커 수명으로 `ttl` 을 덮어쓴다(RPL-447 검수 MAJOR-01). 이는 판정이 아니라 삭제 시각이다.
+
+구현 상태: 계약 본문에만 정했다. Consent 키 형식은 §17.7.b F절 제안 상태로 남아 있다.
+constraints: 보관 기간과 재사용 상한(8시간)과 refresh 수명(90일)은 서로 다른 값이다(§10.2 기간 구분).
+consequences: 동의 기록은 보관 기간 동안 남는다. 보관 TTL 이 판정을 대신하지 않도록 구현 시험에서 확인해야 한다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2, §17.7.b F절]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-140 — 연결을 해제한 뒤 다시 연결하면 새로 동의해야 한다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core·OAuth / 연결 해제 이후 재연결 조건(§10.2 본문, §17.7.b F절)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정, 2026-12-11, Order 세션 원문
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 사용자가 연결을 해제한 뒤 다시 연결하면 이전 동의를 쓰지 않고 새로 동의해야 한다(MUST).
+- 연결 해제 시작 경로(진입점)는 이 결정에 포함되지 않는다. 미정(제안)으로 남긴다.
+
+구현 상태: 계약 본문에만 정했다.
+constraints: RFC 7009 토큰 폐기(`/revoke`)는 완화하지 않는다. 연결 해제와 구분한다.
+consequences: 해제 후 재연결 때마다 동의 화면이 뜬다. 해제 진입점과 폐기 주체가 확정돼야 이 조건을 시험할 수 있다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2, §17.7.b F절]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-141 — §17.3 OAuth Consent 권한은 조건부 UpdateItem만 허용하고 삭제는 주지 않는다. Core에는 oauth-state 권한을 추가하지 않는다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** OAuth·Core / §17.3 Role × Resource × Action 매트릭스(oauth-state 행, 최소 변경)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정, 2026-12-11, Order 세션 원문
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- OAuth Lambda 의 oauth-state 권한에 Consent 기록용 조건부 `UpdateItem`(동의 기록·연결 해제 `disconnectedAt`)만 추가한다. `PutItem` 은 주지 않는다. 기록 방식은 §10.2 (f)·(h)다(근거: 보안 불변식 정합화, oh-my-ai#450 외부 검수 M-01, Owner 결정 2026-12-11 "#98에 반영 후 병합"). 방향은 바꾸지 않는다.
+- Consent 기록에는 `DeleteItem` 을 주지 않는다.
+- Core ECS Task Role 의 oauth-state 권한은 0 으로 유지한다. Core 에 oauth-state 권한을 추가하지 않는다.
+- 권한표 변경은 이 행으로 최소화한다.
+
+구현 상태: 계약 매트릭스만 바꿨다. IAM 정책 적용은 platform-infra 에서 별도 진행한다.
+constraints: DEC-126(M-8)과 §17.3 Core oauth-state "없음(0)" 행을 유지한다. 테이블 단위 `DeleteItem` 잔여 위험(M-2)은 그대로 남는다.
+consequences: IAM 은 테이블 단위라 Consent 항목의 삭제를 IAM 으로 막지 못한다. 구현 시험과 코드 검사로 막아야 한다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §17.3]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-142 — 동의 제출 검증은 Core가, 동의 기록 소유와 최종 바인딩 검증은 OAuth가 맡는다 (RPL-464, RPL-447)
+
+**Status:** accepted
+**Owner / scope:** core·OAuth / 동의 제출 책임 분리(§10.2 2단계, §10.3 M-8·M-9)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정, 2026-12-11, Order 세션 원문
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+
+- 동의 제출 검증(세션·interaction·CSRF)은 Core 가 맡는다.
+- 동의 기록 소유(oauth-state 기록 작성)와 최종 바인딩 검증(bindingHash·clientId 대조)은 OAuth 가 맡는다.
+
+구현 상태: 계약 본문과 DEC-131·DEC-134 의 책임 분리와 같다. 새 동작은 없다.
+constraints: Core 는 oauth-state 에 쓰지 않는다(§17.3). 쿠키 기반 bindingHash 방식은 DEC-125 대로 유지한다.
+consequences: 쓰기 주체가 OAuth 한 곳으로 모인다. 제출 검증과 최종 판정이 다른 주체라 두 주체 모두 시험해야 한다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2, §10.3]
+supersedes: []
+superseded_by: []
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
