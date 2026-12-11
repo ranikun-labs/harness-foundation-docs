@@ -5874,6 +5874,60 @@ superseded_by: []
 
 ---
 
+## DEC-128 — Public-first 저장소 운영(GitHub Free)으로 바꾸고 예외만 비공개로 둔다
+
+**Status:** proposed
+**Owner / scope:** governance / Ranikun Labs 저장소 공개 범위 기본값·예외 목록·공개 전 선행 조건
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11(요지 기록). 확정 전이라 status는 proposed다. 공개 범위의 실제 변경은 기존 Owner 승인 절차를 따른다. 기록 티켓: 미지정.
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정:
+- 기존 Private 우선 전략을 Public-first로 바꾼다. 기본값은 공개이고, 예외만 비공개로 둔다.
+- 저장소 운영은 GitHub Free를 전제로 한다. Team·Enterprise 결제 검토는 중단한다.
+- 비공개 예외는 개인 정책, 비밀정보, 고객 데이터, 외부 공개 금지 정보로 한정한다.
+- 레포명 변경과 git 이력 재작성은 하지 않는다.
+- 보안·검수·Owner Gate는 완화하지 않는다. Terraform 정본 체계(DEC-085)는 유지한다. platform-infra의 자기 보호 경계도 유지한다.
+- visibility는 Terraform으로 바꾸지 않는다. Owner가 수동으로 바꾸고, 이후 REST 읽기로 점검한다.
+
+관찰 사실(2026-12-11, REST 조회):
+- public 11개: oh-my-ai, harness-foundation-docs, carelog-be, finance-harness-be, platform-services, platform-infra, finance-harness-architecture, shared-ai-architecture, carelog-architecture, react-product-foundation, finance-harness-docs
+- private 3개: finance-harness-fe, carelog-fe, design-system
+- 관찰 사실이며 공개 범위 정책의 확정이 아니다.
+
+공개 전 선행 조건(저장소를 public으로 바꾸기 전에 모두 확인한다):
+- secret scanning과 push protection을 활성화한다.
+- fork PR 승인 설정을 확인한다.
+- 기본 GITHUB_TOKEN 권한을 read로 둔다.
+- environment branch 정책을 확인한다.
+- 탐지된 값이 있으면 값을 확인하고 회전한다.
+- RPL-513 계정번호 가상화를 끝낸다.
+
+상충(Owner 재결정 대기):
+- design-system `PUBLISHING.md` §13(2026-11-26 Finance·Carelog 비공개 전환 방향)과 상충한다. Owner 재결정 대기.
+- oh-my-ai `docs/architecture/remote-harness-server.md` D1·D2·D7(상품화 시 비공개 전환)과 상충한다. Owner 재결정 대기.
+
+관련 DEC(본문 미수정): DEC-085(GitHub·OIDC·IAM 정본은 platform-infra Terraform), DEC-067(Shared Gateway·Identity 물리화, platform-services visibility 미결 근거).
+
+constraints:
+- 공개 전 선행 조건을 모두 확인하기 전에는 해당 저장소를 public으로 바꾸지 않는다.
+- visibility 변경을 Terraform으로 하지 않는다. 변경 뒤에는 REST 읽기로 실제 상태를 확인한다.
+- 비공개 예외 목록을 넓히거나 줄이는 변경은 새 DEC로 한다.
+- 상충 2건이 Owner 재결정으로 정리되기 전에는 해당 저장소의 기존 비공개 문서 방향을 바꾸지 않는다.
+
+consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 상충 2건이 남는 동안 저장소별 공개 방향이 문서마다 다를 수 있다.
+affected_docs:
+- docs/master/product-architecture-master.md (미결 14, visibility 정책 문장)
+- docs/governance/portfolio-work-management-governance.md (platform-services visibility 행)
+- docs/adr/ADR-0017-shared-platform-gateway-identity-physicalization.md (visibility 정책 참조 3곳)
+- catalog/system-catalog.yaml (visibility_policy 4곳, 주석만 추가)
+- oh-my-ai `docs/architecture/remote-harness-server.md` (상충 표시)
+- oh-my-ai `docs/architecture/remote-harness-model-policy-contract.md` (상충 표시)
+supersedes: []
+superseded_by: []
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
