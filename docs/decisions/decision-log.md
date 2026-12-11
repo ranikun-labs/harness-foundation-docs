@@ -5827,7 +5827,7 @@ superseded_by: []
 constraints: bindSecret은 Core에 넘기지 않는다. client_id·redirect_uri·PKCE는 결합값에 넣지 않는다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.3·§17.9 M-9]
 supersedes: []
-superseded_by: [DEC-131 (client_id 미저장 부분만 부분 대체. 쿠키 기반 bindingHash 계산 방식은 유지)]
+superseded_by: []
 
 ---
 
@@ -5988,7 +5988,7 @@ superseded_by: []
 
 - Core가 명시 동의를 확정한 시각 `consentedAt`(N)을 핸드오프 레코드에 기록한다. 확정 요청마다 1회 기록하고, 재시도해도 바꾸지 않는다.
 - 핸드오프 레코드에 `clientId`(S)를 추가한다. OAuth는 소비 조건에 `clientId = :clientId`와 `attribute_exists(consentedAt)`를 넣는다.
-- 기존 계약의 "핸드오프에 clientId 를 넣지 않는다"(M-9 결정 블록) 문구는 이 결정에 따라 바뀐다. 이 결정은 DEC-125(M-9) 중 "client_id 미저장" 부분만 부분 대체한다. 쿠키 기반 bindingHash 방식은 DEC-125 대로 유지한다.
+- 기존 계약의 "핸드오프에 clientId 를 넣지 않는다"(M-9 결정 블록) 문구는 이 결정에 따라 바뀐다. 이 결정은 DEC-125(M-9)를 확장한다(대체하지 않는다). 결합값·bindingHash 계산식은 DEC-125 대로 그대로 두고, 핸드오프 레코드 필드만 추가한다. 쿠키 기반 bindingHash 방식은 DEC-125 대로 유지한다.
 - 책임 분리: Core는 동의 화면 표시, 제출 검증(세션·interaction·CSRF), consentedAt 을 담은 핸드오프 기록을 맡는다. OAuth는 소비 시 `attribute_exists(consentedAt)`·clientId·bindingHash 판정을 맡는다. OAuth는 동의 기록(oauth-state) 작성을 맡는다(M-8, DEC-126). Core는 oauth-state에 쓰지 않는다(§17.3).
 - clientId 대조의 근거와 최종 검증 주체는 DEC-134 참조.
 
@@ -5996,7 +5996,7 @@ superseded_by: []
 constraints: 핸드오프 PutItem은 `attribute_not_exists(nonceHash)` 조건을 유지한다.
 consequences: 필드가 늘어 §17.2.b 와 Core-OAuth 두 계약을 함께 고친다. 호출자 위조는 줄고, 쓰기 주체는 Core(핸드오프)·OAuth(동의 기록) 두 곳으로 나뉜다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2, §10.3(M-9), §17.2.b, §17.7.a T8]
-supersedes: [DEC-125 의 "client_id 미저장" 부분(부분 대체). 쿠키 기반 bindingHash 는 유지]
+supersedes: []
 superseded_by: []
 
 ---

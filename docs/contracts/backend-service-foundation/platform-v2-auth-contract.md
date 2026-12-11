@@ -472,6 +472,7 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
 - (2) 동의 화면에 client·계정·장기 접근(유휴 30일, 절대 90일)을 표시한다.
 - (3) AS 세션이 있어도 그 client 에 대한 동의 기록이 없으면 동의 화면을 거친다(자동 완료 금지).
 - (4) 동의 없이 만든 grant 에는 refresh 를 발급하지 않는다(MUST NOT).
+- (5) 동의 유효성(DEC-138·139·140, §10.2 동의 유효성 계약): 재사용 상한 8시간(`consentedAt` 기준), 만료된 동의로는 인가 불가, 연결 해제 뒤 기존 동의 재사용 불가, 기록 보관 TTL 은 판정에 쓰지 않음, refresh 수명 유지(절대 90일, §4.2).
 
 이 정책의 실측은 NOT_RUN 이며 §12 U-13 에 둔다(U-13 에 '동의 없는 grant 에서 refresh 미발급' 실측 포함).
 
@@ -869,9 +870,11 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 >
 > **결정(DEC-138·DEC-139·DEC-140, 2026-12-11 Owner 직접 채택).** 동의 재사용 상한은 동의 시각(`consentedAt`) 기준 **8시간**이다. 상한이 지나면 그 동의는 재사용하지 않고 새로 동의를 받는다. 동의 기록 보관 기간은 `consentedAt + 8시간 + 90일 + 10초`이며, 판정에 쓰지 않는 보관 값이다. 연결을 해제한 뒤 다시 연결하면 새로 동의해야 한다.
 >
-> **기간 구분(본문 설명, DEC 없음).** 아래 네 값은 서로 다른 기간이며 서로 대체하지 않는다. (1) 로그인(AS) 세션 수명 8시간(O-12). (2) 동의 재사용 상한 8시간. (3) 동의 기록 보관 `consentedAt + 8시간 + 90일 + 10초`. (4) refresh 수명 90일. RFC 7009 토큰 폐기(`/revoke`, 토큰 1개 폐기, 동의 불변)는 완화하지 않으며 사용자 연결 해제와 구분한다. 연결 해제는 accountId+clientId 의 family 를 폐기하는 별도 동작이다(§10.2 F절 제안).
+> **기간 구분(본문 설명, DEC 없음).** 아래 네 값은 서로 다른 기간이며 서로 대체하지 않는다. (1) 로그인(AS) 세션 수명 8시간(O-12). (2) 동의 재사용 상한 8시간. (3) 동의 기록 보관 `consentedAt + 8시간 + 90일 + 10초`. (4) refresh 수명 90일. RFC 7009 토큰 폐기(`/revoke`, 토큰 1개 폐기, 동의 불변)는 완화하지 않으며 사용자 연결 해제와 구분한다. 연결 해제는 accountId+clientId 의 family 를 폐기하는 별도 동작이다(§17.7.b F절 제안, 미확정).
 >
 > **책임 분리(DEC-142).** 동의 제출 검증(세션·interaction·CSRF)은 Core 가 맡는다. 동의 기록 소유와 최종 바인딩 검증은 OAuth 가 맡는다(DEC-131·DEC-134 와 같은 방향).
+
+**동의 유효성 계약 (MUST, DEC-138·139·140·141 채택).** (a) 동의 재사용 상한은 `consentedAt` 기준 8시간이다. 상한이 지난 동의로는 인가하지 않고 새로 동의를 받는다. (b) 만료된 동의로는 인가할 수 없다. (c) 연결을 해제한 뒤 기존 동의를 재사용할 수 없고, 다시 연결하면 새로 동의한다. (d) 동의 기록 보관 TTL(`consentedAt + 8시간 + 90일 + 10초`)은 동의 유효성 판단에 쓰지 않는다. (e) 기존 refresh 수명(§4.2)은 바꾸지 않는다. (f) Consent 기록은 조건부 Put·Update 만 허용하고, 애플리케이션 경로에서 삭제하지 않는다. IAM 은 테이블 단위라 삭제를 막지 못하므로(테이블 단위 IAM 잔여 위험, DEC-141) 구현 시험과 코드 검사로 막는다. (g) Core 의 oauth-state 권한은 0 이다(§17.3).
 
 `/authorize` 와 code 교환에서도 MUST `account_status`·`devAiAccess` 를 확인한다(§3.10). AS 세션 사용과 code 교환에서 AS 세션 또는 code 의 생성 시각이 `mcpRevokedAfter`(§3.5) 이하이면 MUST 거부하고 폐기한다. 이렇게 해야 차단 중 만들어진 AS 세션·code 가 해제 뒤에 되살아나지 않는다(R1 검수 F2).
 
@@ -893,7 +896,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 > **결정(M-9, 2026-12-10 Owner, Lane C 방식).** 핸드오프 결합값(위 '결합' 행)은 다음으로 정한다.
 > - 결합 대상: oidc-provider interaction uid + 쿠키 `__Host-devai_bind`(32바이트 난수 base64url, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age=600`, `Domain` 없음). 같은 값을 oauth-state Interaction 레코드에 서버 측으로 저장한다.
 > - 계산식: `bindingHash = lowercase_hex(SHA-256("devai-bind-v1:" || bindSecret || ":" || interactionUid))`. 여기서 `bindSecret` 은 쿠키 값으로 읽는다(이 해석은 Lane C 와 확인 필요).
-> - `redirect_uri`·PKCE 는 넣지 않는다. Interaction 레코드에 이미 묶여 있기 때문이다. `client_id` 는 이전에 넣지 않았으나, DEC-131 에 따라 핸드오프 레코드에 `clientId` 로 기록하고 소비 조건에서 Interaction 의 값과 대조한다. 이 문구는 DEC-131 로 바뀌었다.
+> - `redirect_uri`·PKCE 는 넣지 않는다. Interaction 레코드에 이미 묶여 있기 때문이다. `client_id` 는 이전에 넣지 않았으나, DEC-131 에 따라 핸드오프 레코드에 `clientId` 로 기록하고 소비 조건에서 Interaction 의 값과 대조한다. 이 문구는 DEC-131 이 확장했다(결합값·bindingHash 는 DEC-125 대로 불변).
 > - OAuth Lambda 가 `/authorize` 에서 계산하고 `bindingHash` 만 Core 에 넘긴다. `bindSecret` 은 Core 에 넘기지 않는다.
 > - 소비 시 Lambda 는 쿠키와 서버 레코드로 다시 계산해 소비 조건(§17.2.b `bindingHash = :binding`)에 쓰고, 쿠키 값이 레코드 값과 같은지도 확인한다.
 > - 수명: interaction 과 쿠키 600초, 핸드오프 60초(interaction 수명 안에서만 소비). 소비에 성공하면 쿠키를 삭제한다.
@@ -1286,7 +1289,7 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | Core ECS Task Role | snapshot-session-revocation | `GetItem`(ConsistentRead, 발급 확인 §7.1 5), `UpdateItem`(`PENDING`→`DONE` 전환, 조건 `serverRevokeState = PENDING`), `Query` on `pending-revoke-index`(§8.5, 재조정 §9.6.5 4) | `PutItem`, `DeleteItem`, `Scan`, 테이블 `Query` 금지. 잔여 위험: 조건 없는 `UpdateItem` 으로 Core 가 마커를 만드는 것은 IAM 이 막지 못한다 |
 | OAuth Lambda | account-status | `GetItem`(ConsistentRead, `/authorize`·code 교환·AS 세션 확인 §10.2, §3.7, `devAiAccess` 판정 §3.10) | 모든 쓰기 금지(`ACTIVE`·`GRANTED` 쓰기 경로는 Core 전용, §3.5·§3.10) |
 | OAuth Lambda | identity-handoff | `UpdateItem`(소비, 조건부) | `PutItem`(쓰기는 Core), `GetItem`, `DeleteItem`, `Query` 금지 |
-| OAuth Lambda | oauth-state | `GetItem`(ConsistentRead), `PutItem`(토큰·code·session·interaction. Grant 는 `attribute_not_exists(revoked)` 조건. **Consent 기록은 조건부 Put 만**, DEC-141), `UpdateItem`(`consumed` 표시, Grant `revoked` 표시, **Consent 기록의 조건부 갱신(연결 해제 `disconnectedAt`)**, DEC-141), `DeleteItem`(토큰 레코드 정리. Grant 삭제는 구현에서 금지. **Consent 기록 삭제 금지**, DEC-141), `ConditionCheckItem`(grant 미폐기 확인, 트랜잭션 내), `Query` on `grantId-index`·`uid-index`·`userCode-index`·`revoke-retry-index`(승인 2026-12-10, §17.2.c.1) | `Scan` 금지. 인덱스 `Query` 결과는 판정에 쓰지 않는다. `DeleteItem` 권한은 테이블 단위라 IAM 으로 Grant 삭제를 막지 못한다(잔여 위험, M-2) |
+| OAuth Lambda | oauth-state | `GetItem`(ConsistentRead), `PutItem`(토큰·code·session·interaction. Grant 는 `attribute_not_exists(revoked)` 조건. **Consent 기록은 조건부 Put 과 연결 해제 `disconnectedAt` 조건부 갱신만**, DEC-141), `UpdateItem`(`consumed` 표시, Grant `revoked` 표시, **Consent 기록의 조건부 갱신(연결 해제 `disconnectedAt`)**, DEC-141), `DeleteItem`(토큰 레코드 정리. Grant 삭제는 구현에서 금지. **Consent 기록 삭제 금지**, DEC-141), `ConditionCheckItem`(grant 미폐기 확인, 트랜잭션 내), `Query` on `grantId-index`·`uid-index`·`userCode-index`·`revoke-retry-index`(승인 2026-12-10, §17.2.c.1) | `Scan` 금지. 인덱스 `Query` 결과는 판정에 쓰지 않는다. `DeleteItem` 권한은 테이블 단위라 IAM 으로 Grant 삭제를 막지 못한다(잔여 위험, M-2) |
 | OAuth Lambda | snapshot-session-revocation | 없음 | 폐기 마커는 OAuth 가 다루지 않는다 |
 | MCP 리소스 Lambda | account-status | `GetItem`(ConsistentRead, `accountStatus`·`devAiAccess`·`mcpRevokedAfter` 판정 §3.10) | 쓰기·`Query`·`Scan` 금지 |
 | MCP 리소스 Lambda | oauth-state | `GetItem`(ConsistentRead, `AccessToken#`·`Grant#` 키만 사용) | 쓰기·`Query`·`Scan` 금지. 검증은 인덱스를 쓰지 않는다(§4.7) |
@@ -1444,7 +1447,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | T5 | Core | ③ | snapshot-session-revocation GetItem·UpdateItem(PENDING→DONE 조건)·Query(pending-revoke-index) 허용 |
 | T6 | Core | ③ | snapshot-session-revocation PutItem·DeleteItem·Query·Scan·조건 없는 UpdateItem 거부. 조건 없는 생성은 IAM 이 못 막으므로 애플리케이션 조건 확인도 ③에서 수행(표 C 우선) |
 | T7 | Core | ③ | account-status DeleteItem·Query·Scan 거부 |
-| T8 | OAuth | ③ | identity-handoff UpdateItem(조건부 소비, ReturnValues=ALL_NEW) 허용, 재소비는 조건 실패. GetItem 거부 상태의 accountId 반환 여부는 UNKNOWN. consentedAt·clientId 도 ALL_NEW 로 읽는다(DEC-131). clientId 불일치 거부 시험을 T8 에 확장한다 |
+| T8 | OAuth | ③ | identity-handoff UpdateItem(조건부 소비, ReturnValues=ALL_NEW) 허용, 재소비는 조건 실패. GetItem 거부 상태의 accountId 반환 여부는 UNKNOWN. consentedAt·clientId 도 ALL_NEW 로 읽는다(DEC-131). clientId 불일치 거부 시험을 T8 에 확장한다. 동의 유효성 시험(재사용 상한 8시간, 만료 동의 인가 거부, 연결 해제 후 재사용 불가, 기록 보관 TTL 미사용, Consent 삭제 거부)도 T8 에 확장한다(DEC-138–141) |
 | T9 | OAuth | ③ | identity-handoff PutItem 거부 |
 | T10 | OAuth | ③ | account-status GetItem 허용, PutItem·UpdateItem 거부 |
 | T11 | OAuth | ③ | oauth-state TransactWriteItems(Update 소비 + Put 토큰 + ConditionCheck grant) 허용, 항목별 Action 검사 |
@@ -1524,23 +1527,23 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | AS 세션 재개 | 일부만 적용 | 세션 수명 1일 대 계약 8시간 (⑧) |
 | 핸드오프 소비 | 미구현 | 구현 누락 (⑦) |
 
-*A-2. 제안 시험 L-1 (새 번호, T1–T35 와 별개)*
+*A-2. 채택 시험 L-1 (DEC-135, 새 번호, T1–T35 와 별개)*
 
 | 시험 | 담당 | 단계 | 내용 |
 |---|---|---|---|
 | L-1 (채택, DEC-135) | MCP 리소스·OAuth | ③ | 실연결에서 판정 대상 속성명 `accountStatus` 를 Lambda 가 읽는지 확인. Lane C 는 MCP 가 `status` 를 읽는 불일치를 보고했다. 막는 대상: ③·④ |
 
-- L-1 은 제안이다. 시험 추가 여부는 Owner 가 정한다.
+- L-1 은 2026-12-11 DEC-135 로 ④a 필수 검증 조건에 채택됐다. 시험 추가 여부는 이 채택으로 정해졌다.
 
 *A-3. createHandoff 의 devAiAccess 확인 미구현*
 
 - Core #94 `createHandoff` 는 `devAiAccess = GRANTED` 를 확인하지 않는다(TODO, Lane C 보고).
-- §10.2 2단계 MUST 이므로 ④ 통과 조건(MUST)과 부록 H 의 커밋 b·c 대조에 넣었다. 구현 확인은 MUST 다. 시험 L-2 는 그 확인을 검증하는 제안 시험이다.
-- 제안 시험 L-2: `GRANTED` 가 아니면 createHandoff 가 거부하는지 확인. 단계 ②(Core 단독, 표 C 우선).
+- §10.2 2단계 MUST 이므로 ④ 통과 조건(MUST)과 부록 H 의 커밋 b·c 대조에 넣었다. 구현 확인은 MUST 다. 시험 L-2 는 그 확인을 검증하는 채택 시험이다(DEC-135).
+- 시험 L-2(DEC-135 채택): `GRANTED` 가 아니면 createHandoff 가 거부하는지 확인. 단계 ②(Core 단독, 표 C 우선).
 
-**B. 계약 변경 후보 12개 (제안, Owner 결정 필요 여부 표기)**
+**B. 계약 변경 후보 12개 (역사적 기록: 2026-12-11 채택 전 검토 시점)**
 
-> 본문 정본은 바꾸지 않았다. 계약 변경 후보(⑤·⑪)는 아래 "제안(Owner 결정 필요)"으로만 적는다. ⑨·⑩은 계약 원문으로 정합화했다(§17.7.b D절). 기존 MUST 는 약하게 바꾸지 않았다.
+> 역사적 기록이다. 아래 표의 '계약 변경 후보'·'Owner 결정 필요' 열은 채택 전 상태다. 현재 상태: ⑤는 DEC-131, ⑪은 DEC-134 로 채택됐고, 정본은 §10.2·§10.3·§17.7.b E절이다. ⑨·⑩은 계약 원문으로 정합화했다(§17.7.b D절). 기존 MUST 는 약하게 바꾸지 않았다.
 
 | 후보 | 현재 계약 | 분류 | 담당 Lane | Owner 결정 필요 |
 |---|---|---|---|---|
@@ -1557,8 +1560,8 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | ⑪ 제출된 clientId 의 검증 주체와 기준(등록 목록 대조 여부) | 계약에 명시 없음. §4 CIMD 허용 목록은 OAuth 쪽 요구, §10.2 2단계는 client 표시 요구 | 계약 변경 후보 → Owner 결정(§17.7.b E절) | OAuth, Core | 필요 |
 | ⑫ refresh 의 hasExplicitConsent 기본 구현 없음 | §4.7 (4) 동의 없는 grant 에서 refresh 미발급 | 구현 누락. fail-closed 가 되어야 함 | OAuth | 불필요 (기존 MUST 구현) |
 
-- ⑤ 세부 (채택, DEC-131): 서버가 핸드오프 레코드에 `consentedAt` 을 기록하고 boolean 인자는 없앤다. 동의 기록(oauth-state)은 OAuth Lambda 만 쓴다. 소비 조건에 `attribute_exists(consentedAt)` 을 넣는다. §17.2.b 에 `consentedAt` 을 추가한다. 동의 화면·제출 검증(세션·interaction 결합·CSRF)은 Core 가 맡는다.
-- 추천: ⑤ 는 제안대로 진행한다. 이유: boolean 인자는 호출자 위조가 쉽고, 기록을 OAuth 로 모으면 쓰기 주체가 한 곳이 된다. 버리는 것: 핸드오프 형식 단순성. 숨은 비용: §17.2.b 와 Core-OAuth 계약 문서 두 곳을 함께 고쳐야 한다.
+- ⑤ 세부 (역사적 기록. 채택 결과는 DEC-131): 서버가 핸드오프 레코드에 `consentedAt` 을 기록하고 boolean 인자는 없앤다. 동의 기록(oauth-state)은 OAuth Lambda 만 쓴다. 소비 조건에 `attribute_exists(consentedAt)` 을 넣는다. §17.2.b 에 `consentedAt` 을 추가한다. 동의 화면·제출 검증(세션·interaction 결합·CSRF)은 Core 가 맡는다.
+- 역사적 추천(채택 전): ⑤ 는 제안대로 진행한다. 이유: boolean 인자는 호출자 위조가 쉽고, 기록을 OAuth 로 모으면 쓰기 주체가 한 곳이 된다. 버리는 것: 핸드오프 형식 단순성. 숨은 비용: §17.2.b 와 Core-OAuth 계약 문서 두 곳을 함께 고쳐야 한다.
 
 ### 17.7.b U-10 단계 추천안, 시험별 실행 시점, 정합화 (Owner 2차 요청 및 DEC-129–137 채택 반영, 효력 있음)
 
@@ -1571,10 +1574,10 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 
 | 단계 | 의미 | 들어갈 시험 | 기존 MUST 와의 관계 |
 |---|---|---|---|
-| ① 구현 착수 | 계약 병합과 담당·시험 계획 확정 뒤 각 Lane 이 코드를 작성한다. 기능 OFF가 기본이다 | 없음(준비) | DEC-129 로 해소됐다(기능 OFF 코드 구현 허용, 활성화는 ④) |
-| ② Source Merge | 해당 Lane 이 단독으로 실행할 수 있는 시험(의존 없음, 로컬·Testcontainers·로컬 DynamoDB)만 PASS하면 병합한다. 기능 OFF 유지 | 순수 ② 36행 + 분할 5행의 코드 부분 | 기능 활성화가 아니므로 활성화 MUST 를 건드리지 않는다 |
+| ① 구현 착수 | DEC-099 독립 설계 검수와 기존 구현 위임 조건을 충족한 뒤, 담당 Lane 이 기능 OFF 상태로 코드를 작성한다. 기능 OFF가 기본이다 | 없음(준비) | DEC-129 는 기능 OFF 구현만 허용한다. DEC-099 독립 설계 검수 조건은 바꾸지 않는다(활성화는 ④) |
+| ② Source Merge | 해당 Lane 이 단독으로 실행할 수 있는 시험(의존 없음, 로컬·Testcontainers·로컬 DynamoDB)만 PASS하고, 기존 Foundation Governance 의 Review 조건과 Source Merge 승인 조건을 모두 충족하면 병합한다. 기능 OFF 유지. DEC-129 는 개별 Source Merge 승인이 아니다 | 순수 ② 36행 + 분할 5행의 코드 부분 | 기능 활성화가 아니므로 활성화 MUST 를 건드리지 않는다 |
 | ③ 격리된 DEV 통합 시험 | 다른 Lane 구현이나 실제 AWS·IAM·인프라가 필요한 시험만 한다. 외부 클라이언트는 활성화하지 않는다 | 순수 ③ 32행 + 분할 5행의 데이터·IAM 부분 | 실연결·권한 증거 |
-| ④a 제한 활성화 | 전부 PASS여야 한다. T1–T68 전부 PASS, D-D 확정, createHandoff GRANTED 확인 구현(MUST), G-1–G-5 종결, Owner 별도 승인. 필수 검증 조건 L-1·L-2·L-4·L-5·L-6 PASS(DEC-135). GRANTED 는 내부 테스트 계정에만 부여하고, CIMD 클라이언트도 내부 클라이언트로 한정한다(DEC-133). 활성화 직전 Aurora 와 사본의 GRANTED 계정 목록이 승인된 내부 계정 목록과 같음을 증거로 기록한다(DEC-133) | 통과 조건 목록(L-3 제외) | §3.10·§10.2 활성화 조건 그대로. 외부 사용자 노출 없음은 위 목록 대조가 PASS이고 RPL-464 부여 호출이 ④b 승인 전까지 보류된 경우에만 성립한다 |
+| ④a 제한 활성화 | 전부 PASS여야 한다. T1–T68 전부 PASS, D-D 확정, createHandoff GRANTED 확인 구현(MUST), G-1–G-5 종결, Owner 별도 승인. 필수 검증 조건 L-1·L-2·L-4·L-5·L-6 PASS(DEC-135). GRANTED 는 내부 테스트 계정에만 부여하고, CIMD 클라이언트도 내부 클라이언트로 한정한다(DEC-133). 활성화 직전 Aurora 와 사본의 GRANTED 계정 목록이 승인된 내부 계정 목록과 같음을 증거로 기록한다(DEC-133). 동의 유효성 필수 검증(T8 확장, DEC-138–141): 재사용 상한 8시간, 만료 동의 인가 거부, 연결 해제 후 재사용 불가, 기록 보관 TTL 을 판정에 쓰지 않음, 기존 refresh 수명 유지, Consent 조건부 Put·Update 만과 애플리케이션 경로 삭제 금지, Core oauth-state 권한 0 유지(§10.2 동의 유효성 계약) | 통과 조건 목록(L-3 제외) | §3.10·§10.2 활성화 조건 그대로. 외부 사용자 노출 없음은 위 목록 대조가 PASS이고 RPL-464 부여 호출이 ④b 승인 전까지 보류된 경우에만 성립한다 |
 | L-3 사후 확인 | ④a 직후 실행. L-3 직전 GRANTED 목록 재대조. 실패 시 즉시 기능 OFF(롤백), ④b 미진행(DEC-132, DEC-137) | L-3 PASS | 채택(DEC-132) |
 | ④b 외부 개방 | L-3 PASS 이후에만. 별도 Owner 승인 | L-3 PASS + Owner 승인 | 외부 사용자 노출 시작 |
 
@@ -1626,7 +1629,7 @@ flowchart LR
 - 순환 0건 근거: 간선은 ① → ②, 각 Lane 의 ② → 같은 Lane 의 ③, ③ → 교차 ③, ③ → ④a, ④a → L-3(사후 확인), L-3 → ④b 뿐이다. ④a 의 입력은 ③ 과 ② 이고, L-3 은 ④a 가 열린 뒤에만 실행되므로 ④a 의 입력이 아니다. ④b 는 L-3 PASS 를 입력으로 받고 나가는 간선이 없다. 어떤 ② 노드도 다른 Lane 의 노드에 의존하지 않는다. Core ②는 OAuth·MCP·폐기·읽기 Lambda 에 의존하지 않고, OAuth ②는 Core 에 의존하지 않는다. 교차 시험은 전부 ③에 있다. 간선이 ③ 방향으로만 흐르므로 사이클이 없다.
 - 기존 원문과의 순환: "U-10 통과 전 P1·P4 미착수"를 문자 그대로 읽으면 ③의 실제 연결 시험이 Lane 코드를 DEV 에 올리는 것을 막는다. 그러면 ③은 ②의 병합을, ②는 ③의 통과를 기다리게 된다. 이것이 Owner 가 지적한 순환이다. 이 순환은 문구 해석에서 생기며, 활성화 보안 기준이 약해지는 것은 아니다.
 
-**C. 시험별 실행 시점 (T1–T68 + 제안 L-1–L-6, 74행)**
+**C. 시험별 실행 시점 (T1–T68 + 채택 L-1–L-6, 74행)**
 
 시험 번호는 §17.7·§3.10 원문과 같다. 가장 이른 단계는 의존이 없는 경우 ②, 다른 Lane·AWS·인프라가 필요하면 ③, 활성화 확인은 ④다. "②/③"으로 표시한 분할 행은 코드 부분이 ②, 데이터·IAM 부분이 ③이며 최종 PASS 는 ③ 에서 확인한다. 집계는 순수 ②, 분할, 순수 ③ 셋으로 나눠 센다. 여러 Lane 이 맡은 ② 행은 Lane 별 독립 실행이다.
 
@@ -1639,7 +1642,7 @@ flowchart LR
 | T5 | Core | 인프라 | ③ | §17.7 |
 | T6 | Core | 인프라(IAM·실제 DynamoDB). 조건 검사도 ③ 에서 수행 | ③ | §17.7 잔여 위험 |
 | T7 | Core | 인프라 | ③ | §17.7 |
-| T8 | OAuth | 인프라. 시드 데이터로 실행, Core 불필요 | ③ | §17.7. clientId 불일치 거부 시험을 T8 에 확장(DEC-131) |
+| T8 | OAuth | 인프라. 시드 데이터로 실행, Core 불필요 | ③ | §17.7. clientId 불일치 거부 시험을 T8 에 확장(DEC-131). 동의 유효성 시험 확장(DEC-138–141) |
 | T9 | OAuth | 인프라 | ③ | §17.7 |
 | T10 | OAuth | 인프라 | ③ | §17.7 |
 | T11 | OAuth | 인프라 | ③ | §17.7 |
@@ -1707,7 +1710,7 @@ flowchart LR
 | L-5 (채택, DEC-135) | Core | 인프라(실제 DynamoDB 부하) | ③ | §3.6, §16 O-4 (사본 읽기 20건/초 이하). D-G |
 | L-6 (채택, DEC-135) | 각 Lane | 없음(설정 기본값 검사, 로컬). Lane 별 독립 실행 | ② | §3.10 헤더·유지 조건(기능 기본 OFF). D-E |
 
-- 집계(세 가지로 나눠 셈): 순수 ② 36행 = T 33행(T20–T29 중 T23·T25 제외 8행, T36–T52 17행, T54–T56 3행, T61–T63 3행, T65, T67) + 제안 L-2·L-4·L-6. 분할 5행 = T23·T25·T31·T33·T60(코드 ②, 데이터·IAM ③). 순수 ③ 32행 = T30 행 포함 T 30행(T1–T19, T30, T32, T34, T35, T53, T57–T59, T64, T66, T68) + 제안 L-1·L-5. 사후 확인 1행 = L-3(④a 이후, ④b 개방의 입력, ④a 통과 조건 아님). 합계 74행.
+- 집계(세 가지로 나눠 셈): 순수 ② 36행 = T 33행(T20–T29 중 T23·T25 제외 8행, T36–T52 17행, T54–T56 3행, T61–T63 3행, T65, T67) + 채택 L-2·L-4·L-6. 분할 5행 = T23·T25·T31·T33·T60(코드 ②, 데이터·IAM ③). 순수 ③ 32행 = T30 행 포함 T 30행(T1–T19, T30, T32, T34, T35, T53, T57–T59, T64, T66, T68) + 제안 L-1·L-5. 사후 확인 1행 = L-3(④a 이후, ④b 개방의 입력, ④a 통과 조건 아님). 합계 74행.
 - T 검산: 순수 ② 33 + 분할 5 + 순수 ③ 30 = 68. T1–T68 은 빠짐없이 배정됐다.
 - 분할 행 집계 기준: T31·T33·T60 은 분할이다. 같은 기준으로 T23·T25 도 분할로 센다(위 A절 표 C 의 단계 열과 일치).
 
@@ -1742,10 +1745,11 @@ flowchart LR
   | bindingHash(interactionUid 포함) 대조 | OAuth | §10.2 4단계(865), §17.2.b, M-9(891–892) | 계약 원문 |
   | consume 시 clientId 대조(핸드오프 clientId 와 Interaction 의 clientId 가 같은지) | OAuth | DEC-131 소비 조건, DEC-134 | 채택. clientId 불일치 거부 시험은 T8 확장 |
 
-  - 제안 바인딩 조건: (1) 동의 기록의 clientId 와 핸드오프 consume 시점의 clientId 가 같다. (2) bindingHash(interactionUid 포함, §10.3 M-9)가 일치한다(계약 원문). 하나라도 다르면 거부한다.
+  - 구분(MINOR-01): (a) bindingHash 계산은 DEC-125 를 유지한다(입력 bindSecret·interactionUid, client_id 는 결합값에 넣지 않는다). (b) 핸드오프 레코드의 clientId 저장은 DEC-131 이 DEC-125 를 확장한 것이다(결합값이 아닌 별도 필드). (c) 소비 시 clientId 대조는 OAuth Interaction 의 clientId 기준이다(DEC-131·134).
+  - 바인딩 조건(채택, DEC-131·134): (1) 핸드오프 레코드의 clientId 와 Interaction 의 clientId 가 같다. (2) bindingHash(interactionUid 포함, §10.3 M-9)가 일치한다(계약 원문). 하나라도 다르면 거부한다.
   - 제약: §17.3 에서 Core 는 oauth-state 를 읽을 수 없다. 따라서 Core 가 표시하는 client 정보는 리디렉션으로 전달된 값이며 신뢰하지 않는다. 실제 대조는 OAuth 가 한다.
   - 추천: 판정 주체는 OAuth 로 두고, Core 는 표시와 빠른 거절·핸드오프 기록만 한다. CIMD 클라이언트는 OAuth 허용 목록으로만 판정하며 Core 정적 등록 목록을 요구하지 않는다. 근거: CIMD 는 동적이고 Core 는 신뢰할 목록을 볼 수 없다. 버리는 것: Core 정적 등록 목록으로 얻는 단일 진입점. 숨은 비용: 허용 목록 갱신이 OAuth 설정에만 있어 누락되면 거부 누락이 생기며, Core 표시값은 신뢰할 수 없다. 계약 요구가 바뀌므로 Owner 채택이 필요했고 DEC-134 로 채택됐다.
-- **제안 시험 L-1·L-2·L-4·L-5·L-6 의 ④a 필수 조건 편입. 채택(2026-12-11, DEC-135).** 추천: ④a 조건에 포함한다(L-3 은 제외). 근거: 각 시험은 기존 MUST(§3.10 판정식, §10.2 2단계, §3.10 조건 f, §16 O-4, §3.10 헤더 기본 OFF)를 검증한다. 버리는 것: T1–T68 만으로 끝내는 단순함. 숨은 비용: 추가 시험 5개 중 L-2·L-4·L-6 은 ②, L-1·L-5 는 ③ 작업이다. 채택으로 ④a 필수 조건에 포함됐다.
+- **채택 시험 L-1·L-2·L-4·L-5·L-6 의 ④a 필수 조건 편입. 채택(2026-12-11, DEC-135).** 추천: ④a 조건에 포함한다(L-3 은 제외). 근거: 각 시험은 기존 MUST(§3.10 판정식, §10.2 2단계, §3.10 조건 f, §16 O-4, §3.10 헤더 기본 OFF)를 검증한다. 버리는 것: T1–T68 만으로 끝내는 단순함. 숨은 비용: 추가 시험 5개 중 L-2·L-4·L-6 은 ②, L-1·L-5 는 ③ 작업이다. 채택으로 ④a 필수 조건에 포함됐다.
 - **D-B (g 운영자 API). 채택(2026-12-11, DEC-136).** 추천: 당분간 HTTP 운영자 API 를 만들지 않는다. 승인된 runbook 으로 Core 메서드를 수동 호출하고 호출마다 감사 기록을 남긴다. 근거: 세 레포 어디에도 운영자 인증·인가 계약이 없다(부록 H.3). 버리는 것: 자동화와 운영 편의. 숨은 비용: 수동 절차 실수 위험, runbook 필요. 계약으로 정할 수 없어 Owner 채택(DEC-136)으로 정했다.
 
 **F. 교차 확인 메모**
@@ -1756,8 +1760,8 @@ flowchart LR
   - D4 콜백(제안): Core 는 동의를 확정한 뒤 303 으로 OAuth 콜백으로 보낸다. nonce 는 `#nonce=` fragment 에만 담고 query 는 금지한다. 콜백 페이지는 같은 origin 스크립트로 fragment 를 읽고 `replaceState` 로 지운 뒤 같은 origin 으로 POST 한다. POST 는 Origin 을 검사한다(이유: `__Host-devai_bind` 가 SameSite=Lax 라서). 관련 응답에 `Referrer-Policy: no-referrer` 와 `Cache-Control: no-store` 를 붙인다. nonce 는 `^[A-Za-z0-9_-]{43}$`, 60초, 1회용이다.
     - 기존 계약 대조: `Referrer-Policy: no-referrer`(§10.3 콜백 페이지 MUST)와 일치. nonce 128비트 이상·60초·1회용은 §10.2 3단계, §10.3 수명 표와 일치. fragment 전달과 query 금지는 §10.3 "전달" 행과 일치. 신규: POST 의 Origin 검사, `Cache-Control: no-store`, 형식 정규식은 기존 계약에 없다.
   - §10.2 4a(제안): 4단계 소비 뒤, 같은 ConsistentRead 결과로 `consentedAt > mcpRevokedAfter` 를 판정하고, 통과할 때만 동의 기록과 AS 세션을 만든다. §3.5 `mcpRevokedAfter` 와 충돌하지 않는다.
-  - Consent 키와 bindSecret(제안): 키 `Consent#<accountId>#<clientId>`(oauth-state). OAuth 만 쓴다. 조건부 Put(`attribute_not_exists OR consentedAt < :new`), 갱신 금지. Interaction 최상위 sparse 속성 `bindSecret`. 이 속성이 없으면 거부한다.
-    - 충돌 1(§17.3 Consent 항목, 해소 DEC-141): 같은 oauth-state 테이블이고, 키 접두사만 추가하며, 조건부 Put·Update 만 있고 Delete 는 없으며, 쓰기 주체는 OAuth Lambda 뿐이다(M-8). §17.3 의 OAuth PutItem 열거("토큰·code·session·interaction")에 Consent 가 없으므로 권한 표 보완이 필요하다. 해소(DEC-141): §17.3 OAuth oauth-state 행에 Consent 기록의 조건부 Put·갱신만 추가했고 삭제는 주지 않는다.
+  - Consent 키와 bindSecret(제안): 키 `Consent#<accountId>#<clientId>`(oauth-state). OAuth 만 쓴다. 조건부 Put(`attribute_not_exists OR consentedAt < :new`)만 쓴다. 임의 갱신은 금지한다. 갱신이 허용되는 경우는 DEC-141 의 연결 해제 `disconnectedAt` 조건부 Update 하나뿐이다. 키 형식은 제안이며 미확정이다. Interaction 최상위 sparse 속성 `bindSecret`. 이 속성이 없으면 거부한다.
+    - 충돌 1(§17.3 Consent 항목, 해소 DEC-141): 같은 oauth-state 테이블이고, 키 접두사만 추가하며, 조건부 Put·Update 만 있고 Delete 는 없으며, 쓰기 주체는 OAuth Lambda 뿐이다(M-8). §17.3 의 OAuth PutItem 열거("토큰·code·session·interaction")에 Consent 가 없었으므로 권한 표 보완이 필요했다. 해소(DEC-141, 반영 완료): §17.3 OAuth oauth-state 행에 Consent 기록의 조건부 Put·갱신만 추가했고 삭제는 주지 않는다.
     - 충돌 2 철회: bindingHash 재계산 입력은 쿠키 원문 bindSecret, 레코드 비교는 SHA-256끼리 한다(미검증 전달).
   - Owner 직접 채택값(2026-12-11, DEC-138·DEC-139·DEC-140): 동의 재사용 상한 R=8h. Consent TTL = consentedAt + 8h + 90일 + 10초. 연결을 해제한 뒤 다시 연결하면 새로 동의해야 한다(MUST).
   - 네 기간은 구분한다(본문 설명, DEC 없음. 값은 DEC-138·DEC-139 가 정한다): (1) 보관 TTL(판정에 쓰지 않음, consentedAt + R + 90일 + 10초), (2) 동의 재사용 R=8h, (3) AS 세션 절대 8h(O-12, §10.2 확정), (4) refresh family 절대 90일(§4.2 기존 값).
@@ -1951,8 +1955,8 @@ flowchart LR
 | 상시 인프라·분산락 금지 | e | 시험 없음, 구현 리뷰로 확인(D-F) |
 | 기존 계정상태 스위치 기본 OFF 유지 | 구현 설정(② 병합 때 확인) | 시험 없음(D-E) |
 | 운영자 API | g | 계약 없음(D-B) |
-| 핸드오프 발급 시 Core 가 devAiAccess = GRANTED 확인 (§10.2 2단계 MUST, Lane C 보고: #94 createHandoff TODO) | b, c (MUST) | 검증 시험 제안 L-2, T53 |
-| 판정 지점 상태(Lane C 보고): /authorize 와 AS 재개의 동의·세션 수명, 핸드오프 소비 미구현 | 구현 계획 밖 (구현 누락으로 추적) | 제안 L-1, §3.10 판정 표 |
+| 핸드오프 발급 시 Core 가 devAiAccess = GRANTED 확인 (§10.2 2단계 MUST, Lane C 보고: #94 createHandoff TODO) | b, c (MUST) | 검증 시험 채택 L-2(DEC-135), T53 |
+| 판정 지점 상태(Lane C 보고): /authorize 와 AS 재개의 동의·세션 수명, 핸드오프 소비 미구현 | 구현 계획 밖 (구현 누락으로 추적) | 채택 L-1(DEC-135), §3.10 판정 표 |
 
 - e 의 분산락 없는 방법: 재조정은 계정마다 §3.10 I0 계정 행 잠금(`SELECT ... FOR UPDATE`) 아래에서 처리하고, 사본 쓰기는 I2 조건부로 한다. §3.6 은 실행이 겹쳐도 안전하다고 한다. DB 실행 기록(조건부 갱신 기반)은 계약에 근거가 없어 "결정 필요"(D-F)다.
 
