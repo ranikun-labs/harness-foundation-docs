@@ -5884,18 +5884,19 @@ superseded_by: []
 
 결정:
 - 기존 Private 우선 전략을 Public-first로 바꾼다. 기본값은 공개이고, 예외만 비공개로 둔다.
-- 저장소 운영은 GitHub Free를 전제로 한다. Team·Enterprise 결제 검토는 중단한다.
+- Public-first + GitHub Free 전략을 유지한다.
 - 비공개 예외는 개인 정책, 비밀정보, 고객 데이터, 외부 공개 금지 정보로 한정한다.
 - 레포명 변경과 git 이력 재작성은 하지 않는다.
 - 보안·검수·Owner Gate는 완화하지 않는다. Terraform 정본 체계(DEC-085)는 유지한다. platform-infra의 자기 보호 경계도 유지한다.
-- visibility는 Terraform으로 바꾸지 않는다. Owner가 수동으로 바꾸고, 이후 REST 읽기로 점검한다.
+- visibility는 Terraform으로 바꾸지 않는다. Owner가 수동으로 바꾸고, 이후 REST 읽기로 점검한다(읽기 점검 절차는 (제안)).
+- DEC-085 예외(이 DEC 안에서만 명시, DEC-085 본문은 수정하지 않는다): DEC-085가 정한 설정 관리 중 저장소 visibility 변경만 Owner가 수동으로 한다. 그 밖의 GitHub·OIDC·IAM 설정은 DEC-085를 그대로 따른다(운영 세션 변경, Terraform plan 승인).
 
 관찰 사실(2026-12-11, REST 조회):
 - public 11개: oh-my-ai, harness-foundation-docs, carelog-be, finance-harness-be, platform-services, platform-infra, finance-harness-architecture, shared-ai-architecture, carelog-architecture, react-product-foundation, finance-harness-docs
 - private 3개: finance-harness-fe, carelog-fe, design-system
 - 관찰 사실이며 공개 범위 정책의 확정이 아니다.
 
-공개 전 선행 조건(저장소를 public으로 바꾸기 전에 모두 확인한다):
+공개 전 선행 조건(제안, Owner 원문에 없는 운영안이다. 저장소를 public으로 바꾸기 전에 모두 확인한다):
 - secret scanning과 push protection을 활성화한다.
 - fork PR 승인 설정을 확인한다.
 - 기본 GITHUB_TOKEN 권한을 read로 둔다.
@@ -5910,9 +5911,10 @@ superseded_by: []
 관련 DEC(본문 미수정): DEC-085(GitHub·OIDC·IAM 정본은 platform-infra Terraform), DEC-067(Shared Gateway·Identity 물리화, platform-services visibility 미결 근거).
 
 constraints:
-- 공개 전 선행 조건을 모두 확인하기 전에는 해당 저장소를 public으로 바꾸지 않는다.
+- 공개 전 선행 조건을 모두 확인하기 전에는 해당 저장소를 public으로 바꾸지 않는다(제안).
 - visibility 변경을 Terraform으로 하지 않는다. 변경 뒤에는 REST 읽기로 실제 상태를 확인한다.
-- 비공개 예외 목록을 넓히거나 줄이는 변경은 새 DEC로 한다.
+- 비공개 예외 목록을 넓히거나 줄이는 변경은 새 DEC로 한다(제안).
+- DEC-085 예외는 저장소 visibility 변경에 한정한다. 다른 설정 변경으로 넓히지 않는다.
 - 상충 2건이 Owner 재결정으로 정리되기 전에는 해당 저장소의 기존 비공개 문서 방향을 바꾸지 않는다.
 
 consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 상충 2건이 남는 동안 저장소별 공개 방향이 문서마다 다를 수 있다.
