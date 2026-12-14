@@ -1127,7 +1127,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 **첫 응답 유실과 재시도(MUST).**
 
-- nonce 는 1회용이므로 첫 응답이 유실돼도 같은 nonce 를 다시 보내지 않는다. **재시도는 항상 해제 시작 경로(위 1단계)를 처음부터 다시 탄다(MUST).** 브라우저는 **첫 요청 전에 만든 같은 `disconnectKey`** 로 새 해제 interaction, 새 쿠키(이미 있으면 같은 값 재사용), 새 `bindingHash`, 새 Handoff 를 만든다. 해제 interaction 이 삭제·만료됐거나 쿠키가 사라진 뒤여도 이 경로가 유일한 복구 경로다. 이전 interaction·쿠키·nonce 를 재사용하려 하지 않는다.
+- nonce 는 1회용이므로 첫 응답이 유실돼도 같은 nonce 를 다시 보내지 않는다. **재시도는 항상 해제 시작 경로(위 1단계)를 처음부터 다시 탄다(MUST).** 브라우저는 **첫 요청 전에 만든 같은 `disconnectKey`** 로 새 해제 interaction, 브라우저 결합 쿠키(아래 문장 참조), 새 `bindingHash`, 새 Handoff 를 만든다. 해제 interaction 이 삭제·만료됐거나 쿠키가 사라진 뒤여도 이 경로가 유일한 복구 경로다. 기존 유효한 브라우저 결합 쿠키는 재사용할 수 있으나, 이전 해제 interaction·bindingHash·nonce는 새 시도의 인증 수단으로 재사용하지 않는다. 쿠키가 없으면 새로 발급한다. 이전 시도를 서버에서 무효화하는 범위는 구현 단계에서 정한다.
 - Lambda 는 §10.2 (h) 의 키 매핑(`(accountId, clientId, disconnectKey)` → `disconnectId`·`:d`, `attribute_not_exists` 로 최초 1회 확정)을 따라 **기존 `:d` 와 기존 폐기 범위(`consentedAt <= :d`)를 그대로 쓴다**. 새 Handoff 가 새 `:d` 를 만들면 MUST NOT 안 된다. 매핑을 읽을 수 없거나 처음 보는 키인지 사라진 키인지 구분할 수 없으면 거부한다((h)(ii) fail-closed).
 - 재동의로 첫 해제 뒤 새로 생긴 Grant(`consentedAt > :d`)는 재시도로 폐기되지 않는다(§10.2.a (3), T8 (사)).
 - Core 가 같은 `disconnectKey` 로 Handoff 를 여러 번 기록해도 Lambda 의 키 매핑이 정본이므로 해제는 한 번이다. 재시도마다 새 `interactionUid` 와 새 `bindingHash` 가 생기지만, 키 매핑은 `(accountId, clientId, disconnectKey)` 기준이라 같은 해제다(기존 `:d`·`disconnectId` 재사용). 키 매핑을 읽지 못하거나 처음 보는 키인지 사라진 키인지 구분할 수 없으면 새 해제로 만들지 않고 거부하며, 화면은 "미완료"로 남는다((h)(ii)·(iv), 성공 미표시).
