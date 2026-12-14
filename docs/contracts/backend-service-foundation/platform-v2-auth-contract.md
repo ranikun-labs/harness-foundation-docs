@@ -8,6 +8,7 @@
 - Owner 결정 반영(2026-12-09): O-8 Snapshot 서버리스 폐기(A1+B, §9.6), 로그아웃 순서·상태 구분(§9.2, §9.7), 제품 Access Token 잔여 위험(§9.8, O-13), O-1·O-9 확정 방향, U-10 정정. 결정 기록 파일(`decision-log.md`) 반영은 이 PR 범위 밖이다
 - 변경 이력(2026-12-09, RPL-448·RPL-282, Owner 승인 범위): MCP access 토큰을 ES256 JWT 에서 Opaque 로 개정(§4.7). Snapshot 토큰·Snapshot KMS 키·제품 HMAC·Shared Identity·Bridge·refresh·폐기 마커·로그아웃 의미는 유지. 상태는 Draft 유지
 - 결정 반영(2026-12-10 Owner, RPL-447·RPL-449·RPL-464): O-18(§3.10), ADR-0024 제한적 예외(§3.10), O-6(§3.3), O-2(§5.5), O-4(§3.6), O-12(§10.2), M-9·M-8(§10.3), 자격 version 비분리와 회수·해제 실패 처리(§3.10). 결정 기록은 decision-log DEC-119~DEC-127. 구현은 구현 PR 에서 한다. 변경 위치는 부록 G
+- 변경 이력(2026-12-14, RPL-447·RPL-464, Owner 승인): Shared Identity 가입·Beta 연동 계약(§3.11, `shared_signup`, 기능 OFF)과 해제 Handoff 계약(§10.2.b, `purpose` 필드, 해제 진입점 확정). 변경 위치는 부록 I. 구현·IAM·활성화는 범위 밖
 - 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
 - Implementation completed: No
 - Runtime supported: No
@@ -387,6 +388,170 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
 - 회수 2단계(Aurora) 실패 시 정본과 사본이 어긋난다. 사본이 막는 쪽이라 안전하며, 운영자가 같은 회수 API 를 재실행해 맞춘다(회수 실패 처리, 경보가 해소될 때까지).
 
 **근거:** RPL-464 본문(사용자 흐름 7, 수용 기준 "베타 승인 상태만으로 MCP 인가가 열리지 않는다"), §3.5, §3.6, §8.2, §10.2, §14.1 N2, §17.2.a, §17.3, M-19. Owner 지시(2026-12-10, Order 전달: "기존 account-status 행을 활용하는 최소안을 우선 검토"). Dev AI MCP 조건 (a)~(d)(정보 공유, 승인 아님). 독립 검수(harness-foundation-docs#93) MAJOR-1, MAJOR-1R, MAJOR-1R2. Jira: RPL-447, RPL-449.
+
+### 3.11 Shared Identity 가입과 Beta 연동 (RPL-464, 계약 초안, 2026-12-14 착수 승인)
+
+> **상태.** 계약 문서만 추가한다. 구현·병합·AWS Apply 는 범위 밖이며 기능은 OFF 다(3.11.8). 이 절은 Dev AI 이용 자격(§3.10)을 건드리지 않는다. MCP #452 (HEAD 6d649b9) 의 정의를 정본으로 쓴다. 아래 "추천안"과 "Owner 결정" 표시 항목은 Owner 확정 전까지 효력이 없다. **Owner 결정(2026-12-14, 외부 검수 R1 반영):** D-6 구분 승인, D-3 `ticket_expires_at` 추가와 Beta 의 δ 만료 안전 정책 적용 승인, `reserveSignup` 은 초대 소비 성공 이후에만 실행.
+
+**해결할 문제.** Private Beta 신청자는 초대를 받은 뒤 Shared Identity 계정을 한 번만 만들어야 한다. 가입 요청이 중복되거나 중간에 끊기거나, 티켓 재발급과 가입이 동시에 일어나도 한 신청에 계정이 둘 생기거나 권한이 늘어나면 안 된다. 기존 Carelog 가입(`carelog_registration_operation`, `CarelogRegistrationStore`)의 "예약 → INACTIVE 계정 → 한 곳에서만 ACTIVE 전환" 패턴을 신청 단위로 일반화한다. 분산 락과 Saga 는 쓰지 않고 Aurora 한 행의 조건부 갱신만 쓴다.
+
+#### 3.11.1 용어 (MCP #452 정의)
+
+| 용어 | 정의 |
+|---|---|
+| `applicationId` | Beta 신청 1건의 식별자. 서버가 만든 32바이트 난수(base64url). 이메일·이름 등 개인정보에서 파생하지 않는다(MUST) |
+| 초대 토큰 | 72시간, 1회용. 해시만 저장한다. 재발급하면 세대가 오른다. **Beta 소유이며 Identity 는 보지 않는다** |
+| 가입 티켓 | 24시간, 1회용. `HttpOnly`·`Secure`·`SameSite=Lax` 쿠키로 전달한다. 서버는 해시만 저장한다. `applicationId` 와 결합되며 재발급하면 세대가 오른다 |
+| 세대(`generation`) | 티켓 재발급 횟수. 권위 있는 값은 Identity `shared_signup.generation` 하나뿐이다. Beta 는 이 값을 따른다 |
+| `identity.getSignupState(applicationId)` | `none` / `not_started` / `in_progress` / `completed` / `unknown` 중 하나. `completed` 일 때만 `accountId` 를 함께 돌려준다(R1-M02, Beta #452 소비자 `signup-store.mjs:44-74`, `operator.mjs:119-141` 과 맞춘다. 이 세션에서는 해당 파일을 읽지 못했고 경로만 근거로 인용한다) |
+
+#### 3.11.2 `shared_signup` 레코드 (Aurora, Identity 소유)
+
+| 필드 | 규칙 |
+|---|---|
+| `application_id` | PK. 위 정의의 난수 |
+| `account_id` | UNIQUE, 가입 시작 전에는 NULL. 신청 1건당 계정은 최대 1개(MUST) |
+| `state` | `NOT_STARTED` / `IN_PROGRESS` / `COMPLETED` (CHECK 제약) |
+| `generation` | 정수, 1부터. 단조 증가만 허용 |
+| `ticket_hash` | 현재 세대 티켓의 해시(원문 저장 금지, MUST NOT). 비교는 상수 시간 |
+| `owner_sub` | 신청 소유권 결합값(R1-m02). 값의 종류는 D-5 후보(3.11.7 `reserveSignup` 입력 계약). 이메일 원문 저장 금지(MUST NOT). 행 생성 뒤 바꾸지 않는다(MUST) |
+| `created_at`, `updated_at` | 시각 |
+| `ticket_expires_at` | **필수(D-3 승인 2026-12-14). 티켓 만료의 정본이다**(MUST). 24시간 만료의 유일한 판정 근거이며 `updated_at` 에서 파생하지 않는다. 재발급(3.11.4) 때만 바뀐다. 재시도에서 연장하지 않는다(MUST NOT) |
+
+- 이 테이블은 Identity 가 소유한다. Beta·다른 서비스가 직접 읽거나 쓰면 MUST NOT 안 된다(§3.4 와 같은 원칙). 접근은 Identity 내부 API 로만 한다.
+- 개인정보를 이 행에 넣지 않는다(`owner_sub` 제외). 로그·오류 응답에 `ticket_hash`·티켓 원문·`applicationId` 와 개인정보를 함께 남기면 MUST NOT 안 된다.
+
+#### 3.11.3 멱등 가입
+
+가입 시작은 조건부 갱신 한 번으로 한 번만 성공하게 한다.
+
+```sql
+UPDATE shared_signup
+   SET state = 'IN_PROGRESS', account_id = :newAccountId, updated_at = now()
+ WHERE application_id = :a AND state = 'NOT_STARTED'
+   AND generation = :g AND ticket_hash = :h AND ticket_expires_at > :at + :delta;
+```
+
+- **만료 판정(MUST, R1-M03).** 판정식은 `ticket_expires_at > at + δ` 이다(Beta #452 `common.mjs` 와 같은 계약. 이 세션에서는 해당 파일을 읽지 못했고 경로만 근거로 인용한다). `:at` 은 판정 시각이고 `:delta` 는 만료 안전 여유다. `δ = 30초` 는 **후보값**이며 Beta 의 기존 δ 만료 안전 정책(Owner 승인 2026-12-14)을 적용한다. 안전 상한이 증명되기 전에는 활성화하지 않는다(3.11.8).
+- **시각 소스와 커밋 경계(구현·실측 대상, 미확인).** SQL `now()` 는 트랜잭션 시작 시각이다. 트랜잭션이 길어지거나 커밋이 늦으면 판정 시각과 커밋 시각 사이에 간격이 생긴다. 그래서 `:at` 을 어느 시계에서 어떻게 읽는지(DB 시각 vs 애플리케이션 시각), 판정 뒤 커밋까지의 최대 간격이 `δ` 안에 드는지를 구현 PR 이 정하고 실측한다(D-9, NOT_RUN). `δ` 가 이 간격과 시계 오차를 덮지 못하면 활성화 차단이다.
+- 가입 시작 트랜잭션(Aurora 한 번)은 위 갱신, INACTIVE 계정과 자격 증명 생성을 함께 커밋한다. 갱신이 1행이면 이 요청이 승자다. 티켓은 이 시점에 소비된 것으로 본다(1회용).
+- **0행이면** 쓰지 않고 현재 행을 다시 읽는다(MUST).
+  - 같은 요청의 재시도(같은 `application_id`, 같은 `ticket_hash`, 같은 `generation`, Carelog `loadMatching` 처럼 계정에 저장된 자격 증명과 일치)이면 기존 결과(`IN_PROGRESS` 면 같은 `account_id`, `COMPLETED` 면 완료 결과)를 돌려준다. 새 계정을 만들지 않는다.
+  - 입력이 다르거나 세대·해시가 다르면 충돌로 거절한다. 어떤 필드가 달랐는지는 응답에 담지 않는다.
+  - 행이 없으면 가입을 거절한다(Beta 가 먼저 `reserveSignup` 하지 않은 신청).
+- 승자 판정은 DB 행 하나가 한다. 분산 락·Saga·애플리케이션 메모리 락은 쓰지 않는다(MUST NOT). Carelog 의 advisory lock 은 이 흐름에 필요하지 않다. 조건부 갱신의 행 잠금이 같은 역할을 한다.
+
+#### 3.11.4 티켓 재발급과 세대
+
+- 재발급은 `state = NOT_STARTED` 일 때만 허용한다(MUST). `IN_PROGRESS`·`COMPLETED` 에서는 거절한다.
+
+```sql
+UPDATE shared_signup
+   SET generation = generation + 1, ticket_hash = :newHash,
+       ticket_expires_at = :newExpiry, updated_at = now()
+ WHERE application_id = :a AND state = 'NOT_STARTED' AND generation = :g;
+```
+
+- 권위 있는 세대는 Identity 의 이 값 하나다. Beta 는 `reserveSignup` 응답의 세대를 그대로 따르고 자체 증가분을 따로 세지 않는다(MUST NOT).
+- 가입과 재발급이 경쟁하면 두 갱신 모두 `state='NOT_STARTED' AND generation=:g` 를 조건으로 건다. 먼저 커밋한 쪽만 1행을 얻고 다른 쪽은 0행이다. 재발급이 이기면 가입은 낡은 세대(해시 불일치)로 0행이 되어 재조회 후 거절된다. 가입이 이기면 재발급은 상태 불일치로 거절된다. 이전 세대의 티켓은 항상 사용 불가다(MUST).
+- 같은 재발급 요청의 재시도(같은 해시, 이미 올라간 세대)는 같은 결과(세대·해시·`ticket_expires_at`)를 돌려준다. 세대를 한 번 더 올리지 않고 만료를 연장하지 않는다(MUST).
+
+#### 3.11.5 부분 실패 복구
+
+- 계정은 `INACTIVE` 로 만든다(§3.3, O-6). `INACTIVE` 는 가입 대기이며 V2 접근은 거부된다.
+- `IN_PROGRESS` 에서 어디서 끊겨도, 같은 `application_id` 로 다시 호출하면 **같은 `account_id` 로 이어서** 완료한다. 계정·자격 증명·권한이 추가로 생기면 MUST NOT 안 된다(`account_id` UNIQUE 와 `INACTIVE` 계정 재사용으로 막는다).
+- 완료는 기존 `INACTIVE → ACTIVE` 전이 메서드 한 곳으로만 한다(§3.3 전이 표, §3.4). `shared_signup.state` 를 `COMPLETED` 로 바꾸는 갱신은 같은 Aurora 트랜잭션에서 `WHERE state='IN_PROGRESS' AND account_id=:id` 조건으로 한다. 이 메서드 밖에서 ACTIVE 를 쓰는 경로를 만들지 않는다(MUST NOT). DynamoDB `account_status` 사본 쓰기는 §3.3 O-6 결정 블록과 §3.5 의 기존 조건부 쓰기 순서를 그대로 따른다(이 절은 새 쓰기 경로를 추가하지 않는다).
+- `devAiAccess` 는 이 흐름에서 읽지도 쓰지도 않는다(MUST NOT). 가입 완료는 Dev AI 자격을 열지 않는다(§3.5 쓰기 경로 (3), §3.10).
+- 계정이 `INACTIVE` 이고 상태가 `IN_PROGRESS` 로 오래 남은 행은 경보 대상이다. 자동으로 삭제하거나 `NOT_STARTED` 로 되돌리지 않는다(MUST NOT). 되돌리는 절차는 운영 결정이다(3.11.9 미정).
+
+#### 3.11.6 `identity.getSignupState(applicationId)`
+
+| 반환 | 조건 | 가입 진행 시 소비자 동작(MUST) | Owner 복구 시 소비자 동작(MUST) |
+|---|---|---|---|
+| `none` | 신청 소유권을 확인했고(아래) 행이 없음 | 가입을 시작하지 않는다. 초대 소비가 이미 끝났다면 같은 입력으로 `reserveSignup` 을 재시도해 예약을 확정한다(3.11.7). 초대는 되살리지 않는다 | 재발급 불가(세대가 없다). 같은 입력의 `reserveSignup` 재시도만 허용한다 |
+| `not_started` | 행이 `NOT_STARTED` | **`resume_signup`**: 예약된 티켓이 유효(`ticket_expires_at > at + δ`)하고 브라우저가 티켓 쿠키를 갖고 있으면 가입을 이어 간다(3.11.3). 새 예약·새 세대를 만들지 않는다 | **재발급 허용**(이 상태에서만, `generation + 1`, 3.11.4). 티켓이 만료됐거나 쿠키를 잃었을 때의 복구 경로다. 원문 티켓은 Identity 에 없으므로 재전달은 불가능하고 재발급만 가능하다 |
+| `in_progress` | 행이 `IN_PROGRESS` | 새 티켓을 발급하지 않는다. 같은 요청의 재시도만 같은 `account_id` 로 이어서 완료한다(3.11.3). 다른 입력은 거절 | 재발급 금지(MUST NOT). 장기 잔류 정리는 D-7 미정이며 자동 삭제·되돌림 금지 |
+| `completed` | 행이 `COMPLETED` + `accountId` | 가입 호출을 하지 않는다. 기존 결과(`accountId`)를 멱등으로 돌려준다. 티켓 재전달 금지 | 재발급 금지(MUST NOT). 해당 없음 |
+| `unknown` | 저장소 오류, 타임아웃, 판정 불가, 소유권 검증 실패·불가 (fail-closed, MUST) | 가입을 허용하지 않는다. 재조회하거나 거절한다 | 재발급 금지(상태를 모르면 쓰지 않는다). 재조회 뒤 위 표대로 |
+
+- **소비자 규칙(MUST).** 소비자(Beta #452 `server/beta/signup-store.mjs`, `operator.mjs`, @38fb27b)는 5개 값을 모두 구분해야 한다. `not_started` 를 `none` 으로 합치거나 `unknown` 으로 떨어뜨리면 MUST NOT 안 된다. **이 세션에서는 해당 파일을 읽지 못했다**(저장소 이름을 찾을 수 없고 세션이 설정된 저장소 밖 API 를 허용하지 않았다, UNKNOWN). 따라서 아래 "#452 변경 목록"은 코드를 확인한 것이 아니라 이 계약이 소비자에게 요구하는 규칙이다.
+- **#452 변경 목록(필요 시, MCP 쪽 Writer 구현, 미확인).** (1) `signup-store.mjs`: `getSignupState` 응답 해석에 `not_started` 를 추가하고 `none`/`unknown` 과 분리한다. (2) `signup-store.mjs`: `not_started` 를 `resume_signup` 으로 처리한다(만료 판정은 `expiresAt > at + δ`, `common.mjs` 와 같은 식). (3) `operator.mjs`: Owner 복구에서 재발급은 `not_started` 일 때만 호출하고 `in_progress`·`completed`·`unknown`·`none` 에서는 호출하지 않는다. (4) `reserveSignup` 호출 순서·재시도·응답 불명확 시 티켓 미전달(3.11.7). (5) 쿠키 유실·티켓 만료 시 재발급 안내.
+- `unknown` 을 `none` 으로 취급하면 MUST NOT 안 된다. 소비자는 `unknown` 에서 가입을 허용하지 않고 재시도하거나 거절한다. `not_started` 와 `in_progress` 는 구분한다(D-6 승인). "구분할 소비자가 없다"는 이전 서술은 철회한다.
+- `accountId` 는 `completed` 에서만 돌려준다. 그 외 상태에서는 노출하지 않는다(MUST).
+- **소유권 검증(MUST, R1-m02).** 행이 없을 때 `none` 을 돌려주려면 먼저 호출자가 그 신청의 소유자임이 확인돼야 한다. 행이 없으면 저장된 `owner_sub` 가 없어 대조할 수 없으므로, 소유권은 **호출 입력과 인증된 호출자 주체**로 확인한다(예: 호출자가 서버 인증으로 확인한 소유 결합값). 확인할 수 없으면 `none` 이 아니라 `unknown` 이다(존재 여부를 드러내지 않는다). 행이 있으면 입력의 소유 결합값을 저장된 `owner_sub` 와 상수 시간으로 비교하고 불일치는 `unknown` 이다. `applicationId` 만 알아서는 상태를 읽을 수 없다. 호출자 서비스 자체의 인증은 3.11.9 D-2 미정이다.
+- 읽기 전용이며 어떤 상태도 바꾸지 않는다.
+
+#### 3.11.7 Beta 티켓 전달
+
+**추천안 (Owner 결정 대상, D-1).** Identity 가 가입 티켓의 검증 주체이고, Identity 는 Beta 를 호출하지 않는다.
+
+1. 처리 순서(MUST, R1-M01, Owner 결정 2026-12-14):
+   1. Beta 가 초대 소비 CAS 를 성공시키고 가입 티켓을 생성한다.
+   2. Beta 서버가 Identity 내부 API `reserveSignup(applicationId, ownerBinding, ticketHash, ticketExpiresAt, generation)` 을 호출해 세대를 확정한다. Identity 는 `shared_signup` 행을 `NOT_STARTED` 로 만들거나 갱신한다.
+   3. 예약이 확정된 뒤에만 가입 티켓을 브라우저에 전달한다(쿠키).
+   4. 브라우저가 Identity 가입 화면에 쿠키를 제시하고 가입을 처리한다(3.11.3).
+2. 지켜야 할 조건(MUST).
+   - 초대 소비가 확정되기 전에는 `reserveSignup` 을 호출하지 않는다.
+   - `reserveSignup` 이 실패하거나 응답이 유실돼도 **초대를 되살리지 않는다.** 이 경우 티켓은 전달하지 않고, 같은 예약을 재시도하거나 재발급(3.11.4)으로 복구한다.
+   - 같은 예약(같은 `applicationId`·`ticketHash`·`ticketExpiresAt`·`ownerBinding`)을 재시도하면 기존 세대·해시·만료를 그대로 돌려준다. 만료를 연장하지 않는다(MUST NOT).
+   - 예약 확정이 불명확하면(응답 유실, 타임아웃, 읽기 불가) 성공을 반환하지 않는다. Beta 는 그 상태에서 티켓을 전달하지 않는다. 확정 여부는 같은 입력의 재호출로 재조회한다.
+3. `generation` 은 Beta 가 알고 있는 직전 세대(신규는 0)이며 Identity 가 조건 `generation=:g` 로 대조해 +1 한다(3.11.4). 응답의 세대가 정본이다.
+4. **입력 계약(R1-m02).** `ownerBinding` 은 신청 소유권의 결합값이며 Identity 가 `owner_sub` 로 저장한다. `ticketExpiresAt` 은 Beta 가 티켓 발급 시 정한 만료(24시간 이내)이며 Identity 가 `ticket_expires_at` 으로 저장한다. Identity 는 24시간을 넘는 값을 거절한다(MUST). D-5 후보와 추천은 아래 표다.
+5. Identity 는 **자기 행의** `ticket_hash`, `generation`, `ticket_expires_at` 만 대조한다. Identity 가 Beta API 를 호출하는 일은 없다(MUST NOT).
+6. `reserveSignup` 은 `IN_PROGRESS`·`COMPLETED` 행에 대해 거절한다.
+
+| D-5 후보 | 내용 | 장단점 |
+|---|---|---|
+| (가) `owner_sub` = Identity `sub` | 가입 전 신청자에게 `sub` 가 없어 쓸 수 없을 가능성이 높다(UNKNOWN) | 정확하나 시점이 맞지 않음 |
+| (나) 이메일의 **키 있는** 해시(HMAC, 서버 비밀 키) | `HMAC-SHA256(key, 정규화한 이메일)` | 개인정보 원문을 두지 않고 사전 대입이 어렵다. 키 보관·회전은 운영 세션 결정 |
+| (다) 이메일의 키 없는 해시(SHA-256) | 단순 해시 | 사전 대입에 약해 비추천 |
+
+추천: (나). 이 값은 확정되지 않았다(D-5 미정). 확정 전에는 구현하지 않는다.
+
+**대안 (Identity 가 Beta API 로 티켓을 검증).** Beta 가 티켓 상태의 단일 소유자로 남고, Identity 는 가입 시점에 Beta 에 티켓 유효성을 묻는다.
+
+| 비교 | 추천안(Identity 가 해시 대조) | 대안(Identity 가 Beta 를 호출) |
+|---|---|---|
+| 의존 방향 | Beta → Identity 단방향 | Beta ↔ Identity 양방향, 순환 의존 |
+| 가용성 | Beta 장애가 가입 완료에 영향 없다 | Beta 장애·콜드 스타트가 가입 실패로 이어진다 |
+| 세대 권위 | Identity 하나 | Beta 와 Identity 에 나뉘어 불일치 위험(§3.11.4 경쟁 조건을 DB 로 닫기 어렵다) |
+| 경쟁 처리 | DB 조건부 갱신 한 번 | 두 서비스에 걸친 확인 후 소비. 분산 조율이 필요해 Saga/락 금지 원칙과 충돌 |
+| 비용 | Identity 에 행·API 추가, 두 곳(Beta·Identity)에 해시 중복 보관 | Identity 변경은 적으나 Beta 에 검증 API 와 가용성 부담 |
+
+**`purpose = beta_signup` Handoff 패턴 검토 (2026-12-14, Owner 지시). 결론: 쓸 수 없다. 위 추천안(`reserveSignup`)을 유지한다.** 근거는 계약 원문과 실제 IAM 파일이다.
+
+- 방향이 다르다. 기존 Handoff 는 Core 가 `PutItem` 하고 OAuth Lambda 가 consume 한다(§10.3, `core-dynamodb-iam.tf:26-32`, `lambda-dynamodb-iam.tf:72-79`). 가입은 Beta 가 쓰고 Identity(Aurora)가 소비한다. 소비자인 Core·Identity 는 handoff 테이블에 `UpdateItem`·`GetItem` 이 없고, 생산자인 Beta 는 `PutItem` 권한이 없다. 쓰려면 IAM 변경 2건 이상이 필요하고 계약 시험(`contract.tftest.hcl:1118`, `:1235` Core PutItem 한정, `:1346` Lambda Action 고정)을 바꿔야 한다. 지시 범위(IAM 수정 없음)와 맞지 않는다.
+- 소비자가 Lambda 가 아니다. OAuth Lambda 는 Identity·Core·Aurora 에 접근하지 않는다(§10.4). `shared_signup` 은 Aurora 에 있으므로 Lambda 가 가입 소비를 맡을 수 없다.
+- 수명과 의미가 다르다. Handoff 는 60초 1회용(`ttl = createdAt + 60 + O-2`, 소비 레코드 삭제)이고 가입 티켓은 24시간이며 재발급·세대·`IN_PROGRESS` 재시도(멱등)가 필요하다. 소비 뒤 레코드가 사라지는 Handoff 로는 "같은 요청의 재시도는 기존 결과를 돌려준다"를 만족할 수 없다.
+- 세대 권위가 둘로 갈린다(위 비교표의 대안과 같은 문제).
+- 따라서 `beta_signup` 은 §10.2.b 의 `purpose` 값 목록에 **예약값(미사용)** 으로만 남기고, 어떤 consume 도 이 값을 받지 않는다(MUST). 사용하려면 Owner 승인과 별도 계약이 필요하다.
+
+- 버리는 것(추천안): 티켓 상태의 단일 보관. 숨은 비용: Beta 와 Identity 가 모두 해시를 가지므로 Beta 는 Identity 응답 세대를 따르는 규칙을 어기지 않게 해야 한다.
+- **서버 간 호출 인증은 미정(Owner·운영 세션 결정)이다.** 이 계약은 새 인증 체계를 만들지 않는다. 결정되기 전에는 `reserveSignup`·`getSignupState` 를 외부에 열지 않는다(MUST).
+
+#### 3.11.8 활성화 조건
+
+- 기능은 OFF 가 기본이다(MUST). 스위치 이름과 위치는 구현 PR 이 정한다(§H.4 의 기존 스위치 방식을 따른다).
+- 구현, 시험, 아래 미정·UNKNOWN 해소, 실측(동시성 경쟁·부분 실패 재현, δ 안전 상한과 커밋 경계 간격) 전에는 켜지 않는다(MUST). `δ = 30초` 는 후보값이고 안전 상한이 증명되기 전에는 활성화하지 않는다. 활성화는 별도 Owner 승인이다.
+- 이 절이 추가하는 것은 계약 문구뿐이다. 코드·마이그레이션·IAM·인프라 변경은 이 PR 에 없다.
+- 시험 조건(구현 PR 이 만든다): 같은 신청 동시 가입 2건에서 계정 1개, 재발급과 가입 경쟁에서 한쪽만 성공, 각 단계 강제 중단 뒤 재호출이 같은 `account_id` 로 완료, `unknown` 이 `none` 으로 새지 않음, `devAiAccess` 불변.
+
+#### 3.11.9 Owner 결정 항목과 미정·UNKNOWN
+
+| # | 구분 | 항목 | 추천·상태 |
+|---|---|---|---|
+| D-1 | Owner 결정 | Beta 티켓 전달 방식(3.11.7) | 추천: Beta 가 초대 소비 뒤 `reserveSignup` 으로 행을 만들고 Identity 가 자기 행만 대조. 순서는 3.11.7 로 고정(Owner 2026-12-14) |
+| D-2 | Owner·운영 세션 | Beta → Identity, 소비자 → Identity 서버 간 호출 인증 | **미정.** 새 체계를 만들지 않는다. 기존 방식 재사용 여부는 운영 세션 확인 |
+| D-3 | **승인됨(2026-12-14)** | `ticket_expires_at` 추가와 Beta δ 만료 안전 정책 적용 | 승인. δ=30초는 후보값, 상한 증명 전 활성화 금지 |
+| D-4 | UNKNOWN | 쿠키 도메인 관계. Beta 가 심은 `SameSite=Lax` 쿠키를 Identity 가입 화면이 받을 수 있는 same-site 인지, 아니면 토큰을 URL·폼으로 넘겨야 하는지 | 실측 필요(NOT_RUN) |
+| D-5 | 미정(후보·추천 있음) | 소유권 결합값(3.11.7 표) | 추천 (나) 키 있는 이메일 해시. 키 보관은 운영 세션 결정. UNKNOWN: 가입 전 `sub` 존재 여부 |
+| D-6 | **승인됨(2026-12-14)** | `getSignupState` 에서 `not_started` 와 `in_progress` 를 구분 | 승인(R1-M02) |
+| D-7 | UNKNOWN | `IN_PROGRESS` 장기 잔류 행의 운영 정리 절차(재시작·폐기) | 미정. 자동 삭제 금지만 확정 |
+| D-8 | UNKNOWN | `shared_signup` 마이그레이션 번호·스키마 위치, Carelog `carelog_registration_operation` 과의 통합 여부 | 구현 PR 이 확인 |
+| D-9 | UNKNOWN | 티켓·초대 토큰 시계 기준(Identity·Beta 시계 차이), `:at` 의 시계 소스, 판정과 커밋 사이 간격, δ 안전 상한. O-2(10초)를 적용할지 | 미정, NOT_RUN |
+| D-10 | 실측 | 동시 가입·재발급 경쟁, 부분 실패 재호출의 실제 동작 | NOT_RUN |
+
+**근거:** MCP #452 (HEAD 6d649b9) 정의, §3.3(INACTIVE·전이 표), §3.4, §3.5(경로 (3)), §3.10, platform-services `V3__carelog_registration_operation.sql` 와 `CarelogRegistrationStore`(예약 → 보류 계정 → 단일 활성화 메서드 패턴). Jira: RPL-464.
 
 ---
 
@@ -875,7 +1040,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 >
 > **책임 분리(DEC-142).** 동의 제출 검증(세션·interaction·CSRF)은 Core 가 맡는다. 동의 기록 소유와 최종 바인딩 검증은 OAuth 가 맡는다(DEC-131·DEC-134 와 같은 방향).
 
-**동의 유효성 계약 (MUST, DEC-138·139·140·141 채택).** (a) 동의 재사용 상한은 `consentedAt` 기준 8시간이다. 상한이 지난 동의로는 인가하지 않고 새로 동의를 받는다. (b) 만료된 동의로는 인가할 수 없다. (c) 연결을 해제한 뒤 기존 동의를 재사용할 수 없고, 다시 연결하면 새로 동의한다. (d) 동의 기록 보관 TTL(`consentedAt + 8시간 + 90일 + 10초`)은 동의 유효성 판단에 쓰지 않는다. (e) 기존 refresh 수명(§4.2)은 바꾸지 않는다. (f) Consent 기록은 UpdateItem 1회로만 쓴다(PutItem 없음). 조건은 세 가지를 모두 만족해야 한다(AND). 세 조건 모두 DynamoDB 에 이미 저장된 속성이 아니라 **새로 들어온 동의값 `:new`(이번 핸드오프의 `consentedAt`)** 를 기준으로 검사한다. (f1) `(attribute_not_exists(consentedAt) OR consentedAt < :new)`. (f2) `(attribute_not_exists(disconnectedAt) OR disconnectedAt < :new)`. 저장된 `disconnectedAt` 에는 이미 O-2 가 더해져 있으므로(아래 (h)) 판정 때 O-2 를 다시 더하지 않는다. 즉 (f2)는 `:new > 해제 시각 + O-2` 와 같다. (f3) `:lower < :new`, 여기서 `:lower = now − 70초`(= 60초 + O-2, `now` 는 이 시도를 보내기 직전의 OAuth 시계). 정확히 70초(`now − :new = 70초`)는 거부한다. DynamoDB 조건식은 산술을 쓰지 않으므로 `:lower` 는 OAuth 코드에서 계산해 상수로 넣는다(조건식에서는 저장 속성이 아닌 `:new` 와 `:lower` 두 상수의 비교이므로, 구현은 이 검사를 요청 전 코드 검사로 하고 조건식에는 (f1)·(f2)만 둘 수 있다. 결과는 같다). 동작은 `consentedAt = :new`, `clientId`, `consentRef = :ref`(이번 핸드오프 nonce 해시, 멱등 판정용) 등 동의 필드와 `ttl = :new + 8시간 + 90일 + 10초` 를 SET 하고 `disconnectedAt` 은 SET 하지 않아 기존 값이 보존된다. 같은 값(`consentedAt = :new`)이면 조건 실패다. 애플리케이션 경로에서 삭제하지 않는다. **재동의 `ttl` SET 과 마커 보존 하한(MUST, MAJOR-01).** 마커가 있는 레코드에서 (f)가 커밋되면 (f2) 때문에 `:new > t + O-2` 이므로 새 `ttl = :new + 8시간 + 90일 + 10초 > t + O-2 + 8시간 + 90일 + 10초` 이다. 전제 P1 의 상한 `W_max < 8시간 + 90일 + 10초 − 80초` 가 성립하면 이 값은 마커 보존 하한 `t + 80초 + W_max` 보다 크므로, (f)의 `ttl` SET 은 `max` 연산 없이도 하한을 줄이지 못한다. 상한을 보장할 수 없으면 이 논증은 성립하지 않으며 연결 해제·④a 활성화 차단(P1)과 Owner 재검토 조건을 유지한다. **쓰기 지연과 재시도(MUST).** (f3) 신선도 검사 시각과 DynamoDB 가 쓰기를 실제 적용하는 시각 사이에는 지연 W 가 있다(Lambda 정지, SDK 자동 재시도, 네트워크). SDK 자동 재시도는 처음 계산한 `:lower` 를 그대로 다시 보내므로 W 에 포함된다. 클라이언트 타임아웃이 났다고 DB 쓰기가 중단됐다고 가정하지 않는다(타임아웃 뒤에도 적용될 수 있다). **W 정의(MUST).** W 는 (f3) 신선도 검사(`:lower` 계산) 시각부터 DynamoDB 가 그 쓰기를 커밋하는 시각까지의 최대 지연이다(아래에서 `W_write`). **W 안전 예산(MUST, D-M01).** Owner 확정 공식 `:floor = :t + 80초 + W_max` 는 바꾸지 않는다. 그 안의 `W_max` 는 지연 쓰기 상한만이 아니라 `W_max = W_write 상한 + ε_ttl + m` 으로 정의한다. `ε_ttl` 은 DynamoDB TTL 삭제 기준 시계가 OAuth 시계보다 앞설 수 있는 절대 오차 상한, `m ≥ 0` 은 여유다. 80초는 신선도 70초와 Core·OAuth 상대 오차 O-2 만 덮고 `ε_ttl` 은 덮지 않으므로 이 항을 `W_max` 안에 둔다. 그러면 TTL 삭제가 가능한 시각(OAuth 시계)은 `:floor − ε_ttl ≥ t + 80초 + W_write 상한 + m` 이고, 지연 동의 커밋(`< t + 80초 + W_write 상한`)보다 늦다. 반례(TTL 시계 10초 빠름, `W_write` 1200초)는 `W_max ≥ 1210초 + m` 이어야 막힌다. `W_write`·`m` 의 측정·검증은 P1, `ε_ttl` 은 P2 활성화 차단 조건이다(§10.2.a). Consent 쓰기는 SDK 자동 재시도를 끄고(시도 1회) 앱 수준 재시도는 `:lower` 를 다시 계산한 새 시도로 한다. DynamoDB 조건식은 서버 시각을 읽지 못하므로 쓰기 쪽에서 W 상한을 강제할 수단은 기존 인프라에 없다. 따라서 W 상한(`W_max`)은 **검증할 수 없는 전제**이며, 클라이언트 타임아웃이나 관측된 최대 지연은 그 증명이 아니다. `W_max` 값과 근거의 정본은 이 계약의 §10.2.a P1 한 곳이며(구현 PR 은 측정 증거만 낸다, D-m01), 이 전제는 ④a 활성화 차단 조건이다(§10.2.a 활성화 차단 전제 P1, §17.7.b A절 ④a 행). 안전성은 tombstone 에서는 90일 이상의 마커 수명, 기존 레코드에서는 (h)의 최소 연장(`t + 80초 + W_max`)에 기댄다. 타임아웃 뒤 결과는 아래 (i) 재조회로만 판정한다. (g) Core 의 oauth-state 권한은 0 이다(§17.3). (h) 연결 해제도 UpdateItem 1회로 한다. 값: `:d = :t + O-2`, `:floor = :t + 80초 + W_max`, `:tombTtl = :t + 8시간 + 90일 + 10초`(`:t` 는 OAuth 시계의 해제 시각). O-2 는 마커를 만들 때 한 번만 더한다(mcpRevokedAfter 와 같은 규칙). 최초 해제 시각 `:t`(따라서 `:d`)는 신뢰된 서버(OAuth Lambda)가 생성하고 클라이언트 값을 받지 않는다. **해제 식별(MUST, D-M02).** 두 경로를 구분한다. (a) 같은 해제의 재전송·분기 재선택·`RevokeRetry`·부분 실패 복구는 기존 `:d` 를 보존한다(새로 계산하지 않는다). 같은 해제임은 호출자가 **첫 요청 전에** 만든 멱등 키 `disconnectKey`(S, 불투명 난수)로 식별한다. 서버는 인증된 `accountId`·`clientId` 범위에서 `disconnectKey` 를 서버 발급 `disconnectId`·`:d` 와 묶어 저장하고(§17.2.c), 같은 범위에서 같은 키가 다시 오면 저장된 `:d` 를 쓴다. 따라서 최초 응답이 통째로 유실돼도 재전송은 같은 해제다. 경로는 둘로 정한다. (a-1) `/connect` UI 해제: `disconnectKey` 필수이며, 키가 없는 UI 해제는 거부한다. 새 키를 가진 요청만 새 `:d` 를 만든다. (b) 표준 토큰 폐기(RFC 7009 `/revoke`): 기존 계약을 유지한다. 제시된 토큰 1개만 폐기하고 동의는 바꾸지 않으며, 시각 기준(`:d`)을 쓰지 않는다. 다른 Family 는 폐기하지 않는다. 불변식: (i) 키·ID 는 권한이 아니며 인증된 `accountId`·`clientId` 와 결합해서만 쓴다(다른 범위의 키는 거부). (ii) **키 매핑 최초 확정(MUST, DC2-M01).** 같은 `(accountId, clientId, disconnectKey)` 에 대해 `disconnectId`·`:d` 의 최초 확정은 조건부 쓰기(`attribute_not_exists`)로 원자적으로 정확히 한 번만 성공한다. 경쟁에서 진 요청은 확정된 매핑을 ConsistentRead 로 다시 읽어 그 `disconnectId`·`:d` 를 쓴다. 매핑이 없을 때 처음 보는 키인지 보존 기간이 지나 사라진 키인지 구분할 수 없으면 신규 해제로 처리하지 않고 거부한다(fail-closed). 매핑 확정은 (h1)–(h3) 마커 갱신의 선행 조건이며, 마커 UpdateItem 은 확정된 `disconnectId`·`:d` 를 마커와 함께 같은 UpdateItem 에서 기록한다(부분 실패여도 둘은 따로 남지 않는다). 매핑 확정이 확인되지 않았으면 마커 기록이 성공했어도 성공을 반환하지 않는다. 매핑 저장 위치는 P3 연결 범위다. (iii) 동시 요청이나 Consent 의 마지막 ID 교체가 있어도 저장된 키 매핑으로 판정하며 새 해제로 바꾸지 않는다. (iv) 식별할 수 없으면(저장 매핑을 읽지 못함, 범위 불일치) 거부하거나 상태 확인을 요구하고, 자동으로 새 해제로 처리하지 않는다(fail-closed). 반례(Family A 해제 → 최초 응답 전체 유실 → 재동의로 Family B → 같은 `disconnectKey` 로 옛 해제 재전송)는 (a)로 처리되어 `consentedAt <= :d_A` 만 폐기하고 B(`consentedAt > :d_A`)를 보존한다. 마커 TTL 만료나 표식 부재 뒤에도 기존 해제 범위와 폐기 완료를 확인하는 경로는 P3 범위다. 결과 `ttl` 은 기존 레코드면 `max(기존 ttl, :floor)`, 레코드가 없으면 `consentedAt` 없는 tombstone 의 `:tombTtl` 이다(Owner 결정 2026-12-14, DEC-139 보강). 기존 보관 기간은 줄이지 않고, 늘리는 폭은 필요한 최소(`:floor` 까지)로 한정한다. DynamoDB 에는 `max` 함수가 없으므로 공통 마커 조건 `M = (attribute_not_exists(disconnectedAt) OR disconnectedAt < :d)` 에 `ttl` 비교를 붙인 세 분기 중 하나를 UpdateItem 1회로 실행한다. (h1) `M AND attribute_exists(ttl) AND ttl >= :floor` → `SET disconnectedAt = :d`. (h2) `M AND attribute_exists(ttl) AND ttl < :floor` → `SET disconnectedAt = :d, ttl = :floor`. (h3) `M AND attribute_not_exists(ttl)` → `SET disconnectedAt = :d, ttl = :tombTtl`(tombstone). 각 분기는 비교와 갱신이 한 UpdateItem 안에서 원자적으로 커밋되므로, 커밋된 결과는 항상 그 시점 `ttl` 기준의 `max` 다. (h1)–(h3) 은 위 해제 식별 (ii)의 키 매핑 확정 뒤에만 실행하고, 각 분기의 SET 에 확정된 `disconnectId` 를 함께 넣는다. 분기 선택은 (h1)부터 시도하고, 조건 실패 시 `ReturnValuesOnConditionCheckFailure=ALL_OLD` 로 받은 값으로 다음 분기를 고른다. 다른 쓰기는 `ttl` 을 줄이지 않으므로(Consent 기록은 `:new + 8시간 + 90일 + 10초` 로 늘리기만 한다) 분기 재선택 횟수는 보장하지 않고 안전한 재시도 상한을 3회로 둔다. 상한을 넘으면 마커 단계는 미정(unsettled) 실패로 반환한다(성공 아님, 재요청 대상). 분기 사이에 DynamoDB TTL 삭제가 끼어들어 레코드가 사라지는 경합은 배제할 수 없으며, 이 경우에도 다음 분기((h3) tombstone)로 다시 고르거나 상한 초과 실패로 끝난다. 마커 조건 `M` 은 새로 저장할 마커값과 같은 기준의 단조 증가다. 조건 실패(저장된 마커가 `:d` 이상)는 이미 같거나 더 늦은 해제 마커가 있다는 뜻이므로 마커 단계는 **멱등 성공**으로 본다(연속 해제, 시계 역전 모두 마커가 줄어들지 않는다). 해제 전체의 성공 판정은 §10.2.a 의 Family 폐기 완료까지 포함한다. (i) Consent 쓰기 조건 실패와 타임아웃은 ConsistentRead 로 레코드를 다시 읽어 구분한다. `consentRef = :ref` 이고 `consentedAt = :new` 이며 `disconnectedAt` 이 없거나 `< :new` 이면 이번 시도(또는 앞선 같은 시도)가 이미 적용된 **멱등 성공**이다. 그 밖은 **실제 실패**("새 동의 기록 안 됨")로 반환하고 grant 를 발급하지 않는다. 읽기 실패는 실제 실패로 본다(fail-closed). (j) `consentedAt` 이 없는 레코드(tombstone)는 유효한 동의가 아니다. 근거: 보안 불변식 정합화, oh-my-ai#450 외부 검수 M-01, Owner 결정 2026-12-11 "#98에 반영 후 병합", RPL-447 외부 검수 잔여 MAJOR-01·03·04·05.
+**동의 유효성 계약 (MUST, DEC-138·139·140·141 채택).** (a) 동의 재사용 상한은 `consentedAt` 기준 8시간이다. 상한이 지난 동의로는 인가하지 않고 새로 동의를 받는다. (b) 만료된 동의로는 인가할 수 없다. (c) 연결을 해제한 뒤 기존 동의를 재사용할 수 없고, 다시 연결하면 새로 동의한다. (d) 동의 기록 보관 TTL(`consentedAt + 8시간 + 90일 + 10초`)은 동의 유효성 판단에 쓰지 않는다. (e) 기존 refresh 수명(§4.2)은 바꾸지 않는다. (f) Consent 기록은 UpdateItem 1회로만 쓴다(PutItem 없음). 조건은 세 가지를 모두 만족해야 한다(AND). 세 조건 모두 DynamoDB 에 이미 저장된 속성이 아니라 **새로 들어온 동의값 `:new`(이번 핸드오프의 `consentedAt`)** 를 기준으로 검사한다. (f1) `(attribute_not_exists(consentedAt) OR consentedAt < :new)`. (f2) `(attribute_not_exists(disconnectedAt) OR disconnectedAt < :new)`. 저장된 `disconnectedAt` 에는 이미 O-2 가 더해져 있으므로(아래 (h)) 판정 때 O-2 를 다시 더하지 않는다. 즉 (f2)는 `:new > 해제 시각 + O-2` 와 같다. (f3) `:lower < :new`, 여기서 `:lower = now − 70초`(= 60초 + O-2, `now` 는 이 시도를 보내기 직전의 OAuth 시계). 정확히 70초(`now − :new = 70초`)는 거부한다. DynamoDB 조건식은 산술을 쓰지 않으므로 `:lower` 는 OAuth 코드에서 계산해 상수로 넣는다(조건식에서는 저장 속성이 아닌 `:new` 와 `:lower` 두 상수의 비교이므로, 구현은 이 검사를 요청 전 코드 검사로 하고 조건식에는 (f1)·(f2)만 둘 수 있다. 결과는 같다). 동작은 `consentedAt = :new`, `clientId`, `consentRef = :ref`(이번 핸드오프 nonce 해시, 멱등 판정용) 등 동의 필드와 `ttl = :new + 8시간 + 90일 + 10초` 를 SET 하고 `disconnectedAt` 은 SET 하지 않아 기존 값이 보존된다. 같은 값(`consentedAt = :new`)이면 조건 실패다. 애플리케이션 경로에서 삭제하지 않는다. **재동의 `ttl` SET 과 마커 보존 하한(MUST, MAJOR-01).** 마커가 있는 레코드에서 (f)가 커밋되면 (f2) 때문에 `:new > t + O-2` 이므로 새 `ttl = :new + 8시간 + 90일 + 10초 > t + O-2 + 8시간 + 90일 + 10초` 이다. 전제 P1 의 상한 `W_max < 8시간 + 90일 + 10초 − 80초` 가 성립하면 이 값은 마커 보존 하한 `t + 80초 + W_max` 보다 크므로, (f)의 `ttl` SET 은 `max` 연산 없이도 하한을 줄이지 못한다. 상한을 보장할 수 없으면 이 논증은 성립하지 않으며 연결 해제·④a 활성화 차단(P1)과 Owner 재검토 조건을 유지한다. **쓰기 지연과 재시도(MUST).** (f3) 신선도 검사 시각과 DynamoDB 가 쓰기를 실제 적용하는 시각 사이에는 지연 W 가 있다(Lambda 정지, SDK 자동 재시도, 네트워크). SDK 자동 재시도는 처음 계산한 `:lower` 를 그대로 다시 보내므로 W 에 포함된다. 클라이언트 타임아웃이 났다고 DB 쓰기가 중단됐다고 가정하지 않는다(타임아웃 뒤에도 적용될 수 있다). **W 정의(MUST).** W 는 (f3) 신선도 검사(`:lower` 계산) 시각부터 DynamoDB 가 그 쓰기를 커밋하는 시각까지의 최대 지연이다(아래에서 `W_write`). **W 안전 예산(MUST, D-M01).** Owner 확정 공식 `:floor = :t + 80초 + W_max` 는 바꾸지 않는다. 그 안의 `W_max` 는 지연 쓰기 상한만이 아니라 `W_max = W_write 상한 + ε_ttl + m` 으로 정의한다. `ε_ttl` 은 DynamoDB TTL 삭제 기준 시계가 OAuth 시계보다 앞설 수 있는 절대 오차 상한, `m ≥ 0` 은 여유다. 80초는 신선도 70초와 Core·OAuth 상대 오차 O-2 만 덮고 `ε_ttl` 은 덮지 않으므로 이 항을 `W_max` 안에 둔다. 그러면 TTL 삭제가 가능한 시각(OAuth 시계)은 `:floor − ε_ttl ≥ t + 80초 + W_write 상한 + m` 이고, 지연 동의 커밋(`< t + 80초 + W_write 상한`)보다 늦다. 반례(TTL 시계 10초 빠름, `W_write` 1200초)는 `W_max ≥ 1210초 + m` 이어야 막힌다. `W_write`·`m` 의 측정·검증은 P1, `ε_ttl` 은 P2 활성화 차단 조건이다(§10.2.a). Consent 쓰기는 SDK 자동 재시도를 끄고(시도 1회) 앱 수준 재시도는 `:lower` 를 다시 계산한 새 시도로 한다. DynamoDB 조건식은 서버 시각을 읽지 못하므로 쓰기 쪽에서 W 상한을 강제할 수단은 기존 인프라에 없다. 따라서 W 상한(`W_max`)은 **검증할 수 없는 전제**이며, 클라이언트 타임아웃이나 관측된 최대 지연은 그 증명이 아니다. `W_max` 값과 근거의 정본은 이 계약의 §10.2.a P1 한 곳이며(구현 PR 은 측정 증거만 낸다, D-m01), 이 전제는 ④a 활성화 차단 조건이다(§10.2.a 활성화 차단 전제 P1, §17.7.b A절 ④a 행). 안전성은 tombstone 에서는 90일 이상의 마커 수명, 기존 레코드에서는 (h)의 최소 연장(`t + 80초 + W_max`)에 기댄다. 타임아웃 뒤 결과는 아래 (i) 재조회로만 판정한다. (g) Core 의 oauth-state 권한은 0 이다(§17.3). (h) 연결 해제도 UpdateItem 1회로 한다. 값: `:d = :t + O-2`, `:floor = :t + 80초 + W_max`, `:tombTtl = :t + 8시간 + 90일 + 10초`(`:t` 는 OAuth 시계의 해제 시각). O-2 는 마커를 만들 때 한 번만 더한다(mcpRevokedAfter 와 같은 규칙). 최초 해제 시각 `:t`(따라서 `:d`)는 신뢰된 서버(OAuth Lambda)가 생성하고 클라이언트 값을 받지 않는다. **해제 식별(MUST, D-M02).** 두 경로를 구분한다. (a) 같은 해제의 재전송·분기 재선택·`RevokeRetry`·부분 실패 복구는 기존 `:d` 를 보존한다(새로 계산하지 않는다). 같은 해제임은 호출자가 **첫 요청 전에** 만든 멱등 키 `disconnectKey`(S, 불투명 난수)로 식별한다. 서버는 인증된 `accountId`·`clientId` 범위에서 `disconnectKey` 를 서버 발급 `disconnectId`·`:d` 와 묶어 저장하고(§17.2.c), 같은 범위에서 같은 키가 다시 오면 저장된 `:d` 를 쓴다. 따라서 최초 응답이 통째로 유실돼도 재전송은 같은 해제다. 경로는 둘로 정한다. (a-1) `/connect` UI 해제: `disconnectKey` 필수이며, 키가 없는 UI 해제는 거부한다. 새 키를 가진 요청만 새 `:d` 를 만든다. (b) 표준 토큰 폐기(RFC 7009 `/revoke`): 기존 계약을 유지한다. 제시된 토큰 1개만 폐기하고 동의는 바꾸지 않으며, 시각 기준(`:d`)을 쓰지 않는다. 다른 Family 는 폐기하지 않는다. 불변식: (i) 키·ID 는 권한이 아니며 인증된 `accountId`·`clientId` 와 결합해서만 쓴다(다른 범위의 키는 거부). (ii) **키 매핑 최초 확정(MUST, DC2-M01).** 같은 `(accountId, clientId, disconnectKey)` 에 대해 `disconnectId`·`:d` 의 최초 확정은 조건부 쓰기(`attribute_not_exists`)로 원자적으로 정확히 한 번만 성공한다. 경쟁에서 진 요청은 확정된 매핑을 ConsistentRead 로 다시 읽어 그 `disconnectId`·`:d` 를 쓴다. 매핑이 없을 때 처음 보는 키인지 보존 기간이 지나 사라진 키인지 구분할 수 없으면 신규 해제로 처리하지 않고 거부한다(fail-closed). 매핑 확정은 (h1)–(h3) 마커 갱신의 선행 조건이며, 마커 UpdateItem 은 확정된 `disconnectId`·`:d` 를 마커와 함께 같은 UpdateItem 에서 기록한다(부분 실패여도 둘은 따로 남지 않는다). 매핑 확정이 확인되지 않았으면 마커 기록이 성공했어도 성공을 반환하지 않는다. 매핑 저장 위치는 P3 연결 범위다. (iii) 동시 요청이나 Consent 의 마지막 ID 교체가 있어도 저장된 키 매핑으로 판정하며 새 해제로 바꾸지 않는다. (iv) 식별할 수 없으면(저장 매핑을 읽지 못함, 범위 불일치) 거부하거나 상태 확인을 요구하고, 자동으로 새 해제로 처리하지 않는다(fail-closed). 반례(Family A 해제 → 최초 응답 전체 유실 → 재동의로 Family B → 같은 `disconnectKey` 로 옛 해제 재전송)는 (a)로 처리되어 `consentedAt <= :d_A` 만 폐기하고 B(`consentedAt > :d_A`)를 보존한다. 마커 TTL 만료나 표식 부재 뒤에도 기존 해제 범위와 폐기 완료를 확인하는 경로는 P3 범위다. 해제 interaction·쿠키가 사라진 뒤의 재시도는 §10.2.b 의 재시작 경로(새 interaction·쿠키·Handoff, 같은 `disconnectKey`)를 따르고, 매핑 확인 불가는 성공이 아니라 미완료다. 결과 `ttl` 은 기존 레코드면 `max(기존 ttl, :floor)`, 레코드가 없으면 `consentedAt` 없는 tombstone 의 `:tombTtl` 이다(Owner 결정 2026-12-14, DEC-139 보강). 기존 보관 기간은 줄이지 않고, 늘리는 폭은 필요한 최소(`:floor` 까지)로 한정한다. DynamoDB 에는 `max` 함수가 없으므로 공통 마커 조건 `M = (attribute_not_exists(disconnectedAt) OR disconnectedAt < :d)` 에 `ttl` 비교를 붙인 세 분기 중 하나를 UpdateItem 1회로 실행한다. (h1) `M AND attribute_exists(ttl) AND ttl >= :floor` → `SET disconnectedAt = :d`. (h2) `M AND attribute_exists(ttl) AND ttl < :floor` → `SET disconnectedAt = :d, ttl = :floor`. (h3) `M AND attribute_not_exists(ttl)` → `SET disconnectedAt = :d, ttl = :tombTtl`(tombstone). 각 분기는 비교와 갱신이 한 UpdateItem 안에서 원자적으로 커밋되므로, 커밋된 결과는 항상 그 시점 `ttl` 기준의 `max` 다. (h1)–(h3) 은 위 해제 식별 (ii)의 키 매핑 확정 뒤에만 실행하고, 각 분기의 SET 에 확정된 `disconnectId` 를 함께 넣는다. 분기 선택은 (h1)부터 시도하고, 조건 실패 시 `ReturnValuesOnConditionCheckFailure=ALL_OLD` 로 받은 값으로 다음 분기를 고른다. 다른 쓰기는 `ttl` 을 줄이지 않으므로(Consent 기록은 `:new + 8시간 + 90일 + 10초` 로 늘리기만 한다) 분기 재선택 횟수는 보장하지 않고 안전한 재시도 상한을 3회로 둔다. 상한을 넘으면 마커 단계는 미정(unsettled) 실패로 반환한다(성공 아님, 재요청 대상). 분기 사이에 DynamoDB TTL 삭제가 끼어들어 레코드가 사라지는 경합은 배제할 수 없으며, 이 경우에도 다음 분기((h3) tombstone)로 다시 고르거나 상한 초과 실패로 끝난다. 마커 조건 `M` 은 새로 저장할 마커값과 같은 기준의 단조 증가다. 조건 실패(저장된 마커가 `:d` 이상)는 이미 같거나 더 늦은 해제 마커가 있다는 뜻이므로 마커 단계는 **멱등 성공**으로 본다(연속 해제, 시계 역전 모두 마커가 줄어들지 않는다). 해제 전체의 성공 판정은 §10.2.a 의 Family 폐기 완료까지 포함한다. (i) Consent 쓰기 조건 실패와 타임아웃은 ConsistentRead 로 레코드를 다시 읽어 구분한다. `consentRef = :ref` 이고 `consentedAt = :new` 이며 `disconnectedAt` 이 없거나 `< :new` 이면 이번 시도(또는 앞선 같은 시도)가 이미 적용된 **멱등 성공**이다. 그 밖은 **실제 실패**("새 동의 기록 안 됨")로 반환하고 grant 를 발급하지 않는다. 읽기 실패는 실제 실패로 본다(fail-closed). (j) `consentedAt` 이 없는 레코드(tombstone)는 유효한 동의가 아니다. 근거: 보안 불변식 정합화, oh-my-ai#450 외부 검수 M-01, Owner 결정 2026-12-11 "#98에 반영 후 병합", RPL-447 외부 검수 잔여 MAJOR-01·03·04·05.
 
 **(k) 해제 마커 보존 불변식 (MAJOR-01, MAJOR-03, MAJOR-05).** 해제 시각 `t` 이전에 찍힌 동의(`consentedAt ≤ t`)는 해제 뒤 어떤 시점에도 기록되지 않는다. 이 보장은 레코드 TTL 을 줄이거나 늘려서 얻지 않고, 판정 규칙 (f2)·(f3)과 마커가 남는 기간으로 얻는다. (1) 마커가 남아 있는 동안 (f2)가 `:new ≤ t + O-2` 를 거부한다. (2) 마커는 tombstone 이면 `t + 8시간 + 90일 + 10초` 까지, 기존 레코드면 `ttl = max(DEC-139 보관 끝, t + 80초 + W_max)` 이며, 실제 삭제 가능 시각은 TTL 기준 시계 선행 오차 `ε_ttl` 만큼 이를 수 있으므로 OAuth 시계로 그 `ttl − ε_ttl` 이후까지 남는다((h)). (3) `:new ≤ t` 인 시도가 (f3)을 통과하려면 신선도 검사 시각이 `t + 70초` 보다 앞서야 하고(OAuth 시계 기준, δ ≤ O-2 전제에서 해제 시각과의 차이를 포함해 80초 이내), 커밋은 그로부터 실제 쓰기 지연 `W_write` 상한 안에 일어나므로 `t + 80초 + W_write 상한` 전에 커밋된다. 마커 레코드의 `ttl` 은 `t + 80초 + W_max` 이상이고 `W_max = W_write 상한 + ε_ttl + m` 이므로, TTL 기준 시계가 OAuth 시계보다 최대 `ε_ttl` 앞서도 TTL 삭제가 가능한 시각(OAuth 시계)은 `t + 80초 + W_write 상한 + m` 이후다. 따라서 그 커밋 시점에 마커가 남아 있고 (f2)가 거부한다. DynamoDB TTL 삭제 지연은 마커를 더 오래 남길 뿐이며 안전성은 이 지연에 기대지 않는다. 이 논증은 `W_max` 와 δ ≤ O-2 두 전제에 기대며, 둘 다 검증 전에는 ④a 활성화 차단 조건이다. **시계 전제(NOT_RUN).** Core 가 찍은 `consentedAt` 과 OAuth 시계의 차이 δ ≤ O-2 는 측정하지 않은 전제다. 실제 δ 와 쓰기 지연 W 의 측정은 ④a 제한 활성화 필수 증거다(§17.7.b A절 ④a 행, T8 (바)). 모든 경계는 엄격 부등호로 fail-closed 다(같은 값·경계값은 거부). 시계 역전: OAuth 시계가 O-2 보다 뒤로 가면 (f3) 하한이 낮아진다. 마커는 (h) 조건 때문에 줄어들지 않으므로 (f2)는 유지되지만, 마커가 없는 첫 동의의 신선도 판정은 약해진다(잔여 위험, 시계 감시 필요). **두 시계 위험의 구분(MAJOR-03).** (가) 서버 간 시계 오차 δ: Core 가 찍은 `consentedAt` 과 OAuth 시계의 차이다. O-2 가 흡수하며 전제 P2 의 `δ ≤ O-2` 로 다룬다. (나) 한 서버의 시간 역행·불연속: 같은 서버(OAuth Lambda 실행 환경 또는 Core)의 시계가 뒤로 가거나 건너뛰는 것이다. O-2 로 흡수하지 않으며 fail-closed 로 처리한다. OAuth 는 같은 실행 환경에서 직전에 관측한 시각보다 `now` 가 작거나, 시계 동기화(NTP·Amazon Time Sync) 상태를 확인할 수 없으면 (f) Consent 기록과 (h) 해제 마커 기록·S3 동의 판정을 하지 않고 실제 실패로 반환한다. Core 도 같은 조건에서 동의 확정(`consentedAt` 기록)을 거부한다. Lambda 콜드 스타트 뒤 첫 판정 전에도 같은 검증(동기화 상태 확인)을 하고, 통과 전에는 위 쓰기·판정을 하지 않는다. 동기화 상태를 실행 환경에서 읽을 수 있는지는 **UNKNOWN** 이며, 읽을 수 없으면 이 조건을 충족할 수 없으므로 P2 활성화 차단이 유지된다. 관측된 최대 오차나 타임아웃은 δ·역행 부재의 증명으로 쓰지 않는다.
 
@@ -921,7 +1086,80 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 | 폐기 중 재동의 뒤 이전 인가 요청의 Grant 발급 | S3·S6 | 동의 결합(1): ConditionCheck 가 `consentRef`·`consentedAt` 일치를 요구하므로 이전 요청은 실패. 기본은 폐기 완료 전 재동의 거부(4). T8 (사) |
 | 이전 해제의 `RevokeRetry` 가 새 Family 폐기 | S4·S5 | 폐기 조건 `consentedAt <= :d`(3), 새 Family 는 `consentedAt > :d`(2). T8 (사) |
 
-**활성화 차단 전제(검증 전 연결 해제와 ④a 불가, Owner 결정 2026-12-14).** P1 `W_max`(값·근거의 정본은 이 항목 한 곳, D-m01): W 안전 예산 `W_write 상한 + ε_ttl + m`(§10.2 (f) W 안전 예산). `W_write` 는 신선도 검사부터 커밋까지의 최대 지연 상한이며, `W_write` 와 `m` 의 측정·검증이 활성화 차단 조건이다. 쓰기 쪽 강제 수단이 없어 검증할 수 없는 전제다. 타임아웃·관측 최대 지연은 증명이 아니다. P1 은 tombstone 과 재동의 `ttl` 안전을 위해 `W_max < 8시간 + 90일 + 10초 − 80초` 를 포함한다. P2 시간 안전성: (i) 신뢰 시간 기준은 Amazon Time Sync(NTP) 기준 UTC 다. (ii) 허용 오차는 Core·OAuth 시계 각각과 DynamoDB TTL 삭제 기준 시계 사이의 절대 오차를 포함해 δ ≤ O-2(10초)다(NOT_RUN). TTL 은 판정에 쓰지 않으므로 TTL 시계 오차는 마커를 일찍 지우는 방향만 위험하며, (h)의 `:floor` 여유가 이 오차를 흡수한다는 점도 실측 대상이다. (iii) Lambda 콜드 스타트 뒤 첫 판정 전에 동기화 상태를 검증하고, 통과 전에는 Consent 기록·해제 마커·동의 판정을 하지 않는다((k)). (iv) 운영 중 역행·동기화 불명·오차 초과 등 전제가 깨지면 fail-closed 로 거부한다. 동기화 상태 판독 가능성은 UNKNOWN 이다. 새 시계 서비스나 새 저장소는 두지 않는다. **P2 활성화 차단 조건(실측·증명 전 차단).** 다음 셋이 실측·증명되기 전에는 연결 해제와 ④a 를 켜지 않는다: (1) `W_max = W_write 상한 + ε_ttl + m`(§10.2 (f) W 안전 예산, 공식 불변). 1200초는 #450 구현이 둔 `W_write` 상한의 임시 전제(미확정)일 뿐 `W_max` 상한이 아니다. `W_write` 를 1200초로 두면 `W_max ≥ 1210초 + m`(ε_ttl 10초 예시)이어야 한다. `W_max` 실제 수치 확정은 Owner 확인 대상이다. Owner 가 확정한 범위는 구조 `ttl = max(기존 ttl, 해제 시각 + 80초 + W)` 와, W 값과 안전 조건을 이 Identity 계약에서 확정한다는 것까지다(DEC-139 보강). 타임아웃·관측 최대 지연은 증명이 아님, (2) (ii)의 절대 시계 오차 δ ≤ O-2 와 TTL 기준 시계 절대 오차 상한 `ε_ttl`(W 안전 예산의 항) 실측. 두 상한은 서로 다른 Lambda 실행 환경 사이에서도, 운영 기간 동안 시간이 지나도 유지된다는 증거여야 한다(한 인스턴스·한 시점 측정은 증거가 아님), (3) (iii)의 콜드 스타트 시계 검증 구현과 동기화 상태 판독 가능. 하나라도 미증명이면 기존 재검토 조건(§10.2 (f) P1 문단, DEC-139 보강의 Owner 재검토)을 적용한다. 철회된 90일 보관안은 이 조건으로 부활하지 않는다. P3 해제 대상 Grant 열거 경로(강한 일관성, UNKNOWN)와 해제 진입점(미확정), Family 논리적 폐기 완료 확인 수단(재동의 거부 판정용, UNKNOWN. 판정 기준은 Q-447-1 결정(2026-12-14, 거부 유지)에 따라 S6 (가) 논리적 폐기 미완료이며, `RevokeRetry` 표식은 단서일 뿐 표식 부재는 완료 근거가 아니다). P3 부분 실패 복구 계약: 마커 쓰기(S4 ①)는 성공했지만 Grant 열거나 `RevokeRetry` 기록 전에 종료되면 해제 응답은 성공이 아니다(S4). 완료 여부는 마커나 표식이 아니라 열거 경로로 범위 안 Grant 의 `revoked` 를 다시 확인해 판정한다. 마커는 기존 레코드면 `t + 80초 + W_max` 뒤 TTL 로 사라질 수 있으므로 복구는 마커 존재에 기대지 않는다. 같은 해제의 복구는 §10.2 (h) 해제 식별에 따라 `disconnectKey`(→ `disconnectId`)로 기존 `:d` 를 보존해 ①부터 다시 한다(재동의로 생긴 새 Family 를 폐기하지 않는다). 새 키를 가진 UI 해제만 새 `:d` 를 쓴다. 키 매핑의 저장 위치와 보존 기간(새 테이블·GSI 여부)은 P3 연결 범위이며 이 계약에서 확정하지 않는다. 마커 TTL 만료나 표식 부재 뒤에도 `disconnectId` 의 해제 범위와 폐기 완료를 확인하는 경로는 P3 범위이며, 정해지기 전에는 그 해제 범위 안 Family 가 살아 있을 수 있다(잔여 위험). 이 재확인·재요청 경로가 구현 PR 에서 정해지기 전에는 P3 활성화 차단이 유지된다. **P3 활성화 차단 조건(실측·증명 전 차단).** 논리적 폐기 완료 증명(강한 일관성 열거로 해제 범위 안 Grant 전부 `revoked` 또는 없음을 확인하는 경로)과 위 부분 실패 복구가 구현·시험(T8 (사))으로 증명되기 전에는 연결 해제를 켜지 않는다. 미증명이면 기존 재검토 조건을 적용하며, 90일 보관안은 부활하지 않는다. P4 (h1)–(h3) 분기의 원자성·단조성 실측(T8 (나), NOT_RUN). 하나라도 근거가 없으면 연결 해제와 ④a 를 켜지 않는다.
+**활성화 차단 전제(검증 전 연결 해제와 ④a 불가, Owner 결정 2026-12-14).** P1 `W_max`(값·근거의 정본은 이 항목 한 곳, D-m01): W 안전 예산 `W_write 상한 + ε_ttl + m`(§10.2 (f) W 안전 예산). `W_write` 는 신선도 검사부터 커밋까지의 최대 지연 상한이며, `W_write` 와 `m` 의 측정·검증이 활성화 차단 조건이다. 쓰기 쪽 강제 수단이 없어 검증할 수 없는 전제다. 타임아웃·관측 최대 지연은 증명이 아니다. P1 은 tombstone 과 재동의 `ttl` 안전을 위해 `W_max < 8시간 + 90일 + 10초 − 80초` 를 포함한다. P2 시간 안전성: (i) 신뢰 시간 기준은 Amazon Time Sync(NTP) 기준 UTC 다. (ii) 허용 오차는 Core·OAuth 시계 각각과 DynamoDB TTL 삭제 기준 시계 사이의 절대 오차를 포함해 δ ≤ O-2(10초)다(NOT_RUN). TTL 은 판정에 쓰지 않으므로 TTL 시계 오차는 마커를 일찍 지우는 방향만 위험하며, (h)의 `:floor` 여유가 이 오차를 흡수한다는 점도 실측 대상이다. (iii) Lambda 콜드 스타트 뒤 첫 판정 전에 동기화 상태를 검증하고, 통과 전에는 Consent 기록·해제 마커·동의 판정을 하지 않는다((k)). (iv) 운영 중 역행·동기화 불명·오차 초과 등 전제가 깨지면 fail-closed 로 거부한다. 동기화 상태 판독 가능성은 UNKNOWN 이다. 새 시계 서비스나 새 저장소는 두지 않는다. **P2 활성화 차단 조건(실측·증명 전 차단).** 다음 셋이 실측·증명되기 전에는 연결 해제와 ④a 를 켜지 않는다: (1) `W_max = W_write 상한 + ε_ttl + m`(§10.2 (f) W 안전 예산, 공식 불변). 1200초는 #450 구현이 둔 `W_write` 상한의 임시 전제(미확정)일 뿐 `W_max` 상한이 아니다. `W_write` 를 1200초로 두면 `W_max ≥ 1210초 + m`(ε_ttl 10초 예시)이어야 한다. `W_max` 실제 수치 확정은 Owner 확인 대상이다. Owner 가 확정한 범위는 구조 `ttl = max(기존 ttl, 해제 시각 + 80초 + W)` 와, W 값과 안전 조건을 이 Identity 계약에서 확정한다는 것까지다(DEC-139 보강). 타임아웃·관측 최대 지연은 증명이 아님, (2) (ii)의 절대 시계 오차 δ ≤ O-2 와 TTL 기준 시계 절대 오차 상한 `ε_ttl`(W 안전 예산의 항) 실측. 두 상한은 서로 다른 Lambda 실행 환경 사이에서도, 운영 기간 동안 시간이 지나도 유지된다는 증거여야 한다(한 인스턴스·한 시점 측정은 증거가 아님), (3) (iii)의 콜드 스타트 시계 검증 구현과 동기화 상태 판독 가능. 하나라도 미증명이면 기존 재검토 조건(§10.2 (f) P1 문단, DEC-139 보강의 Owner 재검토)을 적용한다. 철회된 90일 보관안은 이 조건으로 부활하지 않는다. P3 해제 대상 Grant 열거 경로(강한 일관성, UNKNOWN)와 해제 진입점(§10.2.b 로 확정, Owner 승인 2026-12-14. 구현·해제 엔드포인트 배치는 UNKNOWN. 응답 유실 뒤 재시도는 §10.2.b 의 재시작 경로, 키 매핑 확인 불가는 미완료), Family 논리적 폐기 완료 확인 수단(재동의 거부 판정용, UNKNOWN. 판정 기준은 Q-447-1 결정(2026-12-14, 거부 유지)에 따라 S6 (가) 논리적 폐기 미완료이며, `RevokeRetry` 표식은 단서일 뿐 표식 부재는 완료 근거가 아니다). P3 부분 실패 복구 계약: 마커 쓰기(S4 ①)는 성공했지만 Grant 열거나 `RevokeRetry` 기록 전에 종료되면 해제 응답은 성공이 아니다(S4). 완료 여부는 마커나 표식이 아니라 열거 경로로 범위 안 Grant 의 `revoked` 를 다시 확인해 판정한다. 마커는 기존 레코드면 `t + 80초 + W_max` 뒤 TTL 로 사라질 수 있으므로 복구는 마커 존재에 기대지 않는다. 같은 해제의 복구는 §10.2 (h) 해제 식별에 따라 `disconnectKey`(→ `disconnectId`)로 기존 `:d` 를 보존해 ①부터 다시 한다(재동의로 생긴 새 Family 를 폐기하지 않는다). 새 키를 가진 UI 해제만 새 `:d` 를 쓴다. 키 매핑의 저장 위치와 보존 기간(새 테이블·GSI 여부)은 P3 연결 범위이며 이 계약에서 확정하지 않는다. 마커 TTL 만료나 표식 부재 뒤에도 `disconnectId` 의 해제 범위와 폐기 완료를 확인하는 경로는 P3 범위이며, 정해지기 전에는 그 해제 범위 안 Family 가 살아 있을 수 있다(잔여 위험). 이 재확인·재요청 경로가 구현 PR 에서 정해지기 전에는 P3 활성화 차단이 유지된다. **P3 활성화 차단 조건(실측·증명 전 차단).** 논리적 폐기 완료 증명(강한 일관성 열거로 해제 범위 안 Grant 전부 `revoked` 또는 없음을 확인하는 경로)과 위 부분 실패 복구가 구현·시험(T8 (사))으로 증명되기 전에는 연결 해제를 켜지 않는다. 미증명이면 기존 재검토 조건을 적용하며, 90일 보관안은 부활하지 않는다. P4 (h1)–(h3) 분기의 원자성·단조성 실측(T8 (나), NOT_RUN). 하나라도 근거가 없으면 연결 해제와 ④a 를 켜지 않는다.
+
+#### 10.2.b 해제 Handoff (`purpose = disconnect`, 진입점 확정, RPL-447·RPL-464, Owner 승인 2026-12-14)
+
+> **상태.** 계약 문서만 바꾼다. 구현·IAM 변경·활성화는 이 PR 범위 밖이다. 새 DEC 를 만들지 않는다. DEC-140 이 "미정(제안)"으로 남긴 연결 해제 진입점을 이 절로 계약에 반영한다(DEC-140 본문은 고치지 않는다). 기존 `login_bridge`(consentedAt 등)의 의미는 바꾸지 않는다. **Owner 결정(2026-12-14, 외부 검수 R1 반영):** bindingHash 없는 해제는 채택하지 않는다. disconnect 에도 login_bridge 의 브라우저 결합(`__Host-devai_bind`, `bindingHash`)을 재사용한다. Core 가 깨어나는 동안의 해제 지연은 아래 표시 규칙을 지키는 조건으로 수용한다. §10.2.a P1–P4 활성화 차단 전제는 그대로다.
+
+**해결할 문제.** 사용자가 연결을 해제하는 동작(§10.2.a S4)은 OAuth Lambda 만 할 수 있다(Core 는 oauth-state 권한 0, §17.3, DEC-141). 그런데 누가 사용자 인증·인가를 하고, Lambda 에 해제 요청이 어떻게 안전하게 닿는지가 정해지지 않았다. Lambda 는 Identity·Core 에 접근하지 못하고(§10.4), 브라우저가 보낸 `accountId` 를 믿으면 남의 연결을 해제할 수 있다. 기존 Bridge(§10.2 핸드오프)와 같은 패턴으로 푼다.
+
+**흐름(MUST, 브라우저 결합 포함).** 해제 화면은 Core(Identity) 쪽에 있고, `__Host-devai_bind` 쿠키는 `Domain` 이 없어 OAuth Lambda 호스트에만 붙는다(§10.3 M-9). 그래서 Core 는 쿠키를 보지 못하고 Lambda 가 계산한 `bindingHash` 만 받는 로그인 Bridge 와 같은 구조를 쓴다.
+
+1. **결합 시작(Lambda).** 해제 화면이 브라우저를 OAuth Lambda 의 해제 시작 경로로 보낸다(최상위 이동). Lambda 가 해제용 interaction 을 만든다: 난수 `interactionUid`(별도 해제 interaction 이며 인가 interaction 과 uid 를 공유하지 않는다)와 `clientId`·`disconnectKey`(브라우저가 첫 요청 전에 만든 값)를 oauth-state Interaction 레코드(`purpose = disconnect`)에 서버 측으로 저장한다. 쿠키 `__Host-devai_bind` 가 이미 있으면 같은 값을 재사용하고(진행 중인 로그인 interaction 을 깨뜨리지 않는다), 없으면 M-9 사양(32바이트 난수, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age=600`, `Domain` 없음)대로 발급한다. `bindingHash = lowercase_hex(SHA-256("devai-bind-v1:" || bindSecret || ":" || interactionUid))`(M-9 와 같은 계산식, 입력 uid 만 해제 interaction 의 값)를 계산하고, 해제 화면으로 되돌려 보낼 때 `bindingHash` 와 `interactionUid` 만 넘긴다. `bindSecret` 은 Core 에 넘기지 않는다(MUST NOT).
+2. 브라우저 → Core: 해제 요청(`bindingHash`, `interactionUid`, `clientId`, `disconnectKey`). Core 가 Bearer 토큰 인증과 CSRF 검증을 하고, 인증된 `accountId` 를 확정한다. 인가(그 계정의 해제인지)는 Core 가 판정한다. Core 는 `bindingHash` 형식(`^[0-9a-f]{64}$`)만 검사한다.
+3. Core 가 `purpose = disconnect` 인 1회용 Handoff 를 `identity-handoff` 에 기록한다(`PutItem`, `attribute_not_exists(nonceHash)`). nonce 는 128비트 이상 난수이고 **해시만 저장**한다. Core 는 nonce 원문을 브라우저에 돌려준다.
+4. 브라우저 → OAuth Lambda 해제 엔드포인트: nonce 와 `interactionUid` 를 POST 본문으로 전달한다. 쿠키는 브라우저가 자동으로 붙인다(쿼리 문자열·로그 금지, §10.3 전달·콜백 규칙. 응답 `Referrer-Policy: no-referrer`, `Cache-Control: no-store`).
+5. Lambda 가 Interaction 레코드의 `bindSecret`·쿠키 값 일치를 확인하고 `bindingHash` 를 다시 계산해 consume 조건(`bindingHash = :binding`)에 쓴다. 다른 브라우저(쿠키 없음·불일치)는 조건 실패다. consume 이 성공하면 **consume 응답(`ALL_NEW`)의 `accountId`·`clientId`·`disconnectKey` 만** 써서 해제(§10.2 (h), §10.2.a S4)를 처리한다. 요청 본문의 `accountId`·`clientId` 는 받지 않는다(MUST NOT). 성공하면 해제 interaction 을 폐기하고 쿠키를 삭제한다(로그인 interaction 이 쿠키를 쓰는 중이면 삭제하지 않는다. 구현 PR 이 확정, UNKNOWN).
+6. **화면 표시 규칙(MUST, Owner 결정).** 해제 화면은 세 상태를 구분한다. **진행 중**: 요청을 보냈고 결과가 아직 없음(Core Wake 대기 포함). **완료**: 응답이 §10.2.a 의 Family **논리적 폐기 완료**(마커 기록 + 해제 범위 Grant 전부 `revoked`)를 확인했을 때만 표시한다. **미완료**: 실패, 타임아웃, 응답 유실, 결과 미확정, 논리적 폐기 미완료는 모두 미완료로 표시하고 같은 `disconnectKey` 로 다시 시도할 수 있게 한다. 마커만 기록된 상태, 요청 전송 성공, HTTP 200 만으로 "완료"를 표시하면 MUST NOT 안 된다(S5, 성공 미반환 규칙과 같다).
+
+**`purpose` 필드와 purpose 별 필드 분리(MUST).**
+
+| `purpose` | 필수 필드 | 넣지 않는 필드 | 상태 |
+|---|---|---|---|
+| `login_bridge` | 기존 그대로: `accountId`, `bindingHash`, `clientId`, `consentedAt`, `createdAt`, `expiresAt`, `ttl`(§17.2.b) | `disconnectKey` | 기존 의미 불변 |
+| `disconnect` | `accountId`, `clientId`, `disconnectKey`, `bindingHash`(M-9 와 같은 계산식, 해제 interaction 기준), `createdAt`, `expiresAt`, `ttl` | `consentedAt` (MUST NOT. 해제는 동의를 새로 만들지 않는다) | 이 절 |
+| `beta_signup` | 정의하지 않는다 | 해당 없음 | **예약값, 이 계약에서 사용하지 않음**(§3.11.7 검토 결과). 어떤 Lambda 도 이 값을 consume 하지 않는다 |
+
+- 모든 새 Handoff 는 `purpose` 를 MUST 기록한다. `purpose` 가 없거나 알 수 없는 값이면 어떤 consume 도 거부한다(fail-closed).
+- **consume 조건식은 purpose 별로 따로 둔다(MUST).** 공통 조건식에 OR 로 합치지 않는다. 다른 purpose 의 Handoff 는 조건 실패로 거부된다.
+  - `login_bridge`: §17.2.b 의 기존 조건식에 `AND purpose = :loginBridge` 를 더한다. 기존 필드 조건(`bindingHash`·`clientId`·`consentedAt`)은 바꾸지 않는다. `purpose` 값 `:loginBridge`·`:disconnect` 는 **서버 코드의 상수**이고 요청값에서 읽지 않는다(MUST, R1-N02).
+  - `disconnect`: `attribute_exists(nonceHash) AND attribute_not_exists(consumedAt) AND expiresAt > :now AND purpose = :disconnect AND bindingHash = :binding AND attribute_exists(accountId) AND attribute_exists(clientId) AND attribute_exists(disconnectKey)`. `ReturnValues = ALL_NEW`. `consentedAt` 조건은 없다. `:binding` 은 위 5단계에서 쿠키와 서버 레코드로 다시 계산한 값이다.
+- **전환·롤백 규칙(MUST, R1-m01).**
+  - 순서: Core 가 `purpose` 를 쓰는 배포가 Lambda 의 `purpose` 조건 배포보다 먼저여야 한다.
+  - `purpose` 가 없는 기존 Handoff 는 consume 이 거부된다. 만료를 기다리거나(수명 60초) 사용자가 다시 시도해 새로 발급받는다. 소급 변환하지 않는다.
+  - **구버전 Lambda(purpose 조건이 없는 버전)가 하나라도 섞여 있는 동안에는 `disconnect` Handoff 발급을 금지한다**(Core 쪽 스위치로 막는다). 구버전은 purpose 를 구분하지 못한다.
+  - **롤백하면 기능을 끈다.** `purpose` 지원을 되돌리는 롤백은 해제 기능 OFF 와 함께만 한다. 켠 채로 구버전으로 돌아가지 않는다.
+  - TTL 은 논리 만료일 뿐 물리 삭제를 보장하지 않는다(DynamoDB TTL 삭제는 지연된다, §10.2.a S7). 보안 판정은 항상 `expiresAt` 조건으로 한다. `ttl` 삭제 여부에 기대지 않는다.
+- 한 번만 consume 한다. 재사용은 조건 실패로 거부한다. `expiresAt - createdAt ≤ 60초`, `ttl = createdAt + 60 + O-2`(§17.2.b와 같다. 이 절에서 값을 따로 만들지 않는다).
+
+**결합과 잔여 위험.** 이전 초안의 "bindingHash 없는 해제"는 Owner 가 수용하지 않았으므로 철회한다(2026-12-14). 위 흐름이 결합을 제공한다. 남는 위험은 (1) 같은 브라우저 안의 악성 스크립트·확장(쿠키는 `HttpOnly` 이나 요청 자체는 보낼 수 있다), (2) 해제 interaction 의 `Max-Age=600` 동안 쿠키가 로그인 interaction 과 공유되는 점(같은 `bindSecret`, 다른 `interactionUid` 로 분리)이다. 이 위험의 수용은 별도 Owner 확인이 필요하다. 해제 interaction 이 인가 interaction 과 `purpose` 로 서로 소비되지 않게 하는 것이 구현 검증 항목이다.
+
+**첫 응답 유실과 재시도(MUST).**
+
+- nonce 는 1회용이므로 첫 응답이 유실돼도 같은 nonce 를 다시 보내지 않는다. **재시도는 항상 해제 시작 경로(위 1단계)를 처음부터 다시 탄다(MUST).** 브라우저는 **첫 요청 전에 만든 같은 `disconnectKey`** 로 새 해제 interaction, 새 쿠키(이미 있으면 같은 값 재사용), 새 `bindingHash`, 새 Handoff 를 만든다. 해제 interaction 이 삭제·만료됐거나 쿠키가 사라진 뒤여도 이 경로가 유일한 복구 경로다. 이전 interaction·쿠키·nonce 를 재사용하려 하지 않는다.
+- Lambda 는 §10.2 (h) 의 키 매핑(`(accountId, clientId, disconnectKey)` → `disconnectId`·`:d`, `attribute_not_exists` 로 최초 1회 확정)을 따라 **기존 `:d` 와 기존 폐기 범위(`consentedAt <= :d`)를 그대로 쓴다**. 새 Handoff 가 새 `:d` 를 만들면 MUST NOT 안 된다. 매핑을 읽을 수 없거나 처음 보는 키인지 사라진 키인지 구분할 수 없으면 거부한다((h)(ii) fail-closed).
+- 재동의로 첫 해제 뒤 새로 생긴 Grant(`consentedAt > :d`)는 재시도로 폐기되지 않는다(§10.2.a (3), T8 (사)).
+- Core 가 같은 `disconnectKey` 로 Handoff 를 여러 번 기록해도 Lambda 의 키 매핑이 정본이므로 해제는 한 번이다. 재시도마다 새 `interactionUid` 와 새 `bindingHash` 가 생기지만, 키 매핑은 `(accountId, clientId, disconnectKey)` 기준이라 같은 해제다(기존 `:d`·`disconnectId` 재사용). 키 매핑을 읽지 못하거나 처음 보는 키인지 사라진 키인지 구분할 수 없으면 새 해제로 만들지 않고 거부하며, 화면은 "미완료"로 남는다((h)(ii)·(iv), 성공 미표시).
+- **성공 표시(MUST, Owner 결정).** 재시도 경로에서도 "완료"는 Family 논리적 폐기가 확인된 응답에서만 표시한다. 매핑 확인 실패, 응답 유실, 타임아웃은 모두 "미완료"다. 재동의로 생긴 새 Family(`consentedAt > :d`)는 재시도가 폐기하지 않는다.
+
+**Core 가 중지된 경우(조건부 수용, Owner 결정 2026-12-14).** 브라우저는 기존 Wake 경로로 Core 를 깨우고 READY 를 기다린 뒤 같은 `disconnectKey` 로 다시 요청한다. "즉시 해제"를 요구하는 기존 제품 계약은 없다(DEC-091 은 Dev AI 인증을 꺼져도 되는 경로로 두는 방향이고, DEC-140 은 해제 뒤 재동의만 정한다. 두 결정의 본문을 확인했다). 지연 수용 조건은 위 6단계의 표시 규칙이다. Wake 중에는 "진행 중"이고 폐기 완료 전에는 "완료"를 표시하지 않는다. 숨은 비용: Wake 동안 기존 MCP 토큰은 유효하다.
+
+**네트워크·IAM 근거 (실제 파일 확인, platform-infra 2026-12-14 읽기 전용, IAM 은 수정하지 않았다).**
+
+| 결론 | 근거 |
+|---|---|
+| Core 는 handoff 테이블에 `PutItem` 만 갖는다. `purpose` 기록은 같은 `PutItem` 이다 | `environments/dev/platform/core-dynamodb-iam.tf:26-32`(`IdentityHandoffPutOnly`, Action `["dynamodb:PutItem"]`). 계약 시험 `environments/dev/platform/tests/contract.tftest.hcl:1118`(Core handoff 는 PutItem 한정), `:1235`(정확히 PutItem) |
+| OAuth Lambda 는 handoff 에 `UpdateItem` 하나만 갖고, `dynamodb:ReturnValues = ALL_NEW` 조건 하나만 있다. **`dynamodb:Attributes` 조건이 없어** 속성 이름을 제한하지 않는다 | `environments/dev/platform/lambda-dynamodb-iam.tf:72-79`(`IdentityHandoffConsumeOnly`, Condition `dynamodb:ReturnValues = ["ALL_NEW"]`). 시험 `contract.tftest.hcl:1346`(OAuth Allow Action 집합 고정). 참고: 지시서의 141-148행은 `snapshot_revoke` 정책(`dynamodb:Attributes` 제한 있음, 다른 테이블)이라 handoff 근거가 아니다 |
+| 키는 `nonceHash`, TTL 속성 `ttl` 활성, PITR 꺼짐 | `environments/dev/platform/dynamodb-platform.tf:44-62`(`hash_key = "nonceHash"`, `ttl { attribute_name = "ttl" enabled = true }`, `point_in_time_recovery { enabled = false }`) |
+| 다른 Lambda 는 handoff 에 닿지 않는다 | `contract.tftest.hcl:1405`·`:1410`(Snapshot read·MCP resource 는 identity-handoff 비접근) |
+
+- **결론(확인된 사실 기준).** `purpose`·`disconnectKey` 속성을 추가하고 purpose 별 조건식을 두는 데 **IAM 변경은 필요 없다.** 이유: (1) 같은 테이블·같은 Action(`PutItem`/`UpdateItem`)이고 속성 이름 제한이 없다. (2) 키는 `nonceHash` 하나라 purpose 가 키 구조를 바꾸지 않는다(`dynamodb:LeadingKeys` 로 purpose 를 구분할 수도 없다). (3) 해제 처리와 해제 interaction 레코드(oauth-state)의 쓰기는 OAuth Lambda 가 이미 갖는 권한이다(§17.3, `lambda-dynamodb-iam.tf` `OauthStateRecordAccess`). 브라우저 결합(`bindingHash`)은 login_bridge 가 이미 쓰는 속성이라 새 속성이 아니다.
+- **한계(MUST 인지).** IAM 은 `purpose` 를 구분하지 못한다. 서로 다른 purpose 의 분리는 **조건식(애플리케이션)만이 강제한다.** Core 침해 시 임의 `accountId` 의 `disconnect` Handoff 를 쓸 수 있으나 이는 기존 신뢰(Core 가 Identity 권한자, §10.3)와 같은 수준이고 효과는 해제다. 시험 T8 로 purpose 교차 consume 거부를 검증한다.
+- **변경이 필요해지는 경우의 최소 변경 1개(필요 시 제안, 적용하지 않음).** `dynamodb:Attributes` 제한을 handoff 의 Lambda `UpdateItem` 에 추가하려는 경우에만 IAM 이 바뀐다. 그때의 최소 변경은 `IdentityHandoffConsumeOnly` 의 Condition 에 `ForAllValues:StringEquals dynamodb:Attributes = [consumedAt, ...]` 를 더하는 것이다. 현재는 필요하지 않고 추천하지 않는다(조건식 속성 참조가 Attributes 검사에 걸려 시험 부담이 커진다. 미확인).
+- **UNKNOWN.** ① 시험 파일은 `plan` 수준(`contract.tftest.hcl` 은 정책 JSON 비교)이라 실제 허용·거부는 U-10 실측(NOT_RUN)이 필요하다. ② `dynamodb:ReturnValues = ALL_NEW` 조건 아래서 조건식 실패 시 `ReturnValuesOnConditionCheckFailure` 사용 여부는 기존 T8 확인과 같다. ③ 해제 엔드포인트의 Lambda 라우팅(기존 OAuth Lambda 에 경로 추가인지 별도 함수인지)과 그 IAM·VPC 위치는 구현 PR 이 확인한다.
+
+**T8 시험 추가(§17.7, §17.7.a)** — 아래는 §17.7 T8 행과 §17.7.a T8 행에 확장 항목으로 붙인다.
+
+- (아) purpose 교차 거부: `disconnect` Handoff 를 `login_bridge` 조건식으로 consume 하면 조건 실패, `login_bridge` Handoff 를 해제 엔드포인트가 consume 하면 조건 실패, `purpose` 없음·`beta_signup`·알 수 없는 값은 모든 consume 에서 거부. `disconnect` 레코드에 `consentedAt`·`bindingHash` 가 들어 있어도 `login_bridge` 로 consume 되지 않는다.
+- (자) 1회용·TTL: `disconnect` nonce 재소비는 조건 실패, `expiresAt` 이후 consume 거부, 원문 nonce 가 테이블·로그에 없음.
+- (차) 해제 응답 유실 재시도: 같은 `disconnectKey` 로 새 Handoff 를 받아 다시 보내면 기존 `disconnectId`·`:d` 가 유지되고 기존 폐기 범위(`consentedAt <= :d`)가 바뀌지 않는다. 키 매핑이 없거나 읽을 수 없으면 거부된다.
+- (카) 재동의 보호: 첫 해제 뒤 재동의로 생긴 Grant(`consentedAt > :d`)는 재시도 Handoff 의 해제로 폐기되지 않는다. 재시도가 마커 `disconnectedAt` 을 줄이지 않는다.
+- (너) 응답 유실 복구: 해제 interaction 삭제 또는 쿠키 소실 뒤 응답이 유실된 상태에서 같은 `disconnectKey` 로 해제 시작 경로를 처음부터 다시 타면 새 interaction·새 쿠키·새 `bindingHash`·새 Handoff 로 진행되고 기존 `:d`·`disconnectId`·폐기 범위가 유지된다. 이전 nonce·이전 interaction 으로는 consume 되지 않는다. 키 매핑을 읽지 못하면 새 `:d` 를 만들지 않고 거부하며 화면은 "미완료"다. 재동의로 생긴 새 Family 는 폐기되지 않는다.
+- (파) 브라우저 결합: 쿠키가 없거나 다른 브라우저, `interactionUid` 불일치, 쿠키 값과 레코드 값 불일치는 consume 이 조건 실패하고 부작용이 0 이다(마커·Grant·`RevokeRetry`·키 매핑 없음). 다른 purpose 의 interaction 으로는 소비되지 않는다.
+- (하) 화면 상태: 논리적 폐기 완료 전·실패·타임아웃·응답 유실에서 "완료"가 표시되지 않고(미완료), Wake 대기는 "진행 중"이다.
+- (거) 교차 purpose 소비 부작용 0(R1-N02): 교차 purpose consume 시도는 거부될 뿐 Handoff 의 `consumedAt`·다른 속성도 바뀌지 않는다. `purpose` 조건식 값은 서버 상수이고 요청으로 바꿀 수 없다. 이 둘은 이 계약을 구현하는 연결 PR 의 검증 항목이다.
+- (타) 요청 본문 값 무시: 요청이 다른 `accountId`·`clientId` 를 실어도 consume 응답의 값으로만 처리한다.
 
 ### 10.3 핸드오프 규칙
 
@@ -1197,11 +1435,11 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | 항목 | 값 |
 |---|---|
 | 키 | PK `nonceHash`(S) = SHA-256 hex(nonce 원문). 원문은 저장·로그 금지(§10.3). 정렬 키 없음 |
-| 속성 | `accountId`(S), `bindingHash`(S, 결합값 해시. 계산식은 §10.3 M-9 결정을 따른다. 입력 bindSecret 은 쿠키 원문이며 Core 로 넘기지 않는다), `createdAt`(N), `expiresAt`(N, `createdAt` + 60초 이하, §10.3), `consumedAt`(N, 소비 후에만 존재하는 sparse 속성), `ttl`(N), `consentedAt`(N, Core 가 명시 동의를 확정한 시각. 확정 요청마다 1회 기록하고 재시도해도 바꾸지 않는다, DEC-131), `clientId`(S, DEC-131) |
+| 속성 | `accountId`(S), `bindingHash`(S, 결합값 해시. 계산식은 §10.3 M-9 결정을 따른다. 입력 bindSecret 은 쿠키 원문이며 Core 로 넘기지 않는다), `createdAt`(N), `expiresAt`(N, `createdAt` + 60초 이하, §10.3), `consumedAt`(N, 소비 후에만 존재하는 sparse 속성), `ttl`(N), `consentedAt`(N, Core 가 명시 동의를 확정한 시각. 확정 요청마다 1회 기록하고 재시도해도 바꾸지 않는다, DEC-131), `clientId`(S, DEC-131), `purpose`(S, `login_bridge` / `disconnect` / `beta_signup`(예약, 미사용). §10.2.b. 새 레코드에 MUST 기록하고 consume 조건식은 purpose 별로 둔다), `disconnectKey`(S, `purpose = disconnect` 에서만. §10.2.b, §17.2.c) |
 | GSI | 없음 |
 | TTL | `ttl = createdAt + 60 + O-2`. 소비된 항목도 같은 시점에 삭제된다. 재사용 시도는 `expiresAt` 조건과 항목 부재로 거부된다(M-12) |
 | 쓰기 | Core: `PutItem`, 조건 `attribute_not_exists(nonceHash)`(§10.3) |
-| 소비 | OAuth Lambda: 조건부 `UpdateItem` 1회, `ReturnValues = ALL_NEW`(성공 응답의 `accountId` 를 쓰기 위해). 조건식은 `attribute_exists(nonceHash) AND attribute_not_exists(consumedAt) AND expiresAt > :now AND bindingHash = :binding AND clientId = :clientId AND attribute_exists(consentedAt)` 이다(DEC-131). `:clientId` 는 OAuth 가 Interaction 레코드에서 읽는 값이다. 소비 응답은 `ALL_NEW` 로 받아 `consentedAt` 을 읽는다. 성공하면 1회 소비, 하나라도 실패하면 AS 세션을 만들지 않는다(§10.2 4단계). `GetItem` 권한 없이 `accountId` 가 반환되는지는 UNKNOWN(T8 에서 확인) |
+| 소비 | OAuth Lambda: 조건부 `UpdateItem` 1회, `ReturnValues = ALL_NEW`(성공 응답의 `accountId` 를 쓰기 위해). 조건식은 `attribute_exists(nonceHash) AND attribute_not_exists(consumedAt) AND expiresAt > :now AND bindingHash = :binding AND clientId = :clientId AND attribute_exists(consentedAt)` 이다(DEC-131). `:clientId` 는 OAuth 가 Interaction 레코드에서 읽는 값이다. 소비 응답은 `ALL_NEW` 로 받아 `consentedAt` 을 읽는다. 성공하면 1회 소비, 하나라도 실패하면 AS 세션을 만들지 않는다(§10.2 4단계). `GetItem` 권한 없이 `accountId` 가 반환되는지는 UNKNOWN(T8 에서 확인). 위 조건식은 `purpose = login_bridge` 레코드용이며 `AND purpose = :loginBridge` 를 더한다. `purpose = disconnect` 는 §10.2.b 의 별도 조건식을 쓴다(다른 purpose 는 조건 실패) |
 | PITR | 끈다. 60초짜리 1회용 데이터는 복원 가치가 없고, 복원하면 소비된 nonce 가 되살아날 수 있다 |
 
 설계 근거: 소비 판정을 `UpdateItem` 의 조건식 한 번으로 끝내면 "소비 여부 확인 → 결합값 확인 → 소비"의 경쟁 구간이 없다. 그래서 OAuth Lambda 에 `GetItem` 권한을 주지 않는다.
@@ -1445,7 +1683,7 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | T5 | Core | snapshot-session-revocation 에 `GetItem`, `UpdateItem`(조건 `PENDING`→`DONE`), `Query` on `pending-revoke-index` | 허용 |
 | T6 | Core | snapshot-session-revocation 에 `PutItem`, `DeleteItem`, 테이블 `Query`·`Scan`, 조건 없는 `UpdateItem` 으로 마커 새로 만들기 | 앞 4개는 거부. 조건 없는 생성은 IAM 이 막지 못함(잔여 위험, 애플리케이션 조건으로 확인) |
 | T7 | Core | account-status 에 `DeleteItem`, `Query`, `Scan` | 거부 |
-| T8 | OAuth | identity-handoff 에 `UpdateItem`(조건부 소비, `ReturnValues=ALL_NEW`) | 허용. 같은 nonce 재소비는 조건 실패. `GetItem` 거부 상태에서 응답의 `accountId` 반환 여부는 UNKNOWN(확인 대상) |
+| T8 | OAuth | identity-handoff 에 `UpdateItem`(조건부 소비, `ReturnValues=ALL_NEW`) | 허용. 같은 nonce 재소비는 조건 실패. purpose 교차 consume 거부와 해제 재시도 시험은 §10.2.b (아)~(타). `GetItem` 거부 상태에서 응답의 `accountId` 반환 여부는 UNKNOWN(확인 대상) |
 | T9 | OAuth | identity-handoff 에 `PutItem` | 거부 |
 | T10 | OAuth | account-status 에 `GetItem` 허용, `PutItem`·`UpdateItem` 거부 | 허용·거부 각각 확인 |
 | T11 | OAuth | oauth-state `TransactWriteItems`(Update 소비 + Put 토큰 + ConditionCheck grant) | 허용. 각 항목 Action 이 검사되는지 확인 |
@@ -1504,7 +1742,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | T5 | Core | ③ | snapshot-session-revocation GetItem·UpdateItem(PENDING→DONE 조건)·Query(pending-revoke-index) 허용 |
 | T6 | Core | ③ | snapshot-session-revocation PutItem·DeleteItem·Query·Scan·조건 없는 UpdateItem 거부. 조건 없는 생성은 IAM 이 못 막으므로 애플리케이션 조건 확인도 ③에서 수행(표 C 우선) |
 | T7 | Core | ③ | account-status DeleteItem·Query·Scan 거부 |
-| T8 | OAuth | ③ | identity-handoff UpdateItem(조건부 소비, ReturnValues=ALL_NEW) 허용, 재소비는 조건 실패. GetItem 거부 상태의 accountId 반환 여부는 UNKNOWN. consentedAt·clientId 도 ALL_NEW 로 읽는다(DEC-131). clientId 불일치 거부 시험을 T8 에 확장한다. 동의 유효성 시험(재사용 상한 8시간, 만료 동의 인가 거부, 연결 해제 후 재사용 불가, 기록 보관 TTL 미사용, Consent 삭제 거부, Consent PutItem 거부, 연결 해제 tombstone 뒤 늦은 최초 동의 거부(조건 실패 시 grant 미발급), `consentedAt` 없는 tombstone 을 유효 동의로 보지 않음)도 T8 에 확장한다(DEC-138–141). RPL-447 외부 검수 확장(MAJOR-01~03, MINOR-01): (가) 최초 동의, 기존 동의 갱신, tombstone 이후 재동의 각각에서 `ttl = consentedAt + 8시간 + 90일 + 10초` 와 `disconnectedAt` 보존을 확인한다. (나) 해제 시 기존 레코드 `ttl` 이 `max(기존 ttl, t + 80초 + W_max)` 가 됨((h1)·(h2) 각각, 줄지 않음), 레코드가 없으면 tombstone `ttl = t + 8시간 + 90일 + 10초`((h3)), 분기 사이에 Consent 기록이 끼어들어도 결과가 max 임을 확인한다. 해제 전 `consentedAt` 의 동의를 신선도 검사 뒤 지연시켜(SDK 재시도·타임아웃 뒤 적용 포함) 마커가 있는 상태에서 적용하면 거부한다. 연속 해제: 저장 마커보다 큰 `:d` 의 해제는 마커를 그 값으로 올리고, 저장 마커 이하인 `:d` 의 해제(같은 값·시계 역전 포함)는 조건 실패를 마커 단계 멱등 성공으로 처리하며 마커가 줄지 않는다(해제 전체 성공은 Family 폐기 완료까지). 재동의 `ttl` 이 `t + 80초 + W_max` 보다 큼을 확인한다(P1 상한 전제). (다) 경계값: O-2 는 저장된 `disconnectedAt`(= 해제 시각 + O-2)에 이미 들어 있으므로 다시 더하지 않는다. `:new = 저장 disconnectedAt` 거부, `+1초` 수락. `now − :new = 70초` 거부, `69초` 수락. (라) 시계 오차(δ ≤ O-2): Core 시계가 O-2 빠른 해제 전 동의(`consentedAt ≤ t + O-2`) 거부. 해제 후 동의는 찍힌 `consentedAt > t + O-2` 일 때만 수락하고, Core 시계가 느려 `consentedAt ≤ t + O-2` 이면 실제 실패(새 `/authorize` 로 재시도). OAuth 시계를 되돌린 해제는 마커를 줄이지 않는다. 한 서버 시계 역행 감지·동기화 상태 불명이면 Consent 기록·해제 마커 기록·동의 판정을 거부한다((k)). (바) 조건 실패·타임아웃 재조회: `consentRef` 일치 시 멱등 성공, 불일치·읽기 실패 시 실제 실패(grant 미발급). 해제 직후(`:new ≤ t + O-2`) 재동의는 실제 실패이고 새 `/authorize` 로 재시도한다. 실제 δ(Core·OAuth 시계 차이)와 쓰기 지연 W 측정값을 ④a 증거로 남긴다. (사) 해제와 Grant 발급 경쟁: 마커 뒤 grant 트랜잭션은 Consent ConditionCheck 실패, 재동의 뒤 이전 인가 요청(`consentRef`·`consentedAt` 불일치)의 grant 트랜잭션 실패, 이전 해제의 `RevokeRetry`(`retryReason = disconnect`) 가 `consentedAt > :d` Grant 를 폐기하지 않음, `consentedAt = :d`(경계값) Grant 는 폐기함, 범위 밖 Grant 만 남은 표식은 Grant 와 그 access·refresh·code 토큰을 그대로 둔 채(정리 없음) 표식만 지워짐, 논리적 폐기 확인 뒤 토큰 정리만 남은 상태의 재동의 허용, 표식 부재만으로 완료 판정하지 않음, 범위 필드 누락 표식은 폐기·삭제 없이 보존됨, 재사용 탐지 사유 표식은 범위 제한 없이 폐기함, Grant 발급 시 `consentRef`·`consentedAt` 누락이면 거부, 부분 실패(마커 뒤 열거·표식 기록 전 종료) 시 해제 미성공 반환과 `disconnectKey` 외부 재전송(내부 복구는 `disconnectId`)으로 같은 `:d` 복구, 같은 키로 최초 확정 동시 시도 시 정확히 하나만 확정되고 패자는 확정 `:d` 사용, 매핑이 사라진 뒤 옛 키 재전송은 신규 해제가 아니라 거부, 마커와 식별(`disconnectId`·`:d`)이 한 UpdateItem 으로 함께 기록되고 매핑 미확정이면 성공 미반환, 재동의로 Family B 생성 뒤 옛 해제(`disconnectKey` A) 재전송 시 B 보존, 최초 해제 응답 전체 유실 → 재동의 → 같은 `disconnectKey` 재전송 시 B 보존, `disconnectKey` 없는 UI 해제 거부, 다른 계정·client 범위의 키 거부, 동시 요청·마지막 ID 교체 뒤에도 새 해제로 바뀌지 않음, `/revoke` 는 제시 토큰 1개만 폐기·동의 불변·다른 Family 폐기 없음, 알 수 없거나 범위가 다른 `disconnectId` 거부, TTL 시계가 `ε_ttl` 앞서도 마커가 지연 동의 커밋 전에 지워지지 않음, `consentedAt` 없는 Grant 가 폐기 완료 확인에 포함됨, Family 폐기 완료 전 재동의 거부, Family 폐기 미완료 또는 부분 실패 시 해제 성공 미반환과 `RevokeRetry` 생성(§10.2.a). (마) Consent PutItem·DeleteItem·조건 없는 UpdateItem 거부(코드 검사, IAM 잔여 위험 명시) |
+| T8 | OAuth | ③ | identity-handoff UpdateItem(조건부 소비, ReturnValues=ALL_NEW) 허용, 재소비는 조건 실패. GetItem 거부 상태의 accountId 반환 여부는 UNKNOWN. consentedAt·clientId 도 ALL_NEW 로 읽는다(DEC-131). clientId 불일치 거부 시험을 T8 에 확장한다. 해제 Handoff 시험 (아)~(타)(purpose 교차 거부, 1회용·TTL, 같은 `disconnectKey` 재시도 시 기존 `:d`·폐기 범위 유지, 재동의 뒤 새 Grant 보호, 요청 본문 값 무시)을 T8 에 확장한다(§10.2.b, 시험 방식은 시드 데이터). 동의 유효성 시험(재사용 상한 8시간, 만료 동의 인가 거부, 연결 해제 후 재사용 불가, 기록 보관 TTL 미사용, Consent 삭제 거부, Consent PutItem 거부, 연결 해제 tombstone 뒤 늦은 최초 동의 거부(조건 실패 시 grant 미발급), `consentedAt` 없는 tombstone 을 유효 동의로 보지 않음)도 T8 에 확장한다(DEC-138–141). RPL-447 외부 검수 확장(MAJOR-01~03, MINOR-01): (가) 최초 동의, 기존 동의 갱신, tombstone 이후 재동의 각각에서 `ttl = consentedAt + 8시간 + 90일 + 10초` 와 `disconnectedAt` 보존을 확인한다. (나) 해제 시 기존 레코드 `ttl` 이 `max(기존 ttl, t + 80초 + W_max)` 가 됨((h1)·(h2) 각각, 줄지 않음), 레코드가 없으면 tombstone `ttl = t + 8시간 + 90일 + 10초`((h3)), 분기 사이에 Consent 기록이 끼어들어도 결과가 max 임을 확인한다. 해제 전 `consentedAt` 의 동의를 신선도 검사 뒤 지연시켜(SDK 재시도·타임아웃 뒤 적용 포함) 마커가 있는 상태에서 적용하면 거부한다. 연속 해제: 저장 마커보다 큰 `:d` 의 해제는 마커를 그 값으로 올리고, 저장 마커 이하인 `:d` 의 해제(같은 값·시계 역전 포함)는 조건 실패를 마커 단계 멱등 성공으로 처리하며 마커가 줄지 않는다(해제 전체 성공은 Family 폐기 완료까지). 재동의 `ttl` 이 `t + 80초 + W_max` 보다 큼을 확인한다(P1 상한 전제). (다) 경계값: O-2 는 저장된 `disconnectedAt`(= 해제 시각 + O-2)에 이미 들어 있으므로 다시 더하지 않는다. `:new = 저장 disconnectedAt` 거부, `+1초` 수락. `now − :new = 70초` 거부, `69초` 수락. (라) 시계 오차(δ ≤ O-2): Core 시계가 O-2 빠른 해제 전 동의(`consentedAt ≤ t + O-2`) 거부. 해제 후 동의는 찍힌 `consentedAt > t + O-2` 일 때만 수락하고, Core 시계가 느려 `consentedAt ≤ t + O-2` 이면 실제 실패(새 `/authorize` 로 재시도). OAuth 시계를 되돌린 해제는 마커를 줄이지 않는다. 한 서버 시계 역행 감지·동기화 상태 불명이면 Consent 기록·해제 마커 기록·동의 판정을 거부한다((k)). (바) 조건 실패·타임아웃 재조회: `consentRef` 일치 시 멱등 성공, 불일치·읽기 실패 시 실제 실패(grant 미발급). 해제 직후(`:new ≤ t + O-2`) 재동의는 실제 실패이고 새 `/authorize` 로 재시도한다. 실제 δ(Core·OAuth 시계 차이)와 쓰기 지연 W 측정값을 ④a 증거로 남긴다. (사) 해제와 Grant 발급 경쟁: 마커 뒤 grant 트랜잭션은 Consent ConditionCheck 실패, 재동의 뒤 이전 인가 요청(`consentRef`·`consentedAt` 불일치)의 grant 트랜잭션 실패, 이전 해제의 `RevokeRetry`(`retryReason = disconnect`) 가 `consentedAt > :d` Grant 를 폐기하지 않음, `consentedAt = :d`(경계값) Grant 는 폐기함, 범위 밖 Grant 만 남은 표식은 Grant 와 그 access·refresh·code 토큰을 그대로 둔 채(정리 없음) 표식만 지워짐, 논리적 폐기 확인 뒤 토큰 정리만 남은 상태의 재동의 허용, 표식 부재만으로 완료 판정하지 않음, 범위 필드 누락 표식은 폐기·삭제 없이 보존됨, 재사용 탐지 사유 표식은 범위 제한 없이 폐기함, Grant 발급 시 `consentRef`·`consentedAt` 누락이면 거부, 부분 실패(마커 뒤 열거·표식 기록 전 종료) 시 해제 미성공 반환과 `disconnectKey` 외부 재전송(내부 복구는 `disconnectId`)으로 같은 `:d` 복구, 같은 키로 최초 확정 동시 시도 시 정확히 하나만 확정되고 패자는 확정 `:d` 사용, 매핑이 사라진 뒤 옛 키 재전송은 신규 해제가 아니라 거부, 마커와 식별(`disconnectId`·`:d`)이 한 UpdateItem 으로 함께 기록되고 매핑 미확정이면 성공 미반환, 재동의로 Family B 생성 뒤 옛 해제(`disconnectKey` A) 재전송 시 B 보존, 최초 해제 응답 전체 유실 → 재동의 → 같은 `disconnectKey` 재전송 시 B 보존, `disconnectKey` 없는 UI 해제 거부, 다른 계정·client 범위의 키 거부, 동시 요청·마지막 ID 교체 뒤에도 새 해제로 바뀌지 않음, `/revoke` 는 제시 토큰 1개만 폐기·동의 불변·다른 Family 폐기 없음, 알 수 없거나 범위가 다른 `disconnectId` 거부, TTL 시계가 `ε_ttl` 앞서도 마커가 지연 동의 커밋 전에 지워지지 않음, `consentedAt` 없는 Grant 가 폐기 완료 확인에 포함됨, Family 폐기 완료 전 재동의 거부, Family 폐기 미완료 또는 부분 실패 시 해제 성공 미반환과 `RevokeRetry` 생성(§10.2.a). (마) Consent PutItem·DeleteItem·조건 없는 UpdateItem 거부(코드 검사, IAM 잔여 위험 명시) |
 | T9 | OAuth | ③ | identity-handoff PutItem 거부 |
 | T10 | OAuth | ③ | account-status GetItem 허용, PutItem·UpdateItem 거부 |
 | T11 | OAuth | ③ | oauth-state TransactWriteItems(Update 소비 + Put 토큰 + ConditionCheck grant) 허용, 항목별 Action 검사 |
@@ -1822,7 +2060,7 @@ flowchart LR
     - 충돌 2 철회: bindingHash 재계산 입력은 쿠키 원문 bindSecret, 레코드 비교는 SHA-256끼리 한다(미검증 전달).
   - Owner 직접 채택값(2026-12-11, DEC-138·DEC-139·DEC-140): 동의 재사용 상한 R=8h. Consent TTL = consentedAt + 8h + 90일 + 10초. 연결을 해제한 뒤 다시 연결하면 새로 동의해야 한다(MUST).
   - 네 기간은 구분한다(본문 설명, DEC 없음. 값은 DEC-138·DEC-139 가 정한다): (1) 보관 TTL(판정에 쓰지 않음, consentedAt + R + 90일 + 10초), (2) 동의 재사용 R=8h, (3) AS 세션 절대 8h(O-12, §10.2 확정), (4) refresh family 절대 90일(§4.2 기존 값).
-  - /revoke(RFC 7009, 토큰 1개 폐기, 동의 불변)와 연결 해제는 다르다. 연결 해제는 accountId+clientId 의 해제 범위(`consentedAt <= :d`) family 를 폐기하고 disconnectedAt 을 조건부 Update 로 기록한다. 해제 성공은 마커 기록과 Family 논리적 폐기 완료를 모두 충족할 때만 반환하고, 실패분은 `RevokeRetry` 로 넘긴다(§10.2.a). 해제와 Grant 발급의 경쟁은 §10.2.a S3 ConditionCheck 와 T8 (사)로 검증한다. 동의 기록 조건의 해제 부분은 §10.2 (f2)·(f3)·(k)로 확정 문안을 옮겼다(제안 문구 `consentedAt > max(mcpRevokedAfter, disconnectedAt)` 중 `mcpRevokedAfter` 부분은 Owner 미확정 제안으로 남는다). 해제 진입점은 미정이다. 제안(최소 변경안, Owner 미확정): Identity 계정 화면의 "연결 해제" 요청을 Core 가 받아 OAuth 해제 경로로 넘기고, family 폐기와 `disconnectedAt` 기록은 OAuth 가 한다. Core 는 oauth-state 권한이 0 이라(§17.3, 1285행) 직접 쓰지 못한다. 기존 근거: §17.3 Core oauth-state 행(없음), §10.2 2단계 동의 화면(Identity 가 화면을 맡음), §4.7 폐기 주체(OAuth).
+  - /revoke(RFC 7009, 토큰 1개 폐기, 동의 불변)와 연결 해제는 다르다. 연결 해제는 accountId+clientId 의 해제 범위(`consentedAt <= :d`) family 를 폐기하고 disconnectedAt 을 조건부 Update 로 기록한다. 해제 성공은 마커 기록과 Family 논리적 폐기 완료를 모두 충족할 때만 반환하고, 실패분은 `RevokeRetry` 로 넘긴다(§10.2.a). 해제와 Grant 발급의 경쟁은 §10.2.a S3 ConditionCheck 와 T8 (사)로 검증한다. 동의 기록 조건의 해제 부분은 §10.2 (f2)·(f3)·(k)로 확정 문안을 옮겼다(제안 문구 `consentedAt > max(mcpRevokedAfter, disconnectedAt)` 중 `mcpRevokedAfter` 부분은 Owner 미확정 제안으로 남는다). 해제 진입점은 §10.2.b 로 확정했다(2026-12-14 Owner 승인, DEC-140 의 "진입점 미정" 항목 반영, 새 DEC 없음). 아래는 확정 전 제안의 기록이다. 제안(최소 변경안): Identity 계정 화면의 "연결 해제" 요청을 Core 가 받아 OAuth 해제 경로로 넘기고, family 폐기와 `disconnectedAt` 기록은 OAuth 가 한다. Core 는 oauth-state 권한이 0 이라(§17.3, 1285행) 직접 쓰지 못한다. 기존 근거: §17.3 Core oauth-state 행(없음), §10.2 2단계 동의 화면(Identity 가 화면을 맡음), §4.7 폐기 주체(OAuth).
 
 ### 17.8 결정 기록
 
@@ -2030,3 +2268,17 @@ flowchart LR
 
 - platform-services `platform-core/identity/src/main/java/com/ranikunlabs/platform/identity/IdentityAccountStatusProperties.java` 의 Javadoc: "Everything is disabled by default." 설정 키는 `platform.identity.account-status.enabled`다.
 - 계약 본문에는 같은 문장이 없다. 결정 필요 D-E 로 남긴다.
+
+## 부록 I. RPL-447·RPL-464 가입·해제 Handoff 계약 추가 위치 (2026-12-14)
+
+| 내용 | 위치 |
+|---|---|
+| `shared_signup` 레코드, 멱등 가입, 티켓 재발급·세대, 부분 실패 복구, `getSignupState`, Beta 티켓 전달 추천안·대안, 활성화 조건(OFF), Owner 결정·UNKNOWN 목록 | §3.11 (§3.11.1~§3.11.9) |
+| `purpose = beta_signup` Handoff 검토(사용 불가, 예약값) | §3.11.7, §10.2.b `purpose` 표 |
+| 해제 Handoff(`purpose = disconnect`), purpose 별 필드·조건식, 재시도, Core 중지, 네트워크·IAM 근거 | §10.2.b |
+| `purpose`·`disconnectKey` 속성, login_bridge 조건식 `purpose` 추가 | §17.2.b |
+| 해제 진입점 반영 | §10.2.a 활성화 차단 전제 P3, §17.7.b F절 |
+| T8 확장 (아)~(타) | §10.2.b, §17.7 T8, §17.7.a T8 |
+| 외부 Delta 검수(26aa76e) 반영 2026-12-14: I-R2-01 `getSignupState` 소비자 동작 표·#452 변경 목록 §3.11.6, I-R2-02 해제 재시도 재시작 경로 §10.2.b (너), §10.2 (h)(iv), §10.2.a P3 | §3.11.6, §10.2.b |
+| 외부 검수 R1(c700f60) 반영 2026-12-14: R1-M01 처리 순서 §3.11.7, R1-M02 `getSignupState` §3.11.1·§3.11.6, R1-M03 만료 정본 §3.11.2·§3.11.3, R1-m01 전환·롤백 §10.2.b, R1-m02 소유권·입력 계약 §3.11.6·§3.11.7, R1-N02 §10.2.b (거), 해제 브라우저 결합과 표시 규칙 §10.2.b | §3.11, §10.2.b |
+| 기존 §3.10(devAiAccess)·§3.3·§3.5·§10.2 (f)(h)(k), CLOSED 된 RPL-447 W·TTL 계약 | 변경 없음 |
