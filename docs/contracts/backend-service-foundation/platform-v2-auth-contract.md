@@ -414,12 +414,12 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
 | `state` | `NOT_STARTED` / `IN_PROGRESS` / `COMPLETED` (CHECK 제약) |
 | `generation` | 정수, 1부터. 단조 증가만 허용 |
 | `ticket_hash` | 현재 세대 티켓의 해시(원문 저장 금지, MUST NOT). 비교는 상수 시간 |
-| `owner_sub` | 신청 소유권 결합값(R1-m02). 값의 종류는 D-5 후보(3.11.7 `reserveSignup` 입력 계약). 이메일 원문 저장 금지(MUST NOT). 행 생성 뒤 바꾸지 않는다(MUST) |
+| `owner_hmac` | 신청 소유권 결합값(R1-m02, D-5 승인 2026-12-14). `HMAC-SHA256(키, 정규화한 이메일)` 이다(3.11.7). 이메일 원문 저장 금지(MUST NOT). 행 생성 뒤 바꾸지 않는다(MUST). 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다(MUST NOT) |
 | `created_at`, `updated_at` | 시각 |
 | `ticket_expires_at` | **필수(D-3 승인 2026-12-14). 티켓 만료의 정본이다**(MUST). 24시간 만료의 유일한 판정 근거이며 `updated_at` 에서 파생하지 않는다. 재발급(3.11.4) 때만 바뀐다. 재시도에서 연장하지 않는다(MUST NOT) |
 
 - 이 테이블은 Identity 가 소유한다. Beta·다른 서비스가 직접 읽거나 쓰면 MUST NOT 안 된다(§3.4 와 같은 원칙). 접근은 Identity 내부 API 로만 한다.
-- 개인정보를 이 행에 넣지 않는다(`owner_sub` 제외). 로그·오류 응답에 `ticket_hash`·티켓 원문·`applicationId` 와 개인정보를 함께 남기면 MUST NOT 안 된다.
+- 개인정보를 이 행에 넣지 않는다(`owner_hmac` 제외). 로그·오류 응답에 `ticket_hash`·티켓 원문·`applicationId` 와 개인정보를 함께 남기면 MUST NOT 안 된다.
 
 #### 3.11.3 멱등 가입
 
@@ -478,7 +478,7 @@ UPDATE shared_signup
 - **#452 변경 목록(필요 시, MCP 쪽 Writer 구현, 미확인).** (1) `signup-store.mjs`: `getSignupState` 응답 해석에 `not_started` 를 추가하고 `none`/`unknown` 과 분리한다. (2) `signup-store.mjs`: `not_started` 를 `resume_signup` 으로 처리한다(만료 판정은 `expiresAt > at + δ`, `common.mjs` 와 같은 식). (3) `operator.mjs`: Owner 복구에서 재발급은 `not_started` 일 때만 호출하고 `in_progress`·`completed`·`unknown`·`none` 에서는 호출하지 않는다. (4) `reserveSignup` 호출 순서·재시도·응답 불명확 시 티켓 미전달(3.11.7). (5) 쿠키 유실·티켓 만료 시 재발급 안내.
 - `unknown` 을 `none` 으로 취급하면 MUST NOT 안 된다. 소비자는 `unknown` 에서 가입을 허용하지 않고 재시도하거나 거절한다. `not_started` 와 `in_progress` 는 구분한다(D-6 승인). "구분할 소비자가 없다"는 이전 서술은 철회한다.
 - `accountId` 는 `completed` 에서만 돌려준다. 그 외 상태에서는 노출하지 않는다(MUST).
-- **소유권 검증(MUST, R1-m02).** 행이 없을 때 `none` 을 돌려주려면 먼저 호출자가 그 신청의 소유자임이 확인돼야 한다. 행이 없으면 저장된 `owner_sub` 가 없어 대조할 수 없으므로, 소유권은 **호출 입력과 인증된 호출자 주체**로 확인한다(예: 호출자가 서버 인증으로 확인한 소유 결합값). 확인할 수 없으면 `none` 이 아니라 `unknown` 이다(존재 여부를 드러내지 않는다). 행이 있으면 입력의 소유 결합값을 저장된 `owner_sub` 와 상수 시간으로 비교하고 불일치는 `unknown` 이다. `applicationId` 만 알아서는 상태를 읽을 수 없다. 호출자 서비스 자체의 인증은 3.11.9 D-2 미정이다.
+- **소유권 검증(MUST, R1-m02).** 행이 없을 때 `none` 을 돌려주려면 먼저 호출자가 그 신청의 소유자임이 확인돼야 한다. 행이 없으면 저장된 `owner_hmac` 가 없어 대조할 수 없으므로, 소유권은 **호출 입력과 인증된 호출자 주체**로 확인한다(예: 호출자가 서버 인증으로 확인한 소유 결합값). 확인할 수 없으면 `none` 이 아니라 `unknown` 이다(존재 여부를 드러내지 않는다). 행이 있으면 입력의 소유 결합값을 저장된 `owner_hmac` 와 상수 시간으로 비교하고 불일치는 `unknown` 이다. `applicationId` 만 알아서는 상태를 읽을 수 없다. 호출자 서비스 자체의 인증은 3.11.9 D-2(승인됨)를 따른다.
 - 읽기 전용이며 어떤 상태도 바꾸지 않는다.
 
 #### 3.11.7 Beta 티켓 전달
@@ -487,26 +487,20 @@ UPDATE shared_signup
 
 1. 처리 순서(MUST, R1-M01, Owner 결정 2026-12-14):
    1. Beta 가 초대 소비 CAS 를 성공시키고 가입 티켓을 생성한다.
-   2. Beta 서버가 Identity 내부 API `reserveSignup(applicationId, ownerBinding, ticketHash, ticketExpiresAt, generation)` 을 호출해 세대를 확정한다. Identity 는 `shared_signup` 행을 `NOT_STARTED` 로 만들거나 갱신한다.
+   2. Beta 서버가 Identity 내부 API `reserveSignup(applicationId, ownerEmail, ticketHash, ticketExpiresAt, generation)` 을 호출해 세대를 확정한다. Identity 는 `shared_signup` 행을 `NOT_STARTED` 로 만들거나 갱신한다.
    3. 예약이 확정된 뒤에만 가입 티켓을 브라우저에 전달한다(쿠키).
    4. 브라우저가 Identity 가입 화면에 쿠키를 제시하고 가입을 처리한다(3.11.3).
 2. 지켜야 할 조건(MUST).
    - 초대 소비가 확정되기 전에는 `reserveSignup` 을 호출하지 않는다.
    - `reserveSignup` 이 실패하거나 응답이 유실돼도 **초대를 되살리지 않는다.** 이 경우 티켓은 전달하지 않고, 같은 예약을 재시도하거나 재발급(3.11.4)으로 복구한다.
-   - 같은 예약(같은 `applicationId`·`ticketHash`·`ticketExpiresAt`·`ownerBinding`)을 재시도하면 기존 세대·해시·만료를 그대로 돌려준다. 만료를 연장하지 않는다(MUST NOT).
+   - 같은 예약(같은 `applicationId`·`ticketHash`·`ticketExpiresAt`·`ownerEmail`)을 재시도하면 기존 세대·해시·만료를 그대로 돌려준다. 만료를 연장하지 않는다(MUST NOT).
    - 예약 확정이 불명확하면(응답 유실, 타임아웃, 읽기 불가) 성공을 반환하지 않는다. Beta 는 그 상태에서 티켓을 전달하지 않는다. 확정 여부는 같은 입력의 재호출로 재조회한다.
 3. `generation` 은 Beta 가 알고 있는 직전 세대(신규는 0)이며 Identity 가 조건 `generation=:g` 로 대조해 +1 한다(3.11.4). 응답의 세대가 정본이다.
-4. **입력 계약(R1-m02).** `ownerBinding` 은 신청 소유권의 결합값이며 Identity 가 `owner_sub` 로 저장한다. `ticketExpiresAt` 은 Beta 가 티켓 발급 시 정한 만료(24시간 이내)이며 Identity 가 `ticket_expires_at` 으로 저장한다. Identity 는 24시간을 넘는 값을 거절한다(MUST). D-5 후보와 추천은 아래 표다.
+4. **입력 계약(R1-m02, D-5 승인 2026-12-14 Owner).** `reserveSignup` 의 입력은 `ownerEmail` 이다. Identity 가 정규화한 이메일로 `owner_hmac = HMAC-SHA256(키, 정규화한 이메일)` 를 계산해 저장한다(이메일 원문은 저장하지 않는다, MUST NOT). HMAC 은 Identity 만 계산하고, 키는 Beta 와 공유하지 않는다(MUST NOT). 이 값은 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다(MUST NOT). `ticketHash` 는 SHA-256 의 소문자 hex 이며 입력은 티켓 원문의 utf8 바이트다. `ticketExpiresAt` 은 Beta 가 티켓 발급 시 정한 만료(24시간 이내)이며 Identity 가 `ticket_expires_at` 으로 저장한다. Identity 는 24시간을 넘는 값을 거절한다(MUST).
 5. Identity 는 **자기 행의** `ticket_hash`, `generation`, `ticket_expires_at` 만 대조한다. Identity 가 Beta API 를 호출하는 일은 없다(MUST NOT).
 6. `reserveSignup` 은 `IN_PROGRESS`·`COMPLETED` 행에 대해 거절한다.
 
-| D-5 후보 | 내용 | 장단점 |
-|---|---|---|
-| (가) `owner_sub` = Identity `sub` | 가입 전 신청자에게 `sub` 가 없어 쓸 수 없을 가능성이 높다(UNKNOWN) | 정확하나 시점이 맞지 않음 |
-| (나) 이메일의 **키 있는** 해시(HMAC, 서버 비밀 키) | `HMAC-SHA256(key, 정규화한 이메일)` | 개인정보 원문을 두지 않고 사전 대입이 어렵다. 키 보관·회전은 운영 세션 결정 |
-| (다) 이메일의 키 없는 해시(SHA-256) | 단순 해시 | 사전 대입에 약해 비추천 |
-
-추천: (나). 이 값은 확정되지 않았다(D-5 미정). 확정 전에는 구현하지 않는다.
+**D-5 승인됨(2026-12-14 Owner).** 후보 (나) 키 있는 이메일 해시를 채택한다. 후보 (가) `sub` 는 가입 전 신청자에게 없어 쓸 수 없고, (다) 키 없는 SHA-256 은 사전 대입에 약해 채택하지 않는다. 키 보관·회전은 운영 세션 결정이다.
 
 **대안 (Identity 가 Beta API 로 티켓을 검증).** Beta 가 티켓 상태의 단일 소유자로 남고, Identity 는 가입 시점에 Beta 에 티켓 유효성을 묻는다.
 
@@ -541,10 +535,10 @@ UPDATE shared_signup
 | # | 구분 | 항목 | 추천·상태 |
 |---|---|---|---|
 | D-1 | Owner 결정 | Beta 티켓 전달 방식(3.11.7) | 추천: Beta 가 초대 소비 뒤 `reserveSignup` 으로 행을 만들고 Identity 가 자기 행만 대조. 순서는 3.11.7 로 고정(Owner 2026-12-14) |
-| D-2 | Owner·운영 세션 | Beta → Identity, 소비자 → Identity 서버 간 호출 인증 | **미정.** 새 체계를 만들지 않는다. 기존 방식 재사용 여부는 운영 세션 확인 |
+| D-2 | **승인됨(2026-12-14 Owner)** | Beta → Identity, 소비자 → Identity 서버 간 호출 인증 | 승인. 새 체계를 만들지 않고 기존 내부 인증(서비스 ID·Secret 헤더 패턴)을 재사용한다. 헤더는 `X-Service-Id`·`X-Service-Secret` 이다(platform-services `BetaServiceAuthenticationFilter`, 브랜치 `claude/rpl-464-signup-disconnect-core`). 서비스 ID 는 `platform-beta` 이다. Beta 전용 자격증명을 쓰고 이 API 만 허용한다(최소권한, MUST). 사용자·Gateway 신원 헤더가 함께 오거나 서비스 헤더가 없음·중복·불일치이면 403 으로 거절한다. Gateway 는 공개 경로에서 `/api/v1/internal/**` 을 차단한다(MUST) |
 | D-3 | **승인됨(2026-12-14)** | `ticket_expires_at` 추가와 Beta δ 만료 안전 정책 적용 | 승인. δ=30초는 후보값, 상한 증명 전 활성화 금지 |
 | D-4 | UNKNOWN | 쿠키 도메인 관계. Beta 가 심은 `SameSite=Lax` 쿠키를 Identity 가입 화면이 받을 수 있는 same-site 인지, 아니면 토큰을 URL·폼으로 넘겨야 하는지 | 실측 필요(NOT_RUN) |
-| D-5 | 미정(후보·추천 있음) | 소유권 결합값(3.11.7 표) | 추천 (나) 키 있는 이메일 해시. 키 보관은 운영 세션 결정. UNKNOWN: 가입 전 `sub` 존재 여부 |
+| D-5 | **승인됨(2026-12-14 Owner)** | 소유권 결합값(3.11.7) | 승인. 컬럼 `owner_hmac` = `HMAC-SHA256(키, 정규화한 이메일)`, `reserveSignup` 입력은 `ownerEmail`. HMAC 은 Identity 만 계산하고 키는 Beta 와 공유하지 않는다. 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다. 키 보관·회전은 운영 세션 결정 |
 | D-6 | **승인됨(2026-12-14)** | `getSignupState` 에서 `not_started` 와 `in_progress` 를 구분 | 승인(R1-M02) |
 | D-7 | UNKNOWN | `IN_PROGRESS` 장기 잔류 행의 운영 정리 절차(재시작·폐기) | 미정. 자동 삭제 금지만 확정 |
 | D-8 | UNKNOWN | `shared_signup` 마이그레이션 번호·스키마 위치, Carelog `carelog_registration_operation` 과의 통합 여부 | 구현 PR 이 확인 |
@@ -1108,8 +1102,10 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 | `purpose` | 필수 필드 | 넣지 않는 필드 | 상태 |
 |---|---|---|---|
 | `login_bridge` | 기존 그대로: `accountId`, `bindingHash`, `clientId`, `consentedAt`, `createdAt`, `expiresAt`, `ttl`(§17.2.b) | `disconnectKey` | 기존 의미 불변 |
-| `disconnect` | `accountId`, `clientId`, `disconnectKey`, `bindingHash`(M-9 와 같은 계산식, 해제 interaction 기준), `createdAt`, `expiresAt`, `ttl` | `consentedAt` (MUST NOT. 해제는 동의를 새로 만들지 않는다) | 이 절 |
+| `disconnect` | `accountId`, `clientId`, `disconnectKey`, `interactionUid`(인쇄 가능 ASCII, 공백 없음, 128자 이하. Lambda 는 이 값을 무시한다), `bindingHash`(M-9 와 같은 계산식, 해제 interaction 기준), `createdAt`, `expiresAt`, `ttl` | `consentedAt` (MUST NOT. 해제는 동의를 새로 만들지 않는다) | 이 절 |
 | `beta_signup` | 정의하지 않는다 | 해당 없음 | **예약값, 이 계약에서 사용하지 않음**(§3.11.7 검토 결과). 어떤 Lambda 도 이 값을 consume 하지 않는다 |
+
+`interactionUid` 와 `disconnectKey` 는 같은 형식 제한을 받는다(MUST): 인쇄 가능 ASCII, 공백 없음, 128자 이하. 이를 벗어나면 거절한다. Lambda 는 Handoff 의 `interactionUid` 를 무시한다(결합 검증은 `bindingHash` 로 한다).
 
 - 모든 새 Handoff 는 `purpose` 를 MUST 기록한다. `purpose` 가 없거나 알 수 없는 값이면 어떤 consume 도 거부한다(fail-closed).
 - **consume 조건식은 purpose 별로 따로 둔다(MUST).** 공통 조건식에 OR 로 합치지 않는다. 다른 purpose 의 Handoff 는 조건 실패로 거부된다.
@@ -1435,7 +1431,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | 항목 | 값 |
 |---|---|
 | 키 | PK `nonceHash`(S) = SHA-256 hex(nonce 원문). 원문은 저장·로그 금지(§10.3). 정렬 키 없음 |
-| 속성 | `accountId`(S), `bindingHash`(S, 결합값 해시. 계산식은 §10.3 M-9 결정을 따른다. 입력 bindSecret 은 쿠키 원문이며 Core 로 넘기지 않는다), `createdAt`(N), `expiresAt`(N, `createdAt` + 60초 이하, §10.3), `consumedAt`(N, 소비 후에만 존재하는 sparse 속성), `ttl`(N), `consentedAt`(N, Core 가 명시 동의를 확정한 시각. 확정 요청마다 1회 기록하고 재시도해도 바꾸지 않는다, DEC-131), `clientId`(S, DEC-131), `purpose`(S, `login_bridge` / `disconnect` / `beta_signup`(예약, 미사용). §10.2.b. 새 레코드에 MUST 기록하고 consume 조건식은 purpose 별로 둔다), `disconnectKey`(S, `purpose = disconnect` 에서만. §10.2.b, §17.2.c) |
+| 속성 | `accountId`(S), `bindingHash`(S, 결합값 해시. 계산식은 §10.3 M-9 결정을 따른다. 입력 bindSecret 은 쿠키 원문이며 Core 로 넘기지 않는다), `createdAt`(N), `expiresAt`(N, `createdAt` + 60초 이하, §10.3), `consumedAt`(N, 소비 후에만 존재하는 sparse 속성), `ttl`(N), `consentedAt`(N, Core 가 명시 동의를 확정한 시각. 확정 요청마다 1회 기록하고 재시도해도 바꾸지 않는다, DEC-131), `clientId`(S, DEC-131), `purpose`(S, `login_bridge` / `disconnect` / `beta_signup`(예약, 미사용). §10.2.b. 새 레코드에 MUST 기록하고 consume 조건식은 purpose 별로 둔다), `disconnectKey`(S, `purpose = disconnect` 에서만. §10.2.b, §17.2.c), `interactionUid`(S, `purpose = disconnect` 에서만. 인쇄 가능 ASCII, 공백 없음, 128자 이하. Lambda 는 이 값을 무시한다, §10.2.b) |
 | GSI | 없음 |
 | TTL | `ttl = createdAt + 60 + O-2`. 소비된 항목도 같은 시점에 삭제된다. 재사용 시도는 `expiresAt` 조건과 항목 부재로 거부된다(M-12) |
 | 쓰기 | Core: `PutItem`, 조건 `attribute_not_exists(nonceHash)`(§10.3) |
@@ -2074,6 +2070,8 @@ flowchart LR
 - RPL-448 (2026-12-10, Owner 결정): 표식 경보 규칙(`attempts` 5 이상이면 `revoke_retry_stuck` 1회, `grantId` 는 해시만)은 §17.2.c 확정 규칙이다.
 - RPL-448 (2026-12-10, Owner 결정): Snapshot 읽기 역할의 `account-status` `GetItem` 은 `ProjectionExpression` 을 필수로 한다(§7.5).
 - RPL-448 (2026-12-10, Owner 승인): `RevokeRetry` 자동 발견 경로는 `revoke-retry-index`(§17.2.c.1)다. 근거: Owner 지시(2026-12-10), Jira RPL-448. Jira 코멘트 링크는 아직 없다(확보 시 추가). 인프라 적용·배포는 별도 승인. 승인 조건 MUST 는 §17.2.c.1 (a)–(h)다(M-20).
+- RPL-464 (2026-12-14, Owner 승인): D-2 Beta → Identity 서버 간 호출은 기존 내부 인증(`X-Service-Id`·`X-Service-Secret`, 서비스 ID `platform-beta`, Beta 전용 최소권한 자격증명)을 재사용하고 Gateway 는 공개 경로의 `/api/v1/internal/**` 을 차단한다(§3.11.9). 근거: [platform-services #96](https://github.com/ranikun-labs/platform-services/pull/96), Jira RPL-464.
+- RPL-464 (2026-12-14, Owner 승인): D-5 소유권 결합값은 `owner_hmac` = `HMAC-SHA256(키, 정규화한 이메일)`, 입력은 `ownerEmail`, 키는 Identity 만 갖고 Beta 와 공유하지 않으며 인증 수단으로 쓰지 않는다(§3.11.7). 근거: [platform-services #96](https://github.com/ranikun-labs/platform-services/pull/96), Jira RPL-464.
 
 ### 17.9 미결 목록
 
