@@ -521,7 +521,7 @@ UPDATE shared_signup
 - 따라서 `beta_signup` 은 §10.2.b 의 `purpose` 값 목록에 **예약값(미사용)** 으로만 남기고, 어떤 consume 도 이 값을 받지 않는다(MUST). 사용하려면 Owner 승인과 별도 계약이 필요하다.
 
 - 버리는 것(추천안): 티켓 상태의 단일 보관. 숨은 비용: Beta 와 Identity 가 모두 해시를 가지므로 Beta 는 Identity 응답 세대를 따르는 규칙을 어기지 않게 해야 한다.
-- **서버 간 호출 인증은 미정(Owner·운영 세션 결정)이다.** 이 계약은 새 인증 체계를 만들지 않는다. 결정되기 전에는 `reserveSignup`·`getSignupState` 를 외부에 열지 않는다(MUST).
+- **서버 간 호출 인증은 D-2 승인(§3.11.9)을 따른다.** 이 계약은 새 인증 체계를 만들지 않는다. D-2 승인(§3.11.9)에 따른 서비스 인증과 Gateway 차단 없이는 `reserveSignup`·`getSignupState` 를 외부에 열지 않는다(MUST).
 
 #### 3.11.8 활성화 조건
 
@@ -535,7 +535,7 @@ UPDATE shared_signup
 | # | 구분 | 항목 | 추천·상태 |
 |---|---|---|---|
 | D-1 | Owner 결정 | Beta 티켓 전달 방식(3.11.7) | 추천: Beta 가 초대 소비 뒤 `reserveSignup` 으로 행을 만들고 Identity 가 자기 행만 대조. 순서는 3.11.7 로 고정(Owner 2026-12-14) |
-| D-2 | **승인됨(2026-12-14 Owner)** | Beta → Identity, 소비자 → Identity 서버 간 호출 인증 | 승인. 새 체계를 만들지 않고 기존 내부 인증(서비스 ID·Secret 헤더 패턴)을 재사용한다. 헤더는 `X-Service-Id`·`X-Service-Secret` 이다(platform-services `BetaServiceAuthenticationFilter`, 브랜치 `claude/rpl-464-signup-disconnect-core`). 서비스 ID 는 `platform-beta` 이다. Beta 전용 자격증명을 쓰고 이 API 만 허용한다(최소권한, MUST). 사용자·Gateway 신원 헤더가 함께 오거나 서비스 헤더가 없음·중복·불일치이면 403 으로 거절한다. Gateway 는 공개 경로에서 `/api/v1/internal/**` 을 차단한다(MUST) |
+| D-2 | **승인됨(2026-12-14 Owner)** | Beta → Identity, 소비자 → Identity 서버 간 호출 인증 | 승인. 새 체계를 만들지 않고 기존 내부 인증(서비스 ID·Secret 헤더 패턴)을 재사용한다. 헤더는 `X-Service-Id`·`X-Service-Secret` 이다(platform-services `BetaServiceAuthenticationFilter`, 근거: https://github.com/ranikun-labs/platform-services/pull/96). 서비스 ID 는 `platform-beta` 이다. Beta 전용 자격증명을 쓰고 이 API 만 허용한다(최소권한, MUST). 사용자·Gateway 신원 헤더가 함께 오거나 서비스 헤더가 없음·중복·불일치이면 403 으로 거절한다. Gateway 는 공개 경로에서 `/api/v1/internal/**` 을 차단한다(MUST) |
 | D-3 | **승인됨(2026-12-14)** | `ticket_expires_at` 추가와 Beta δ 만료 안전 정책 적용 | 승인. δ=30초는 후보값, 상한 증명 전 활성화 금지 |
 | D-4 | UNKNOWN | 쿠키 도메인 관계. Beta 가 심은 `SameSite=Lax` 쿠키를 Identity 가입 화면이 받을 수 있는 same-site 인지, 아니면 토큰을 URL·폼으로 넘겨야 하는지 | 실측 필요(NOT_RUN) |
 | D-5 | **승인됨(2026-12-14 Owner)** | 소유권 결합값(3.11.7) | 승인. 컬럼 `owner_hmac` = `HMAC-SHA256(키, 정규화한 이메일)`, `reserveSignup` 입력은 `ownerEmail`. HMAC 은 Identity 만 계산하고 키는 Beta 와 공유하지 않는다. 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다. 키 보관·회전은 운영 세션 결정 |
