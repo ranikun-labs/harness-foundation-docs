@@ -12,7 +12,7 @@ effective_condition: "Owner 수락 + main 병합 + 발효 기록(활성화 Closu
 effective_from: "2026-12-14T15:31:30+09:00"
 activation_record_merge_commit_sha: "b3a84d95631e82649d44d5ef8f98a09dc2ef23cf"
 activation_record_merged_at: "2026-12-14T15:31:30+09:00"
-activation_record_pr: null
+activation_record_pr: 102
 activation_record_reviewed_head: null
 activation_record_review_status: pending
 activation_record_gate: "owner_merge_gate"
