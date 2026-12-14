@@ -8,8 +8,14 @@ owner_direction_date: "2026-12-02"
 owner_direction_ref: "https://ranikunlabs.atlassian.net/browse/RPL-208"
 owner_direction_basis: "https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785"
 owner_merge_approval_status: source_merge_completed
-effective_condition: "Owner 수락 + main 병합 + 발효 기록(활성화 Closure의 effective_from)이 모두 끝나야 v1.4 발효. Closure PR 병합 시각을 병합 직후 기록 커밋으로 effective_from에 적는다. 그 기록이 끝나기 전까지 v1.3이 유효하다"
+effective_condition: "Owner 수락 + main 병합 + 발효 기록(활성화 Closure의 effective_from)이 모두 끝나야 v1.4 발효. Closure PR 병합 시각을 병합 직후 기록 커밋으로 effective_from에 적는다. 그 기록이 끝나기 전까지 v1.3이 유효하다. 발효 기록은 기록 PR(검수 고정 HEAD, Owner Merge Gate)로 반영한다. Closure PR 병합 시각부터 기록 커밋 병합 전까지 생성·변경된 이슈는 v1.3(§8.1) 기준으로 확정하며, v1.4/§8.3으로 재분류·소급 적용하지 않는다."
 effective_from: null
+activation_record_merge_commit_sha: null
+activation_record_merged_at: null
+activation_record_pr: null
+activation_record_reviewed_head: null
+activation_record_review_status: pending
+activation_record_gate: "owner_merge_gate"
 merge_commit_sha: "2058c5c8f52efcc6353aa697db71af6f2f3c931b"
 merged_at: "2026-12-03T09:38:19+09:00"
 merge_method: rebase
@@ -80,7 +86,8 @@ supporting_architecture_inputs:
 
 > **Source Merge 완료 · 미발효 (2026-12-03).** [PR #56](https://github.com/ranikun-labs/harness-foundation-docs/pull/56)이 2026-12-03 09:38 KST Rebase Merge로 `main`에 반영됐다(최종 `2058c5c8`). 검수 HEAD `f60377b`와 반영 SHA의 Tree는 같다. §7.3상 `dev` 없는 저장소는 Merge Commit이어야 하나 Rebase Merge로 병합된 편차를 기록한다. `f60377b` 재검수는 Owner 확인 PASS다(2026-12-08 Owner가 f60377b 대상임을 직접 확인). **Owner 수락 기록과 `effective_from` 기록 전까지 v1.3이 유효하다.**
 >
-> **Owner 수락 기록 (2026-12-14, RPL-208).** 기준 Merge SHA `2058c5c8f52efcc6353aa697db71af6f2f3c931b`를 Owner가 최종 수락했다. `effective_from`은 실제 Closure PR 병합 시각을 확인하여 기록한다. 예상 시각을 쓰거나 소급 발효하지 않는다. Closure PR 병합 시각을 병합 직후 기록 커밋으로 `effective_from`에 적는다. 그 기록이 끝나기 전까지 v1.3이 유효하다. 기존 설계 재검토나 별도 Pilot은 추가하지 않는다.
+> **Owner 수락 기록 (2026-12-14, RPL-208).** 기준 Merge SHA `2058c5c8f52efcc6353aa697db71af6f2f3c931b`를 Owner가 최종 수락했다. `effective_from`은 실제 Closure PR 병합 시각을 확인하여 기록한다. 예상 시각을 쓰거나 소급 발효하지 않는다. Closure PR 병합 시각을 병합 직후 기록 커밋으로 `effective_from`에 적는다. 그 기록이 끝나기 전까지 v1.3이 유효하다. 기존 설계 재검토나 별도 Pilot은 추가하지 않는다. 발효 기록은 기록 PR(검수 고정 HEAD, Owner Merge Gate)로 반영한다. Closure PR 병합 시각부터 기록 커밋 병합 전까지 생성·변경된 이슈는 v1.3(§8.1) 기준으로 확정하며, v1.4/§8.3으로 재분류·소급 적용하지 않는다.
+>
 > **v1.4 개정 요약 (RPL-208 · Owner 방향 승인 2026-12-02 · 발효 기록 전 미발효).** 실제 운영 구조(Confluence [PKG-WM-01](https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785))를 Git 정본에 반영한다.
 > ① 업무 계층 Epic → Story/Feature(같은 층) → Sub-task (§3.8) ② 1티켓 = 1PR, PR 제목·브랜치에 대표 키 1개 (§7.1) ③ 자동 완료는 Sub-task·Task 유형만, Story·Feature·Epic은 목표 검증 후 완료 (§7.2) ④ 병합 규칙: 작업 브랜치 → `dev` Rebase Merge, `dev` → `main` 승격 Merge Commit (§7.3) ⑤ 일반 Task 생성 간소화 Taxonomy §8.3 채택 (§11.1).
 > **v1.4는 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효한다. 그 전까지(병합 직후~Closure 전 포함) v1.3이 유효하다.** 병합만으로 발효하지 않으며, 발효도 Jira Admin 설정 변경·기존 티켓 Parent 일괄 변경·Runtime 자동화 구현은 승인하지 않는다. 옛 가설(Epic → Story → Feature)을 담은 Draft [PR #54](https://github.com/ranikun-labs/harness-foundation-docs/pull/54)는 이 개정으로 대체된다.
