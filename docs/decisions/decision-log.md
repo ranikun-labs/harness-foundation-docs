@@ -6264,6 +6264,10 @@ superseded_by: []
 
 결정: 2026-12-14 Governance v1.4·Taxonomy §8.3 Owner 수락·발효(기준 2058c5c8, Closure #101 b3a84d9, effective_from 2026-12-14T15:31:30+09:00) RPL-208
 
+affected_docs: [docs/governance/portfolio-work-management-governance.md, docs/governance/jira-field-taxonomy.md, docs/governance/README.md]
+constraints: Closure 병합~기록 PR 병합 사이 생성·변경 이슈는 v1.3 확정. 발효 시각 이전 이슈를 v1.4·§8.3으로 소급 재분류하지 않는다.
+Jira: https://ranikunlabs.atlassian.net/browse/RPL-208
+
 ---
 
 # Part III. Workflow Decisions
