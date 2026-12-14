@@ -9,9 +9,9 @@ owner_direction_ref: "https://ranikunlabs.atlassian.net/browse/RPL-208"
 owner_direction_basis: "https://ranikunlabs.atlassian.net/wiki/spaces/RLAB/pages/36470785"
 owner_merge_approval_status: source_merge_completed
 effective_condition: "Owner 수락 + main 병합 + 발효 기록(활성화 Closure의 effective_from)이 모두 끝나야 v1.4 발효. Closure PR 병합 시각을 병합 직후 기록 커밋으로 effective_from에 적는다. 그 기록이 끝나기 전까지 v1.3이 유효하다. 발효 기록은 기록 PR(검수 고정 HEAD, Owner Merge Gate)로 반영한다. Closure PR 병합 시각부터 기록 커밋 병합 전까지 생성·변경된 이슈는 v1.3(§8.1) 기준으로 확정하며, v1.4/§8.3으로 재분류·소급 적용하지 않는다."
-effective_from: null
-activation_record_merge_commit_sha: null
-activation_record_merged_at: null
+effective_from: "2026-12-14T15:31:30+09:00"
+activation_record_merge_commit_sha: "b3a84d95631e82649d44d5ef8f98a09dc2ef23cf"
+activation_record_merged_at: "2026-12-14T15:31:30+09:00"
 activation_record_pr: null
 activation_record_reviewed_head: null
 activation_record_review_status: pending
@@ -82,7 +82,7 @@ supporting_architecture_inputs:
   - source-inputs/Carelog-Finance-Dev-Harness-공통-MSA-플랫폼-설계-v2.md
 ---
 
-# Ranikun Labs Portfolio Work Management Governance v1.4 — 수락됨, 발효 시각 기록 대기 (기록 전까지 v1.3 EFFECTIVE)
+# Ranikun Labs Portfolio Work Management Governance v1.4 — EFFECTIVE(2026-12-14T15:31:30+09:00)
 
 > **Source Merge 완료 · 미발효 (2026-12-03).** [PR #56](https://github.com/ranikun-labs/harness-foundation-docs/pull/56)이 2026-12-03 09:38 KST Rebase Merge로 `main`에 반영됐다(최종 `2058c5c8`). 검수 HEAD `f60377b`와 반영 SHA의 Tree는 같다. §7.3상 `dev` 없는 저장소는 Merge Commit이어야 하나 Rebase Merge로 병합된 편차를 기록한다. `f60377b` 재검수는 Owner 확인 PASS다(2026-12-08 Owner가 f60377b 대상임을 직접 확인). **Owner 수락 기록과 `effective_from` 기록 전까지 v1.3이 유효하다.**
 >
@@ -535,7 +535,7 @@ Canonical Reference를 포함해야 한다. Confluence가 ADR, Contract, Jira
 
 ## 11. Jira Taxonomy Rollout Plan (정책 승인·실행 분리)
 
-**경량 실행 경로(승인 전 제안):** 소규모 RPL의 **소량·단일 Writer·직렬 실행·Owner 감독형 수동 작업 또는 Owner 승인형 AI Jira Writer 작업**에 의한 G2 이전·G3 Create에서는 [Taxonomy §8.0](jira-field-taxonomy.md)에 따라 별도 Registry 서비스 대신 **단일 버전 관리 CSV/JSON 대장, 사전 Snapshot, Jira Changelog, 저장 후 전수 검증**을 사용한다. 필드 Required/Default 조정·지원 유형·시험 Create·권위 전환·Rollback 검증은 유지한다. **이번 문서 PR 병합과 실제 Jira Write/G3 Cutover 승인은 별개**이며, RPL-111 계약 변경·완료 76건 Backfill·G4 Legacy 삭제는 범위 밖이다. 무인·동시·복수 Writer·대량 Create는 승인·발효된 일반 RPL Task 경로를 제외하고 Taxonomy §8.1의 강화 계약을 따른다. 승인·발효된 일반 RPL Task만 Taxonomy §8.3을 따른다. §8.3은 이 v1.4 개정으로 채택되며 v1.4와 함께 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효한다(§11.1). 현재 상태는 수락됨, 발효 시각 기록 대기다(2026-12-14, RPL-208). 그 기록 전까지 v1.3이 유효하다.
+**경량 실행 경로(승인 전 제안):** 소규모 RPL의 **소량·단일 Writer·직렬 실행·Owner 감독형 수동 작업 또는 Owner 승인형 AI Jira Writer 작업**에 의한 G2 이전·G3 Create에서는 [Taxonomy §8.0](jira-field-taxonomy.md)에 따라 별도 Registry 서비스 대신 **단일 버전 관리 CSV/JSON 대장, 사전 Snapshot, Jira Changelog, 저장 후 전수 검증**을 사용한다. 필드 Required/Default 조정·지원 유형·시험 Create·권위 전환·Rollback 검증은 유지한다. **이번 문서 PR 병합과 실제 Jira Write/G3 Cutover 승인은 별개**이며, RPL-111 계약 변경·완료 76건 Backfill·G4 Legacy 삭제는 범위 밖이다. 무인·동시·복수 Writer·대량 Create는 승인·발효된 일반 RPL Task 경로를 제외하고 Taxonomy §8.1의 강화 계약을 따른다. 승인·발효된 일반 RPL Task만 Taxonomy §8.3을 따른다. §8.3은 이 v1.4 개정으로 채택되며 v1.4와 함께 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효한다(§11.1). 현재 상태는 EFFECTIVE(2026-12-14T15:31:30+09:00)다.
 
 **2026-10-15 정책 발효 시점의 역사적 상태:** Owner 정책 승인·main 병합 완료(2026-10-15 15:03 KST) / 당시 Jira Admin·이슈 데이터 미변경.
 
@@ -680,6 +680,6 @@ Jira CRUD 규칙 전문을 매 티켓에 반복 복사하지 않고 승인 문�
 
 | 버전 | 상태 | 주요 변경 |
 |---|---|---|
-| v1.4 | 수락됨, 발효 시각 기록 대기 (2026-12-14, RPL-208; SOURCE MERGED 2026-12-03) | 업무 계층 §3.8, 1티켓=1PR §7.1, 자동 완료 범위 §7.2, 병합 방식 §7.3, 일반 Task 생성 간소화 §11.1(Taxonomy §8.3 채택). Draft PR #54 대체 |
+| v1.4 | EFFECTIVE(2026-12-14T15:31:30+09:00) (RPL-208; SOURCE MERGED 2026-12-03) | 업무 계층 §3.8, 1티켓=1PR §7.1, 자동 완료 범위 §7.2, 병합 방식 §7.3, 일반 Task 생성 간소화 §11.1(Taxonomy §8.3 채택). Draft PR #54 대체 |
 | v1.3 | EFFECTIVE 2026-10-28 | Workstream별 Active Objective·병렬 실행(§4), DEC-065 전사 WIP≤3 부분 대체 |
 | v1.2 | EFFECTIVE 2026-10-15 | Product·Component·Concern 필수 분류 개정, Taxonomy v1.0 연계 |

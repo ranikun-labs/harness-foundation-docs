@@ -6256,6 +6256,16 @@ superseded_by: []
 
 ---
 
+## DEC-147 — Governance v1.4·Taxonomy §8.3을 Owner 수락·발효한다 (RPL-208)
+
+**Status:** accepted
+**Decision date:** 2026-12-14
+**Approval source:** Owner 수락, 2026-12-14, RPL-208
+
+결정: 2026-12-14 Governance v1.4·Taxonomy §8.3 Owner 수락·발효(기준 2058c5c8, Closure #101 b3a84d9, effective_from 2026-12-14T15:31:30+09:00) RPL-208
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
