@@ -1102,10 +1102,10 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 | `purpose` | 필수 필드 | 넣지 않는 필드 | 상태 |
 |---|---|---|---|
 | `login_bridge` | 기존 그대로: `accountId`, `bindingHash`, `clientId`, `consentedAt`, `createdAt`, `expiresAt`, `ttl`(§17.2.b) | `disconnectKey` | 기존 의미 불변 |
-| `disconnect` | `accountId`, `clientId`, `disconnectKey`, `interactionUid`(인쇄 가능 ASCII, 공백 없음, 128자 이하. Lambda 는 이 값을 무시한다), `bindingHash`(M-9 와 같은 계산식, 해제 interaction 기준), `createdAt`, `expiresAt`, `ttl` | `consentedAt` (MUST NOT. 해제는 동의를 새로 만들지 않는다) | 이 절 |
+| `disconnect` | `accountId`, `clientId`, `disconnectKey`, `interactionUid`(Lambda 는 이 값을 무시한다), `bindingHash`(M-9 와 같은 계산식, 해제 interaction 기준), `createdAt`, `expiresAt`, `ttl` | `consentedAt` (MUST NOT. 해제는 동의를 새로 만들지 않는다) | 이 절 |
 | `beta_signup` | 정의하지 않는다 | 해당 없음 | **예약값, 이 계약에서 사용하지 않음**(§3.11.7 검토 결과). 어떤 Lambda 도 이 값을 consume 하지 않는다 |
 
-`interactionUid` 와 `disconnectKey` 는 같은 형식 제한을 받는다(MUST): 인쇄 가능 ASCII, 공백 없음, 128자 이하. 이를 벗어나면 거절한다. Lambda 는 Handoff 의 `interactionUid` 를 무시한다(결합 검증은 `bindingHash` 로 한다).
+Lambda 는 Handoff 의 `interactionUid` 를 무시한다(결합 검증은 `bindingHash` 로 한다). `interactionUid`·`disconnectKey` 의 형식 제한은 이 PR 에서 정하지 않는다(RPL-447 연결 해제 계약에서 Owner 결정으로 다룬다).
 
 - 모든 새 Handoff 는 `purpose` 를 MUST 기록한다. `purpose` 가 없거나 알 수 없는 값이면 어떤 consume 도 거부한다(fail-closed).
 - **consume 조건식은 purpose 별로 따로 둔다(MUST).** 공통 조건식에 OR 로 합치지 않는다. 다른 purpose 의 Handoff 는 조건 실패로 거부된다.
@@ -1431,7 +1431,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | 항목 | 값 |
 |---|---|
 | 키 | PK `nonceHash`(S) = SHA-256 hex(nonce 원문). 원문은 저장·로그 금지(§10.3). 정렬 키 없음 |
-| 속성 | `accountId`(S), `bindingHash`(S, 결합값 해시. 계산식은 §10.3 M-9 결정을 따른다. 입력 bindSecret 은 쿠키 원문이며 Core 로 넘기지 않는다), `createdAt`(N), `expiresAt`(N, `createdAt` + 60초 이하, §10.3), `consumedAt`(N, 소비 후에만 존재하는 sparse 속성), `ttl`(N), `consentedAt`(N, Core 가 명시 동의를 확정한 시각. 확정 요청마다 1회 기록하고 재시도해도 바꾸지 않는다, DEC-131), `clientId`(S, DEC-131), `purpose`(S, `login_bridge` / `disconnect` / `beta_signup`(예약, 미사용). §10.2.b. 새 레코드에 MUST 기록하고 consume 조건식은 purpose 별로 둔다), `disconnectKey`(S, `purpose = disconnect` 에서만. §10.2.b, §17.2.c), `interactionUid`(S, `purpose = disconnect` 에서만. 인쇄 가능 ASCII, 공백 없음, 128자 이하. Lambda 는 이 값을 무시한다, §10.2.b) |
+| 속성 | `accountId`(S), `bindingHash`(S, 결합값 해시. 계산식은 §10.3 M-9 결정을 따른다. 입력 bindSecret 은 쿠키 원문이며 Core 로 넘기지 않는다), `createdAt`(N), `expiresAt`(N, `createdAt` + 60초 이하, §10.3), `consumedAt`(N, 소비 후에만 존재하는 sparse 속성), `ttl`(N), `consentedAt`(N, Core 가 명시 동의를 확정한 시각. 확정 요청마다 1회 기록하고 재시도해도 바꾸지 않는다, DEC-131), `clientId`(S, DEC-131), `purpose`(S, `login_bridge` / `disconnect` / `beta_signup`(예약, 미사용). §10.2.b. 새 레코드에 MUST 기록하고 consume 조건식은 purpose 별로 둔다), `disconnectKey`(S, `purpose = disconnect` 에서만. §10.2.b, §17.2.c), `interactionUid`(S, `purpose = disconnect` 에서만. Lambda 는 이 값을 무시한다, §10.2.b) |
 | GSI | 없음 |
 | TTL | `ttl = createdAt + 60 + O-2`. 소비된 항목도 같은 시점에 삭제된다. 재사용 시도는 `expiresAt` 조건과 항목 부재로 거부된다(M-12) |
 | 쓰기 | Core: `PutItem`, 조건 `attribute_not_exists(nonceHash)`(§10.3) |
