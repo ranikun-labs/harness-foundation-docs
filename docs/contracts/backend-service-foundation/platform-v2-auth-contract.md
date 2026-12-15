@@ -1106,7 +1106,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 | `disconnect` | `accountId`, `clientId`, `disconnectKey`, `interactionUid`(ASCII 0x21~0x7E(인쇄 가능, 공백 없음), 1~128자. Lambda 는 이 값을 무시한다), `bindingHash`(M-9 와 같은 계산식, 해제 interaction 기준), `createdAt`, `expiresAt`, `ttl` | `consentedAt` (MUST NOT. 해제는 동의를 새로 만들지 않는다) | 이 절 |
 | `beta_signup` | 정의하지 않는다 | 해당 없음 | **예약값, 이 계약에서 사용하지 않음**(§3.11.7 검토 결과). 어떤 Lambda 도 이 값을 consume 하지 않는다 |
 
-**`interactionUid` 저장과 Lambda 무시(MUST, RPL-447 이 PR 범위).** Core 는 해제 Handoff 에 `interactionUid` 를 필수로 저장한다. 이유: 해제 요청이 어느 해제 interaction 에서 왔는지 운영 추적·감사에 쓰기 위해서다(현재 구현 platform-services #96 이 저장한다). Lambda 는 Handoff 의 `interactionUid` 를 판정에 쓰지 않는다. 결합 검증은 `bindingHash`(해제 interaction 기준 M-9 계산식)로 하며, `interactionUid` 는 브라우저 fragment 로 오가는 값이라 단독 검증 근거가 되지 못하기 때문이다. **형식(MUST, Owner 결정 2026-12-15 B).** `interactionUid`·`disconnectKey` 의 입력 계약은 ASCII 0x21~0x7E(인쇄 가능, 공백 없음), 1~128자 이다. 벗어나면 거절한다. 지금의 43자 ID 생성 방식은 그대로 두며, 이 형식은 입력 허용 범위일 뿐 생성 길이를 바꾸지 않는다. nonce·`bindingHash` 계약은 완화하지 않는다. 현재 구현(platform-services #96)의 형식 검증과 같다.
+**`interactionUid` 저장과 Lambda 무시(MUST, RPL-447 이 PR 범위).** Core 는 해제 Handoff 에 `interactionUid` 를 필수로 저장한다. 이유(추론, 확정 근거 없음): 해제 요청이 어느 해제 interaction 에서 왔는지 운영 추적·감사에 쓰기 위한 것으로 본다. 확인된 사실은 현재 구현 platform-services #96 이 저장한다는 것뿐이다. Lambda 는 Handoff 의 `interactionUid` 를 판정에 쓰지 않는다. 결합 검증은 `bindingHash`(해제 interaction 기준 M-9 계산식)로 하며, `interactionUid` 는 브라우저 fragment 로 오가는 값이라 단독 검증 근거가 되지 못하기 때문이다. **형식(MUST, Owner 결정 2026-12-15 B).** `interactionUid`·`disconnectKey` 의 입력 계약은 ASCII 0x21~0x7E(인쇄 가능, 공백 없음), 1~128자 이다. 벗어나면 거절한다. 지금의 43자 ID 생성 방식은 그대로 두며, 이 형식은 입력 허용 범위일 뿐 생성 길이를 바꾸지 않는다. nonce·`bindingHash` 계약은 완화하지 않는다. 현재 구현(platform-services #96)의 형식 검증과 같다.
 
 - 모든 새 Handoff 는 `purpose` 를 MUST 기록한다. `purpose` 가 없거나 알 수 없는 값이면 어떤 consume 도 거부한다(fail-closed).
 - **consume 조건식은 purpose 별로 따로 둔다(MUST).** 공통 조건식에 OR 로 합치지 않는다. 다른 purpose 의 Handoff 는 조건 실패로 거부된다.
@@ -2085,7 +2085,6 @@ flowchart LR
 - RPL-447 (2026-12-15, Owner 결정, DEV 검증 후보): W 안전 예산 후보값 `W_write` 1,200초, `ε_ttl` 10초, `m` 90초, `W_max` 1,300초, 기존 Consent 해제 마커 TTL 하한 해제 시각 + 1,380초. **후보값 기록일 뿐 운영 상한 확정이나 기능 활성화 승인이 아니다.** 1,200초를 `W_max` 로 정의하지 않는다. 값·근거 정본은 §10.2.a P1. 근거: Owner 결정(질문 박스), Jira RPL-447.
 - RPL-464 (2026-12-15, Owner 결정): V0.1 Beta 신청 승인은 AWS IAM 직접 호출로 한다. Core Identity 관리자 로그인·관리자 웹 화면·공개 관리자 API 는 V0.1 에서 제외한다. 이 계약의 D-2(Beta → Identity 서버 간 인증)와 충돌하지 않는다. 근거: Owner 결정(MCP Main 전달), Jira RPL-464.
 - RPL-447 (2026-12-15, Owner 결정 B): 연결 해제 ID 형식. `interactionUid`·`disconnectKey` 입력은 ASCII 0x21~0x7E, 공백 없음, 1~128자. 43자 생성 방식 유지. nonce·`bindingHash` 계약 완화 없음(§10.2.b, §17.2.b). 근거: [Jira RPL-447 코멘트 11583](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11583).
-- RPL-464 (2026-12-15, Owner 결정 A): 미처리 Beta 신청은 최초 신청 시각부터 30일 보존한다. 만료된 신청은 승인할 수 없고, 중복 요청으로 보존 기간을 늘리지 않으며, 기존 신청에도 소급한다. 만료 뒤 재신청은 허용한다. 90/90/30 보존 계약은 유지한다(정본: Jira RPL-464 코멘트 11555, 구현은 Beta). 이 계약 본문에는 해당 절이 없다. 근거: [Jira RPL-464 코멘트 11582](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11582).
 
 ### 17.9 미결 목록
 
