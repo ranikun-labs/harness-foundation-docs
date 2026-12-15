@@ -479,7 +479,7 @@ UPDATE shared_signup
 - **#452 변경 목록(필요 시, MCP 쪽 Writer 구현, 미확인).** (1) `signup-store.mjs`: `getSignupState` 응답 해석에 `not_started` 를 추가하고 `none`/`unknown` 과 분리한다. (2) `signup-store.mjs`: `not_started` 를 `resume_signup` 으로 처리한다(만료 판정은 `expiresAt > at + δ`, `common.mjs` 와 같은 식). (3) `operator.mjs`: Owner 복구에서 재발급은 `not_started` 일 때만 호출하고 `in_progress`·`completed`·`unknown`·`none` 에서는 호출하지 않는다. (4) `reserveSignup` 호출 순서·재시도·응답 불명확 시 티켓 미전달(3.11.7). (5) 쿠키 유실·티켓 만료 시 재발급 안내.
 - `unknown` 을 `none` 으로 취급하면 MUST NOT 안 된다. 소비자는 `unknown` 에서 가입을 허용하지 않고 재시도하거나 거절한다. `not_started` 와 `in_progress` 는 구분한다(D-6 승인). "구분할 소비자가 없다"는 이전 서술은 철회한다.
 - `accountId` 는 `completed` 에서만 돌려준다. 그 외 상태에서는 노출하지 않는다(MUST).
-- **소유권 검증(MUST, R1-m02).** 행이 없을 때 `none` 을 돌려주려면 먼저 호출자가 그 신청의 소유자임이 확인돼야 한다. 행이 없으면 저장된 `owner_hmac` 가 없어 대조할 수 없으므로, 소유권은 **호출 입력과 인증된 호출자 주체**로 확인한다(예: 호출자가 서버 인증으로 확인한 소유 결합값). 확인할 수 없으면 `none` 이 아니라 `unknown` 이다(존재 여부를 드러내지 않는다). 행이 있으면 입력의 소유 결합값을 저장된 `owner_hmac` 와 상수 시간으로 비교하고 불일치는 `unknown` 이다. `applicationId` 만 알아서는 상태를 읽을 수 없다. 호출자 서비스 자체의 인증은 3.11.9 D-2(승인됨)를 따른다.
+- **소유권 검증(MUST, R1-m02).** 행이 없을 때 `none` 을 돌려주려면 먼저 호출자가 그 신청의 소유자임이 확인돼야 한다. 행이 없으면 저장된 `owner_hmac` 가 없어 대조할 수 없으므로, 소유권은 **호출 입력과 인증된 호출자 주체**로 확인한다(입력은 `ownerEmail` 이고, Identity 가 내부에서 `HMAC-SHA256(키, 정규화한 이메일)` 로 결합값을 계산한다. 호출자는 결합값을 직접 넘기지 않는다. 구현 platform-services #96 `SharedSignupInternalController` `state`). 확인할 수 없으면 `none` 이 아니라 `unknown` 이다(존재 여부를 드러내지 않는다). 행이 있으면 Identity 가 계산한 결합값을 저장된 `owner_hmac` 와 상수 시간으로 비교하고 불일치는 `unknown` 이다. `applicationId` 만 알아서는 상태를 읽을 수 없다. 호출자 서비스 자체의 인증은 3.11.9 D-2(승인됨)를 따른다.
 - 읽기 전용이며 어떤 상태도 바꾸지 않는다.
 
 #### 3.11.7 Beta 티켓 전달
@@ -1103,10 +1103,10 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 | `purpose` | 필수 필드 | 넣지 않는 필드 | 상태 |
 |---|---|---|---|
 | `login_bridge` | 기존 그대로: `accountId`, `bindingHash`, `clientId`, `consentedAt`, `createdAt`, `expiresAt`, `ttl`(§17.2.b) | `disconnectKey` | 기존 의미 불변 |
-| `disconnect` | `accountId`, `clientId`, `disconnectKey`, `interactionUid`(Lambda 는 이 값을 무시한다), `bindingHash`(M-9 와 같은 계산식, 해제 interaction 기준), `createdAt`, `expiresAt`, `ttl` | `consentedAt` (MUST NOT. 해제는 동의를 새로 만들지 않는다) | 이 절 |
+| `disconnect` | `accountId`, `clientId`, `disconnectKey`, `interactionUid`(ASCII 0x21~0x7E(인쇄 가능, 공백 없음), 1~128자. Lambda 는 이 값을 무시한다), `bindingHash`(M-9 와 같은 계산식, 해제 interaction 기준), `createdAt`, `expiresAt`, `ttl` | `consentedAt` (MUST NOT. 해제는 동의를 새로 만들지 않는다) | 이 절 |
 | `beta_signup` | 정의하지 않는다 | 해당 없음 | **예약값, 이 계약에서 사용하지 않음**(§3.11.7 검토 결과). 어떤 Lambda 도 이 값을 consume 하지 않는다 |
 
-Lambda 는 Handoff 의 `interactionUid` 를 무시한다(결합 검증은 `bindingHash` 로 한다). `interactionUid`·`disconnectKey` 의 형식 제한은 이 PR 에서 정하지 않는다(RPL-447 연결 해제 계약에서 Owner 결정으로 다룬다).
+Lambda 는 Handoff 의 `interactionUid` 를 무시한다(결합 검증은 `bindingHash` 로 한다). **형식(MUST, Owner 결정 2026-12-15 B).** `interactionUid`·`disconnectKey` 의 입력 계약은 ASCII 0x21~0x7E(인쇄 가능, 공백 없음), 1~128자 이다. 벗어나면 거절한다. 지금의 43자 ID 생성 방식은 그대로 두며, 이 형식은 입력 허용 범위일 뿐 생성 길이를 바꾸지 않는다. nonce·`bindingHash` 계약은 완화하지 않는다. 현재 구현(platform-services #96)의 형식 검증과 같다.
 
 - 모든 새 Handoff 는 `purpose` 를 MUST 기록한다. `purpose` 가 없거나 알 수 없는 값이면 어떤 consume 도 거부한다(fail-closed).
 - **consume 조건식은 purpose 별로 따로 둔다(MUST).** 공통 조건식에 OR 로 합치지 않는다. 다른 purpose 의 Handoff 는 조건 실패로 거부된다.
@@ -1434,7 +1434,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | 항목 | 값 |
 |---|---|
 | 키 | PK `nonceHash`(S) = SHA-256 hex(nonce 원문). 원문은 저장·로그 금지(§10.3). 정렬 키 없음 |
-| 속성 | `accountId`(S), `bindingHash`(S, 결합값 해시. 계산식은 §10.3 M-9 결정을 따른다. 입력 bindSecret 은 쿠키 원문이며 Core 로 넘기지 않는다), `createdAt`(N), `expiresAt`(N, `createdAt` + 60초 이하, §10.3), `consumedAt`(N, 소비 후에만 존재하는 sparse 속성), `ttl`(N), `consentedAt`(N, Core 가 명시 동의를 확정한 시각. 확정 요청마다 1회 기록하고 재시도해도 바꾸지 않는다, DEC-131), `clientId`(S, DEC-131), `purpose`(S, `login_bridge` / `disconnect` / `beta_signup`(예약, 미사용). §10.2.b. 새 레코드에 MUST 기록하고 consume 조건식은 purpose 별로 둔다), `disconnectKey`(S, `purpose = disconnect` 에서만. §10.2.b, §17.2.c), `interactionUid`(S, `purpose = disconnect` 에서만. Lambda 는 이 값을 무시한다, §10.2.b) |
+| 속성 | `accountId`(S), `bindingHash`(S, 결합값 해시. 계산식은 §10.3 M-9 결정을 따른다. 입력 bindSecret 은 쿠키 원문이며 Core 로 넘기지 않는다), `createdAt`(N), `expiresAt`(N, `createdAt` + 60초 이하, §10.3), `consumedAt`(N, 소비 후에만 존재하는 sparse 속성), `ttl`(N), `consentedAt`(N, Core 가 명시 동의를 확정한 시각. 확정 요청마다 1회 기록하고 재시도해도 바꾸지 않는다, DEC-131), `clientId`(S, DEC-131), `purpose`(S, `login_bridge` / `disconnect` / `beta_signup`(예약, 미사용). §10.2.b. 새 레코드에 MUST 기록하고 consume 조건식은 purpose 별로 둔다), `disconnectKey`(S, `purpose = disconnect` 에서만. §10.2.b, §17.2.c), `interactionUid`(S, `purpose = disconnect` 에서만. ASCII 0x21~0x7E(인쇄 가능, 공백 없음), 1~128자. Lambda 는 이 값을 무시한다, §10.2.b) |
 | GSI | 없음 |
 | TTL | `ttl = createdAt + 60 + O-2`. 소비된 항목도 같은 시점에 삭제된다. 재사용 시도는 `expiresAt` 조건과 항목 부재로 거부된다(M-12) |
 | 쓰기 | Core: `PutItem`, 조건 `attribute_not_exists(nonceHash)`(§10.3) |
@@ -2073,8 +2073,19 @@ flowchart LR
 - RPL-448 (2026-12-10, Owner 결정): 표식 경보 규칙(`attempts` 5 이상이면 `revoke_retry_stuck` 1회, `grantId` 는 해시만)은 §17.2.c 확정 규칙이다.
 - RPL-448 (2026-12-10, Owner 결정): Snapshot 읽기 역할의 `account-status` `GetItem` 은 `ProjectionExpression` 을 필수로 한다(§7.5).
 - RPL-448 (2026-12-10, Owner 승인): `RevokeRetry` 자동 발견 경로는 `revoke-retry-index`(§17.2.c.1)다. 근거: Owner 지시(2026-12-10), Jira RPL-448. Jira 코멘트 링크는 아직 없다(확보 시 추가). 인프라 적용·배포는 별도 승인. 승인 조건 MUST 는 §17.2.c.1 (a)–(h)다(M-20).
-- RPL-464 (2026-12-14, Owner 승인): D-2 Beta → Identity 서버 간 호출은 기존 내부 인증(`X-Service-Id`·`X-Service-Secret`, 서비스 ID `platform-beta`, Beta 전용 최소권한 자격증명)을 재사용하고 Gateway 는 공개 경로의 `/api/v1/internal/**` 을 차단한다(§3.11.9). 근거: [platform-services #96](https://github.com/ranikun-labs/platform-services/pull/96), Jira RPL-464.
-- RPL-464 (2026-12-14, Owner 승인): D-5 소유권 결합값은 `owner_hmac` = `HMAC-SHA256(키, 정규화한 이메일)`, 입력은 `ownerEmail`, 키는 Identity 만 갖고 Beta 와 공유하지 않으며 인증 수단으로 쓰지 않는다(§3.11.7). 근거: [platform-services #96](https://github.com/ranikun-labs/platform-services/pull/96), Jira RPL-464.
+- RPL-464 (2026-12-14, Owner 승인): D-2 Beta → Identity 서버 간 호출은 기존 내부 인증(`X-Service-Id`·`X-Service-Secret`, 서비스 ID `platform-beta`, Beta 전용 최소권한 자격증명)을 재사용하고 Gateway 는 공개 경로의 `/api/v1/internal/**` 을 차단한다(§3.11.9). 근거: [platform-services #96](https://github.com/ranikun-labs/platform-services/pull/96), [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464)(Owner 결정 원문 코멘트 번호는 미확보).
+- RPL-464 (2026-12-14, Owner 승인): D-5 소유권 결합값은 `owner_hmac` = `HMAC-SHA256(키, 정규화한 이메일)`, 입력은 `ownerEmail`, 키는 Identity 만 갖고 Beta 와 공유하지 않으며 인증 수단으로 쓰지 않는다(§3.11.7). 근거: [platform-services #96](https://github.com/ranikun-labs/platform-services/pull/96), [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464)(Owner 결정 원문 코멘트 번호는 미확보).
+- RPL-447 (2026-12-15, Owner 승인): 해제 consume POST 는 자기 OAuth Origin 만 허용한다(정확한 HTTPS 일치, consume POST 경로만, 서버 설정 기준, 다른·null·없는 Origin 거부, CORS·wildcard 없음, 기존 binding·CSRF·purpose·nonce·disconnectKey 검사 유지, GET start 는 준비만)(§10.2.b). 근거: Owner 결정(MCP Main 전달), Jira RPL-447.
+- RPL-447 (2026-12-15, Owner 승인): Core 토큰은 메모리에만 두고 refresh token 은 웹에 저장하지 않으며 해제 화면 진입마다 다시 로그인한다. Core 인증 계약·수명 불변(§10.2.b). 근거: 같은 결정.
+- RPL-447 (2026-12-15, Owner 승인): 로그인 진입점은 해제 화면 안에 두고 기존 Core 로그인 API·FE 공통 컴포넌트를 재사용한다. 새 로그인·세션 체계 없음(§10.2.b). 근거: 같은 결정.
+- RPL-447 (2026-12-15, Owner 승인): 만료·삭제된 Grant 는 TTL·만료만으로 완료 판정하지 않는다. §4.7·§10.2.a·§17.2.c 조건이 모두 맞아야 완료다. 근거: 같은 결정.
+- RPL-447 (2026-12-15, Owner 승인): Gateway 경로 한정 CORS. Origin `https://devai.ranikunlabs.com` 정확 일치, POST 와 preflight OPTIONS, 헤더 `Authorization`·`Content-Type`, credentials 없음, `/api/v1/auth/login`·`/api/v1/auth/dev-ai/disconnect/handoff` 두 경로만, wildcard 없음. Core 호스트는 설정으로 넣는다(§10.2.b). 구현 platform-services #98. 근거: 같은 결정.
+- RPL-447 (2026-12-15, Owner 결정): 도메인 역할. `api.devai.ranikunlabs.com` 은 Gateway·Core 로그인·handoff·Beta 신청 API 공용 진입점이다. OAuth 는 별도 전용 호스트(설정값 `OAUTH_HOST`)를 쓴다. 메일 발송은 기존 SES 발송 전용 도메인을 유지한다. V0.1 에서는 `devai.ranikunlabs.com` 제품 Intro 만 먼저 공개한다. 근거: Order 전달 Owner 결정, Jira RPL-447.
+- RPL-447 (2026-12-15, Owner 결정): 해제 중 Core 가 503(Wake) 이면 "진행 중"으로 표시하고 기존 Wake 경로로 READY 를 기다린 뒤 1단계부터 같은 키로 다시 시작한다. 2단계만 다시 호출하지 않는다(§10.2.b). 근거: Owner 결정(MCP Main 전달), Jira RPL-447.
+- RPL-447 (2026-12-15, Owner 결정, DEV 검증 후보): W 안전 예산 후보값 `W_write` 1,200초, `ε_ttl` 10초, `m` 90초, `W_max` 1,300초, 기존 Consent 해제 마커 TTL 하한 해제 시각 + 1,380초. **후보값 기록일 뿐 운영 상한 확정이나 기능 활성화 승인이 아니다.** 1,200초를 `W_max` 로 정의하지 않는다. 값·근거 정본은 §10.2.a P1. 근거: Owner 결정(질문 박스), Jira RPL-447.
+- RPL-464 (2026-12-15, Owner 결정): V0.1 Beta 신청 승인은 AWS IAM 직접 호출로 한다. Core Identity 관리자 로그인·관리자 웹 화면·공개 관리자 API 는 V0.1 에서 제외한다. 이 계약의 D-2(Beta → Identity 서버 간 인증)와 충돌하지 않는다. 근거: Owner 결정(MCP Main 전달), Jira RPL-464.
+- RPL-447 (2026-12-15, Owner 결정 B): 연결 해제 ID 형식. `interactionUid`·`disconnectKey` 입력은 ASCII 0x21~0x7E, 공백 없음, 1~128자. 43자 생성 방식 유지. nonce·`bindingHash` 계약 완화 없음(§10.2.b, §17.2.b). 근거: [Jira RPL-447 코멘트 11583](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11583).
+- RPL-464 (2026-12-15, Owner 결정 A): 미처리 Beta 신청은 최초 신청 시각부터 30일 보존한다. 만료된 신청은 승인할 수 없고, 중복 요청으로 보존 기간을 늘리지 않으며, 기존 신청에도 소급한다. 만료 뒤 재신청은 허용한다. 90/90/30 보존 계약은 유지한다(정본: Jira RPL-464 코멘트 11555, 구현은 Beta). 이 계약 본문에는 해당 절이 없다. 근거: [Jira RPL-464 코멘트 11582](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11582).
 
 ### 17.9 미결 목록
 
