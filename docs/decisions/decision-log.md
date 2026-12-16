@@ -6256,6 +6256,29 @@ superseded_by: []
 
 ---
 
+## DEC-148 — 가입 티켓은 Beta 서버가 중계하고, 가입 엔드포인트는 start와 complete를 묶은 1개만 둔다 (RPL-464)
+
+**Status:** accepted
+**Owner / scope:** Beta·Identity / 가입 티켓 전달 방식과 서버 간 가입 호출 범위(§3.11.7, §3.11.9 D-2·D-4)
+**Decision date:** 2026-12-16
+**Approval source:** Owner 설계 방향 승인, 2026-12-16, RPL-464 (MCP Main 세션 원문)
+**Document review:** 독립 검수 NOT_RUN(계약 PR 검수 전).
+
+결정:
+
+- 가입 티켓은 브라우저 → Beta 서버 → Identity 내부 가입 API 요청 본문 순서로만 전달한다. 브라우저가 Identity 에 쿠키를 직접 제시하지 않는다.
+- Beta 의 Identity 가입 호출은 start 와 complete 를 한 요청에 묶은 엔드포인트 1개만 허용한다. complete 단독 노출은 금지한다.
+- D-4(쿠키 same-site 관계)는 서버 중계로 종결한다. FE Origin 과 Beta API Origin 의 same-site 여부는 실제 브라우저 검증 전까지 UNKNOWN/NOT_RUN 이다.
+
+constraints: 티켓·비밀번호는 로그·저장·캐시·URL 에 남기지 않는다. 소유권·티켓·만료·세대·중복 가입 검증을 유지한다. 계약 PR 승인 전에는 구현하지 않는다. 가입 완료 후 쿠키 삭제와 응답 유실 복구 계약을 유지한다.
+consequences: Beta 가 비밀번호와 티켓을 중계하므로 Beta 쪽 로그 누출 위험이 커진다. 비밀번호 중계 MUST 와 구현 시험이 필요하다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §3.11.6, §3.11.7, §3.11.9]
+supersedes: []
+superseded_by: []
+Jira: RPL-464
+
+---
+
 ## DEC-147 — Governance v1.4·Taxonomy §8.3을 Owner 수락·발효한다 (RPL-208)
 
 **Status:** accepted
