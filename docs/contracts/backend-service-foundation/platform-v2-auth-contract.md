@@ -1068,7 +1068,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 | Put 이 `disconnectedAt` 을 지움 | S2 | (f) PutItem 없음, `disconnectedAt` SET 안 함, T8 (마) |
 | 해제 후 늦은 최초 동의 | S4 tombstone + S2 (f2) | (h) tombstone, (k)(1)(3) |
 | TTL 만료로 마커가 사라짐 | S4 보관 + S7 | (h) 최소 연장으로 마커가 `t + 80초 + W_max` 이후까지 남는다. (k)(2)(3). 전제 P1·P2 |
-| TTL 갱신 비원자성(읽고 나서 쓰기) | S4 | (h1)–(h3) 각 분기가 비교와 갱신을 UpdateItem 1회로 커밋, 다른 쓰기는 `ttl` 을 줄이지 않음. T8 (나), 전제 P4 |
+| TTL 갱신 비원자성(읽고 나서 쓰기) | S4 | (h1)–(h3) 각 분기가 비교와 갱신을 원자적 쓰기 1회로 커밋, 다른 쓰기는 `ttl` 을 줄이지 않음. T8 (나), 전제 P4 |
 | 시계 역전 | S4 (h) 단조 조건, S2 (f3) | (h) 멱등 성공, (k) 시계 전제(NOT_RUN, ④a 증거) |
 | 연속 해제 | S4 | (h) 조건 `disconnectedAt < :d`, 실패는 멱등 성공, 마커 감소 없음 |
 | 지연 쓰기와 SDK 재시도 | S2 | (f) W 정의(SDK 재시도 끔, 앱 재시도는 `:lower` 재계산), (i) `consentRef` 재조회로 멱등 성공·실제 실패 구분. 타임아웃·관측 지연은 증명으로 쓰지 않음. 전제 P1 |
