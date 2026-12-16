@@ -1059,7 +1059,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 **Family 논리적 폐기 완료 (MUST, MAJOR-04).** 연결 해제의 성공은 S4 ①(마커 기록)과 ②(그 accountId+clientId 의 Grant 중 `consentedAt <= :d`(해제 시각 이하) 인 해제 범위 Grant(`consentedAt` 이 없는 Grant 포함, §17.2.c) 전부 `revoked=true` 또는 Grant 없음 확인)를 모두 충족할 때만 반환한다. 하나라도 실패하거나 결과를 모르면 성공을 반환하지 않고, 실패한 grantId 는 기존 `RevokeRetry` 계약(§17.2.c, §17.2.c.1 (a)–(h))으로 넘긴다. 토큰 레코드 정리(③)는 `RevokeRetry` 가 마칠 수 있다. 검증 3단계(§4.7)가 Grant `revoked` 를 보므로 정리가 늦어도 새 요청은 거부된다. 해제 대상 Grant 를 찾는 열거 경로는 **UNKNOWN** 이다(새 인덱스는 이 범위 밖, 강한 일관성 필요). 열거 경로와 해제 진입점이 정해지기 전에는 연결 해제 기능을 켜지 않는다(진입점은 미확정, §17.7.b F절).
 
-**동의 결합과 Family 구분 (MUST, MAJOR-04).** 반례: S4·S5 폐기가 진행 중일 때 S6 재동의가 성공하면, 해제 전에 시작된 인가 요청이 새 동의로 S3 ConditionCheck 를 통과하거나, 이전 해제의 `RevokeRetry` 가 새로 만든 Grant 를 폐기할 수 있다. 이를 다음 불변식으로 막는다. (1) **동의 결합.** 인가 요청(AS 세션·code)은 그 요청이 근거로 삼은 동의의 `consentRef` 와 `consentedAt` 을 기록한다(핸드오프로 새로 기록한 동의면 (f)의 `:ref`·`:new`, 기존 동의를 재사용하면 계정 확정 시점(10.2.c-4)에 ConsistentRead 로 읽은 값과 `consentVersion`). S3 ConditionCheck 는 저장된 `consentRef`·`consentedAt` 이 이 값과 같을 때만 성공한다. 재동의로 Consent 가 바뀌면 이전 인가 요청은 새 동의로 Grant 를 받지 못한다. 기존 `consentRef`(nonce 해시, (f)·(i))를 그대로 쓰며 새 테이블은 없다. (2) **Family 구분.** Grant 는 결합된 `consentedAt` 을 갖는다. 해제 대상 Family 는 `consentedAt <= :d` 인 Grant 이고(정확히 같은 값도 폐기 대상), 정상 재연결 Family 는 (f2)에 따라 `consentedAt > :d` 이므로 두 집합은 겹치지 않는다. (3) **폐기 범위.** S4 ②와 연결 해제 사유 `RevokeRetry`(`retryReason = disconnect`) 의 Grant 폐기 조건은 `consentedAt <= :d` 와 `accountId`·`clientId` 일치를 포함한다(§17.2.c 해제 범위 규칙). 이전 해제의 재시도는 새 Family 를 폐기하지 못한다(조건 실패는 대상 아님으로 처리). 토큰 재사용 탐지 등 기존 Family 폐기 사유의 `RevokeRetry` 에는 이 범위 제한을 두지 않으며 기존 계약(§17.2.c·§17.2.c.1)을 그대로 따른다. (4) **폐기 중 재연결(fail-closed 기본).** 논리적 폐기(범위 안 Grant `revoked` 확정) 완료 전 재동의는 거부한다(S6 (가)). 물리적 토큰 정리만 남은 상태는 재동의를 막지 않는다(S6 (나)). 표식 부재는 완료 근거가 아니다. 완료 확인 수단은 Grant 열거 경로(P3)에 기대므로 UNKNOWN 이고 P3 와 함께 활성화 차단이다. **Q-447-1 결정됨(2026-12-14, 거부 유지, RPL-447).** 기존 Family 의 논리적 폐기가 확인되기 전에는 재동의·재연결을 허용하지 않는다. 판정 기준은 S6 (가) "논리적 폐기 미완료"(해제 범위 안 Grant 중 `revoked` 미확정이 있음)이며, 그러면 재동의를 거부하고 사용자에게 "처리 중"을 안내한다. 연결 해제 사유 `RevokeRetry` 표식은 단서일 뿐이고, 표식이 없다고 완료로 보지 않는다. 물리적 토큰 레코드 삭제 완료까지 기다리지 않는다. 완료 후에는 정상 재연결을 허용한다. 기존 `RevokeRetry` 를 재사용하며 별도 인프라는 추가하지 않는다. P1–P4 와 기존 Owner Gate 는 유지한다. (5) Grant 열거와 해제 진입점은 P3 미확정으로 유지한다.
+**동의 결합과 Family 구분 (MUST, MAJOR-04).** 반례: S4·S5 폐기가 진행 중일 때 S6 재동의가 성공하면, 해제 전에 시작된 인가 요청이 새 동의로 S3 ConditionCheck 를 통과하거나, 이전 해제의 `RevokeRetry` 가 새로 만든 Grant 를 폐기할 수 있다. 이를 다음 불변식으로 막는다. (1) **동의 결합.** 인가 요청(AS 세션·code)은 그 요청이 근거로 삼은 동의의 `consentRef` 와 `consentedAt` 을 기록한다(핸드오프로 새로 기록한 동의면 (f)의 `:ref`·`:new`, 기존 동의를 재사용하면, 계정을 이미 확인할 수 있는 요청은 `/authorize` 에서 ConsistentRead 로 읽은 원래 값을, 계정을 아직 모르는 요청은 계정 확정 시점(10.2.c-4)에 ConsistentRead 로 읽은 값과 `consentVersion`을 쓴다). S3 ConditionCheck 는 저장된 `consentRef`·`consentedAt` 이 이 값과 같을 때만 성공한다. 재동의로 Consent 가 바뀌면 이전 인가 요청은 새 동의로 Grant 를 받지 못한다. 기존 `consentRef`(nonce 해시, (f)·(i))를 그대로 쓰며 새 테이블은 없다. (2) **Family 구분.** Grant 는 결합된 `consentedAt` 을 갖는다. 해제 대상 Family 는 `consentedAt <= :d` 인 Grant 이고(정확히 같은 값도 폐기 대상), 정상 재연결 Family 는 (f2)에 따라 `consentedAt > :d` 이므로 두 집합은 겹치지 않는다. (3) **폐기 범위.** S4 ②와 연결 해제 사유 `RevokeRetry`(`retryReason = disconnect`) 의 Grant 폐기 조건은 `consentedAt <= :d` 와 `accountId`·`clientId` 일치를 포함한다(§17.2.c 해제 범위 규칙). 이전 해제의 재시도는 새 Family 를 폐기하지 못한다(조건 실패는 대상 아님으로 처리). 토큰 재사용 탐지 등 기존 Family 폐기 사유의 `RevokeRetry` 에는 이 범위 제한을 두지 않으며 기존 계약(§17.2.c·§17.2.c.1)을 그대로 따른다. (4) **폐기 중 재연결(fail-closed 기본).** 논리적 폐기(범위 안 Grant `revoked` 확정) 완료 전 재동의는 거부한다(S6 (가)). 물리적 토큰 정리만 남은 상태는 재동의를 막지 않는다(S6 (나)). 표식 부재는 완료 근거가 아니다. 완료 확인 수단은 Grant 열거 경로(P3)에 기대므로 UNKNOWN 이고 P3 와 함께 활성화 차단이다. **Q-447-1 결정됨(2026-12-14, 거부 유지, RPL-447).** 기존 Family 의 논리적 폐기가 확인되기 전에는 재동의·재연결을 허용하지 않는다. 판정 기준은 S6 (가) "논리적 폐기 미완료"(해제 범위 안 Grant 중 `revoked` 미확정이 있음)이며, 그러면 재동의를 거부하고 사용자에게 "처리 중"을 안내한다. 연결 해제 사유 `RevokeRetry` 표식은 단서일 뿐이고, 표식이 없다고 완료로 보지 않는다. 물리적 토큰 레코드 삭제 완료까지 기다리지 않는다. 완료 후에는 정상 재연결을 허용한다. 기존 `RevokeRetry` 를 재사용하며 별도 인프라는 추가하지 않는다. P1–P4 와 기존 Owner Gate 는 유지한다. (5) Grant 열거와 해제 진입점은 P3 미확정으로 유지한다.
 
 **반례 대조.**
 
@@ -1219,7 +1219,7 @@ Owner 결정(원문, 2026-12-16). 출처: [RPL-447 코멘트 11608](https://rani
 - 종료가 확정된 뒤에는 이전에 읽어 둔 상태나 동의 결합값만으로 Grant·code·token을 발급하지 않는다.
 - Grant·code 발급은 고정된 `consentVersion`이 현재 버전과 같은 활성 동의 레코드 + 논리적 미만료 트랜잭션에서만 한다. 이 조건은 발급 확정 조건부 쓰기에 함께 넣는다(RC-10 (11)(12), 10.2.c-4·10.2.c-5).
 - 버전이 바뀌었거나 고정값이 충돌하면 트랜잭션을 종료하고 Grant를 발급하지 않는다.
-- `issuedAt`은 예약(reservation)이다. Grant 저장이 실패해도 트랜잭션은 종료 상태로 남고 롤백하지 않는다(fail-closed). 롤백하면 이중 Grant가 생길 수 있기 때문이다.
+- `issuedAt`은 예약(reservation)이다. 예약 뒤 Grant 저장이 실패하면 트랜잭션은 `CLOSED_ISSUE_FAILED`(발급 예약됨, Grant 없음) 상태로 남고 롤백하지 않는다(fail-closed). 롤백하면 이중 Grant가 생길 수 있기 때문이다. `CLOSED_ISSUE_FAILED`는 재동의 종료 상태 `TXN_TERMINATED_RECONSENT`와 다른 용어·다른 원인이다. 두 상태 모두 OPEN 으로 되돌아가지 않는다.
 - 조건부 종료 쓰기가 실패했다고 해서 모두 "이미 종료됨"으로 해석하지 않는다. 조건 실패의 원인을 재조회로 구분하고, 구분할 수 없으면 실제 실패(fail-closed)로 본다.
 - DB 쓰기와 HTTP 응답 전달은 원자적이라고 가정하지 않는다. 보장 범위는 "303 생성 최대 1회"이며, "브라우저에 정확히 1회 전달"은 보장하지 않는다.
 
@@ -1268,12 +1268,16 @@ Owner 결정(원문, 2026-12-16). 출처: [RPL-447 코멘트 11608](https://rani
 
 ##### 10.2.c-4 동의 버전과 고정 조건 (F110-R6-m01)
 
-- 시간 비교(`consentedAt < startedAt`)는 적격성 근거로 쓰지 않는다. 시계 오차와 같은 초 기록을 시간으로 가리기 어렵기 때문이다.
+- 최초 고정(계정 확정 판정)의 적격성은 버전만으로 보지 않는다. 두 역할을 나눈다. (가) `consentVersion`(무작위 고유 값)은 **고정 이후의 동일성**을 보장한다. 고정된 동의 레코드가 그 뒤 바뀌었는지 동등 비교로 확인한다. (나) 시계 오차 상한 δ(P2, O-2 = 10초)는 **최초 고정의 적격성**을 보장한다. 고정 조건식에 `consentedAt < :startedAtMinusDelta`를 강제한다. `:startedAtMinusDelta = AuthTx.startedAt − δ`는 코드에서 계산한 상수다(조건식은 산술을 쓰지 않는다). 이는 `consentedAt + δ < startedAt`과 같다. 엄격 부등호이며 같은 값은 거부한다. δ가 P2 증거로 증명되지 않았으면 고정과 발급을 모두 거부한다(fail-closed).
+- 지연 고정은 계정을 모르는 `/authorize` 에만 허용한다. 기존 AS 세션으로 계정을 이미 확인할 수 있는 요청은 `/authorize` 에서 읽은 원래 동의값을 그대로 결합한다(§10.2.a (1)). 이 경로에도 같은 δ 조건과 버전 동등 비교를 적용한다.
 - 동의 레코드(`Consent#`)에 `consentVersion`을 둔다. 값은 128비트 이상의 무작위 고유 값이며, `Consent#`를 쓸 때마다(재동의 §10.2 (f), 해제 마커 §10.2 (h) 포함) 새로 생성한다. 비교는 동등 비교만 쓴다. 값을 재사용하지 않으므로 `Consent#`가 TTL로 삭제된 뒤 재생성되어도 과거 버전과 겹치지 않는다. 단조 카운터는 쓰지 않는다(삭제 뒤 값이 되돌아갈 수 있기 때문이다).
 - 적격성: 트랜잭션이 고정한 `consentVersion`이 발급 시점의 현재 버전과 같고, 그 레코드가 활성 상태다. 활성 = §10.2.a 동의 유효성(재사용 상한 8시간 이내, `disconnectedAt` 없음 또는 `< consentedAt`)을 모두 만족한다.
 - 고정 조건식(계정 확정 판정, 조건부 쓰기 1회): AuthTx에 고정값이 없고, 트랜잭션이 열려 있고, 발급되지 않았고, 만료되지 않았다. 읽은 버전과 활성 조건을 같은 조건식의 `Consent#` 조건으로 함께 확인한다. 고정된 뒤에는 `consentRef`·`consentedAt`·`consentVersion`이 모두 불변이다.
 - 발급 조건식은 저장소 조건식 안에서 강제한다. TransactWriteItems에 `Consent#` ConditionCheck(`consentVersion = :pinned` 그리고 활성 조건)과 AuthTx 상태 조건(고정됨, 열림, 미발급, `expiresAt > :now`)을 같은 트랜잭션에 넣는다. 호출자의 사전 검사에 의존하지 않는다.
 - 결합 안전조건은 §10.2.a와 동등 이상이다. 11608은 재시작 책임(클라이언트가 새 `/authorize`를 시작한다)에 대한 결정이며, 결합 안전조건을 완화해도 된다는 승인이 아니다.
+- 결합값 대응(§17.2.c): AuthTx 에 고정된 `consentRef`·`consentedAt`·`consentVersion` 은 Interaction·Session·AuthorizationCode 가 가진 `consentRef`·`consentedAt`(§17.2.c)과 같은 값으로 전달되고, Grant 발급의 S3 ConditionCheck 가 셋 모두를 비교한다. `consentVersion` 을 §17.2.c 속성 표에 행으로 추가하는 일은 구현 PR 의 정합화 항목이며, 이 계약에서는 §17.2.c 를 고치지 않는다(보고 대상).
+- S6 불변식 유지: 이전 인가 요청은 새 동의 세대를 쓸 수 없다. 재동의 뒤 `consentVersion` 과 `consentedAt` 이 바뀌므로 옛 AuthTx 의 고정값과 S3 비교가 어긋나 발급이 막힌다. 옛 AuthTx 는 재동의로 생긴 기록(`consentedAt ≥ startedAt − δ`)을 고정할 수 없다. 따라서 이 변경은 §10.2.a 의 S6 불변식을 약하게 하지 않는다. 동등 비교만 쓰고 값을 재사용하지 않으며, δ 조건은 추가 제한이다.
+- §10.2.a S3 의 원자적 발급 MUST 문장은 바꾸지 않는다. 이 절의 조건은 S3 에 더해지는 추가 조건이다. S3 구현 연결은 #472 의 후속 조건으로 남긴다.
 - **§10.2.a보다 약해지는 지점(보고 대상, 이 계약에서 고치지 않음).**
   - 만료·활성 판정 시각: DynamoDB 조건식은 서버 시각을 읽지 못하므로 `expiresAt` 판정은 쓰기 지연 `W` 만큼 늦을 수 있다. §10.2.a 의 `W_max` 활성화 차단 전제(P1)를 그대로 상속하며, 이 설계가 그 전제를 없애지 않는다.
   - 8시간 재사용 상한은 시간 비교다. §10.2.a 와 같은 시계 전제(P2)를 쓴다. 버전 설계는 시간 비교를 줄이지만 0으로 만들지 않는다.
@@ -1282,7 +1286,7 @@ Owner 결정(원문, 2026-12-16). 출처: [RPL-447 코멘트 11608](https://rani
 
 - 예약(claim): 발급권을 `issuedAt`으로 한 번 기록하는 조건부 쓰기다. 조건은 AuthTx에 `issuedAt`이 없을 것, 고정 조건(10.2.c-4)을 만족할 것, 만료 전일 것이다. 만료 판정 시각은 이 쓰기 직전에 읽는다.
 - 실제 발급: Grant·code 생성은 예약 뒤의 별도 조건부 쓰기다. 그 직전에 만료 판정 시각을 다시 읽고, `consentVersion` 과 활성 조건을 조건식에 넣는다.
-- 예약 뒤 실제 발급이 실패하면 닫힌 채로 둔다(fail-closed). 다시 예약하지 않고, 롤백하지 않는다(RC-10 (11)의 `issuedAt` 예약 규칙과 같다).
+- 예약 뒤 실제 발급이 실패하면 `CLOSED_ISSUE_FAILED`로 닫힌 채 둔다(fail-closed). `CLOSED_ISSUE_FAILED`와 `TXN_TERMINATED_RECONSENT` 모두 OPEN 으로 되돌아가지 않는다. 다시 예약하지 않고, 롤백하지 않는다(RC-10 (11)의 `issuedAt` 예약 규칙과 같다).
 - 예약 성공과 발급 성공을 같은 쓰기로 가정하지 않는다.
 
 ##### 구분
