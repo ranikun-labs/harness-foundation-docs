@@ -9,6 +9,7 @@
 - 변경 이력(2026-12-09, RPL-448·RPL-282, Owner 승인 범위): MCP access 토큰을 ES256 JWT 에서 Opaque 로 개정(§4.7). Snapshot 토큰·Snapshot KMS 키·제품 HMAC·Shared Identity·Bridge·refresh·폐기 마커·로그아웃 의미는 유지. 상태는 Draft 유지
 - 결정 반영(2026-12-10 Owner, RPL-447·RPL-449·RPL-464): O-18(§3.10), ADR-0024 제한적 예외(§3.10), O-6(§3.3), O-2(§5.5), O-4(§3.6), O-12(§10.2), M-9·M-8(§10.3), 자격 version 비분리와 회수·해제 실패 처리(§3.10). 결정 기록은 decision-log DEC-119~DEC-127. 구현은 구현 PR 에서 한다. 변경 위치는 부록 G
 - 변경 이력(2026-12-14, RPL-447·RPL-464, Owner 승인): Shared Identity 가입·Beta 연동 계약(§3.11, `shared_signup`, 기능 OFF)과 해제 Handoff 계약(§10.2.b, `purpose` 필드, 해제 진입점 확정). 변경 위치는 부록 I. 구현·IAM·활성화는 범위 밖
+- 변경 이력(2026-12-16, RPL-464, Owner 설계 방향 승인): §3.11.7 가입 티켓을 Beta 서버 중계로 전달(쿠키 원문은 Identity 내부 가입 API 본문으로만), §3.11.7 중계 조건 7(가입 엔드포인트 1개·complete 단독 금지·소유권 검증·비밀번호 중계·쿠키 삭제·응답 유실 복구), §3.11.9 D-2 가입 엔드포인트 추가, D-4 서버 중계로 종결(FE–Beta same-site 는 NOT_RUN 유지), §3.11.1·§3.11.6 `getSignupState(applicationId, ownerEmail)` 표기 정정(동작 불변). 구현·활성화는 범위 밖. 결정 기록 DEC-148
 - 변경 이력(2026-12-15, RPL-447, MCP 확정): 해제 Handoff 흐름 개정(§10.2.b 1·4·5·6단계). 시작은 GET `/disconnect/start` 303 고정 복귀·fragment 전달, consume 은 OAuth 호스트 페이지에서 fragment 제거 후 same-origin POST, 결과는 consume 페이지가 직접 표시. consume POST 의 Origin 정확 일치 허용은 2026-12-15 Owner 직접 승인, [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)·[RPL-447 코멘트 11590](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11590)으로 승인됨(설계 계약 범위, 조건은 4단계)
 - 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
 - Implementation completed: No
@@ -404,7 +405,7 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
 | 초대 토큰 | 72시간, 1회용. 해시만 저장한다. 재발급하면 세대가 오른다. **Beta 소유이며 Identity 는 보지 않는다** |
 | 가입 티켓 | 24시간, 1회용. `HttpOnly`·`Secure`·`SameSite=Lax` 쿠키로 전달한다. 서버는 해시만 저장한다. `applicationId` 와 결합되며 재발급하면 세대가 오른다 |
 | 세대(`generation`) | 티켓 재발급 횟수. 권위 있는 값은 Identity `shared_signup.generation` 하나뿐이다. Beta 는 이 값을 따른다 |
-| `identity.getSignupState(applicationId)` | `none` / `not_started` / `in_progress` / `completed` / `unknown` 중 하나. `completed` 일 때만 `accountId` 를 함께 돌려준다(R1-M02, Beta #452 소비자 `signup-store.mjs:44-74`, `operator.mjs:119-141` 과 맞춘다. 이 세션에서는 해당 파일을 읽지 못했고 경로만 근거로 인용한다) |
+| `identity.getSignupState(applicationId, ownerEmail)` | `none` / `not_started` / `in_progress` / `completed` / `unknown` 중 하나. `completed` 일 때만 `accountId` 를 함께 돌려준다(R1-M02, Beta #452 소비자 `signup-store.mjs:44-74`, `operator.mjs:119-141` 과 맞춘다. 이 세션에서는 해당 파일을 읽지 못했고 경로만 근거로 인용한다) |
 
 #### 3.11.2 `shared_signup` 레코드 (Aurora, Identity 소유)
 
@@ -465,7 +466,7 @@ UPDATE shared_signup
 - `devAiAccess` 는 이 흐름에서 읽지도 쓰지도 않는다(MUST NOT). 가입 완료는 Dev AI 자격을 열지 않는다(§3.5 쓰기 경로 (3), §3.10).
 - 계정이 `INACTIVE` 이고 상태가 `IN_PROGRESS` 로 오래 남은 행은 경보 대상이다. 자동으로 삭제하거나 `NOT_STARTED` 로 되돌리지 않는다(MUST NOT). 되돌리는 절차는 운영 결정이다(3.11.9 미정).
 
-#### 3.11.6 `identity.getSignupState(applicationId)`
+#### 3.11.6 `identity.getSignupState(applicationId, ownerEmail)`
 
 | 반환 | 조건 | 가입 진행 시 소비자 동작(MUST) | Owner 복구 시 소비자 동작(MUST) |
 |---|---|---|---|
@@ -489,8 +490,8 @@ UPDATE shared_signup
 1. 처리 순서(MUST, R1-M01, Owner 결정 2026-12-14):
    1. Beta 가 초대 소비 CAS 를 성공시키고 가입 티켓을 생성한다.
    2. Beta 서버가 Identity 내부 API `reserveSignup(applicationId, ownerEmail, ticketHash, ticketExpiresAt, generation)` 을 호출해 세대를 확정한다. Identity 는 `shared_signup` 행을 `NOT_STARTED` 로 만들거나 갱신한다.
-   3. 예약이 확정된 뒤에만 가입 티켓을 브라우저에 전달한다(쿠키).
-   4. 브라우저가 Identity 가입 화면에 쿠키를 제시하고 가입을 처리한다(3.11.3).
+   3. 예약이 확정된 뒤에만 가입 티켓을 브라우저에 전달한다(`HttpOnly` 쿠키).
+   4. **서버 중계(2026-12-16 Owner 설계 방향 승인).** 브라우저는 Beta 서버에 쿠키를 보내고, Beta 서버가 쿠키 원문을 받아 Identity 내부 가입 API 요청 본문으로만 전달한다. Identity 가 가입을 처리한다(3.11.3, 3.11.5). 브라우저가 Identity 에 쿠키를 직접 제시하지 않는다(MUST NOT). Identity 는 Beta 를 호출하지 않는다(5번).
 2. 지켜야 할 조건(MUST).
    - 초대 소비가 확정되기 전에는 `reserveSignup` 을 호출하지 않는다.
    - `reserveSignup` 이 실패하거나 응답이 유실돼도 **초대를 되살리지 않는다.** 이 경우 티켓은 전달하지 않고, 같은 예약을 재시도하거나 재발급(3.11.4)으로 복구한다.
@@ -500,6 +501,12 @@ UPDATE shared_signup
 4. **입력 계약(R1-m02, D-5 승인 2026-12-14 Owner).** `reserveSignup` 의 입력은 `ownerEmail` 이다. Identity 가 정규화한 이메일로 `owner_hmac = HMAC-SHA256(키, 정규화한 이메일)` 를 계산해 저장한다(이메일 원문은 저장하지 않는다, MUST NOT). HMAC 은 Identity 만 계산하고, 키는 Beta 와 공유하지 않는다(MUST NOT). 이 값은 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다(MUST NOT). `ticketHash` 는 SHA-256 의 소문자 hex 이며 입력은 티켓 원문의 utf8 바이트다. `ticketExpiresAt` 은 Beta 가 티켓 발급 시 정한 만료(24시간 이내)이며 Identity 가 `ticket_expires_at` 으로 저장한다. Identity 는 24시간을 넘는 값을 거절한다(MUST).
 5. Identity 는 **자기 행의** `ticket_hash`, `generation`, `ticket_expires_at` 만 대조한다. Identity 가 Beta API 를 호출하는 일은 없다(MUST NOT).
 6. `reserveSignup` 은 `IN_PROGRESS`·`COMPLETED` 행에 대해 거절한다.
+7. **가입 중계 조건(MUST, 2026-12-16 Owner 승인 설계 방향, RPL-464).**
+   - **티켓 노출 금지(MUST NOT).** 가입 티켓 원문은 URL·쿼리스트링, FE JS 접근 가능 영역, 응답 본문, `localStorage`·`sessionStorage` 에 싣지 않는다. 로그·저장·캐시·메트릭에도 남기지 않는다.
+   - **가입 엔드포인트(D-2).** Identity 는 start 와 complete 를 한 요청에서 묶은 멱등 가입 엔드포인트 1개만 Beta 에 허용한다. 이 요청 안에서 3.11.3 시작 검증을 먼저 하고, 통과한 경우에만 3.11.5 완료를 실행한다. complete 단독 엔드포인트는 노출하지 않는다(MUST NOT). 이 엔드포인트의 허용 범위는 가입 전용 최소권한이다(D-2).
+   - **소유권·티켓·만료·세대·중복 가입 검증 유지.** 완료 단계는 같은 요청에서 시작 검증(티켓 해시·세대·`owner_hmac`·`ticket_expires_at > :at + :delta`·`state` 중복 가입)을 모두 통과한 경우에만 실행한다. 하나라도 실패하면 완료하지 않는다. §3.11.3 조건과 §3.11.5 전이 조건은 그대로 유지한다.
+   - **비밀번호 중계(MUST).** Beta 는 가입 폼의 비밀번호를 TLS 내부 호출로 Identity 가입 API 요청 본문에만 전달한다. Beta 는 비밀번호와 티켓을 저장·로그·오류 응답·메트릭·캐시에 남기지 않는다(MUST NOT). 요청 본문 로깅을 금지한다(MUST). 가입 응답에는 `Cache-Control: no-store` 를 붙인다(MUST). Identity 의 기존 비밀번호 검증 규칙은 바꾸지 않는다.
+   - **쿠키 삭제와 응답 유실 복구(MUST).** 가입 완료 또는 `completed` 판정 응답에는 `beta_signup_ticket; Path=/beta; Max-Age=0` 삭제 `Set-Cookie` 를 싣는다. 응답이 유실되면 같은 입력 재시도는 3.11.3 멱등 규칙으로 같은 결과를 돌려준다(`IN_PROGRESS` 면 같은 `account_id`, `COMPLETED` 면 완료 결과). 삭제 쿠키가 유실돼도 소비된 티켓은 재사용할 수 없다(MUST). `COMPLETED` 에서 티켓을 다시 전달하지 않는다(3.11.6).
 
 **D-5 승인됨(2026-12-14 Owner).** 후보 (나) 키 있는 이메일 해시를 채택한다. 후보 (가) `sub` 는 가입 전 신청자에게 없어 쓸 수 없고, (다) 키 없는 SHA-256 은 사전 대입에 약해 채택하지 않는다. 키 보관·회전은 운영 세션 결정이다.
 
@@ -536,9 +543,9 @@ UPDATE shared_signup
 | # | 구분 | 항목 | 추천·상태 |
 |---|---|---|---|
 | D-1 | Owner 결정 | Beta 티켓 전달 방식(3.11.7) | 추천: Beta 가 초대 소비 뒤 `reserveSignup` 으로 행을 만들고 Identity 가 자기 행만 대조. 순서는 3.11.7 로 고정(Owner 2026-12-14) |
-| D-2 | **승인됨(2026-12-14 Owner)** | Beta → Identity, 소비자 → Identity 서버 간 호출 인증 | 승인. 새 체계를 만들지 않고 기존 내부 인증(서비스 ID·Secret 헤더 패턴)을 재사용한다. 헤더는 `X-Service-Id`·`X-Service-Secret` 이다(platform-services `BetaServiceAuthenticationFilter`, 근거: https://github.com/ranikun-labs/platform-services/pull/96). 서비스 ID 는 `platform-beta` 이다. Beta 전용 자격증명을 쓰고 이 API 만 허용한다(최소권한, MUST). 사용자·Gateway 신원 헤더가 함께 오거나 서비스 헤더가 없음·중복·불일치이면 403 으로 거절한다. Gateway 는 공개 경로에서 `/api/v1/internal/**` 을 차단한다(MUST) |
+| D-2 | **승인됨(2026-12-14 Owner)** | Beta → Identity, 소비자 → Identity 서버 간 호출 인증 | 승인. 새 체계를 만들지 않고 기존 내부 인증(서비스 ID·Secret 헤더 패턴)을 재사용한다. 헤더는 `X-Service-Id`·`X-Service-Secret` 이다(platform-services `BetaServiceAuthenticationFilter`, 근거: https://github.com/ranikun-labs/platform-services/pull/96). 서비스 ID 는 `platform-beta` 이다. Beta 전용 자격증명을 쓰고 이 API 만 허용한다(최소권한, MUST). 사용자·Gateway 신원 헤더가 함께 오거나 서비스 헤더가 없음·중복·불일치이면 403 으로 거절한다. Gateway 는 공개 경로에서 `/api/v1/internal/**` 을 차단한다(MUST). **가입 엔드포인트 1개 추가(2026-12-16 Owner 설계 방향 승인):** start 와 complete 를 한 요청에서 묶은 멱등 엔드포인트만 `platform-beta` 에 허용한다. 가입 전용 최소권한이다(MUST). complete 단독 엔드포인트는 노출하지 않는다(MUST NOT). Gateway 차단과 403 규칙은 그대로 유지한다 |
 | D-3 | **승인됨(2026-12-14)** | `ticket_expires_at` 추가와 Beta δ 만료 안전 정책 적용 | 승인. δ=30초는 후보값, 상한 증명 전 활성화 금지 |
-| D-4 | UNKNOWN | 쿠키 도메인 관계. Beta 가 심은 `SameSite=Lax` 쿠키를 Identity 가입 화면이 받을 수 있는 same-site 인지, 아니면 토큰을 URL·폼으로 넘겨야 하는지 | 실측 필요(NOT_RUN) |
+| D-4 | **종결(2026-12-16 Owner 설계 방향 승인): 서버 중계로 대체** | 쿠키 도메인 관계. Beta 가 심은 `SameSite=Lax` 쿠키를 Identity 가입 화면이 받을 수 있는 same-site 인지 | 서버 중계(3.11.7 1단계 4)로 브라우저가 Identity 에 쿠키를 제시하지 않으므로 Identity 가입 화면의 same-site 는 전제가 아니다. 다만 **FE Origin 과 Beta API Origin 의 same-site 여부는 실제 브라우저 검증 전까지 UNKNOWN/NOT_RUN** 이다. 실측 완료로 기록하지 않는다(MUST NOT) |
 | D-5 | **승인됨(2026-12-14 Owner)** | 소유권 결합값(3.11.7) | 승인. 컬럼 `owner_hmac` = `HMAC-SHA256(키, 정규화한 이메일)`, `reserveSignup` 입력은 `ownerEmail`. HMAC 은 Identity 만 계산하고 키는 Beta 와 공유하지 않는다. 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다. 키 보관·회전은 운영 세션 결정 |
 | D-6 | **승인됨(2026-12-14)** | `getSignupState` 에서 `not_started` 와 `in_progress` 를 구분 | 승인(R1-M02) |
 | D-7 | UNKNOWN | `IN_PROGRESS` 장기 잔류 행의 운영 정리 절차(재시작·폐기) | 미정. 자동 삭제 금지만 확정 |
