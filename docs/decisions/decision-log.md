@@ -6276,6 +6276,28 @@ affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contr
 supersedes: []
 superseded_by: []
 Jira: RPL-464
+## DEC-150 — OAuth 시계 판독은 AWS 관리형 NTP를 기준으로 하고, 역행·불연속은 fail-closed로 감지한다 (RPL-448)
+
+**Status:** accepted (방향 결정. 시계 오차 증명과 활성화는 별도 실측 전까지 NOT_RUN)
+**Owner / scope:** OAuth Lambda·Core / §10.2.a P2 시계 판독 방식(RPL-448)
+**Decision date:** 2026-12-16
+**Approval source:** 2026-12-16 MCP Main 세션 Owner 질문 박스 직접 답변. 원문:
+> "AWS 관리형 NTP/Amazon Time Sync를 기본 시간 기준으로 사용하는 방향으로 진행해. DynamoDB Date 헤더 비교는 보조적인 시계 이상 감지 수단으로만 사용하고, 실제 NTP 동기화 상태나 TTL 시계 오차 상한을 증명했다고 처리하지 마. 기존 O-2 10초 유지. 시스템 시각과 monotonic clock을 활용한 역행·불연속 감지. 콜드스타트 및 실제 요청 시 필요한 시간 검증. 이상 감지 시 기존 fail-closed 유지. 신규 시계 서비스, 저장소, 주기적 Lambda 호출 추가 금지. AWS 관리형 환경에서 직접 확인할 수 없는 조건은 Foundation 계약의 최소 변경안으로 제안해. 보안 불변식을 유지하면서 검증 가능한 조건과 검증 불가능한 가정을 분리하고, 기존 계약 변경 PR에 통합할 수 있는지 확인해. 시간 검증만 해결하면 모든 활성화 조건이 충족된다고 판단하지 말고 P1~P4의 남은 차단 조건도 같이 정리해. 과설계하지 말고 실제 DEV E2E를 진행할 수 있는 최소 범위로 종결해."
+Jira: RPL-448 (링크는 MCP Main이 RPL-448 코멘트로 추가 예정)
+**Document review:** 독립 검수 NOT_RUN(계약 PR 검수 전).
+**번호 주의:** DEC-148은 PR #112(RPL-464)가 쓰는 번호다. 두 PR이 모두 머지되면 번호가 달라질 수 있으므로 머지 순서에 따라 재번호가 필요할 수 있다.
+
+결정:
+
+- 시간 기준은 AWS 관리형 NTP(Amazon Time Sync)다. 기존 O-2(10초)는 유지한다.
+- 판독은 콜드 스타트 기준점, 판정 직전 벽시계·monotonic 경과 차이 확인, 역행 확인으로 한다. DynamoDB Date 헤더 비교는 보조 이상 감지로만 쓴다.
+- 이상이면 fail-closed다. 신규 시계 서비스·저장소·주기적 Lambda 호출은 추가하지 않는다.
+- NTP 동기화 상태, δ ≤ O-2, TTL 시계 오차 ε_ttl은 증명된 것으로 처리하지 않는다(NOT_RUN).
+
+constraints: 판독기 PASS는 시계 오차 증명이 아니다. P1~P4 활성화 차단 조건은 시간 검증과 별개로 남는다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2.a P2, P1–P4 요약]
+supersedes: []
+superseded_by: []
 
 ---
 
