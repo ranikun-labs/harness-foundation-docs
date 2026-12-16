@@ -6248,6 +6248,7 @@ superseded_by: []
 - 동의 기록 소유(oauth-state 기록 작성)와 최종 바인딩 검증(bindingHash·clientId 대조)은 OAuth 가 맡는다.
 
 구현 상태: 계약 본문과 DEC-131·DEC-134 의 책임 분리와 같다. 새 동작은 없다.
+**개정(2026-12-16, RPL-447·RPL-464, Owner 승인. 본문은 보존하고 개정 줄만 추가):** 책임 분리를 다음으로 갱신한다. Core(Identity)는 사용자 인증과 자신의 세션·CSRF 검증, 명시적 동의 화면을 맡는다. OAuth 는 interaction 의 유효성·만료·client·브라우저 결합의 최종 검증, `consentedAt`·동의 기록(`Consent#`, consentVersion 원자 조건), 최종 바인딩 검증을 맡는다. Identity 에 oauth-state 조회 권한을 주는 방식은 제외됨. 계약 PR 은 독립 GATE 검수와 Owner 승인·정책 발효 전까지 미발효다(발효 순서: 계약 → GATE 검수 → Owner 승인·발효 → 구현 → E2E).
 constraints: Core 는 oauth-state 에 쓰지 않는다(§17.3). 쿠키 기반 bindingHash 방식은 DEC-125 대로 유지한다.
 consequences: 쓰기 주체가 OAuth 한 곳으로 모인다. 제출 검증과 최종 판정이 다른 주체라 두 주체 모두 시험해야 한다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §10.2, §10.3]
