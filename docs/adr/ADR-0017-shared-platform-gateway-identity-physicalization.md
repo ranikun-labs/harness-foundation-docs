@@ -140,7 +140,7 @@ runtime_support_status: not_supported
 product_release_status: not_released
 repository_status: created / empty
 repository_visibility: public (observed fact)
-visibility_policy: not_decided
+visibility_policy: not_decided  # DEC-128 proposed 참조
 ```
 
 ### Scope In
@@ -155,7 +155,7 @@ visibility_policy: not_decided
 
 ### Scope Out
 
-- `platform-services` 삭제·재생성 또는 visibility 정책 결정
+- `platform-services` 삭제·재생성 또는 visibility 정책 결정(DEC-128 proposed 참조)
 - Spring Boot·Gradle·Docker·Deployment Scaffold
 - Gateway, Auth, OAuth 또는 Identity 코드 이동
 - RPL-4 또는 RPL-27 기능 구현
@@ -277,7 +277,7 @@ merged baseline
 GitHub Organization: ranikun-labs
 Target Repository:   ranikun-labs/platform-services
 Repository State:    created / empty
-Observed Visibility: public (policy not_decided)
+Observed Visibility: public (policy not_decided, DEC-128 proposed 참조)
 ```
 
 `harness-foundation-docs`는 Architecture Decision의 Canonical Owner다.

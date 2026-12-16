@@ -562,7 +562,7 @@ systems:
       module: gateway-app
       repository_lifecycle: existing
       visibility: public
-      visibility_policy: not_decided
+      visibility_policy: not_decided  # Public-first DEC-128(proposed) 승인 시 public_first로 변경
     current_implementation_hosts:
       - repository: ranikun-labs/carelog-be
         module: carelog-gateway
@@ -612,7 +612,7 @@ systems:
       module: platform-core/identity
       repository_lifecycle: existing
       visibility: public
-      visibility_policy: not_decided
+      visibility_policy: not_decided  # Public-first DEC-128(proposed) 승인 시 public_first로 변경
     current_implementation_hosts:
       - repository: ranikun-labs/carelog-be
         module: auth-oauth
@@ -666,7 +666,7 @@ systems:
       module: platform-core/shared-ai
       repository_lifecycle: existing
       visibility: public
-      visibility_policy: not_decided
+      visibility_policy: not_decided  # Public-first DEC-128(proposed) 승인 시 public_first로 변경
     current_implementation_hosts:
       - repository: ranikun-labs/platform-services
         module: platform-core/shared-ai
@@ -761,7 +761,7 @@ systems:
       module: platform-core/shared-audit
       repository_lifecycle: existing
       visibility: public
-      visibility_policy: not_decided
+      visibility_policy: not_decided  # Public-first DEC-128(proposed) 승인 시 public_first로 변경
     current_implementation_hosts:
       - repository: ranikun-labs/platform-services
         module: platform-core/shared-audit
