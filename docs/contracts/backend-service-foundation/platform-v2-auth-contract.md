@@ -1072,7 +1072,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 | 시험 | 주 담당 | 확인하는 쪽 |
 |---|---|---|
-| (1) 동의 우회·확인 토큰 | Identity(확정 API, 토큰) | OAuth(consume 조건 `consentConfirmed`) |
+| (1) 동의 우회·확인 토큰 | Identity(확정 API, 토큰) | OAuth(consume 조건 `consentedAt` 존재·미래 거부) |
 | (2) 다른 사용자 interaction | OAuth | OAuth(`accountId` 와 interaction 사용자 대조) |
 | (3) nonce 재사용·만료 | OAuth | OAuth(조건부 consume) |
 | (4) 중복 발급 | OAuth | OAuth(`handoffConsumedAt`, `Consent#` 조건) |
