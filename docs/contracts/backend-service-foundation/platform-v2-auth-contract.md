@@ -1160,6 +1160,86 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 - (거) 교차 purpose 소비 부작용 0(R1-N02): 교차 purpose consume 시도는 거부될 뿐 Handoff 의 `consumedAt`·다른 속성도 바뀌지 않는다. `purpose` 조건식 값은 서버 상수이고 요청으로 바꿀 수 없다. 이 둘은 이 계약을 구현하는 연결 PR 의 검증 항목이다.
 - (타) 요청 본문 값 무시: 요청이 다른 `accountId`·`clientId` 를 실어도 consume 응답의 값으로만 처리한다.
 
+#### 10.2.c 재동의 이후 인가 재시작 (RPL-447, Owner 방향 2026-12-16)
+
+> **상태.** 계약 초안이다. 이 PR이 병합되기 전에는 확정 계약이 아니다. 구현·테스트·배포·활성화는 이 절 범위 밖이며, 구현 Delta(D1~D8)와 코드 기준 행번호는 구현 PR 몫이다. 기존 §10.2.a 의 `consentRef`·`consentedAt` 불변식과 W 값(`W_write` 1200 / `W_max` 1300 / 마커 하한 1380)은 바꾸지 않는다.
+
+Owner 결정(원문, 2026-12-16):
+- "OAuth 재동의 이후 새로운 /authorize 요청은 클라이언트가 시작한다."
+- "Identity는 기존 승인된 인증 경계에 따라 사용자 인증과 동의 갱신을 담당한다."
+
+결론: 재동의를 판정받은 인가 트랜잭션은 종료되고, 다시 열리지 않는다. 연결은 MCP 클라이언트가 새 state와 PKCE로 새 `/authorize`를 보낼 때만 다시 시작된다. Identity는 사용자 인증과 동의 갱신만 맡는다.
+
+##### 용어와 상태
+
+| 상태 | 뜻 | 기록 위치 |
+|---|---|---|
+| `TXN_TERMINATED_RECONSENT` | 기존 인가 트랜잭션(uid)이 재동의 필요로 종료됨 | oauth-state `Interaction#<uid>` 종료 |
+| `CONSENT_RENEWED` (재동의 완료) | Identity에서 사용자 인증과 동의 갱신이 끝나고 `Consent#` 기록이 새 `consentedAt`·`consentRef`로 갱신됨 | `Consent#<acc>#<cli>` (§10.2 (f)) |
+| `AUTHORIZED` (새 인증 성공) | 클라이언트의 새 `/authorize`(새 uid)가 동의 판정을 통과해 새 Grant가 만들어지고, code가 PKCE 검증으로 교환됨 | `Grant#`, 토큰 |
+
+- MUST: `CONSENT_RENEWED`는 `AUTHORIZED`가 아니다. 재동의 완료만으로는 Grant·code·token을 만들지 않는다.
+- MUST: 재동의 완료 화면은 "연결 완료"라고 표시하지 않는다(아래 "수동 재연결 UX 안내 문구" 참조).
+
+##### 규칙 (MUST)
+
+| ID | 규칙 |
+|---|---|
+| RC-1 트랜잭션 종료 | 재동의가 필요하다고 판정되면 그 uid는 종료된다. 같은 uid로 Grant·code를 만들지 않는다. 재동의가 끝난 뒤 같은 uid로 돌아와도 종료 응답만 돌려준다. |
+| RC-2 종료 응답 (3상황) | (a) 최초 재동의 판정: 고정 Identity 재동의 URL로 303 1회(RC-8a). 같은 응답에 클라이언트 오류를 함께 보내지 않는다. (b) 이전 uid 재접근(재동의 전·후 무관): 검증된 `redirect_uri`로 `access_denied`+원래 `state`. (c) `redirect_uri`·`state`를 복구·검증할 수 없음(기록 없음·만료 포함): redirect 없이 AS 자체 오류 화면. "재동의가 끝나면 기존 uid로 복귀한다"는 계약은 두지 않는다. Identity 완료 화면은 안내 문구로 끝난다. 오류 코드 근거: 검증된 `redirect_uri`로 `error=access_denied`(RFC 6749 §4.1.2.1)와 원래 `state`를 보낸다. `error_description`에는 고정 문구만 쓰고 내부 사유·식별자를 넣지 않는다. 검토한 대안: `consent_required`는 OIDC 전용이고 `prompt=none`일 때 쓰는 오류라 범용 OAuth MCP 클라이언트가 처리한다는 보장이 없다. `interaction_required`도 같은 이유로 쓰지 않는다. `invalid_request`는 오류의 원인이 클라이언트에 있는 것으로 오해하게 만든다. → **access_denied로 확정**. |
+| RC-3 클라이언트 재시작 | 새 `/authorize`는 클라이언트가 보낸다. 새 `state`, 새 PKCE(`code_challenge`, S256), `resource`를 함께 보낸다. AS는 새 uid를 만들고, 그 시점의 유효한 동의로 판정한다. |
+| RC-4 PKCE 경계 | Identity는 PKCE verifier·challenge·state를 만들거나 저장하거나 전달하지 않는다. Identity는 `/authorize` URL도 만들지 않는다. |
+| RC-5 재사용 금지 | 폐기된 code·access·refresh·Grant는 재동의로 되살아나지 않는다. 재동의는 `revoked`·`consumed`·`disconnectedAt`를 지우지 않는다(§10.2 (c)(f)). 옛 uid의 code는 발급되지 않는다. |
+| RC-6 검증 유지 | 새 `/authorize`에도 `client_id` 등록 확인, `redirect_uri` 정확 일치, 허용 scope·resource 검증을 그대로 적용한다. 옛 요청의 scope를 이어받지 않는다. |
+| RC-7 미검증 redirect_uri | `client_id`나 `redirect_uri`를 검증할 수 없으면 오류를 redirect로 보내지 않는다. AS 자체 오류 화면(400)으로 끝낸다(RFC 6749 §4.1.2.1). 재동의 진입 URL은 설정된 고정 https URL만 쓴다. 요청 값으로 Location을 만들지 않는다. |
+| RC-8a 인가 트랜잭션별 반복 방지 | 한 인가 트랜잭션(RC-10 식별자)에서 재동의 303은 최대 1회. 동시 요청이어도 1회. 이후는 RC-2(b)/(c). |
+| RC-8b 연결 해제 작업별 반복 방지 | 같은 disconnect ID 재진입은 새 303 연쇄를 만들지 않는다(진행 중이면 상태 화면, 끝났으면 완료 화면). 기존 해제 멱등성 계약(§10.2.b)은 바꾸지 않는다. RC-8a와 식별자·수명을 섞지 않는다. |
+| RC-9 fail-closed | 재동의 URL 미설정·형식 오류, 저장소 오류, 시계 미동기화에서는 Grant 없이 종료한다(access_denied 또는 503). URL 형식 오류는 조용히 무시하지 않는다. 설정 오류로 기동을 실패시킨다. |
+| RC-10 불변 인가 트랜잭션 | (1) 서버가 생성한 불변 인가 트랜잭션 식별자를 둔다. (2) 최초 `/authorize`부터 종료까지 같은 트랜잭션을 유지한다. (3) 로그인↔동의 interaction 전환 사이에서도 원래 트랜잭션 결합을 보존한다. (4) 새 요청의 시작 기록은 이전 요청 기록을 대체·덮어쓰지 않는다. (5) 기록 없음·만료면 Grant 없이 fail-closed. (6) §10.2.a `consentRef`·`consentedAt` 결합 불변식 유지. (7) 종료 상태는 다른 요청·재동의로 복구할 수 없다. (8) state·PKCE·요청 파라미터 해시는 보조 식별만 하며, 이것만으로 트랜잭션 동일성을 판단하지 않는다. (9) 저장 방식은 구현 위임, 기존 oauth-state·interaction 구조 사용, 신규 테이블 금지. |
+
+##### 2.1 재동의 판정과 종료의 원자적 순서 (MUST)
+
+1. 재동의 필요 판정.
+2. 해당 인가 트랜잭션의 발급 불가(종료) 상태를 **조건부 쓰기 1회로 먼저 확정**한다. 확정 실패(경합)면 303 없이 RC-2(b)/(c).
+3. 확정에 성공한 요청 1건만 Identity 재동의 URL로 303(RC-8a).
+4. 중복 요청·이전 uid 접근에는 Grant·code 발급 금지.
+5. 재동의 완료 뒤에도 종료 상태를 유지한다(RC-10 (7)).
+
+- 불변식: 같은 트랜잭션에 동시 요청 2건이 와도 303 ≤ 1, Grant = 0. 재동의 판정 이후 그 트랜잭션에서 Grant가 생기면 계약 위반.
+- 핵심은 303 횟수 계수가 아니라 트랜잭션을 다시 열 수 없는 상태로 확정하는 것이다.
+
+##### 책임 분리
+
+| 대상 | MCP 클라이언트 | OAuth AS (OAuth Lambda) | Identity (Core) |
+|---|---|---|---|
+| state·PKCE | 생성·보관·검증 | challenge 저장, code 교환 시 verifier 검증 | 관여 안 함 (RC-4) |
+| 기존 uid 종료 | 오류 수신 | access_denied 종료 (RC-1·2) | — |
+| 사용자 인증·동의 갱신 | — | 핸드오프로 받은 동의를 `Consent#`에 기록 | 기존 승인 경계(§10.2 핸드오프)로 수행 |
+| 새 인가 시작 | 새 `/authorize` (RC-3) | 새 uid·판정·Grant | — |
+| 토큰 | code 교환 | 새 Grant·토큰 발급, 옛 것 부활 금지 | — |
+
+##### 클라이언트 재연결 동작 (공식 문서 확인)
+
+| 클라이언트 | access_denied 뒤 자동 재연결 | 근거 |
+|---|---|---|
+| MCP 사양 | 규정 없음. 클라이언트가 PKCE·state를 만들어 인가를 시작한다는 것만 정한다 | https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization |
+| Claude (custom connector) | **UNKNOWN**. 문서에 실패·거부 뒤 동작이 없다. 사용자가 "Connect"를 눌러 인증을 시작한다고만 적혀 있다 | https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp |
+| ChatGPT (connectors/apps) | **UNKNOWN**. 재연결 절차는 별도 문서("Connecting and managing app accounts in ChatGPT")로 넘기고, 실패 시에는 "provider authorization" 확인을 안내한다 | https://help.openai.com/en/articles/11487775-connectors-in-chatgpt |
+
+→ 자동 재연결은 가정하지 않는다. 사용자가 수동으로 다시 연결해야 한다는 전제로 설계한다.
+
+##### 수동 재연결 UX 안내 문구 (Identity 재동의 완료 화면)
+
+- 제목: "동의를 갱신했습니다"
+- 본문: "아직 연결은 끝나지 않았습니다. 사용하던 AI 앱(ChatGPT, Claude 등)으로 돌아가 이 서비스의 연결을 다시 시작해 주세요. 앱에 '연결' 또는 'Connect' 버튼이 보이면 눌러 주세요."
+- 금지: "연결 완료", 자동 이동 카운트다운, 클라이언트 `redirect_uri`로 직접 이동하는 버튼.
+
+##### 구분
+
+- 공식 문서 3개(위 표 근거 URL)를 확인했다.
+- UNKNOWN: 두 클라이언트(Claude, ChatGPT)의 자동 재연결 여부.
+- 이 PR은 계약 문서만 바꾼다. 테스트·E2E·구현은 실행하지 않았다(NOT_RUN, 구현 PR 몫).
+
 ### 10.3 핸드오프 규칙
 
 | 항목 | 규칙 |
