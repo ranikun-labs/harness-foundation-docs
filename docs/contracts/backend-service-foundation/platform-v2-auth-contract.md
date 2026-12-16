@@ -9,7 +9,7 @@
 - 변경 이력(2026-12-09, RPL-448·RPL-282, Owner 승인 범위): MCP access 토큰을 ES256 JWT 에서 Opaque 로 개정(§4.7). Snapshot 토큰·Snapshot KMS 키·제품 HMAC·Shared Identity·Bridge·refresh·폐기 마커·로그아웃 의미는 유지. 상태는 Draft 유지
 - 결정 반영(2026-12-10 Owner, RPL-447·RPL-449·RPL-464): O-18(§3.10), ADR-0024 제한적 예외(§3.10), O-6(§3.3), O-2(§5.5), O-4(§3.6), O-12(§10.2), M-9·M-8(§10.3), 자격 version 비분리와 회수·해제 실패 처리(§3.10). 결정 기록은 decision-log DEC-119~DEC-127. 구현은 구현 PR 에서 한다. 변경 위치는 부록 G
 - 변경 이력(2026-12-14, RPL-447·RPL-464, Owner 승인): Shared Identity 가입·Beta 연동 계약(§3.11, `shared_signup`, 기능 OFF)과 해제 Handoff 계약(§10.2.b, `purpose` 필드, 해제 진입점 확정). 변경 위치는 부록 I. 구현·IAM·활성화는 범위 밖
-- 변경 이력(2026-12-16, RPL-464, Owner 설계 방향 승인): §3.11.7 가입 티켓을 Beta 서버 중계로 전달(쿠키 원문은 Identity 내부 가입 API 본문으로만), §3.11.7 중계 조건 7(가입 엔드포인트 1개·complete 단독 금지·소유권 검증·비밀번호 중계·쿠키 삭제·응답 유실 복구), §3.11.9 D-2 가입 엔드포인트 추가, D-4 서버 중계로 종결(FE–Beta same-site 는 NOT_RUN 유지), §3.11.1·§3.11.6 `getSignupState(applicationId, ownerEmail)` 표기 정정(동작 불변). 구현·활성화는 범위 밖. 결정 기록 DEC-148
+- 변경 이력(2026-12-16, RPL-464, Owner 설계 방향 승인): §3.11.7 가입 티켓을 Beta 서버 중계로 전달(쿠키 원문은 Identity 내부 가입 API 본문으로만), §3.11.7 중계 조건 7(가입 엔드포인트 1개·complete 단독 금지·소유권 검증·비밀번호 중계·쿠키 삭제·응답 유실 복구), §3.11.9 D-2 가입 엔드포인트 추가, D-4 서버 중계로 종결(FE–Beta same-site 는 NOT_RUN 유지), §3.11.1·§3.11.6 `getSignupState(applicationId, ownerEmail)` 표기 정정(동작 불변). 구현·활성화는 범위 밖. 결정 기록 DEC-149
 - 변경 이력(2026-12-15, RPL-447, MCP 확정): 해제 Handoff 흐름 개정(§10.2.b 1·4·5·6단계). 시작은 GET `/disconnect/start` 303 고정 복귀·fragment 전달, consume 은 OAuth 호스트 페이지에서 fragment 제거 후 same-origin POST, 결과는 consume 페이지가 직접 표시. consume POST 의 Origin 정확 일치 허용은 2026-12-15 Owner 직접 승인, [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)·[RPL-447 코멘트 11590](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11590)으로 승인됨(설계 계약 범위, 조건은 4단계)
 - 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
 - Implementation completed: No
@@ -434,7 +434,7 @@ UPDATE shared_signup
    AND generation = :g AND ticket_hash = :h AND ticket_expires_at > :at + :delta;
 ```
 
-- **만료 판정(MUST, R1-M03).** 판정식은 `ticket_expires_at > at + δ` 이다(Beta #452 `common.mjs` 와 같은 계약. 이 세션에서는 해당 파일을 읽지 못했고 경로만 근거로 인용한다). `:at` 은 판정 시각이고 `:delta` 는 만료 안전 여유다. `δ = 30초` 는 **후보값**이며 Beta 의 기존 δ 만료 안전 정책(Owner 승인 2026-12-14)을 적용한다. 안전 상한이 증명되기 전에는 활성화하지 않는다(3.11.8).
+- **만료 판정(MUST, R1-M03).** 판정식은 `ticket_expires_at > at + δ` 이다(Beta #452 `common.mjs` 와 같은 계약. 이 세션에서는 해당 파일을 읽지 못했고 경로만 근거로 인용한다). `:at` 은 판정 시각이고 `:delta` 는 만료 안전 여유다. 이 식은 **`NOT_STARTED` 에서 시작 조건으로만** 적용한다(F112-m01). `IN_PROGRESS` 의 같은 입력 복구와 `COMPLETED` 의 기존 결과 반환에는 적용하지 않는다(§3.11.7 상태별 검증). `δ = 30초` 는 **후보값**이며 Beta 의 기존 δ 만료 안전 정책(Owner 승인 2026-12-14)을 적용한다. 안전 상한이 증명되기 전에는 활성화하지 않는다(3.11.8).
 - **시각 소스와 커밋 경계(구현·실측 대상, 미확인).** SQL `now()` 는 트랜잭션 시작 시각이다. 트랜잭션이 길어지거나 커밋이 늦으면 판정 시각과 커밋 시각 사이에 간격이 생긴다. 그래서 `:at` 을 어느 시계에서 어떻게 읽는지(DB 시각 vs 애플리케이션 시각), 판정 뒤 커밋까지의 최대 간격이 `δ` 안에 드는지를 구현 PR 이 정하고 실측한다(D-9, NOT_RUN). `δ` 가 이 간격과 시계 오차를 덮지 못하면 활성화 차단이다.
 - 가입 시작 트랜잭션(Aurora 한 번)은 위 갱신, INACTIVE 계정과 자격 증명 생성을 함께 커밋한다. 갱신이 1행이면 이 요청이 승자다. 티켓은 이 시점에 소비된 것으로 본다(1회용).
 - **0행이면** 쓰지 않고 현재 행을 다시 읽는다(MUST).
@@ -504,7 +504,11 @@ UPDATE shared_signup
 7. **가입 중계 조건(MUST, 2026-12-16 Owner 승인 설계 방향, RPL-464).**
    - **티켓 노출 금지(MUST NOT).** 가입 티켓 원문은 URL·쿼리스트링, FE JS 접근 가능 영역, 응답 본문, `localStorage`·`sessionStorage` 에 싣지 않는다. 로그·저장·캐시·메트릭에도 남기지 않는다.
    - **가입 엔드포인트(D-2).** Identity 는 start 와 complete 를 한 요청에서 묶은 멱등 가입 엔드포인트 1개만 Beta 에 허용한다. 이 요청 안에서 3.11.3 시작 검증을 먼저 하고, 통과한 경우에만 3.11.5 완료를 실행한다. complete 단독 엔드포인트는 노출하지 않는다(MUST NOT). 이 엔드포인트의 허용 범위는 가입 전용 최소권한이다(D-2).
-   - **소유권·티켓·만료·세대·중복 가입 검증 유지.** 완료 단계는 같은 요청에서 시작 검증(티켓 해시·세대·`owner_hmac`·`ticket_expires_at > :at + :delta`·`state` 중복 가입)을 모두 통과한 경우에만 실행한다. 하나라도 실패하면 완료하지 않는다. §3.11.3 조건과 §3.11.5 전이 조건은 그대로 유지한다.
+   - **소유권·티켓·만료·세대·중복 가입 검증 유지(상태별, MUST, F112-m01).**
+     - `NOT_STARTED`: 전체 시작 검증(티켓 해시·세대·`owner_hmac`·`ticket_expires_at > :at + :delta`·중복 가입)을 모두 통과한 경우에만 완료를 실행한다. 하나라도 실패하면 완료하지 않는다.
+     - `IN_PROGRESS`: 같은 입력(같은 `application_id`·`ticket_hash`·`generation`·`owner_hmac`)이면 같은 `account_id` 로 이어서 완료한다(3.11.3 복구). 만료 조건으로 복구를 막지 않으며, 만료를 연장하지도 않는다. 다른 입력은 거절한다.
+     - `COMPLETED`: 기존 결과만 돌려준다. 신규 가입이나 티켓 발급을 하지 않는다.
+     - §3.11.3 조건과 §3.11.5 전이 조건은 그대로 유지한다.
    - **비밀번호 중계(MUST).** Beta 는 가입 폼의 비밀번호를 TLS 내부 호출로 Identity 가입 API 요청 본문에만 전달한다. Beta 는 비밀번호와 티켓을 저장·로그·오류 응답·메트릭·캐시에 남기지 않는다(MUST NOT). 요청 본문 로깅을 금지한다(MUST). 가입 응답에는 `Cache-Control: no-store` 를 붙인다(MUST). Identity 의 기존 비밀번호 검증 규칙은 바꾸지 않는다.
    - **쿠키 삭제와 응답 유실 복구(MUST).** 가입 완료 또는 `completed` 판정 응답에는 `beta_signup_ticket; Path=/beta; Max-Age=0` 삭제 `Set-Cookie` 를 싣는다. 응답이 유실되면 같은 입력 재시도는 3.11.3 멱등 규칙으로 같은 결과를 돌려준다(`IN_PROGRESS` 면 같은 `account_id`, `COMPLETED` 면 완료 결과). 삭제 쿠키가 유실돼도 소비된 티켓은 재사용할 수 없다(MUST). `COMPLETED` 에서 티켓을 다시 전달하지 않는다(3.11.6).
 
@@ -515,7 +519,7 @@ UPDATE shared_signup
 | 비교 | 추천안(Identity 가 해시 대조) | 대안(Identity 가 Beta 를 호출) |
 |---|---|---|
 | 의존 방향 | Beta → Identity 단방향 | Beta ↔ Identity 양방향, 순환 의존 |
-| 가용성 | Beta 장애가 가입 완료에 영향 없다 | Beta 장애·콜드 스타트가 가입 실패로 이어진다 |
+| 가용성 | Identity 의 가입 상태 판정은 Beta 에 의존하지 않는다. 단 서버 중계 구조에서는 Beta 장애가 가입 요청 자체를 막는다(숨은 비용) | Beta 장애·콜드 스타트가 가입 실패로 이어진다 |
 | 세대 권위 | Identity 하나 | Beta 와 Identity 에 나뉘어 불일치 위험(§3.11.4 경쟁 조건을 DB 로 닫기 어렵다) |
 | 경쟁 처리 | DB 조건부 갱신 한 번 | 두 서비스에 걸친 확인 후 소비. 분산 조율이 필요해 Saga/락 금지 원칙과 충돌 |
 | 비용 | Identity 에 행·API 추가, 두 곳(Beta·Identity)에 해시 중복 보관 | Identity 변경은 적으나 Beta 에 검증 API 와 가용성 부담 |

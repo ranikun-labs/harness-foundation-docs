@@ -6256,7 +6256,7 @@ superseded_by: []
 
 ---
 
-## DEC-148 — 가입 티켓은 Beta 서버가 중계하고, 가입 엔드포인트는 start와 complete를 묶은 1개만 둔다 (RPL-464)
+## DEC-149 — 가입 티켓은 Beta 서버가 중계하고, 가입 엔드포인트는 start와 complete를 묶은 1개만 둔다 (RPL-464)
 
 **Status:** accepted
 **Owner / scope:** Beta·Identity / 가입 티켓 전달 방식과 서버 간 가입 호출 범위(§3.11.7, §3.11.9 D-2·D-4)
