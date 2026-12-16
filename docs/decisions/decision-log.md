@@ -6270,6 +6270,19 @@ Jira: https://ranikunlabs.atlassian.net/browse/RPL-208
 
 ---
 
+## DEC-148 — harness-foundation-docs는 dev에서 정책 개정안을 통합하고 main에서 승인된 정책을 발효한다 (RPL-499)
+
+**Status:** accepted
+**Decision date:** 2026-12-16
+**Approval source:** Owner 결정 2026-12-16(Order 세션 질문 박스 직접 입력): "Foundation docs는 dev에서 정책 개정안을 통합하고 main에서 승인된 정책을 발효한다", "동기화 PR로 진행". 기록: [Jira RPL-499](https://ranikunlabs.atlassian.net/browse/RPL-499) 코멘트 11599
+
+결정: 이 저장소는 feat→dev→main 흐름을 쓴다. dev는 초안 통합, main은 발효 정본이다. 기본 브랜치는 main을 유지하고 PR만 dev로 보낸다. dev 정합은 main→dev 동기화 PR(merge, 이력 재작성 없음)로 했다([#108](https://github.com/ranikun-labs/harness-foundation-docs/pull/108), de22fb8). 2026-12-11 main 단일 흐름 결정(RPL-499)과 DEC-087의 "main이 dev 역할" 부분을 이 저장소에 한해 대체한다.
+
+constraints: 보호 규칙(main 필수 체크·PR 규칙, protect-dev)은 platform-infra Terraform으로만 바꾼다(DEC-085). 이 기록은 규칙 적용 완료를 주장하지 않는다.
+Jira: https://ranikunlabs.atlassian.net/browse/RPL-499
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
