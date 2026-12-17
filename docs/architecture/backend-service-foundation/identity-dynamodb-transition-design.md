@@ -4,7 +4,7 @@
 - Scope: Ranikun Labs 신규 데이터 전략, Shared Identity 인증 정본의 Aurora → DynamoDB 전환, Dev AI V0.1 Open Beta 출시 Critical Path
 - Canonical owner: `harness-foundation-docs`
 - 상위 결정: [ADR-0025](../../adr/ADR-0025-relational-first-dynamodb-first-runtime.md), DEC-151 (decision-log)
-- Jira: RPL-422 (상위 Epic). 전환 Primary Issue는 Owner 결정 대기(§14 O-1)
+- Jira: RPL-422 (상위 Epic). 전환 Primary Issue는 Owner 결정 대기(§14 D-1)
 - Implementation completed: No / Runtime supported: No / Product released: No
 - 작성: Ranikun Main 세션, 2026-12-17. 근거 저장소 기준 HEAD는 §15에 고정한다.
 
@@ -95,7 +95,7 @@ product_client (참조 데이터)
 | product_client | client_id PK, product, channel, enabled | 정규식·enum CHECK | V1 |
 | carelog_registration_operation | operation_key PK, account_id UNIQUE | Carelog 등록 멱등 | V3 (Carelog 경로 유지 시에만) |
 
-보존 정책(초안): account는 WITHDRAWN 후에도 id 재사용 방지용 묘비(tombstone) 영구 보존, 개인정보 필드는 탈퇴 정책 확정 시 파기(ADR-0024 탈퇴 정책 Proposed와 연동, RPL-535 백업 재활성 방지). refresh_token 소비 기록은 family 절대 수명(90일)+O-2 이상. audit_event 보존 기간은 UNKNOWN(Owner 결정 아님, 운영 기본 1년 제안).
+보존 정책(초안): account는 WITHDRAWN 후에도 id 재사용 방지용 묘비(tombstone) 영구 보존, 개인정보 필드는 탈퇴 정책 확정 시 파기(ADR-0024 탈퇴 정책 Proposed와 연동, RPL-535 백업 재활성 방지). refresh_token 소비 기록은 family 절대 수명(90일)+계약 O-2(10초) 이상. audit_event 보존 기간은 UNKNOWN(Owner 결정 아님, 운영 기본 1년 제안).
 
 ## 4. DynamoDB 물리 모델 및 접근 패턴
 
@@ -121,8 +121,8 @@ product_client (참조 데이터)
 | 외부 계정 역참조 | `ACCT#<accountId>` | `EXT#<provider>#<subject>` | linkedAt | 없음 |
 | 이메일 인증 | `ACCT#<accountId>` | `EMAILVER#<id>` | codeHash, expiresAt, consumedAt, attempts | expiresAt+1일(정리용) |
 | 제품 자격 이력 | `ACCT#<accountId>` | `ENT#<product>` | state, grantedAt, revokedAt, source | 없음 |
-| refresh family | `ACCT#<accountId>` | `RFAM#<familyId>` | clientId, absoluteExpiresAt, revokedAt | absolute+O-2+여유 |
-| refresh token | `RT#<sha256>` | `TOKEN` | familyId, accountId, expiresAt, consumedAt | absolute+O-2+여유 |
+| refresh family | `ACCT#<accountId>` | `RFAM#<familyId>` | clientId, absoluteExpiresAt, revokedAt | absolute+계약 O-2(10초)+여유 |
+| refresh token | `RT#<sha256>` | `TOKEN` | familyId, accountId, expiresAt, consumedAt | absolute+계약 O-2(10초)+여유 |
 | signup | `SIGNUP#<applicationId>` | `APP` | state, generation, ticketHash, ownerHmac, accountId | 정책 결정 대기 |
 | 감사 | `ACCT#<accountId>` | `AUDIT#<isoTime>#<id>` | actor, action, reason, requestId | 보존 정책 결정 후 |
 
@@ -138,15 +138,16 @@ GSI: 초기 **없음**. 모든 Identity 접근 패턴은 기본 키로 해결된
 
 | 기능 | 읽기 | 쓰기 (원자 단위) | 일관성 |
 |---|---|---|---|
-| 가입 | `EMAIL#`·`LOGIN#` 존재 확인은 하지 않는다(조건부 쓰기로 대체) | TransactWriteItems: `EMAIL#`·`LOGIN#` Put(attribute_not_exists) + `PROFILE` Put + `CRED#PASSWORD` Put + account-status Put(INACTIVE, version=1, attribute_not_exists) + 감사 Put | 트랜잭션 |
-| 이메일 인증 완료 | `EMAILVER#` Get | Transact: EMAILVER consumedAt 설정(조건: 미소비·미만료·시도 한도) + `EMAIL#` verifiedAt + account-status INACTIVE→ACTIVE(조건 version=:v) + (Open Beta 조건 충족 시) devAiAccess=GRANTED | ConsistentRead |
+| 가입 | `EMAIL#`·`LOGIN#` 존재 확인은 하지 않는다(조건부 쓰기로 대체) | TransactWriteItems: `EMAIL#` Put(조건: `attribute_not_exists(pk) OR (attribute_not_exists(verifiedAt) AND pendingExpiresAt < :now)`, 인증 전 잠금은 `pendingExpiresAt` 보유) + `LOGIN#` Put(attribute_not_exists) + `PROFILE` Put + `CRED#PASSWORD` Put + account-status Put(INACTIVE, version=1, attribute_not_exists) + 감사 Put. shared signup 경로는 `SIGNUP#<applicationId>` 조건부 Update를 같은 트랜잭션에 넣는다(멱등) | 트랜잭션 |
+| 이메일 인증 완료 | `EMAILVER#` Get | (1) Transact: EMAILVER consumedAt 설정(조건: 미소비·미만료·시도 한도) + `EMAIL#` verifiedAt 설정·pendingExpiresAt 제거(조건 accountId 일치) + account-status INACTIVE→ACTIVE, version+1(조건 version=:v). **devAiAccess는 쓰지 않는다**(계약 §3.10 조건 f 유지). (2) Open Beta 조건 충족 시 별도 UpdateItem으로 자격 부여(아래 "자격 부여") | ConsistentRead |
 | 로그인 | `LOGIN#`→accountId, `CRED#PASSWORD`, account-status | refresh family·token Put(Transact, 조건: account-status ACTIVE ConditionCheck) | ConsistentRead |
 | 토큰 갱신 | `RT#<hash>` Get | Transact: 이전 RT consumedAt(조건 미소비) + 새 RT Put + family 미폐기 ConditionCheck + account-status ACTIVE·revokedAfter 조건 | ConsistentRead |
 | 재사용 탐지 | 위 조건 실패 원인 재조회 | family revokedAt 설정 + 감사 | — |
 | 상태·자격 조회 | account-status Get | — | ConsistentRead |
-| 차단·정지·탈퇴 | — | 단일 UpdateItem: accountStatus, version+1, revokedAfter=now+O-2, mcpRevokedAfter=now+O-2 (조건 version=:v, 마커 단조) + 감사(Transact) | 조건부 |
-| 자격 회수 | — | UpdateItem devAiAccess=REVOKED, mcpRevokedAfter 단조 증가 | 조건부 |
-| 로그아웃 | — | family revokedAt(조건부) + (선택) revokedAfter 갱신 | 조건부 |
+| 차단·정지·탈퇴 | — | 단일 UpdateItem: accountStatus, version+1, revokedAfter=now+계약 O-2(10초), mcpRevokedAfter=now+계약 O-2 (조건 version=:v, 마커 단조) + 감사(Transact) | 조건부 |
+| 자격 부여(자동) | — | UpdateItem devAiAccess=GRANTED, version+1. 조건: `version=:v AND accountStatus=ACTIVE AND attribute_not_exists(devAiAccess)`. **한 번이라도 REVOKED였던 계정은 자동 부여로 되살리지 않는다**(재부여는 운영자 Use Case만) | 조건부 |
+| 자격 회수 | — | UpdateItem devAiAccess=REVOKED, version+1, mcpRevokedAfter 단조 증가. 조건 `version=:v`(충돌 시 재조회 후 재시도, 회수는 포기하지 않음) | 조건부 |
+| 로그아웃 | — | 계약 §9 순서 유지: revokedAfter 마커 갱신(MUST) → refresh family revokedAt(조건부) → 제품 access token blacklist 기록(Gateway 경로, §6.1). 셋 다 성공해야 성공 | 조건부 |
 | 외부 계정 연결 | `EXT#` Get | Transact: `EXT#...OWNER` Put(attribute_not_exists) + 역참조 Put + 계정 존재 ConditionCheck | 트랜잭션 |
 | OAuth 로그인 bridge | — | handoff Put(attribute_not_exists, 기존 스키마) | 조건부 |
 | OAuth 동의 기록 | Consent·ClientEpoch | 기존 `consent-store`/`handoff-step2`와 **동일 조건식**(§6.3) | 트랜잭션 |
@@ -159,7 +160,7 @@ IAM 경계(초안):
 
 | 주체 | identity 테이블 | account-status | handoff | oauth-state |
 |---|---|---|---|---|
-| Identity Lambda | Get/Put/Update/ConditionCheck (Delete 없음) | Get/Put/Update/ConditionCheck | Put | Consent#·ClientEpoch#·AuthTx#만(LeadingKeys) Update/ConditionCheck |
+| Identity Lambda | Get/Put/Update/ConditionCheck (Delete 없음) | Get/Put/Update/ConditionCheck | Put | **없음**(Consent·ClientEpoch·AuthTx 쓰기는 OAuth Lambda 단일 주체, §6.3) |
 | OAuth Lambda | 없음 | Get/ConditionCheck (기존) | Update (기존) | 기존 |
 | MCP Lambda | 없음 | Get (기존) | 없음 | AccessToken#·Grant# Get (기존) |
 | 운영자 도구(RPL-537 후속) | Get + 감사 Put | Update(차단·자격) | 없음 | 없음 |
@@ -191,7 +192,7 @@ adapter/lambda/       Lambda 진입점 (RPL-536 PlatformCoreLambdaHandler 재사
 
 | # | 불변식 | 기존 위치 | TO-BE 구현 | 변화 |
 |---|---|---|---|---|
-| S1 | 이메일 유일성·중복 가입 방지 | 없음(V1 primary_email UNIQUE 없음), login_id UNIQUE | `EMAIL#`·`LOGIN#` 잠금 항목 + attribute_not_exists, 가입과 동일 트랜잭션 | **강화** |
+| S1 | 이메일 유일성·중복 가입 방지 | 없음(V1 primary_email UNIQUE 없음), login_id UNIQUE | `EMAIL#`·`LOGIN#` 잠금 항목 + 조건부 Put, 가입과 동일 트랜잭션. 인증 전 잠금은 `pendingExpiresAt`(예: 24시간) 후 다른 가입이 인수 가능 — 미인증 선점으로 실제 소유자가 영구 차단되지 않게 함. 인수당한 이전 INACTIVE 계정은 이메일 없는 INACTIVE로 남고 정리 대상 | **유일성 신설**(선점 만료 규칙 포함) |
 | S2 | 비밀번호 해시 보호 | BCrypt, `password_credentials` | 동일 해시 그대로 이전. 해시는 로그·출력 금지 | 동일 |
 | S3 | 가입·자격 부여 원자성 | V6 shared_signup + Aurora 트랜잭션 | TransactWriteItems 1회 | 동일 의미 |
 | S4 | 정지·탈퇴·회수 우선권 | §3.3·§3.5(2-저장소 순서) | 단일 항목 조건부 UpdateItem. 모든 허용 경로가 같은 항목을 ConsistentRead | **단순화**(순서 규칙 소멸) |
@@ -201,7 +202,7 @@ adapter/lambda/       Lambda 진입점 (RPL-536 PlatformCoreLambdaHandler 재사
 | S8 | Refresh 회전·재사용 방지 | Aurora 1행 평문 rotate | 해시 저장 + family + 조건부 회전 + 재사용 시 family 폐기(계약 §4, DEC-105 grace 없음) | **강화** |
 | S9 | OAuth 동의 세대 결합 | consent-store·#497·1d8c803 | Java 쓰기가 Node와 **같은 조건식**을 쓰도록 계약 테스트로 고정. 동의 쓰기 주체를 하나로 정한다(§6.3) | 동일 |
 | S10 | 연결 해제·회수 | disconnect·revoke 사슬(§10.2.d) | 변경 없음(OAuth Lambda) | 동일 |
-| S11 | 동시성·멱등성·실패 복구 | 비관적 잠금, reconciler | 조건부 쓰기 + 멱등 키(가입 applicationId, 재시도 시 동일 결과). TransactionConflict는 O472-M01 규칙(재조회 3회 40ms → 503) | 동일 의미 |
+| S11 | 동시성·멱등성·실패 복구 | 비관적 잠금, reconciler | 조건부 쓰기 + 멱등 처리(일반 가입 재시도는 `EMAIL#`·`LOGIN#` 조건 실패로 중복 생성 불가, shared signup은 `SIGNUP#` 항목). TransactionConflict는 O472-M01 규칙(재조회 3회 40ms → 503) | 동일 의미 |
 | S12 | 기존 계정 ID·제품 인증 계약 | `sub = accountId(UUID)` | UUID 그대로 이전 | 동일 |
 | S13 | Lambda가 제품 HMAC·Gateway 비밀 미보유(§10.4) | OAuth Lambda | **OAuth·MCP Lambda에만 유지.** Identity Lambda는 제품 토큰 발급자라 HMAC 키를 가진다. 함수 분리로 경계 유지 | **개정 필요** |
 
@@ -210,19 +211,20 @@ adapter/lambda/       Lambda 진입점 (RPL-536 PlatformCoreLambdaHandler 재사
 | 용도 | 현재 | TO-BE | 장애 시 |
 |---|---|---|---|
 | 로그인·가입·인증코드 rate limit | Gateway Redis(fail-closed) | Upstash | **fail-closed**(가입·로그인 거부 503). 남용 방지가 우선 |
-| Access token blacklist | Redis `blacklist:<token>` | 제거. 계정 `revokedAfter` 마커 + 짧은 AT 수명으로 대체 | 해당 없음 |
+| 제품 access token blacklist | Gateway가 Redis `blacklist:<token>`만 조회(`JwtGlobalFilter`·`RedisBlacklistService`) | **유지.** Identity Lambda가 로그아웃·차단 시 Gateway와 같은 Redis에 기록. Gateway가 마커를 읽도록 바꾸는 안은 Finance·Carelog Gateway 변경이라 이번 범위 밖(후속 계약 개정 후보) | 기록 실패 시 로그아웃 실패 응답(계약 §9 유지). 조회 쪽 동작은 현행 Gateway 정책 유지 |
+| Dev AI 경로 토큰 검증 | — | MCP: MCP Lambda가 opaque 토큰을 oauth-state·account-status(`mcpRevokedAfter`)로 검증(현행). Dev AI 웹 API: Identity Lambda가 직접 검증하며 `revokedAfter` 마커를 ConsistentRead로 확인(blacklist 불필요) | 마커 조회 실패 503 |
 | Kakao OAuth state 1회 사용 | Redis getAndDelete | DynamoDB 조건부 삭제(정본) | — |
 | Dev AI consent confirm token | Redis getAndDelete | DynamoDB 조건부 소비 | — |
 | 단기 캐시 | 없음 | 도입하지 않음(상태·마커 캐시 금지 `no-store` 유지) | — |
 
-Upstash를 인증 정본으로 쓰지 않는다. **주의: 저장소 어디에도 "기존 Upstash"의 Terraform·Secret·환경 변수가 없다**(DEC-096 결정 기록만 존재). 위치 확인이 필요하다(§14 O-5).
+Upstash를 인증 정본으로 쓰지 않는다. **주의: 저장소 어디에도 "기존 Upstash"의 Terraform·Secret·환경 변수가 없다**(DEC-096 결정 기록만 존재). 위치 확인이 필요하다(§14 D-5).
 
 ### 6.2 SnapStart 고유 위험과 대응
 
 | 위험 | 대응 | 검증(Slice 1) |
 |---|---|---|
 | init 시 읽은 Secret(HMAC 키·Upstash 비밀번호)이 스냅샷에 남음 | 스냅샷 암호화는 AWS 관리. 키 회전 반영을 위해 `afterRestore` 훅(CRaC `Resource`)에서 재조회 또는 요청 시 지연 로딩 + 짧은 캐시 | 회전 후 복원 인스턴스가 새 키 사용 |
-| SDK 자격증명 만료 | AWS SDK v2 기본 provider는 Lambda 환경 변수에서 갱신. 복원 후 첫 호출 성공 확인 | 복원 직후 DynamoDB 호출 |
+| SDK 자격증명 만료 | SnapStart 환경의 자격 증명 공급 방식은 미확인(UNKNOWN, AWS 문서 확인 필요). 복원 후 첫 호출 성공과 장시간 유휴 후 갱신을 Slice 1에서 확인 | 복원 직후·유휴 후 DynamoDB 호출 |
 | 네트워크 연결 재사용 | HTTP 클라이언트 커넥션 풀을 `afterRestore`에서 재생성(Upstash 포함) | 복원 후 첫 요청 성공 |
 | SecureRandom 고유성 | `SecureRandom`을 스냅샷 전에 시드하지 않는다(요청 시 생성 또는 `afterRestore` 재생성). UUID·refresh 토큰·jti 생성 경로 점검 | 복원 인스턴스 N개 동시 기동 → 토큰 충돌 0 |
 | 복원 환경 간 상태 공유 | 정적 가변 상태 금지(캐시·카운터). 인메모리 rate limit 사용 금지 | 코드 점검 + 시험 |
@@ -303,7 +305,7 @@ Jira (RPL-422 하위 25건 + 관련). Order 1차 분류를 신규 설계로 확�
 | RPL-449 Identity Bridge 핸드오프 | SUPERSEDED(부분) | handoff 쓰기 주체가 Identity Lambda로 이동, 스키마 유지 |
 | RPL-450 Lambda 보호 범위 | FINISH(확장) | Identity Lambda 포함 |
 | RPL-452 제품 토큰 안전 보강 | FINISH(재정의) | refresh family(S8) 기준 |
-| RPL-423·427 Redis 부재 로그아웃 | SUPERSEDED | blacklist 제거, 마커 기준(§6.1) |
+| RPL-423·427 Redis 부재 로그아웃 | FINISH(재정의) | Gateway blacklist는 유지(§6.1). Upstash 장애 시 로그아웃 실패 처리 기준으로 재정의 |
 | RPL-425 D1–D7 기록 | FINISH | DEC-151 개정 기록과 함께 |
 | RPL-430 유휴 10분 | CANCEL 후보(Identity), Finance·Carelog 재판정 | Identity는 ECS 무관 |
 | RPL-431 Aurora 재개 재시도 | 부분 CANCEL(Identity) | Finance·Carelog 유지 |
@@ -340,14 +342,15 @@ Jira (RPL-422 하위 25건 + 관련). Order 1차 분류를 신규 설계로 확�
 | 계약 §3.10 380행 "Aurora 정본 없음 거절" | PITR 복원 원천 부재 | DynamoDB PITR(이미 활성) + 복원 시 마커 재적용 절차로 대체(RPL-535 연계) | 복원 후 삭제 계정 재활성 금지 |
 | 계약 §3.11 shared_signup | Aurora 레코드 | `SIGNUP#` 항목, V6 트리거 불변식을 조건식으로 이식 | 상태 역행 금지 |
 | 계약 §6.2 KMS, §2.1 권한 분리 | Core 태스크만 kms:Sign | Snapshot 서명 주체 재지정(별도 함수 권장) | 서명·데이터 읽기·메일 권한 한 함수 집중 금지 |
-| 계약 §9 로그아웃 | 마커→Aurora 세션→Redis | 마커→refresh family 폐기 | 전부 성공해야 성공 |
+| 계약 §9 로그아웃 | 마커→Aurora 세션→Redis | 마커→refresh family 폐기→Redis blacklist(Upstash) | 전부 성공해야 성공 |
+| 계약 §2.1(84행) "모든 Lambda는 Aurora·Redis 접근 금지" | Lambda는 Redis 미접근 | Identity Lambda만 Upstash 접근 허용(rate limit·blacklist 기록). OAuth·MCP Lambda는 유지 | Redis 비정본 |
 | 계약 §10.4·§11 | Lambda는 Identity·Aurora 접근 금지 | "OAuth·MCP Lambda는 identity 테이블·제품 HMAC 접근 금지"로 재정의 | S13 |
 | 계약 §17.2.a version | Aurora 버전과 같은 값 | 항목 자체 단조 버전 | 단조성 |
 
 ## 11. Dev AI V0.1 Open Beta 자격 정합화
 
 - 원칙: 가입 조건(이메일 소유 검증 완료 + 약관 동의 + 남용 방지 통과)을 충족한 계정은 운영자 승인 없이 `devAiAccess=GRANTED`.
-- 부여 시점 추천: **이메일 인증 완료 트랜잭션 안에서** ACTIVE 전이와 함께 부여(§4.4). 별도 비동기 부여 없음.
+- 부여 시점 추천: 이메일 인증 완료로 ACTIVE 전이한 직후 같은 요청 안에서 별도 조건부 UpdateItem으로 부여(§4.4 "자격 부여"). 계정 전이와 자격 전이는 독립(계약 §3.10 조건 f 유지). 회수된 계정은 자동 부여 대상이 아니다.
 - 유지: 계정 상태·자격 회수·OAuth 동의·회수 우선권. 모든 계정 무조건 부여 금지.
 - 남용 방지: Upstash rate limit(IP·이메일 도메인), 가입 일일 상한(설정값), 운영자 일괄 회수 Use Case(RPL-537).
 - 이메일 발송: SES 샌드박스(RPL-426) 해제가 Open Beta 선행 조건이 된다(샌드박스에서는 검증된 주소에만 발송 가능).
@@ -393,16 +396,16 @@ Non-VPC Lambda DynamoDB 읽기·쓰기 / Upstash 연결(복원 후 재연결) / 
 
 ## 14. Owner 결정 사항과 출시 재개 조건
 
-| # | 결정 | 추천 | 이유 / 버리는 것 |
+| # (Owner 결정, 계약 O-n과 별개) | 결정 | 추천 | 이유 / 버리는 것 |
 |---|---|---|---|
-| O-1 | 전환 Primary Issue | **RPL-446 재사용**(제목·완료 조건 재정의) | 신규 티켓 중복 방지, 계약 확정이 이미 RPL-446 목표. 버리는 것: 이력에 Aurora 전제 설명이 남음(코멘트로 정리) |
-| O-2 | 본 설계 + ADR-0025 + DEC-151 승인 | 승인 | 승인 후 계약 개정 PR(T1) 착수 |
-| O-3 | 테이블 분리(신규 identity 1개 + 기존 4개 재사용) | 승인 | IAM 경계 유지 |
-| O-4 | Consent 쓰기 주체 = OAuth Lambda(Node), #497/1d8c803 FINISH를 Critical Path로 | 승인 | 검수된 조건식 재사용 |
-| O-5 | "기존 Upstash" 위치(계정·DB·Secret 이름) 확인 | Owner가 위치 1줄 제공 | 저장소·Terraform에 흔적 없음 |
-| O-6 | 전환 시 refresh 세션 폐기(재로그인 1회) | 승인 | 평문 단일 세션 이전 위험 제거 |
-| O-7 | Slice 1 YOU-CORE 구현 위임 + DEV AWS 리소스 생성(Lambda·테이블·IAM) | 설계 승인 후 별도 승인 | 계약 승인만으로 구현 위임을 추론하지 않음 |
-| O-8 | RPL-422 하위 Jira 변경 세트(§9) 적용 | 승인 시 Main이 일괄 반영 | |
+| D-1 | 전환 Primary Issue | **RPL-446 재사용**(제목·완료 조건 재정의) | 신규 티켓 중복 방지, 계약 확정이 이미 RPL-446 목표. 버리는 것: 이력에 Aurora 전제 설명이 남음(코멘트로 정리) |
+| D-2 | 본 설계 + ADR-0025 + DEC-151 승인 | 승인 | 승인 후 계약 개정 PR(T1) 착수 |
+| D-3 | 테이블 분리(신규 identity 1개 + 기존 4개 재사용) | 승인 | IAM 경계 유지 |
+| D-4 | Consent 쓰기 주체 = OAuth Lambda(Node), #497/1d8c803 FINISH를 Critical Path로 | 승인 | 검수된 조건식 재사용 |
+| D-5 | "기존 Upstash" 위치(계정·DB·Secret 이름) 확인 | Owner가 위치 1줄 제공 | 저장소·Terraform에 흔적 없음 |
+| D-6 | 전환 시 refresh 세션 폐기(재로그인 1회) | 승인 | 평문 단일 세션 이전 위험 제거 |
+| D-7 | Slice 1 YOU-CORE 구현 위임 + DEV AWS 리소스 생성(Lambda·테이블·IAM) | 설계 승인 후 별도 승인 | 계약 승인만으로 구현 위임을 추론하지 않음 |
+| D-8 | RPL-422 하위 Jira 변경 세트(§9) 적용 | 승인 시 Main이 일괄 반영 | |
 
 출시 재개 조건: T1 계약 병합 → S1~S4 PASS → (데이터 있으면 S5) → RPL-547 E2E PASS → Owner 출시 승인.
 
