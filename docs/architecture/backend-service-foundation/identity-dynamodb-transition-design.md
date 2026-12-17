@@ -142,7 +142,7 @@ GSI: 초기 **없음**. 모든 Identity 접근 패턴은 기본 키로 해결된
 | 가입 | `EMAIL#`·`LOGIN#` 존재 확인은 하지 않는다(조건부 쓰기로 대체) | TransactWriteItems: `EMAIL#` Put(조건: `attribute_not_exists(pk) OR (attribute_not_exists(verifiedAt) AND pendingExpiresAt < :now)`, 인증 전 잠금은 `pendingExpiresAt` 보유) + `LOGIN#` Put(attribute_not_exists) + `PROFILE` Put + `CRED#PASSWORD` Put + account-status Put(INACTIVE, version=1, attribute_not_exists) + 감사 Put. shared signup 경로는 `SIGNUP#<applicationId>` 조건부 Update를 같은 트랜잭션에 넣는다(멱등) | 트랜잭션 |
 | 이메일 인증 완료 | `EMAILVER#` Get | (1) Transact: EMAILVER consumedAt 설정(조건: 미소비·미만료·시도 한도) + `EMAIL#` verifiedAt 설정·pendingExpiresAt 제거(조건 accountId 일치) + account-status INACTIVE→ACTIVE, version+1(조건 version=:v). **devAiAccess는 쓰지 않는다**(계약 §3.10 조건 f 유지). (2) Open Beta 조건 충족 시 별도 TransactWriteItems로 자격 부여(아래 "자격 부여") | ConsistentRead |
 | 로그인 | `LOGIN#`→accountId, `CRED#PASSWORD`, account-status | refresh family·token Put(Transact, 조건: account-status ACTIVE ConditionCheck) | ConsistentRead |
-| 토큰 갱신 | `RT#<hash>` Get | Transact: 이전 RT consumedAt(조건 미소비) + 새 RT Put + family 미폐기 ConditionCheck + account-status ACTIVE·revokedAfter 조건. Dev AI refresh 는 발급 조건 전체(ACTIVE, GRANTED 요구 시 GRANTED, `REVOKE_PENDING#` 없음 ConditionCheck)와 family 생성 시각 대 `mcpRevokedAfter`·`revokedAfter` 비교를 다시 판정(RPL-446, 계약 §3.10 보충). refresh 발급 경로 구분값이 family 와 다르면 거부한다 | ConsistentRead |
+| 토큰 갱신 | `RT#<hash>` Get | Transact: 이전 RT consumedAt(조건 미소비) + 새 RT Put + family 미폐기 ConditionCheck + account-status ACTIVE·revokedAfter 조건. Dev AI refresh 는 발급 조건 전체(ACTIVE, GRANTED, `REVOKE_PENDING#` 없음 ConditionCheck)와 family 생성 시각 대 `mcpRevokedAfter`·`revokedAfter` 비교를 다시 판정(RPL-446, 계약 §3.10 보충). refresh 발급 경로 구분값이 family 와 다르면 거부한다 | ConsistentRead |
 | 재사용 탐지 | 위 조건 실패 원인 재조회 | family revokedAt 설정 + 감사 | — |
 | 상태·자격 조회 | account-status Get | — | ConsistentRead |
 | 차단·정지·탈퇴 | — | 단일 UpdateItem: accountStatus, version+1, revokedAfter=now+계약 O-2(10초), mcpRevokedAfter=now+계약 O-2 (조건 version=:v, 마커 단조) + 감사(Transact) | 조건부 |
@@ -348,7 +348,7 @@ Jira (RPL-422 하위 25건 + 관련). Order 1차 분류를 신규 설계로 확�
 | 계약 §2.1(84행) "모든 Lambda는 Aurora·Redis 접근 금지" | Lambda는 Redis 미접근 | Identity Lambda만 Upstash 접근 허용(rate limit·blacklist 기록). OAuth·MCP Lambda는 유지 | Redis 비정본 |
 | 계약 §10.4·§11 | Lambda는 Identity·Aurora 접근 금지 | "OAuth·MCP Lambda는 identity 테이블·제품 HMAC 접근 금지"로 재정의 | S13 |
 | 계약 §17.2.a version | Aurora 버전과 같은 값 | 항목 자체 단조 버전 | 단조성 |
-| 계약 §3.10 보충 Dev AI 로그인·refresh (RPL-446, 작성자 제안) | 제품 클레임(`organizationId`·`role`·`publicId`) HTTP 조회 후 `MANAGER` 판정 (`AuthServiceImpl.java:58-62`) | Dev AI 로그인·refresh 는 Identity 정본만으로 발급. 클레임은 access `sub·jti·iat·exp`, refresh `sub·jti·iat·exp`. 발급 조건 ACTIVE(+GRANTED 요구 여부는 Owner) | 제품 경로·제품 클레임 불변, Finance 참조 키 재사용 금지, Gateway 제품 경로 401 근거 확인. §12.1 "Gateway 검증 통과" 문구와 충돌은 Owner 결정 |
+| 계약 §3.10 보충 Dev AI 로그인·refresh (RPL-446, 작성자 제안) | 제품 클레임(`organizationId`·`role`·`publicId`) HTTP 조회 후 `MANAGER` 판정 (`AuthServiceImpl.java:58-62`) | Dev AI 로그인·refresh 는 Identity 정본만으로 발급. 클레임은 access(JWT) `sub·jti·iat·exp`. refresh 는 불투명 값이라 클레임이 없다(계약 §4.8). 발급 조건 ACTIVE·GRANTED(Owner 2026-12-17 결정) | 제품 경로·제품 클레임 불변, Finance 참조 키 재사용 금지, Gateway 제품 경로 401 근거 확인. §12.1 "Gateway 검증 통과" 문구와 충돌은 Owner 결정 |
 
 ## 11. Dev AI V0.1 Open Beta 자격 정합화
 
@@ -410,7 +410,7 @@ Non-VPC Lambda DynamoDB 읽기·쓰기 / Upstash 연결(복원 후 재연결) / 
 | D-6 | 전환 시 refresh 세션 폐기(재로그인 1회) | 승인 | 평문 단일 세션 이전 위험 제거 |
 | D-7 | Slice 1 YOU-CORE 구현 위임 + DEV AWS 리소스 생성(Lambda·테이블·IAM) | 설계 승인 후 별도 승인 | 계약 승인만으로 구현 위임을 추론하지 않음 |
 | D-8 | RPL-422 하위 Jira 변경 세트(§9) 적용 | 승인 시 Main이 일괄 반영 | |
-| D-9 (UNKNOWN, D-6과 별개) | Identity Lambda IAM 에 `Query` 가 없어 'refresh family 전부 폐기' MUST 를 그대로 구현할 수 없음 | 마커 기반 일괄 무효화(조회 없이 `mcpRevokedAfter`·`revokedAfter` 비교로 거부) | IAM 에 `Query` 를 추가하면 최소 권한이 넓어진다. 마커 방식은 family 를 실제로 지우지 않는다. Owner 결정 |
+| D-9 (마커 방식 채택 2026-12-17, IAM `Query` 는 미결, D-6과 별개) | Identity Lambda IAM 에 `Query` 가 없어 'refresh family 전부 폐기' MUST 를 그대로 구현할 수 없음 | 마커 기반 일괄 무효화(조회 없이 `mcpRevokedAfter`·`revokedAfter` 비교로 거부) | IAM 에 `Query` 를 추가하면 최소 권한이 넓어진다. 마커 방식은 family 를 실제로 지우지 않는다. Owner 2026-12-17 결정으로 마커 방식 채택, IAM `Query` 추가 여부만 미결 |
 
 출시 재개 조건: T1 계약 병합 → S1~S4 PASS → (데이터 있으면 S5) → RPL-547 E2E PASS → Owner 출시 승인.
 
