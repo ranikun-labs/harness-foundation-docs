@@ -6715,6 +6715,28 @@ superseded_by: []
 
 ---
 
+## DEC-168 — V0.1 로그인은 새 /authorize마다 재인증·명시 동의를 수행하고, 기존 MCP 호출·Refresh 갱신에는 재로그인·재동의를 요구하지 않는다 (RPL-447)
+
+**Status:** accepted (V0.1 방향, Owner 결정 2026-12-17). 구현 진행 중, 계약은 발효 전.
+**Owner / scope:** Identity·OAuth / Dev AI 로그인 재인증·동의 확인 (계약 §10.2 R5-m1, §10.2 G1(b), 승인 묶음 A15·A19)
+**Decision date:** 2026-12-17
+**Approval source:** 2026-12-17 Owner 직접 답(Main 세션 질문 박스). 기록 링크는 Main 이 RPL-447 코멘트로 추가한다(미기입).
+Jira: RPL-447 (상위 RPL-446)
+
+결정:
+
+- V0.1 은 A안이다. 새 `/authorize` 요청마다 Identity 재인증과 명시적 동의 확인을 수행한다.
+- 기존 정상 MCP 호출과 Refresh Token 갱신에는 재로그인·재동의를 요구하지 않는다.
+- 조건(모두 충족): 이전 계정 세션과 1회 표식 재사용 차단, AuthTx 와 인증 계정의 정확한 결합, 사용자 간 ClientEpoch 간섭 방지, 기존 Grant 불필요 폐기 금지, Origin·CSRF 검증 유지, G1(b) 8시간 재동의 생략 정책과의 불일치 정리, 기존 테스트 약화 없이 신규 흐름과 회귀 검증.
+- 인증과 동의를 분리해 유효한 기존 동의를 재사용하는 B안은 향후 UX 개선 과제로 남긴다.
+
+결정하지 않은 것(이 DEC 로 확정하지 않는다):
+
+- B안의 설계와 도입 시점.
+- `LoginOnce#` 1회 표식 제거에 따른 IAM·운영 문서 영향. 구현 후 확인.
+
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md]
+
 ## DEC-147 — Governance v1.4·Taxonomy §8.3을 Owner 수락·발효한다 (RPL-208)
 
 **Status:** accepted
