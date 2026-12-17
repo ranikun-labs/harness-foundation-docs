@@ -16,6 +16,7 @@
 - 변경 이력(2026-12-17, RPL-446·RPL-422, 개정 초안 · 발효 전): Identity 인증 정본을 Aurora 에서 DynamoDB 로 옮기는 Owner 기술 방향 결정(DEC-151, ADR-0025, 설계 `identity-dynamodb-transition-design.md` §10)에 맞춰 §2.1·§3.2~§3.6·§3.10·§3.11·§6.2·§9·§10.4·§11·§17.2.a 에 `[개정 RPL-446 / DEC-151 예정 · 발효 전]` 블록을 추가했다. 기존 문구는 지우지 않는다. 시험 T36~T68 은 의미 보존 매핑표(§3.10)로 옮긴다. 결정 기록은 DEC-154(초안, 3차 수정: dev 의 DEC-151 병합과 #116 재번호 예정(152·153)을 피하려 DEC-153 에서 변경. 2차 수정 RPL-446: DEC-152 는 열린 PR #116 이 쓰므로 재번호). 2차 수정으로 §3.5 회수 재시도 상한 문구 정합화, §3.10 가입 원자성·자격 자동 부여 실패 복구 블록, §10.2 Consent 쓰기 주체(OAuth Lambda 단일) 블록을 추가했다. 상태는 Draft 유지. 2026-12-17 #116 통합으로 §10.2 #116 통합(G4·G5, D-15, §17.2.b)과 DEC-155·156 을 추가했다.
 - 변경 이력(2026-12-17, RPL-446, Owner 결정 · 발효 전): Dev AI 웹 로그인 Refresh Token 계약 정합. 불투명 값·유휴 30일·절대 90일·조건부 1회 회전·해시 저장을 확정하고, Family·발급·검증·폐기를 MCP OAuth refresh 와 분리했다. §3.10 발급 클레임 집합·재판정 문장·UNKNOWN 목록(해소 표시)을 고치고, §4.8(레코드·수명·회전)과 §4.9(웹 전달) 개정 블록을 추가했다. access 쿠키화는 출시 필수 조건이 아닌 선택 사항이다. 결정 기록 DEC-157. 발효는 T1 발효 Gate 와 함께다.
 - 변경 이력(2026-12-17, RPL-446, Owner 결정 후속 · 발효 전): Dev AI 인증 후속 결정 6건을 부록 J 에 정리했다. 확정(DEC-158 토큰 전달·CORS credentials, DEC-159 로그아웃 범위, DEC-160 자격 복구 방향, DEC-161 MCP 방향, DEC-162 로그인 ID 방향)과 작성자 제안·미결(SameSite·쿠키 이름, Access 잔존 시간, `GRANT_PENDING#` 이름, MCP clientId·scope, 로그인 ID 구체 규칙, 이메일 키 HMAC DEC-163)을 구분했다. §3.10·§4.9·§9·§10.2 G5 에는 부록 J 를 가리키는 후속 주석만 추가했고 기존 문구는 바꾸지 않았다. #119 병합과 별도 Owner 발효 승인 전까지 효력 없음
+- 변경 이력(2026-12-17, RPL-446, Owner 2차 결정 · 발효 전): Access 수명 30분·전용 JWT·전용 서명 키, `__Secure-devai_refresh` 쿠키, `GRANT_PENDING#`, 로그인 ID `[a-z0-9._-]` 4~32자, 이메일 인덱스 HMAC-SHA256 방향을 부록 J.8(DEC-164~DEC-167)에 확정으로 추가했다. iss·aud 문자열, 엔드포인트 경로, 키 형식은 작성자 확정안으로, SameSite 최종값·Origin 실제 값 등은 미결·UNKNOWN 으로 구분했다. 기존 문구는 바꾸지 않았고 J.2·J.3·J.5·J.6 끝에 후속 표식만 더했다
 - **개정 블록 효력 규칙.** `[개정 RPL-446 / DEC-151 예정 · 발효 전]` 블록은 이 개정 PR 병합과 별도 Owner 발효 승인 전까지 효력이 없다(그때까지 기존 문구가 유효하다). 발효 뒤에는 같은 절의 기존 문구와 충돌하면 개정 블록이 우선하고, 기존 문구는 이력으로 남는다. 개정 블록은 다음 보안 불변식을 MUST NOT 약화한다: `ACTIVE`·`GRANTED` 일 때만 허용(행 없음·미지값·읽기 실패는 거부/503), 두 마커 단조 증가와 `iat`·생성 시각 ≤ 마커 거부, 회수·차단 우선, 동의 세대 결합, refresh 회전·재사용 시 family 폐기(grace 없음), ConsistentRead·fail-closed·캐시 금지, `sub = accountId`, 함수별 최소 권한과 세 권한(`kms:Sign`·Snapshot 데이터 읽기·`ses:SendEmail`) 분리
 - 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
 - Implementation completed: No
@@ -2845,7 +2846,7 @@ flowchart LR
 **Access 최대 잔존 시간 (UNKNOWN)**
 - 계약에 Dev AI access 의 수명 값이 없다. §3.10 발급 클레임 집합은 `exp` 를 싣는다고만 쓰고 값을 정하지 않으며, §3.10 은 "이미 발급된 access 의 즉시 무효화는 수신자 검증 경로에 달려 있으며 보장하지 않는다(UNKNOWN)"로 남겨 두었다.
 - 인접 값이지만 같지 않은 것: MCP access 30분(§4.2, §10.2.d 잔여 위험)은 MCP Opaque 토큰이다. 제품 Access TTL(§9.8)은 환경변수 설정이며 실제 DEV 값이 UNKNOWN 이다. 어느 쪽도 Dev AI access 의 근거로 쓰지 않는다.
-- 따라서 일반 로그아웃 뒤 Dev AI Access 는 자기 `exp` 까지 유효할 수 있고, 그 최대 시간은 Dev AI access 수명이 정해질 때까지 UNKNOWN 이다. **[제안·미결]** Dev AI access 수명 값을 구현 전에 계약에 명시하고, 짧은 수명으로 잔존 위험을 제한하는 안을 우선 검토한다(리소스 서버 측 `jti` 폐기 목록은 요청마다 조회 비용을 늘리므로 별도 Owner 결정 대상이다). 값은 제안하지 않는다(근거 없음).
+- 따라서 일반 로그아웃 뒤 Dev AI Access 는 자기 `exp` 까지 유효할 수 있고, 그 최대 시간은 Dev AI access 수명이 정해질 때까지 UNKNOWN 이다. [후속 DEC-164: Access 수명 30분 확정으로 최대 잔존 시간은 30분, 부록 J.8] **[제안·미결]** Dev AI access 수명 값을 구현 전에 계약에 명시하고, 짧은 수명으로 잔존 위험을 제한하는 안을 우선 검토한다(리소스 서버 측 `jti` 폐기 목록은 요청마다 조회 비용을 늘리므로 별도 Owner 결정 대상이다). 값은 제안하지 않는다(근거 없음).
 
 ### J.3 자격 자동 복구 — 부여 대기 표식 (DEC-160)
 
@@ -2863,7 +2864,7 @@ flowchart LR
 - pk `GRANT_PENDING#<accountId>`, sk `GRANT`. 속성은 `createdAt`·`resolvedAt` 이며 Delete 없음, 미완료 = `resolvedAt` 없음. 기존 `REVOKE_PENDING#<accountId>`/`REVOKE`(§3.10, 설계 §4.2)와 대칭이다.
 - 충돌 확인: 설계 §4.2 키 목록에 `GRANT_PENDING#` 접두는 없고 `ENT#<product>`(제품 자격 이력)와도 겹치지 않는다. pk 접두가 다르므로 기존 키 규칙과의 충돌은 발견하지 못했다. 대안 이름은 필요하지 않다고 본다. 이 확인은 문서 대조이며 구현 시험은 NOT_RUN 이다.
 - 쓰기 조건과 `REVOKE_PENDING#` ConditionCheck 는 기존 자동 부여 트랜잭션을 재사용한다. 부여 성공 시 `resolvedAt` 설정 방식(같은 Transact 에 포함할지)은 구현 PR 이 정하고 계약을 개정한다(UNKNOWN). 새 IAM 쓰기 권한이 필요한지는 §17.3 대조 전까지 UNKNOWN 이다.
-- 표식을 만드는 시점이 이메일 인증 Transact(`INACTIVE → ACTIVE`)와 같은 트랜잭션인지 별도 쓰기인지도 구현 PR 이 정한다. 같은 트랜잭션이면 조건 f(인증 Transact 는 `devAiAccess` 를 쓰지 않음)와 충돌하지 않는지 대조가 필요하다(UNKNOWN).
+- [후속 DEC-166: `GRANT_PENDING#` 접두 확정, 키 모양 sk 는 작성자 확정안, 부록 J.8] 표식을 만드는 시점이 이메일 인증 Transact(`INACTIVE → ACTIVE`)와 같은 트랜잭션인지 별도 쓰기인지도 구현 PR 이 정한다. 같은 트랜잭션이면 조건 f(인증 Transact 는 `devAiAccess` 를 쓰지 않음)와 충돌하지 않는지 대조가 필요하다(UNKNOWN).
 
 ### J.4 MCP 클라이언트·scope (DEC-161)
 
@@ -2877,7 +2878,7 @@ flowchart LR
 
 ### J.5 신규 Dev AI 로그인 ID 정규화 (DEC-162)
 
-**[확정]** 신규 Dev AI 로그인 ID 는 ASCII 기반으로 정규화한다. 이메일·표시 이름에는 같은 ASCII 제한을 일괄 적용하지 않는다.
+**[확정]** 신규 Dev AI 로그인 ID 는 ASCII 기반으로 정규화한다. 이메일·표시 이름에는 같은 ASCII 제한을 일괄 적용하지 않는다. [후속 DEC-166: 허용 문자 `[a-z0-9._-]`·길이 4~32자도 확정. 아래 표의 나머지 항목은 작성자 제안 유지, 부록 J.8]
 
 **[제안·미결] 구체 규칙 (작성자 제안, Owner 확인 전 활성화 금지)**
 
@@ -2915,7 +2916,7 @@ flowchart LR
 - 회전 영향: pk 가 키에 의존하므로 회전하면 모든 `EMAIL#` 잠금 키가 바뀐다. 회전 중 유일성은 이전 `keyId` 키를 함께 확인해야 보장된다(같은 Transact 의 ConditionCheck 로 이전 키 부재 확인). 전량 재키잉은 별도 이전 작업이며 Query 권한 없이는 어렵다(§3.10 UNKNOWN (6) 의 IAM 한계와 같은 계열). 사고 대응이 아닌 정기 회전은 하지 않는 안이 단순하다. 선택은 Owner 결정이다.
 - 운영자 이메일 조회: 입력 이메일로 같은 HMAC 을 계산해 조회하므로 키 접근 권한을 가진 경로만 가능하다. 키 없이 키 값 목록 열람으로 이메일을 복원할 수 없게 된다.
 - 한계: `PROFILE.primaryEmail` 평문 속성은 그대로이므로 이 변경은 키·로그 노출만 줄인다. 속성 암호화는 이 제안 범위 밖이다.
-- 이 절 전체가 제안이며 DEC-163 은 proposed 다. 기존 `EMAIL#` 키 이전, Cutover 와의 순서, IAM, 테스트는 모두 미정·NOT_RUN 이다.
+- [후속 DEC-167: HMAC-SHA256 방향과 서명 키 분리가 확정됐다. 아래 키 형식·보관·회전·이전은 작성자 제안 그대로 미결, 부록 J.8] 이 절 전체가 제안이며 DEC-163 은 proposed 다. 기존 `EMAIL#` 키 이전, Cutover 와의 순서, IAM, 테스트는 모두 미정·NOT_RUN 이다.
 
 ### J.7 변경 위치 요약
 
@@ -2927,4 +2928,34 @@ flowchart LR
 | MCP clientId·scope | §10.2 G5 후속 주석, 부록 J.4 |
 | 로그인 ID | 부록 J.5 |
 | 이메일 키 제안 | 부록 J.6 |
-| 결정 기록 | `docs/decisions/decision-log.md` DEC-158~DEC-163 |
+| 2차 결정(Access 30분·쿠키·경로·표식·로그인 ID·HMAC) | 부록 J.8 |
+| 결정 기록 | `docs/decisions/decision-log.md` DEC-158~DEC-167 |
+
+### J.8 2차 결정 (Owner 2026-12-17, DEC-164~DEC-167, 발효 전)
+
+구현 값은 `devai-auth-impl-values.md`(저장소 밖 작업 자료, 확정/제안/UNKNOWN 열 포함)에 표로 정리했다. 이 절은 계약 문장이다. 표기는 부록 J 머리와 같다.
+
+**[확정] (Owner 원문 범위)**
+- Access: Dev AI 전용 JWT, 수명 30분. 서명 키는 Dev AI 전용(Finance 참조 키·제품 HMAC 키와 분리). Refresh: DEC-157 D7 확정안 유지.
+- `iss` 는 Identity 고정 발급자 URI, `aud` 는 Dev AI 전용 리소스 식별자다. 이로써 §3.10 UNKNOWN (2)의 "값 미정이면 Access 발급 활성화 금지"는 문자열 확정 전까지 그대로 유지된다(아래 작성자 확정안 참고).
+- 일반 로그아웃 뒤 이미 발급된 Access 의 최대 잔존 시간은 Access 수명인 30분이다(DEC-159 의 UNKNOWN 해소). 검증자의 시계 오차 허용(O-2 10초) 적용 여부는 UNKNOWN 이다. Refresh 폐기가 Access 를 즉시 무효화하지 않는다는 점은 그대로다.
+- 쿠키 `__Secure-devai_refresh`, HttpOnly·Secure, `Domain` 미지정(host-only), `Path` 는 Dev AI 인증 API 에 필요한 최소 공통 경로. SameSite 는 실제 same-site 관계 확인 뒤 `Lax` 우선. 승인된 Origin 에 한해 credentials, CSRF·Origin 검증. §4.9 의 쿠키 이름·Path 택일 (가)/(나) 는 이름 확정과 `Path` 한정(나 계열)으로 해소되며 `__Host-` 접두 안은 쓰지 않는다.
+- Dev AI 인증 엔드포인트는 기존 API 버전·라우팅 규칙에 맞춰 제품 경로와 분리한다. 기존 Finance·Carelog·MCP 세션 계약은 불변이다.
+- 자동 복구 표식 이름 `GRANT_PENDING#`. 신규 로그인 ID 허용 문자 `[a-z0-9._-]`, 4~32자.
+- 이메일 인덱스 키는 HMAC-SHA256 방향이며 HMAC 키는 서명 키와 분리한다. 이메일 평문을 인덱스 키·로그·감사 기록에 불필요하게 노출하지 않는다.
+- 활성화 조건은 J.1 그대로다. 구현은 Draft 로 진행할 수 있으나 미발효 계약에 의존하는 코드의 병합·활성화는 금지다.
+
+**[작성자 확정안] (Owner 가 방향을 정했고 문자열·경로는 기존 규칙에서 도출. 기존 코드에는 같은 값이 없다 = UNKNOWN. Owner 문자열 확인 전 활성화 금지)**
+- `iss = urn:ranikunlabs:identity:devai`, `aud = devai-identity-api`. 근거: Gateway Finance 참조 검증기가 `iss = urn:ranikunlabs:identity:finance:reference`, `aud = finance-journal-reference`, 수명 상한 300초를 고정한다(`FinanceReferenceProfileGuard.kt:20-24`, `FinanceReferenceJwtVerifier.kt:51`). 같은 `urn:ranikunlabs:identity:<대상>` 규칙을 따르고 다른 `aud` 를 써서 Finance 경로에서 거부되게 한다(30분 수명도 300초 상한과 맞지 않는다). OAuth·MCP 의 `https://oauth.devai.ranikunlabs.com`(`OAUTH_ISSUER`)과 MCP 리소스 식별자와는 값·용도가 다르다.
+- access 클레임은 `iss`, `aud`, `sub`, `jti`, `iat`, `exp` 로 한다(§3.10 클레임 집합에 `iss`·`aud` 를 더한다. 제품 클레임 금지 유지).
+- 엔드포인트(모두 POST, 기존 `/api/v1/auth/dev-ai/*` 규칙): `/api/v1/auth/dev-ai/signup`, `/api/v1/auth/dev-ai/email-verification/request`, `/api/v1/auth/dev-ai/email-verification/confirm`, `/api/v1/auth/dev-ai/session/login`, `/api/v1/auth/dev-ai/session/refresh`, `/api/v1/auth/dev-ai/session/logout`. 쿠키 `Path=/api/v1/auth/dev-ai/session` 이면 쿠키는 세션 3개 경로에만 실리고 가입·인증·동의 경로에는 실리지 않는다. Gateway 의 공개 경로 목록(`AuthPublicRequestMatcher.kt:33-36`)과 CORS 허용 목록(`DevAiCorsConfiguration.kt:59-64`)에는 아직 없으므로 구현 PR 에서 추가하되 활성화는 J.1 조건 이후다.
+- 오류 코드는 기존 코드를 재사용한다: 400 `INVALID_REQUEST`, 401 `UNAUTHENTICATED`, 403 `CSRF_INVALID`, 403 `DEV_AI_NOT_GRANTED`, 503, 500 `GENERAL_FAILURE`. refresh 실패는 §4.8 의 `invalid_grant`, 판정 불가는 503 `temporarily_unavailable` 이다. 가입 유일성 충돌은 409 계열(§3.10)이다.
+- HMAC 키 형식: pk `EMAIL#<keyId>#<hex(HMAC-SHA256(K_email, 정규화 이메일))>`, sk `OWNER`. `K_email` 는 서명 키·`owner_hmac` 키와 분리하는 안을 제안한다. 키 값은 문서에 쓰지 않는다.
+- HMAC 영향: (1) Secret — Identity 경계 안에서만 접근, 로그·오류 메시지에 키·평문 미기재. (2) 회전 — pk 에 키가 들어가므로 회전하면 잠금 키가 바뀐다. `keyId` 를 키에 넣고 회전 중에는 이전 `keyId` 키 부재를 같은 Transact 의 ConditionCheck 로 확인해야 유일성이 유지된다. 전량 재키잉은 별도 이전 작업이다. (3) 유일성 잠금 — 가입 Transact 의 `EMAIL#` 조건식(`attribute_not_exists(pk) OR (attribute_not_exists(verifiedAt) AND pendingExpiresAt < :now)`)은 키 값만 바뀌고 조건은 같다. 정규화 규칙이 바뀌면 같은 이메일이 다른 키가 되므로 정규화는 고정하고 변경하면 이전 작업이 필요하다. (4) 감사·로그는 `accountId` 로 식별하고 이메일 평문과 HMAC 전체값을 남기지 않는 안을 제안한다.
+
+**미결·UNKNOWN**
+- SameSite 최종값(cross-site 이면 `Lax` 불가, 실측 NOT_RUN), 승인된 FE Origin 실제 값, 쿠키 `Max-Age`(제안: 회전 때마다 유휴 30일, 절대 만료를 넘지 않음), 추가 CSRF 방어 방식(제안: Origin 정확 일치 + `Content-Type: application/json` + 사용자 지정 헤더).
+- Access 서명 알고리즘·`kid` 규칙·키 보관 위치·환경변수 이름, 시계 오차 허용 적용.
+- 복구 Use Case 진입점(로그인 vs 별도 호출)과 상한 구체 값, 경보 임계값, `GRANT_PENDING#` 쓰기 시점.
+- 이메일 정규화 규칙의 구체 내용, HMAC 키 보관·회전 주기·기존 키 이전, 평문 속성(`PROFILE.primaryEmail`, `EXT#` `emailSnapshot`) 처리, 가입 중복 응답에서 계정 존재 노출 여부.
+- 해제 화면 재로그인 유지·폐지, MCP `clientId`·등록 방식·scope(J.4 그대로 UNKNOWN), 로그인 ID 사전 검사.

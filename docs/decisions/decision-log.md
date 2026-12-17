@@ -6453,8 +6453,8 @@ Jira: RPL-446 (상위 Epic RPL-422)
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
-- SameSite 값. 실제 FE·API 의 scheme·site 관계를 확인한 뒤 정한다. `SameSite=None` 을 기본으로 적용하지 않는다(NOT_RUN).
-- 쿠키 이름의 구체 값, `Path`, 허용 FE Origin 의 실제 값, Dev AI 로그인·refresh·로그아웃 엔드포인트 경로.
+- SameSite 값. 실제 FE·API 의 scheme·site 관계를 확인한 뒤 정한다. `SameSite=None` 을 기본으로 적용하지 않는다(NOT_RUN). [후속: DEC-165 로 `Lax` 우선 방향 확정, 최종값은 실측 대기]
+- 쿠키 이름의 구체 값, `Path`, 허용 FE Origin 의 실제 값, Dev AI 로그인·refresh·로그아웃 엔드포인트 경로. [후속: DEC-165 로 쿠키 이름·Path 방향 확정, 경로 문자열은 작성자 확정안, Origin 실제 값은 UNKNOWN]
 
 constraints: 발효는 #119 병합과 별도 Owner 발효 승인 뒤다. 구현·활성화는 이 결정의 범위가 아니다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md]
@@ -6481,7 +6481,7 @@ Jira: RPL-446 (상위 Epic RPL-422)
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
-- 이미 발급된 Dev AI Access 의 최대 잔존 시간. 계약에 Dev AI access 수명 값이 없어 UNKNOWN 이다(MCP access 30분은 다른 토큰이다).
+- 이미 발급된 Dev AI Access 의 최대 잔존 시간. 계약에 Dev AI access 수명 값이 없어 UNKNOWN 이다(MCP access 30분은 다른 토큰이다). [후속: DEC-164 로 Access 수명 30분이 확정되어 최대 잔존 시간은 30분으로 해소]
 - Dev AI Access 에 대한 blacklist·즉시 무효화 장치를 둘지 여부.
 
 constraints: 발효는 #119 병합과 별도 Owner 발효 승인 뒤다. 구현·활성화는 이 결정의 범위가 아니다.
@@ -6509,7 +6509,7 @@ Jira: RPL-446 (상위 Epic RPL-422)
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
-- 표식 이름. 작성자 제안은 pk `GRANT_PENDING#<accountId>`, sk `GRANT` 이며 기존 `REVOKE_PENDING#<accountId>`/`REVOKE` 규칙과 대칭이다. 기존 키 규칙과의 충돌은 발견하지 못했다(제안, Owner 확인 대기).
+- [후속: DEC-166 으로 `GRANT_PENDING#` 접두 이름 확정] 표식 키 모양. 작성자 제안은 pk `GRANT_PENDING#<accountId>`, sk `GRANT` 이며 기존 `REVOKE_PENDING#<accountId>`/`REVOKE` 규칙과 대칭이다. 기존 키 규칙과의 충돌은 발견하지 못했다(제안, Owner 확인 대기).
 - 재시도 진입점이 로그인인지 별도 호출인지, 경보 임계값.
 - 상한의 구체 값("요청당 1회")과 배치·스케줄러 재시도 금지는 작성자 제안이다(Owner 원문은 상한 유지까지).
 
@@ -6564,7 +6564,7 @@ Jira: RPL-446 (상위 Epic RPL-422)
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
-- 허용 문자·길이·대소문자 처리·정규화 시점·유일성 조건의 구체 값(계약 부록 J.5 의 작성자 제안). Owner 확인 전 활성화하지 않는다.
+- 허용 문자·길이·대소문자 처리·정규화 시점·유일성 조건의 구체 값(계약 부록 J.5 의 작성자 제안). Owner 확인 전 활성화하지 않는다. [후속: DEC-166 으로 문자 `[a-z0-9._-]`·4~32자 확정, 나머지는 작성자 제안 유지]
 - 기존 계정의 로그인 ID 와의 충돌·호환 규칙. 기존 계정 로그인을 바꾸지 않는 안과 소문자 조회 적용 여부는 모두 작성자 제안·미결이다(기존 `LOGIN#` 키의 대소문자·문자 집합 현황은 UNKNOWN).
 
 constraints: 발효는 #119 병합과 별도 Owner 발효 승인 뒤다. 구현·활성화는 이 결정의 범위가 아니다.
@@ -6590,9 +6590,124 @@ Jira: RPL-446 (상위 Epic RPL-422)
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
-- 키 방식 채택 여부, HMAC 키 보관·회전 방식, 기존 `EMAIL#` 키의 이전 방식, 운영자 이메일 조회 방식. 모두 Owner 결정 대기다.
+- 키 방식 채택 여부, HMAC 키 보관·회전 방식, 기존 `EMAIL#` 키의 이전 방식, 운영자 이메일 조회 방식. 모두 Owner 결정 대기다. [후속: DEC-167 로 HMAC-SHA256 방향과 서명 키 분리 확정, 나머지는 미결 유지]
 
 constraints: 발효는 #119 병합과 별도 Owner 발효 승인 뒤다. 구현·활성화는 이 결정의 범위가 아니다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-164 — Dev AI Access Token은 전용 JWT·30분·전용 서명 키로 하고 iss·aud를 Dev AI 전용 값으로 분리한다 (RPL-446)
+
+**Status:** accepted (Owner 2차 결정 2026-12-17). iss·aud 실제 문자열은 작성자 확정안
+**Owner / scope:** Identity(Core)·OAuth / Dev AI 인증 계약 (계약 부록 J.8)
+**Decision date:** 2026-12-17
+**Approval source:** 2026-12-17 Owner 2차 결정(Dev AI 인증 세부 결정). 기록 링크는 Main 이 RPL-446 코멘트로 추가한다.
+Jira: RPL-446 (상위 Epic RPL-422)
+**Document review:** 독립 검수: 이 후속 브랜치 HEAD 기준 검수 대상(결과 미기록).
+
+결정:
+
+- Access Token 은 Dev AI 전용 JWT 이고 수명은 30분(1800초)이다. Refresh 는 DEC-157 의 D7 확정안(불투명 값, 유휴 30일, 절대 90일, 조건부 1회 회전)을 그대로 유지한다.
+- 서명 키는 Dev AI 전용이다(Finance 참조 키·제품 HMAC 키와 분리, 키 값은 문서에 쓰지 않는다).
+- `iss` 는 Identity 고정 발급자 URI, `aud` 는 Dev AI 전용 리소스 식별자다.
+- 이로써 DEC-159 가 미결로 둔 "일반 로그아웃 뒤 Access 최대 잔존 시간"은 30분(Access 수명)으로 확정된다. Refresh 폐기가 Access 를 즉시 무효화하지 않는다는 DEC-159 문장은 그대로다.
+- Finance·Carelog·MCP 세션 계약은 바뀌지 않는다.
+
+결정하지 않은 것(미결·UNKNOWN, 이 DEC 로 확정하지 않는다):
+
+- `iss`·`aud` 의 실제 문자열. 기존 코드에는 Dev AI 값이 없다(UNKNOWN). 작성자 확정안: `iss = urn:ranikunlabs:identity:devai`, `aud = devai-identity-api`. 근거는 Gateway 의 Finance 참조 값 `urn:ranikunlabs:identity:finance:reference`·`finance-journal-reference`(FinanceReferenceProfileGuard.kt:20-21)의 이름 규칙이다. Owner 문자열 확인 전 활성화 금지.
+- 서명 알고리즘·`kid` 규칙·키 보관 위치·시계 오차 허용 적용(O-2 10초). 환경변수 이름.
+
+constraints: 발효는 #119 병합과 별도 Owner 발효 승인 뒤다. 구현은 Draft 로 진행할 수 있으나 미발효 계약에 의존하는 코드의 병합·활성화는 금지다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-165 — Dev AI Refresh 쿠키는 __Secure-devai_refresh·host-only·최소 Path로 하고 인증 엔드포인트를 Dev AI 경로로 분리한다 (RPL-446)
+
+**Status:** accepted (Owner 2차 결정 2026-12-17). SameSite 최종값과 경로 문자열은 확인·확정 대기
+**Owner / scope:** Identity(Core)·OAuth / Dev AI 인증 계약 (계약 부록 J.8)
+**Decision date:** 2026-12-17
+**Approval source:** 2026-12-17 Owner 2차 결정(Dev AI 인증 세부 결정). 기록 링크는 Main 이 RPL-446 코멘트로 추가한다.
+Jira: RPL-446 (상위 Epic RPL-422)
+**Document review:** 독립 검수: 이 후속 브랜치 HEAD 기준 검수 대상(결과 미기록).
+
+결정:
+
+- 쿠키 이름은 `__Secure-devai_refresh` 다. HttpOnly·Secure 이고 `Domain` 속성은 불필요하면 지정하지 않는다(host-only).
+- `Path` 는 Dev AI 인증 API 에 필요한 최소 공통 경로로 한다.
+- SameSite 는 실제 same-site 관계를 확인한 뒤 `Lax` 를 우선한다. CORS 는 승인된 Origin 에 한해 credentials 를 허용하고 CSRF·Origin 검증을 둔다(DEC-158 유지).
+- Dev AI 인증 엔드포인트(가입, 이메일 인증 요청·확인, 로그인, refresh, 로그아웃)는 기존 API 버전·라우팅 규칙에 맞춰 제품 경로와 분리한다. 제품 `/api/v1/auth/login` 등은 바뀌지 않는다.
+- 이로써 DEC-158 이 미결로 둔 쿠키 이름·Path 택일은 해소된다. `__Host-` 접두 안은 채택하지 않는다(Path 를 제한하므로).
+
+결정하지 않은 것(미결·UNKNOWN, 이 DEC 로 확정하지 않는다):
+
+- SameSite 최종값. FE·API 가 cross-site 이면 `Lax` 쿠키는 교차 사이트 fetch 에 실리지 않으므로 `Lax` 가 동작하지 않을 수 있다. 그때의 값은 실측 후 Owner 확인(NOT_RUN). `SameSite=None` 을 기본으로 적용하지 않는다.
+- 경로 문자열. 작성자 확정안: 가입 `/api/v1/auth/dev-ai/signup`, 이메일 인증 `/api/v1/auth/dev-ai/email-verification/request`·`/confirm`, 세션 `/api/v1/auth/dev-ai/session/login`·`/refresh`·`/logout`, 쿠키 `Path=/api/v1/auth/dev-ai/session`. 근거: 기존 `/api/v1/auth/dev-ai/consent/*` 규칙(Gateway DevAiCorsConfiguration.kt:60-63). Gateway 공개 경로·CORS 허용 목록에는 아직 없다(구현 PR 에서 추가).
+- 승인된 FE Origin 실제 값, Max-Age, CSRF 추가 방어 방식, 복구 Use Case 의 진입점.
+
+constraints: 발효는 #119 병합과 별도 Owner 발효 승인 뒤다. 구현은 Draft 로 진행할 수 있으나 미발효 계약에 의존하는 코드의 병합·활성화는 금지다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-166 — 자격 복구 표식 이름 GRANT_PENDING#와 신규 로그인 ID 문자·길이를 확정한다 (RPL-446)
+
+**Status:** accepted (Owner 2차 결정 2026-12-17). 정규화 세부는 작성자 제안
+**Owner / scope:** Identity(Core)·OAuth / Dev AI 인증 계약 (계약 부록 J.8)
+**Decision date:** 2026-12-17
+**Approval source:** 2026-12-17 Owner 2차 결정(Dev AI 인증 세부 결정). 기록 링크는 Main 이 RPL-446 코멘트로 추가한다.
+Jira: RPL-446 (상위 Epic RPL-422)
+**Document review:** 독립 검수: 이 후속 브랜치 HEAD 기준 검수 대상(결과 미기록).
+
+결정:
+
+- 자동 복구 표식 이름은 `GRANT_PENDING#` 접두다(DEC-160 의 표식 이름 미결 해소). 키 모양 pk `GRANT_PENDING#<accountId>`, sk `GRANT` 는 기존 `REVOKE_PENDING#` 과 대칭인 작성자 확정안으로 쓴다.
+- 신규 Dev AI 로그인 ID 는 허용 문자 `[a-z0-9._-]`, 길이 4~32자다(DEC-162 의 문자·길이 미결 해소).
+- 정규화·유일성 조건은 문서에 명시한다. 유일성은 정규화된 값의 `LOGIN#<normalized>` 조건부 Put 이다.
+
+결정하지 않은 것(미결·UNKNOWN, 이 DEC 로 확정하지 않는다):
+
+- 정규화 세부(작성자 제안 유지): 입력 경계에서 서버가 ASCII 대문자를 소문자로 바꾼다, 첫·끝 글자 영숫자, 연속 구분자 거부, 비 ASCII 거부. 대문자 입력을 소문자로 받아들일지 거부할지는 구현 전 확인한다.
+- 기존 `LOGIN#` 키와의 충돌 사전 검사, 기존 계정 로그인 불변·소문자 조회 적용 여부(DEC-162 미결 유지).
+- 표식 쓰기 시점(인증 Transact 와 같은 트랜잭션인지), 재시도 진입점, 상한 구체 값(DEC-160 미결 유지).
+
+constraints: 발효는 #119 병합과 별도 Owner 발효 승인 뒤다. 구현은 Draft 로 진행할 수 있으나 미발효 계약에 의존하는 코드의 병합·활성화는 금지다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md]
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-167 — 이메일 인덱스 키는 HMAC-SHA256 방향으로 확정하고 키는 서명 키와 분리한다 (RPL-446)
+
+**Status:** accepted (방향, Owner 2차 결정 2026-12-17). 키 형식·회전·이전 세부는 작성자 제안
+**Owner / scope:** Identity(Core)·OAuth / Dev AI 인증 계약 (계약 부록 J.8)
+**Decision date:** 2026-12-17
+**Approval source:** 2026-12-17 Owner 2차 결정(Dev AI 인증 세부 결정). 기록 링크는 Main 이 RPL-446 코멘트로 추가한다.
+Jira: RPL-446 (상위 Epic RPL-422)
+**Document review:** 독립 검수: 이 후속 브랜치 HEAD 기준 검수 대상(결과 미기록).
+
+결정:
+
+- 이메일 유일성 인덱스 키는 HMAC-SHA256 방향이다. DEC-163 의 "제안·미결" 중 채택 여부가 확정으로 바뀐다.
+- HMAC 키는 기존 서명 키와 분리한다. Secret 관리·키 회전·유일성 잠금에 미치는 영향을 계약에 서술한다(부록 J.6, J.8).
+- 이메일 평문을 인덱스 키·로그·감사 기록에 불필요하게 노출하지 않는다.
+
+결정하지 않은 것(미결·UNKNOWN, 이 DEC 로 확정하지 않는다):
+
+- 키 형식(작성자 확정안: pk `EMAIL#<keyId>#<hex(HMAC-SHA256(K_email, 정규화 이메일))>`, sk `OWNER`), HMAC 키 보관 위치(Secrets Manager 값 또는 KMS HMAC), 회전 방식·주기, 기존 `EMAIL#` 키 이전과 Cutover 순서, 운영자 이메일 조회 방식.
+- `owner_hmac` 키와 `K_email` 를 분리할지(작성자 제안: 분리).
+- `PROFILE.primaryEmail`·`EXT#` `emailSnapshot` 의 평문 속성 처리(필요성·암호화)는 이 결정 범위 밖이며 UNKNOWN.
+
+constraints: 발효는 #119 병합과 별도 Owner 발효 승인 뒤다. 구현은 Draft 로 진행할 수 있으나 미발효 계약에 의존하는 코드의 병합·활성화는 금지다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md]
 supersedes: []
 superseded_by: []
