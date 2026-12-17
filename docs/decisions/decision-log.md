@@ -6345,7 +6345,7 @@ superseded_by: []
 **Approval source:** 방향은 DEC-151(2026-12-17 Owner 기술 방향 결정). 이 개정의 발효 승인은 별도 Owner Gate다.
 Jira: RPL-446 (상위 Epic RPL-422)
 **Document review:** 독립 검수 NOT_RUN(계약 개정 PR 검수 전).
-**번호 주의:** 이 초안 작성 시점 브랜치의 마지막 번호는 DEC-151이다. 열린 PR #116이 DEC-151(jti 결합)·DEC-152(scope 결합)를 쓰므로 이 초안은 DEC-153으로 재번호했다가, dev 에 DEC-151(RPL-422 방향 결정)이 병합되고 #116 재번호(152·153)가 예정되어 DEC-154 로 다시 정했다. 2026-12-17 #116 통합 시 본 결정은 DEC-154, #116 의 DEC-151(jti)은 DEC-155, #116 의 DEC-152(scope)는 DEC-156 으로 둔다. 152 는 열린 #116 PR 이, 153 은 구 T1 브랜치가 쓰므로 피했다. DEC-151 번호 충돌(본 개정의 Owner 기술 방향 결정 vs #116의 jti 결정)은 Owner 결정 대상이며 미해결이다.
+**번호 주의:** 이 초안 작성 시점 브랜치의 마지막 번호는 DEC-151이다. 열린 PR #116이 DEC-151(jti 결합)·DEC-152(scope 결합)를 쓰므로 이 초안은 DEC-153으로 재번호했다가, dev 에 DEC-151(RPL-422 방향 결정)이 병합되고 #116 재번호(152·153)가 예정되어 DEC-154 로 다시 정했다. 2026-12-17 #116 통합 시 본 결정은 DEC-154, #116 의 DEC-151(jti)은 DEC-155, #116 의 DEC-152(scope)는 DEC-156 으로 둔다. 152 는 열린 #116 PR 이, 153 은 구 T1 브랜치가 쓰므로 피했다. DEC-151 번호 충돌(본 개정의 Owner 기술 방향 결정 vs #116의 jti 결정)은 #116 의 jti 결정을 DEC-155 로, scope 결정을 DEC-156 으로 재부여해 해소했다(2026-12-17). 번호 재부여는 T1 발효 승인과 함께 Owner 가 확인한다.
 
 결정(초안):
 
@@ -6372,7 +6372,7 @@ superseded_by: []
 
 ## DEC-155 — 동의 확인 토큰은 access JWT의 jti와 accountId·interactionUid·clientId에 묶는다 (RPL-447, #116 흡수)
 
-**Status:** accepted (계약 방향 승인. T1 통합 계약 블록에 포함. 계약 발효는 독립 검수 뒤, 구현·활성화는 NOT_RUN)
+**Status:** accepted (방향 승인 2026-12-17). 효력은 T1 개정 블록과 함께 Owner 발효 승인 뒤 생긴다. 독립 검수·구현·활성화는 NOT_RUN
 **Owner / scope:** Identity(Core)·OAuth / G4 동의 확인 토큰 결합(§10.2 #116 통합 블록, §15 D-15)
 **Decision date:** 2026-12-17
 **Approval source:** Owner 직접 결정 2026-12-17(Identity 세션 원문 요지, RPL-447 B안 승인). 기록 링크는 Main 이 RPL-447 코멘트로 추가한다.
@@ -6387,7 +6387,7 @@ Document review: 독립 검수 NOT_RUN(계약 PR 검수 전).
 
 ## DEC-156 — 동의 화면은 이번 OAuth 요청의 실제 scope를 보여 주고 확정·consume에서 정확히 대조한다 (RPL-447, #116 흡수)
 
-**Status:** accepted (계약 방향 승인. T1 통합 계약 블록에 포함. 계약 발효는 독립 검수 뒤, 구현·활성화는 NOT_RUN)
+**Status:** accepted (방향 승인 2026-12-17). 효력은 T1 개정 블록과 함께 Owner 발효 승인 뒤 생긴다. 독립 검수·구현·활성화는 NOT_RUN
 **Owner / scope:** Identity(Core)·OAuth / G5 동의 화면 앱 정보와 실제 scope 결합(§10.2 #116 통합 블록, §17.2.b)
 **Decision date:** 2026-12-17
 **Approval source:** Owner 직접 결정 2026-12-17(Identity 세션 원문 요지, RPL-447 b2안 승인). 기록 링크는 Main 이 RPL-447 코멘트로 추가한다.
