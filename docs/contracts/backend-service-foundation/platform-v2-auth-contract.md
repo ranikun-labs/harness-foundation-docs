@@ -88,7 +88,7 @@
 > **[개정 RPL-446 / DEC-151 예정 · 발효 전] §2.1 주체·Lambda 접근 경계.**
 > - Identity(Core, ECS·Aurora) 주체는 **Identity Lambda**(Java 21 Spring Boot, SnapStart, VPC 밖)로 바뀐다. 계정 상태·Dev AI 자격·두 마커의 정본은 DynamoDB `<env>-platform-account-status` 항목이고, 계정 상세·자격증명·refresh family 는 신규 `<env>-platform-identity` 테이블이다(설계 §4). Aurora 는 Identity 원천이 아니다(Finance·Carelog 의 Aurora 사용은 그대로다).
 > - 제품 access·refresh 토큰 발급과 Bridge 핸드오프 기록(§10)은 Identity Lambda 가 맡는다. 제품 HMAC 계약은 그대로다(§2.2 서명 키 변경 없음).
-> - "모든 Lambda 는 Aurora·Redis 에 접근하지 않는다"를 다음으로 바꾼다: **Identity Lambda 만** Redis 에 접근할 수 있고, 용도는 (a) 가입·로그인·인증코드 rate limit 카운터, (b) Gateway 가 조회하는 제품 access 토큰 blacklist 기록 두 가지뿐이다. Redis 는 정본이 아니다(상태·자격·마커를 Redis 에 두거나 캐시하지 않는다). OAuth·MCP·Snapshot 읽기·Snapshot 폐기 Lambda 는 기존대로 Aurora·Redis 에 접근하지 않는다. Identity Lambda 도 Aurora 에 접근하지 않는다.
+> - "모든 Lambda 는 Aurora·Redis 에 접근하지 않는다"를 다음으로 바꾼다: **Identity Lambda 만** Redis 에 접근할 수 있고, 용도는 (a) 가입·로그인·인증코드 rate limit 카운터, (b) Gateway 가 조회하는 제품 access 토큰 blacklist 기록 두 가지뿐이다. Redis 는 정본이 아니다(상태·자격·마커를 Redis 에 두거나 캐시하지 않는다). OAuth·MCP·Snapshot 읽기·Snapshot 폐기 Lambda 는 기존대로 Aurora·Redis 에 접근하지 않는다. Identity Lambda 도 Aurora 에 접근하지 않는다. 위 Redis 두 용도 제한은 그대로이며, G4 동의 확인 토큰은 Redis 에 저장하지 않는다(§10.2 개정).
 > - (b) 의 Redis 는 Gateway 가 실제로 조회하는 인스턴스여야 한다. 그 위치와 VPC 밖 접근 가능 여부는 UNKNOWN(D-5 조사 중)이며, 확인 전에는 이 경로를 운영 중으로 보지 않는다.
 > - 유지되는 안전 계약: 세 권한(`kms:Sign`, Snapshot 데이터 읽기, `ses:SendEmail`)은 한 함수에 모으지 않는다. Identity Lambda 가 이메일 인증용 `ses:SendEmail` 을 가지면 `kms:Sign` 은 다른 함수가 가진다(§6.2 개정). 모든 Lambda 는 VPC 밖이다.
 
@@ -129,7 +129,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 > **[개정 RPL-446 / DEC-151 예정 · 발효 전] §3.2 저장소와 원천.**
 > - 원천(정본): DynamoDB `account_status` 항목 자체다. "Aurora 원천 + DynamoDB 사본" 구조와 "사본" 용어는 없어진다. 이 문서의 다른 절에서 "사본"은 발효 뒤 "`account_status` 항목"으로 읽는다.
-> - 읽기는 MUST ConsistentRead 다(변경 없음). 모든 쓰기는 MUST 단일 항목 조건부 쓰기(`version = :readV`, 행 생성은 `attribute_not_exists(accountId)`)이거나, 여러 항목을 함께 바꿀 때는 그 조건을 포함한 `TransactWriteItems` 1회다.
+> - 읽기는 MUST ConsistentRead 다(변경 없음). 모든 쓰기는 MUST 단일 항목 조건부 쓰기(`version = :readV`, 행 생성은 `attribute_not_exists(accountId)`)이거나, 여러 항목을 함께 바꿀 때는 그 조건을 포함한 `TransactWriteItems` 1회다. 단, 마커 단독 갱신(로그아웃 `revokedAfter`, §8.1·§9)은 `version` 조건·증가 대상이 아니며 마커 단조 조건만 쓴다.
 > - 유지되는 안전 계약: 정본은 하나이며 복제하지 않는다. 행 없음·미지값·읽기 실패는 거부(503 구분)다.
 
 ### 3.3 상태 값과 전이
@@ -195,11 +195,11 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - 직렬화는 `account_status` 항목의 `version` 조건부 쓰기(낙관적)다. Aurora 행 잠금, "2-저장소 쓰기 순서", "Aurora 커밋 실패" 관련 문구는 효력을 잃는다(쓰기 대상이 한 항목이므로 한쪽만 반영되는 중간 상태가 없다).
 > - 차단: 단일 `UpdateItem` 으로 `accountStatus`, `version = :readV + 1`, `revokedAfter`·`mcpRevokedAfter = max(기존, 현재 시각 + O-2)` 를 쓴다. 조건식은 §17.2.a(`version` + 읽은 마커 값)를 그대로 쓴다. 조건 실패는 재조회·재계산 후 재시도하며 '조건 실패 = 성공'을 적용하지 않는다.
 > - 해제: 단일 `UpdateItem`, 조건 `version = :readV AND accountStatus = SUSPENDED`. `devAiAccess` 와 두 마커는 바꾸지 않는다. 해제 실패 복구(T50)는 같은 해제 API 재실행이며, 2단계가 없으므로 '사본 `version` ≤ Aurora `version`' 조건은 없어진다.
-> - 동시 쓰기 충돌(`ConditionalCheckFailed`·`TransactionConflict`)의 재시도 상한은 O472-M01 규칙(재조회 3회, 40ms 간격)을 따른다. 상한 안에서 재조회 뒤 같은 조건으로 재시도해 성공하면 그 결과를 반영한다.
+> - 동시 쓰기 충돌(`ConditionalCheckFailed`·`TransactionConflict`)의 재시도 상한은 O472-M01 규칙(재조회 3회, 40ms 간격, 초과 시 503. 출처: 설계 §4.4·S11 `TransactionConflict` 규칙)을 따른다. 상한 안에서 재조회 뒤 같은 조건으로 재시도해 성공하면 그 결과를 반영한다.
 >   - 상한을 넘으면 **그 요청은 실패**다. 차단은 503 으로, 회수는 실패로 반환하고 경보와 미완료 회수 기록(§3.10 회수 실패 처리)을 남긴다. 성공으로 반환하면 MUST NOT 안 된다(거짓 성공 금지).
 >   - **회수 의도는 포기하지 않는다.** 상한 초과는 그 요청의 자동 재시도 종료일 뿐이다. 회수는 미완료 기록이 있는 계정에 대해 회수 API 재실행(운영자)으로 반드시 수렴한다(설계 §4.4 "회수는 포기하지 않음"과 같은 뜻). 재실행 전까지 `devAiAccess` 는 `GRANTED` 로 남으므로 MCP 접근 차단은 지연된다. 이 지연을 줄이려면 `mcpRevokedAfter` 상승을 `devAiAccess` 갱신과 분리해 먼저 쓰는 안이 있으나, 이 블록은 채택하지 않았다(Owner 결정 필요, 보고서 참조).
 > - 차단 시 제품 refresh 세션 삭제(MUST)는 "해당 계정의 refresh family 전부에 `revokedAt` 기록"으로 바꾼다. 차단 효력은 단일 `UpdateItem` 커밋 시점에 생긴다. 토큰 갱신 트랜잭션이 `account_status` 의 `ACTIVE`·`revokedAfter` 를 ConditionCheck 로 확인하므로 family 폐기가 늦어도 갱신은 거부된다.
-> - `ACTIVE` 를 쓰는 경로 목록에서 "(2) §3.6 재조정의 행 생성"은 Cutover 기간 한정이다(§3.6 개정). (3) 가입 행 생성은 `INACTIVE` 로만 만든다.
+> - `ACTIVE` 를 쓰는 경로 목록에서 "(2) §3.6 재조정의 행 생성"은 여는 방향이므로 Cutover 기간에도 경보만 낸다(§3.6 개정). (3) 가입 행 생성은 `INACTIVE` 로만 만든다.
 > - 유지되는 안전 계약: 차단 시 두 마커 함께 상승, 마커 단조, `mcpRevokedAfter` TTL 없음·ConsistentRead, 조건 없는 `ACTIVE`·`GRANTED` 쓰기 금지, MCP 폐기 효력(세 경로 + access `issuedAt` 비교).
 
 ### 3.6 주기적 재조정
@@ -314,9 +314,10 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - **I1'** `version` 은 항목 자체의 단조 증가 값이다. 모든 전이는 `newV = :readV + 1` 이다(`max(Aurora, 사본)` 식은 없어진다).
 > - **I2'** 모든 쓰기는 `version = :readV` 조건을 붙인다(행 생성은 `attribute_not_exists(accountId)`).
 > - **I3'** 이미 목표 값이면 쓰지 않고 성공한다(`version` 불변).
-> - **I4'** 회수: 단일 `UpdateItem` 으로 `devAiAccess = REVOKED`, `version + 1`, `mcpRevokedAfter = max(기존, 현재 시각 + O-2)` 를 쓴다. 조건 실패는 재조회 후 재시도하며 '조건 실패 = 성공'을 적용하지 않는다(회수는 포기하지 않는다. 재시도 상한 초과는 실패 반환 + 경보). `accountStatus`·`revokedAfter` 는 바꾸지 않는다. 2단계가 없으므로 "재실행 분기"는 없어진다. 행이 없으면 쓰지 않고 성공한다(행 없음 = 거부, 차단 값 `PutItem` 금지 유지).
+> - **I4'** 회수: 단일 `UpdateItem` 으로 `devAiAccess = REVOKED`, `version + 1`, `mcpRevokedAfter = max(기존, 현재 시각 + O-2)` 를 쓴다. 조건 실패는 재조회 후 재시도하며 '조건 실패 = 성공'을 적용하지 않는다(회수는 포기하지 않는다. 재시도 상한 초과는 실패 반환 + 경보). `accountStatus`·`revokedAfter` 는 바꾸지 않는다. 2단계가 없으므로 "재실행 분기"는 없어진다. 행이 없으면 `PutItem` 하지 않는다(행 없음 = 거부, 차단 값 `PutItem` 금지 유지). 이때 성공으로 반환하지 않고 실패를 반환하며 경보를 올린다. identity 테이블에 회수 표식 `REVOKE_PENDING#<accountId>`(아래 미완료 회수 기록)를 남기고, 이 표식이 있으면 자동 부여를 거부한다(MINOR-1).
+> - **미완료 회수 기록(MUST, MINOR-5).** 회수 실패 시 identity 테이블의 `REVOKE_PENDING#<accountId>` 항목(`createdAt`)을 남긴다. 조회는 ConsistentRead 다. 미완료 = 항목이 있고 `resolvedAt` 이 없음. 재부여·자동 부여는 미완료 항목이 있으면 거부한다. 회수 재실행이 성공하면 같은 항목에 `resolvedAt` 을 `UpdateItem` 으로 쓴다(Delete 없음, §17.3). 이 항목이 기존 "Core 로그·경보" 저장 위치를 대체한다.
 > - **자동 부여**: 단일 `UpdateItem` 으로 `devAiAccess = GRANTED`, `version + 1`. 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`. 한 번이라도 `REVOKED` 였던 계정은 자동 부여로 되살리지 않는다. 조건 실패는 재시도하지 않고 실패로 끝낸다.
-> - **재부여(운영자 Use Case 만)**: 조건 `version = :readV AND accountStatus = ACTIVE AND devAiAccess = REVOKED`. `mcpRevokedAfter` 를 낮추지 않는다(조건 c 유지). 같은 계정에 미완료 회수 요청이 있으면 거부한다(DEC-127 "회수 요청을 부여로 뒤집지 않는다" 유지).
+> - **재부여(운영자 Use Case 만)**: 조건 `version = :readV AND accountStatus = ACTIVE AND devAiAccess = REVOKED`. `mcpRevokedAfter` 를 낮추지 않는다(조건 c 유지). 같은 계정에 미완료 회수 기록(`REVOKE_PENDING#`, 미해결)이 있으면 거부한다(DEC-127 "회수 요청을 부여로 뒤집지 않는다" 유지).
 > - **I5'** 자격 재조정은 Cutover 기간 한정이며 막는 방향만 쓴다(§3.6 개정).
 > - **I6'** 계정 차단·해제는 `devAiAccess` 를 읽거나 쓰지 않는다(변경 없음).
 > - "알려진 한계 2"(회수 반쯤 끝난 상태 뒤 차단·해제)와 "회수 실패 처리"의 Aurora 2단계 실패 경보는 중간 상태가 없어져 대상이 사라진다. 회수 실패는 "DynamoDB 쓰기 실패 → 실패 반환 + 경보" 하나만 남는다.
@@ -325,13 +326,14 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 >
 > **[개정 RPL-446 / DEC-151 예정 · 발효 전] §3.10 보충 — 가입 원자성과 자격 자동 부여 실패 복구.** 가입 원자성은 §3.5 경로 (3)·§3.11 가입, 자격 부여는 이메일 인증 완료 직후 시도(설계 §4.4)에 적용한다.
 > - **가입 원자성(MUST).** 계정 PROFILE·자격증명·`EMAIL#`/`LOGIN#` 유일성 잠금·`account_status` 행(`INACTIVE`, `version = 1`, `attribute_not_exists` 조건)·감사 기록을 `TransactWriteItems` 1회로 쓴다. 전부 성공하거나 전무다. 실패하면 부분 항목은 0개여야 한다(MUST). 취소 사유는 `CancellationReasons` 의 항목별 인덱스로 구분하며, 재조회로 원인을 추정하지 않는다(MUST NOT). 유일성 조건 실패는 409 계열, 저장소 장애·타임아웃은 503 이다. 이메일 인증 Transact(`INACTIVE → ACTIVE`)는 `devAiAccess` 를 쓰지 않는다(조건 f 유지).
-> - **자격 자동 부여는 가입과 분리된 별도 조건부 `UpdateItem` 이다.** 조건은 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)` 다. 실패하면 자격은 미부여(접근 거부, fail-closed, S5)로 남고 계정은 정상이다. 가입·인증 응답은 자격 부여 결과에 의존하지 않는다.
+> - **자격 자동 부여는 가입과 분리된 별도 쓰기다.** `TransactWriteItems` 1회로 `account_status` 의 `UpdateItem`(`devAiAccess = GRANTED`, `version + 1`, 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`)과 identity 테이블 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(미완료 기록 없음)를 묶는다. 실패하면 자격은 미부여(접근 거부, fail-closed, S5)로 남고 계정은 정상이다. 가입·인증 응답은 자격 부여 결과에 의존하지 않는다.
 > - **복구 경로(누가·언제).**
->   - (a) 조건 실패 = 이미 결정된 상태(자격 값이 이미 있음, 또는 계정이 `ACTIVE` 가 아님)다. 재시도하지 않는다. 성공으로 기록하지 않고 미부여 상태를 그대로 둔다. 원인은 재조회로 추정하지 않는다.
->   - (b) 저장소 오류(타임아웃·503)면 그 시도는 미부여로 끝난다. 같은 Identity Lambda 가 **다음 로그인 때** 같은 조건식으로 한 번 다시 시도한다. 이미 부여됐으면 (a)로 끝나므로 멱등이다. 자동 재시도 주기 작업(배치)은 두지 않는다. 자격 부여 대상 판정(Open Beta 조건)은 기존 정책을 따르며 이 블록은 판정을 바꾸지 않는다.
+>   - (a) 조건 실패 = 자격 값 존재, 비`ACTIVE`, 또는 `version` 경합 중 하나다. 어느 경우든 자동 재시도하지 않는다. 성공으로 기록하지 않고 미부여 상태를 그대로 둔다. 원인은 재조회로 추정하지 않는다.
+>   - (b) 저장소 오류(타임아웃·503)면 자동 부여는 **같은 요청 안에서 1회만** 시도하고, 실패하면 미부여(fail-closed)로 남는다. 다음 로그인·배치 등 자동 재시도는 두지 않는다. 회복은 (d) 지표·경보를 보고 운영자 부여 Use Case(RPL-537)로만 한다. 자격 부여 시점은 이메일 인증 완료 직후(설계 §4.4·§11)이며, 대상 판정(Open Beta 조건)은 기존 정책을 따르고 이 블록은 판정을 바꾸지 않는다. 운영자 부여 Use Case 의 조건은 `version = :readV AND accountStatus = ACTIVE AND (devAiAccess 없음 또는 REVOKED)` 이며, 미완료 회수 기록이 있으면 거부한다.
+>   - **제품 경로 격리(MUST, 조건 f, L-4 유지).** Carelog·Finance·Gateway·제품 로그인 경로는 `devAiAccess` 를 읽거나 쓰지 않는다.
 >   - (c) 한 번이라도 `REVOKED` 였던 계정은 `attribute_not_exists(devAiAccess)` 조건 때문에 자동 부여가 막힌다(MUST). 되살리는 경로는 운영자 Use Case 재부여(조건 c 포함, RPL-537)뿐이다.
 >   - (d) 감지: 자동 부여 저장소 오류 카운터와, 부여 조건을 충족하는데 `devAiAccess` 가 없는 계정 수를 지표로 둔다. 0 초과가 지속되면 운영 경보를 낸다. 임계값·집계 주기는 구현 PR 에서 정하며 현재 UNKNOWN 이다.
-> - **재시도가 회수를 덮을 수 없다(논증).** 재시도 조건이 `attribute_not_exists(devAiAccess)` 이므로 회수가 먼저 기록되어 속성이 생긴 뒤에는 반드시 실패한다. 회수와 같은 `version` 에서 경합해도 하나만 성공하고(위 회수 우선 증명), 회수는 재시도로 반영된다.
+> - **재시도가 회수를 덮을 수 없다(논증).** 자동 부여 조건이 `attribute_not_exists(devAiAccess)` 이므로 회수가 먼저 기록되어 속성이 생긴 뒤에는 반드시 실패한다. 회수와 같은 `version` 에서 경합해도 하나만 성공하고(위 회수 우선 증명), 회수는 재시도로 반영된다.
 > - 유지되는 안전 계약: 부분 항목 0, 미부여 fail-closed, 한 번이라도 `REVOKED` 인 계정의 자동 부여 금지, 회수 우선, 가입 시 `devAiAccess` 미기록.
 
 
@@ -1136,6 +1138,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 > - **Consent 쓰기 주체는 OAuth Lambda 단일이다(MUST).** `Consent#`·`ClientEpoch`·`AuthTx` 의 생성·갱신은 OAuth Lambda 만 한다(설계 §6.3 추천 채택).
 > - Identity Lambda 는 handoff 행(`purpose=login_bridge`, `attribute_not_exists` 조건부 Put)만 쓴다. Identity Lambda IAM 에는 oauth-state 테이블의 Consent 쓰기 권한이 없다(설계 §4.4 IAM 표). `consentStore.record`(Identity 쓰기 전제)는 쓰지 않는다.
 > - Identity 가 핸드오프를 쓰기 전 확인하는 `account_status = ACTIVE`·`devAiAccess = GRANTED` 는 빠른 거절이다. 최종 판정은 OAuth Lambda 가 소비 때 다시 한다(§10.2 4).
+> - **G4 동의 확인 토큰 저장(MUST, MAJOR-2).** 발효 뒤 G4 동의 확인 토큰은 identity 테이블 항목에 해시로만 저장하고, 조건부 1회 소비한다(`attribute_not_exists(consumedAt)` 등, 설계 §6.1). 만료는 `expiresAt` 비교로 판정하며 TTL 은 정리 전용이다. **Redis 에 저장하지 않는다.** #116 의 `devai:consent:` 저장 문구는 발효 뒤 이 블록이 우선한다.
 > - 유지되는 안전 계약: 동의 전 핸드오프 미기록(R2-3), 동의 세대 결합(S9), Consent 쓰기 단일 주체, OAuth 가 `consentedAt` 을 덮어쓰지 않음(G1).
 
 **활성화 조건(MUST, 두 가지 모두).** (1) O-18 결정됨(2026-12-10). (2) Bridge 활성화는 구현·U-10 전체 Gate·별도 Owner 활성화 승인 이후에만 한다. 자격 확인 없이 열면 모든 `ACTIVE` 제품 계정이 MCP grant 를 받는다.
@@ -1825,7 +1828,8 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 
 배치 근거(§8.3과의 관계): §8.3 의 보존 하한은 삭제가 없으므로 충족된다. §3.5(차단 1단계), §3.6(재조정), §8.3, §14 는 이 배치를 따르도록 개정했다(M-3 해소).
 
-> **[개정 RPL-446 / DEC-151 예정 · 발효 전] §17.2.a `version` 의미.** `version` 은 "Aurora 계정 상태 버전과 같은 값"이 아니라 **이 항목 자체의 단조 증가 버전**이다. 계정 상태 전이와 자격 전이가 같은 `version` 을 공유한다(DEC-127 재정의: 공유는 유지, Aurora 일치 요건만 없어진다). 모든 쓰기는 `newV = :readV + 1`, 조건 `version = :readV` 다. 키·속성·TTL 없음·삭제 경로 없음·단일 행 원자성·행 없음 경로는 그대로다. 유지되는 안전 계약: `version` 단조, 두 마커 단조, TTL 없음.
+> **[개정 RPL-446 / DEC-151 예정 · 발효 전] §17.2.a `version` 의미.** `version` 은 "Aurora 계정 상태 버전과 같은 값"이 아니라 **이 항목 자체의 단조 증가 버전**이다. 계정 상태 전이와 자격 전이가 같은 `version` 을 공유한다(DEC-127 재정의: 공유는 유지, Aurora 일치 요건만 없어진다). 모든 쓰기는 `newV = :readV + 1`, 조건 `version = :readV` 다. 키·속성·TTL 없음·삭제 경로 없음·단일 행 원자성·행 없음 경로는 그대로다. 마커 단독 갱신(로그아웃, §8.1·§9)은 `version` 조건·증가 대상이 아니다. 조건은 마커 단조 조건만 쓴다.
+> 유지되는 안전 계약: `version` 단조, 두 마커 단조, TTL 없음.
 
 ### 17.2.b 리소스 (b) `<env>-platform-identity-handoff`
 
@@ -1972,6 +1976,8 @@ TTL 규칙:
 ### 17.3 Role × Resource × Action 매트릭스
 
 Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항목의 Action 으로 검사된다.
+
+> **[개정 RPL-446 / DEC-151 예정 · 발효 전] Identity Lambda 역할(MINOR-4).** Identity Lambda 는 `oauth-state` 권한이 0이다(모든 Action, `Query` 포함). `identity` 테이블(계정·자격 증명·refresh family·`REVOKE_PENDING#`)과 `account-status` 는 `GetItem`(ConsistentRead)·`PutItem`(`attribute_not_exists`)·`UpdateItem`(조건부)·`ConditionCheckItem` 을 쓰며 `DeleteItem` 은 없다. `identity-handoff` 는 `PutItem`(`attribute_not_exists(nonceHash)`, login_bridge)만 쓴다. 운영자 도구는 Identity Lambda Use Case 호출만 하며 DynamoDB 직접 쓰기 권한이 없다. Consent·ClientEpoch·AuthTx 쓰기는 OAuth Lambda 단일이다(§10.2 개정).
 
 | 역할 | 리소스 | 허용 Action | 금지·비고 |
 |---|---|---|---|
