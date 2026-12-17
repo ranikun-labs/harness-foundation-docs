@@ -336,6 +336,25 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - **재시도가 회수를 덮을 수 없다(논증).** 자동 부여 조건이 `attribute_not_exists(devAiAccess)` 이므로 회수가 먼저 기록되어 속성이 생긴 뒤에는 반드시 실패한다. 회수와 같은 `version` 에서 경합해도 하나만 성공하고(위 회수 우선 증명), 회수는 재시도로 반영된다.
 > - 유지되는 안전 계약: 부분 항목 0, 미부여 fail-closed, 한 번이라도 `REVOKED` 인 계정의 자동 부여 금지, 회수 우선, 가입 시 `devAiAccess` 미기록.
 
+> **[개정 RPL-446 / DEC-151 예정 · 발효 전] §3.10 보충 — Dev AI 플랫폼 계정 로그인·refresh (제품 클레임 비의존, 작성자 제안 · Owner 확정 전).**
+> - **문제.** 현재 로그인과 refresh 는 Carelog 제품 클레임(`organizationId`·`role`·`publicId`)을 제품 쪽 HTTP 조회(`CRMIdentityProjectionPort`)로 얻고, 역할이 `MANAGER` 가 아니면 거부한다(platform-services `AuthServiceImpl.java:58-62`·`:92-94`, `CRMIdentityClaimsPolicy`). 이 경로에 묶이면 Dev AI 로그인이 Carelog 가용성에 의존하고, 설계 §12.1 의 "ECS 없이 인증 성공" 목표를 만족하지 못한다.
+> - **Dev AI 로그인·refresh 계약(MUST).** Dev AI(플랫폼 계정) 로그인과 refresh 는 제품 클레임 조회를 포함해 어떤 제품 HTTP 호출도 하지 않는다. 판정과 발급은 Identity 정본만 쓴다: `<env>-platform-account-status` 항목(상태·자격·마커)과 `<env>-platform-identity` 의 자격증명·refresh family·`REVOKE_PENDING#` 항목.
+> - **발급 조건(MUST, 작성자 제안).** `accountStatus = ACTIVE` 이고, 같은 계정에 미완료 `REVOKE_PENDING#` 기록이 없어야 한다. `devAiAccess = GRANTED` 요구 여부는 Owner 확정 대상이다(추천: 요구. 자격 없는 Shared Identity 계정이 Dev AI 토큰을 받는 경로를 막는다. 버리는 것: 가입만 한 계정의 로그인 편의). 행 없음·미지값은 거부, 읽기 실패는 503 이다.
+> - **발급 클레임 집합(MUST, 기존 이름 재사용).** access: `sub`(accountId, §5.2 와 같은 정의, 이메일·전화번호 금지), `iat`, `exp`. refresh: `sub`, `jti`, `iat`, `exp`(기존 제품 refresh 와 같은 집합). 제품 클레임 `organizationId`·`role`·`publicId` 는 MUST NOT 넣는다. 새 클레임 이름은 만들지 않는다. 자격 상태(`ACTIVE`·`GRANTED`)는 토큰에 싣지 않는다. 회수·차단이 재발급 없이 반영되어야 하기 때문이다.
+> - **경계 기준(MUST).** 두 경로는 발급 Use Case 와 수신자로 구분한다.
+>   - 제품 경로: 기존 Carelog·Finance 로그인·refresh 와 그 토큰(제품 클레임 포함). 발급·검증·응답 형식은 바꾸지 않는다(§1.2, DEC-101). 제품 클레임 서비스 장애의 영향도 기존대로다.
+>   - Dev AI 경로: 플랫폼 계정 전용 로그인·refresh Use Case. 제품 클레임이 없다.
+>   - `aud`·`typ` 같은 추가 구분자는 현재 제품 토큰에 없다. 이 절은 새로 정하지 않는다(UNKNOWN, 아래 목록).
+> - **서명 키(MUST NOT, 작성자 제안).** Dev AI 토큰은 Finance 참조 키로 서명하지 않는다. Gateway 의 Finance 엄격 경로는 제품 클레임 없이 `sub` 만 확인한다(`JwtGlobalFilter.kt:80-84`, `:155-166`). 같은 키면 Dev AI 토큰이 Finance 경로를 통과한다. Carelog 제품 HMAC 키와의 동일성은 UNKNOWN 이며 키 값은 이 문서에 쓰지 않는다.
+> - **Gateway 근거(확인됨).** 제품 경로(Finance 엄격 경로 제외)는 access·refresh 모두 `organizationId`·`role`·`publicId` 가 없으면 401 이다(`JwtGlobalFilter.kt:167-175`, `hasAccessTokenMarkers` `:205-209`). 따라서 제품 클레임 없는 Dev AI 토큰은 현재 Gateway 제품 경로에서 통과하지 못한다. 설계 §12.1 의 "기존 Gateway 가 검증 통과"는 제품 클레임 포함 토큰을 전제한다. 두 문구의 충돌은 Owner 결정 대상이다.
+> - **실패 모드(MUST).**
+>   - 제품 클레임 서비스(Carelog BE 등) 장애·지연은 Dev AI 로그인·refresh 에 영향을 주지 않는다(호출하지 않는다). 제품 로그인은 기존대로 영향을 받는다.
+>   - 자격 판정 저장소 장애는 503, 판정 불가(행 없음·미지값)는 거부다(§3.3·§3.8).
+>   - refresh 는 기존 family 규칙을 그대로 쓴다. 회전 Transact 에 `account_status` ACTIVE·`revokedAfter` 조건을 넣고(설계 §4.4), 소비된 RT 재사용은 family 폐기, grace 없음이다(§4.3·§4.4).
+>   - 발급 후 회수·차단은 refresh 를 `mcpRevokedAfter`·`revokedAfter` 로 거부한다. 이미 발급된 access 의 즉시 무효화는 수신자 검증 경로에 달려 있으며 이 절은 보장하지 않는다(UNKNOWN).
+> - **UNKNOWN·Owner 결정 항목.** (1) Dev AI 서명 키가 Carelog 제품 HMAC 키인지 별도 키인지. (2) 수신자·`aud`·`typ` 구분 방식. (3) 발급 조건에 `GRANTED` 를 요구할지. (4) Dev AI 토큰을 받는 경로(§10.2 Bridge 확정 API 의 Bearer 포함)가 Gateway 를 거치는지, 거치면 제품 클레임 필요 여부(§12.1 충돌). (5) Dev AI 로그아웃에 제품 §9 폐기 3종을 적용할지.
+> - 유지되는 안전 계약: 제품 로그인·토큰 계약 변경 없음, `sub = accountId`, 이메일·전화번호 claim 금지, ConsistentRead·fail-closed, refresh 회전·재사용 시 family 폐기, 회수·차단 우선, 키 값 미기재.
+
 
 **판정 지점과 판정식.** OAuth Lambda·MCP 리소스 Lambda 는 아래 6곳에서 MUST `account_status` 행을 ConsistentRead 로 읽고, 다음을 모두 만족할 때만 허용한다.
 
