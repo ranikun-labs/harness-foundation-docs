@@ -346,6 +346,7 @@ Jira (RPL-422 하위 25건 + 관련). Order 1차 분류를 신규 설계로 확�
 | 계약 §2.1(84행) "모든 Lambda는 Aurora·Redis 접근 금지" | Lambda는 Redis 미접근 | Identity Lambda만 Upstash 접근 허용(rate limit·blacklist 기록). OAuth·MCP Lambda는 유지 | Redis 비정본 |
 | 계약 §10.4·§11 | Lambda는 Identity·Aurora 접근 금지 | "OAuth·MCP Lambda는 identity 테이블·제품 HMAC 접근 금지"로 재정의 | S13 |
 | 계약 §17.2.a version | Aurora 버전과 같은 값 | 항목 자체 단조 버전 | 단조성 |
+| 계약 §3.10 보충 Dev AI 로그인·refresh (RPL-446, 작성자 제안) | 제품 클레임(`organizationId`·`role`·`publicId`) HTTP 조회 후 `MANAGER` 판정 (`AuthServiceImpl.java:58-62`) | Dev AI 로그인·refresh 는 Identity 정본만으로 발급. 클레임은 access `sub·iat·exp`, refresh `sub·jti·iat·exp`. 발급 조건 ACTIVE(+GRANTED 요구 여부는 Owner) | 제품 경로·제품 클레임 불변, Finance 참조 키 재사용 금지, Gateway 제품 경로 401 근거 확인. §12.1 "Gateway 검증 통과" 문구와 충돌은 Owner 결정 |
 
 ## 11. Dev AI V0.1 Open Beta 자격 정합화
 
