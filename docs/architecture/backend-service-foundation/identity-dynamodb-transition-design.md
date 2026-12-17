@@ -147,6 +147,7 @@ GSI: 초기 **없음**. 모든 Identity 접근 패턴은 기본 키로 해결된
 | 상태·자격 조회 | account-status Get | — | ConsistentRead |
 | 차단·정지·탈퇴 | — | 단일 UpdateItem: accountStatus, version+1, revokedAfter=now+계약 O-2(10초), mcpRevokedAfter=now+계약 O-2 (조건 version=:v, 마커 단조) + 감사(Transact) | 조건부 |
 | 자격 부여(자동) | — | TransactWriteItems: account-status UpdateItem devAiAccess=GRANTED, version+1 + identity `REVOKE_PENDING#<accountId>` ConditionCheck(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`). 조건: `version=:v AND accountStatus=ACTIVE AND attribute_not_exists(devAiAccess)`. **한 번이라도 REVOKED였던 계정은 자동 부여로 되살리지 않는다**(재부여는 운영자 Use Case만) | 조건부 |
+| 자격 자동 복구 재시도 (제안, Owner 결정 대기) | — | 자동 부여와 같은 TransactWriteItems 재사용(account-status UpdateItem + REVOKE_PENDING# ConditionCheck). 요청당 1회, 이미 GRANTED 면 쓰지 않고 성공. 진입점은 Dev AI 경로로 한정. 운영자 부여는 예외 복구 | 트랜잭션 |
 | 자격 회수 | — | UpdateItem devAiAccess=REVOKED, version+1, mcpRevokedAfter 단조 증가. 조건 `version=:v`(충돌 시 재조회 후 재시도, 회수는 포기하지 않음) | 조건부 |
 | 로그아웃 | — | 계약 §9 순서 유지: revokedAfter 마커 갱신(MUST) → refresh family revokedAt(조건부) → 제품 access token blacklist 기록(Gateway 경로, §6.1). 셋 다 성공해야 성공 | 조건부 |
 | 외부 계정 연결 | `EXT#` Get | Transact: `EXT#...OWNER` Put(attribute_not_exists) + 역참조 Put + 계정 존재 ConditionCheck | 트랜잭션 |
@@ -353,6 +354,7 @@ Jira (RPL-422 하위 25건 + 관련). Order 1차 분류를 신규 설계로 확�
 
 - 원칙: 가입 조건(이메일 소유 검증 완료 + 약관 동의 + 남용 방지 통과)을 충족한 계정은 운영자 승인 없이 `devAiAccess=GRANTED`.
 - 부여 시점 추천: 이메일 인증 완료로 ACTIVE 전이한 직후 같은 요청 안에서 별도 TransactWriteItems(account-status UpdateItem + REVOKE_PENDING# ConditionCheck)로 부여(§4.4 "자격 부여"). 계정 전이와 자격 전이는 독립(계약 §3.10 조건 f 유지). 회수된 계정은 자동 부여 대상이 아니다.
+- (제안, Owner 결정 대기) 자동 부여가 실패하면 Dev AI 경로 요청당 1회 재시도로 복구한다. 같은 TransactWriteItems 를 재사용하고 운영자 부여는 예외 복구로 남긴다(계약 §3.10 보충 자동 복구 블록).
 - 유지: 계정 상태·자격 회수·OAuth 동의·회수 우선권. 모든 계정 무조건 부여 금지.
 - 남용 방지: Upstash rate limit(IP·이메일 도메인), 가입 일일 상한(설정값), 운영자 일괄 회수 Use Case(RPL-537).
 - 이메일 발송: SES 샌드박스(RPL-426) 해제가 Open Beta 선행 조건이 된다(샌드박스에서는 검증된 주소에만 발송 가능).

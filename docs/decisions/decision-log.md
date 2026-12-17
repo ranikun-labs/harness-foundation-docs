@@ -6360,6 +6360,7 @@ Jira: RPL-446 (상위 Epic RPL-422)
 - Snapshot 키 `kms:Sign` 주체는 재판정 대상이다(권장: 별도 함수). D7·DEC-097 재판정 전까지 Snapshot 발급을 켜지 않는다.
 - 기존 시험 T36~T68은 지우지 않고 의미 보존 매핑표로 신규 조건에 연결한다.
 - Dev AI 플랫폼 계정 로그인·refresh는 제품 클레임(`organizationId`·`role`·`publicId`) 조회 없이 Identity 정본만으로 발급한다(계약 §3.10 보충, 작성자 제안). 제품 로그인·토큰 계약은 바꾸지 않는다. 서명 키 동일성, 수신자 구분(`aud`·`typ`), GRANTED 발급 조건, §12.1 Gateway 검증 문구와의 충돌은 Owner 결정 대상이다(UNKNOWN).
+- (제안, Owner 결정 대기) 자동 부여 실패 복구를 Dev AI 경로 요청당 1회 재시도(같은 TransactWriteItems 재사용)로 제안한다. 재시도 진입점, 상한, 경보 임계값은 Owner 결정 대상이며 운영자 부여는 예외 복구로 남긴다.
 
 constraints: 과거 결정 본문은 수정하지 않는다. 보안 불변식(ACTIVE·GRANTED만 허용, 단조 마커, 회수·차단 우선, 동의 세대 결합, refresh 회전·재사용 시 family 폐기, ConsistentRead·fail-closed, `sub = accountId`, 세 권한 분리)은 약화하지 않는다. 구현·AWS 리소스 생성·Cutover·데이터 삭제는 이 결정의 범위가 아니다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md]
