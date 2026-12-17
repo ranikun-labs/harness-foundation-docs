@@ -194,7 +194,7 @@ adapter/lambda/       Lambda 진입점 (RPL-536 PlatformCoreLambdaHandler 재사
 |---|---|---|---|---|
 | S1 | 이메일 유일성·중복 가입 방지 | 없음(V1 primary_email UNIQUE 없음), login_id UNIQUE | `EMAIL#`·`LOGIN#` 잠금 항목 + 조건부 Put, 가입과 동일 트랜잭션. 인증 전 잠금은 `pendingExpiresAt`(예: 24시간) 후 다른 가입이 인수 가능 — 미인증 선점으로 실제 소유자가 영구 차단되지 않게 함. 인수당한 이전 INACTIVE 계정은 이메일 없는 INACTIVE로 남고 정리 대상 | **유일성 신설**(선점 만료 규칙 포함) |
 | S2 | 비밀번호 해시 보호 | BCrypt, `password_credentials` | 동일 해시 그대로 이전. 해시는 로그·출력 금지 | 동일 |
-| S3 | 가입·자격 부여 원자성 | V6 shared_signup + Aurora 트랜잭션 | TransactWriteItems 1회 | 동일 의미 |
+| S3 | 가입 원자성(자격 부여는 분리) | V6 shared_signup + Aurora 트랜잭션 | 가입(계정·자격증명·유일성 잠금·상태)은 TransactWriteItems 1회. 자격 부여는 이메일 인증 후 별도 조건부 UpdateItem(§4.4 "자격 부여")이며, 실패하면 미부여 상태로 남고 재시도 또는 운영자 부여로만 회복 | 동일 의미(가입). 자격은 계약 §3.10 조건 f대로 독립 |
 | S4 | 정지·탈퇴·회수 우선권 | §3.3·§3.5(2-저장소 순서) | 단일 항목 조건부 UpdateItem. 모든 허용 경로가 같은 항목을 ConsistentRead | **단순화**(순서 규칙 소멸) |
 | S5 | ACTIVE·GRANTED만 허용, 행 없음·미지값·조회 실패는 거부/503 | §3.3·§3.8, account-policy.mjs | 동일 | 동일 |
 | S6 | 마커 단조 증가, `iat ≤ marker` 거부 | §3.5·§8 | 동일(조건식 `marker < :new`) | 동일 |
