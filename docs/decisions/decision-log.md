@@ -6337,6 +6337,35 @@ superseded_by: []
 
 ---
 
+## DEC-152 — Platform V2 인증 계약을 Identity DynamoDB 단일 정본 기준으로 개정한다 (RPL-446, RPL-422)
+
+**Status:** proposed (계약 개정 초안. 계약 PR 병합·발효 승인 전까지 효력 없음)
+**Owner / scope:** core / `platform-v2-auth-contract.md` §2.1·§3.2~§3.6·§3.10·§3.11·§6.2·§9·§10.4·§11·§17.2.a
+**Decision date:** 미정(발효 승인일)
+**Approval source:** 방향은 DEC-151(2026-12-17 Owner 기술 방향 결정). 이 개정의 발효 승인은 별도 Owner Gate다.
+Jira: RPL-446 (상위 Epic RPL-422)
+**Document review:** 독립 검수 NOT_RUN(계약 개정 PR 검수 전).
+**번호 주의:** 이 초안 작성 시점 브랜치의 마지막 번호는 DEC-151이다. 다른 열린 PR과 번호가 겹치면 병합 순서에 따라 재번호한다.
+
+결정(초안):
+
+- `account_status` 항목이 계정 상태·Dev AI 자격·두 마커의 단일 정본이다. Aurora 원천·사본 구조, 2-저장소 쓰기 순서, Aurora 행 잠금을 없애고 항목 `version` 조건부 쓰기(`newV = :readV + 1`)로 직렬화한다.
+- 자격 전이 I0~I6을 단일 항목 조건부 쓰기로 재작성한다. 자동 부여 조건은 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`, 회수는 `version + 1`과 `mcpRevokedAfter` 단조 상승이며 재시도로 반드시 반영한다. 조건 f(계정·자격 전이 독립)는 유지한다.
+- 상시 재조정(O-4)은 Cutover 기간 한정으로 줄인다. PITR 복원 절차는 마커 상승 + 테이블 밖 기록 재적용 + 완료 전 트래픽 차단으로 유지한다.
+- `shared_signup`은 `identity` 테이블 `SIGNUP#` 항목으로 옮기고 V6 트리거 불변식을 조건식으로 옮긴다.
+- 로그아웃은 마커(MUST) → refresh family 폐기 → Gateway blacklist 순서이며 셋 다 성공해야 성공이다.
+- Identity Lambda만 Redis를 두 용도(rate limit, Gateway blacklist 기록)로 쓴다. OAuth·MCP Lambda는 `identity` 테이블·제품 HMAC에 접근하지 않는다.
+- Snapshot 키 `kms:Sign` 주체는 재판정 대상이다(권장: 별도 함수). D7·DEC-097 재판정 전까지 Snapshot 발급을 켜지 않는다.
+- 기존 시험 T36~T68은 지우지 않고 의미 보존 매핑표로 신규 조건에 연결한다.
+
+constraints: 과거 결정 본문은 수정하지 않는다. 보안 불변식(ACTIVE·GRANTED만 허용, 단조 마커, 회수·차단 우선, 동의 세대 결합, refresh 회전·재사용 시 family 폐기, ConsistentRead·fail-closed, `sub = accountId`, 세 권한 분리)은 약화하지 않는다. 구현·AWS 리소스 생성·Cutover·데이터 삭제는 이 결정의 범위가 아니다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md]
+supersedes: [DEC-093, DEC-095, DEC-119, DEC-123]
+superseded_by: []
+대상 블록 후속 처리: 이 개정 PR이 반영될 때 DEC-093·DEC-095·DEC-119·DEC-123 블록의 `superseded_by`에 DEC-152를 추가한다. 이 초안은 대상 블록을 고치지 않는다. DEC-127은 재정의(공유 `version` 유지, Aurora 일치 요건 삭제)이며 대체하지 않는다. DEC-091은 부분 대체(DEC-151 기록), DEC-121은 유지한다.
+
+---
+
 ## DEC-147 — Governance v1.4·Taxonomy §8.3을 Owner 수락·발효한다 (RPL-208)
 
 **Status:** accepted
