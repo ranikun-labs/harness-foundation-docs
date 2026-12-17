@@ -6312,6 +6312,31 @@ superseded_by: []
 
 ---
 
+## DEC-151 — Ranikun Labs 데이터 전략을 Relational-first Design·DynamoDB-first Runtime·Migration-ready로 정하고 Identity 인증 정본을 DynamoDB로 옮긴다 (RPL-422)
+
+**Status:** accepted (Owner 기술 방향 결정. Foundation 계약 조항 개정·발효, 구현 위임, AWS 리소스 생성, Migration·Cutover, 인프라 삭제는 미승인)
+**Owner / scope:** Ranikun Labs 신규 서비스 데이터 전략, Shared Identity 인증 저장소, Dev AI V0.1 Open Beta
+**Decision date:** 2026-12-17
+**Approval source:** 2026-12-17 Owner 결정 3~5차(Confluence 55640065 부록 12·16절, Jira RPL-422 코멘트 11679·11683)와 같은 날 Ranikun Main V4 BOOTSTRAP 지시(신규 데이터 전략 및 Identity 전환 풀버전).
+Jira: RPL-422 (전환 Primary Issue는 Owner 지정 대기)
+**Document review:** 독립 검수 NOT_RUN.
+**번호 주의:** dev 기준 마지막 번호는 DEC-150이다. 다른 열린 PR과 번호가 겹치면 병합 순서에 따라 재번호한다.
+
+결정:
+
+- 데이터 전략: Relational-first Design(논리 ERD·제약은 PostgreSQL 기준) / DynamoDB-first Runtime(신규 서비스 운영 저장소 기본값) / Migration-ready Architecture(Port·Adapter·일회성 Converter). 정본 ADR-0025.
+- Identity: Java 21 Spring Boot Identity Lambda, SnapStart ON, 초기 1024MB, Non-VPC, DynamoDB 인증 정본, 기존 Upstash 유지(정본 아님), ElastiCache·신규 NAT 제외, 기존 OAuth·MCP Lambda 재사용, 인증 경로에서 Aurora·ECS Wake·Snapshot 동기화 제거.
+- Finance·Carelog는 당분간 Aurora 유지. Dev AI V0.1 Open Beta 출시는 전환 완료·E2E까지 HOLD.
+- 대체·개정 대상(공식 개정은 계약 PR에서 확정): DEC-093(D3) 대체, DEC-095(D6) 대체, DEC-091(D1) 부분 대체(Identity만 Lambda), D4 "기존 Wake·Identity 가입"(독립 DEC 없음) 대체, DEC-119·DEC-123 대체, DEC-127 재정의. DEC-092·094·097(D2·D5·D7)은 유지하되 D5는 Identity에 적용하지 않고 D7 서명 주체는 재판정.
+
+constraints: 과거 결정 본문은 수정하지 않는다. 계약 `platform-v2-auth-contract.md` 조항은 별도 개정 PR·독립 검수(MAJOR 0) 전까지 현행 그대로다. 보안 불변식(ACTIVE·GRANTED만 허용, 단조 마커, 동의 세대, refresh 회전·재사용 방지, fail-closed, `sub = platform_account_id`)은 유지한다.
+affected_docs: [docs/adr/ADR-0025-relational-first-dynamodb-first-runtime.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md (후속), docs/adr/ADR-0017 (부분), docs/adr/ADR-0020 (부분)]
+supersedes: []
+planned_supersession: "DEC-093·DEC-095·DEC-119·DEC-123 — 계약 개정 PR 병합 시 supersedes·superseded_by를 함께 기록"
+superseded_by: []
+
+---
+
 ## DEC-147 — Governance v1.4·Taxonomy §8.3을 Owner 수락·발효한다 (RPL-208)
 
 **Status:** accepted
