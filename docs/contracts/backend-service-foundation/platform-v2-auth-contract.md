@@ -828,9 +828,10 @@ UPDATE shared_signup
 > - **쿠키 이름·Path(작성자 제안, 확정 아님).** (가) `__Host-` 접두와 `Path=/`, 또는 (나) 접두 없이 `Path` 를 refresh 엔드포인트로 한정. 두 방식 모두 `Domain` 속성을 두지 않는다(host-only). 구현 PR 이 하나를 고르고 이 블록을 개정한다.
 > - **SameSite(UNKNOWN·NOT_RUN).** 값은 FE Origin 과 Identity API Origin 의 same-site 여부에 달려 있다. 실측 전까지 확정하지 않는다(§3.11.9 D-4 와 같은 취지). 교차 사이트이면 `SameSite=None; Secure` 가 필요할 수 있고, 그때 CSRF 방어가 더 중요해진다.
 > - **refresh·로그아웃 요청(MUST).** Origin 이 `DEV_AI_FE_ORIGIN` 과 정확히 일치해야 한다(wildcard 금지). 일치하지 않거나 없으면 거부한다(작성자 제안). CSRF 방어를 필수로 둔다.
+- **CORS credentials(MUST, 작성자 제안).** 쿠키를 보내는 refresh·로그아웃 요청을 위해 credentials 허용이 필요하다. 허용 Origin 은 `DEV_AI_FE_ORIGIN` 하나로 고정하고 wildcard 는 쓰지 않는다.
 > - **응답(MUST).** `Cache-Control: no-store`.
 > - **access 토큰(기본안, 변경 없음).** 기존 G2·G4 계약(Identity 로그인 세션 Bearer, §10.2.b)을 유지한다.
-> - **변경 범위(Owner 결정 대기, 확정 아님).** access 까지 쿠키로 옮기는 안은 다음을 바꾼다. (1) G2·G4 인증 방식(Bearer → 쿠키), (2) CORS credentials 허용, (3) 전 엔드포인트 CSRF 방어, (4) oh-my-ai-fe 의 토큰 보관·전송 방식. 이 안은 채택하지 않았으며 Owner 결정 전에는 구현하지 않는다.
+> - **access 쿠키화(선택 사항, 출시 필수 조건 아님).** access 까지 쿠키로 옮기는 안은 다음을 바꾼다. (1) G2·G4 인증 방식(Bearer → 쿠키), (2) CORS credentials 허용, (3) 전 엔드포인트 CSRF 방어, (4) oh-my-ai-fe 의 토큰 보관·전송 방식. 기본 방향은 access 를 메모리에 두고 Bearer 로 보내는 것이다. 이 선택 안은 기록만 하며 구현하지 않는다.
 
 ## 5. 토큰 claims 와 알고리즘
 
