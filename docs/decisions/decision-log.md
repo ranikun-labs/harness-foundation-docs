@@ -5865,7 +5865,10 @@ superseded_by: []
 - 해제 실패(사본 SUSPENDED 잔존)는 자동 복구하지 않고, Aurora ACTIVE·사본 SUSPENDED·사본 version ≤ Aurora version일 때 같은 해제 API 재실행으로만 복구한다.
 - 기존 INACTIVE 계정의 사본은 재조정이 막는 방향(accountStatus INACTIVE, 마커 상향, devAiAccess REVOKED)으로 처리하며, 판정은 accountStatus가 정확히 ACTIVE일 때만 허용한다.
 
-구현 상태: 계약 규칙과 시험 T67·T68을 정했다. 시험은 구현 PR에서 실행하며 지금은 NOT_RUN이다.
+- 보강(2026-12-17, Owner 결정 Q1–Q4 승인, RPL-447, 새 DEC 아님): 최초 Dev AI 동의 확정 때 자동 부여한다. Grant CLI 수동 부여는 필수 경로에서 뺀다. 공개 오픈 전 운영자 회수와 공개 가입 전 이메일 인증을 필수로 둔다. 기존 Shared Signup을 재사용한다. 발효는 Owner Gate다.
+- 보강(2026-12-17, Owner 결정 D2–D6, RPL-447, 새 DEC 아님): DEV Owner E2E 예외는 DEV 환경에만 두고 PROD·공개 가입은 이메일 인증을 강제한다. 공개 시 인증 확인 계정만 자동 부여하고 기존 계정 일괄 부여는 금지한다. 회수 계정은 자동 재부여하지 않는다. 부여 뒤 저장 실패는 조건부로 알려진 한계로 두되 실패 주입 시험(T69–T72, 제안)으로 검증한다. 미결은 계약 §3.10 '자동 부여 개정안' §9에 '미결'로 남겼다.
+
+구현 상태: 계약 규칙과 시험 T67·T68을 정했다. 시험은 구현 PR에서 실행하며 지금은 NOT_RUN이다. 자동 부여 개정안(§3.10)은 Proposed이며 구현·시험은 NOT_RUN이다.
 constraints: 회수 경보의 저장 위치는 Core 로그와 경보다. 새 테이블은 만들지 않는다. 회수 경보가 해소되기 전 해제는 경보를 다시 올린다.
 consequences: 회수가 실패하고 해제·재조정이 이어져도 경보가 남아 운영자가 재실행해야 종결된다. 자격 version 분리는 이 한계를 없앨 수 있지만 계정 version 공유를 깨므로 보류한다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §3.3·§3.5·§3.6·§3.10·§17.7 T67·T68]

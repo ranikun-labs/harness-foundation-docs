@@ -13,6 +13,7 @@
 - 변경 이력(2026-12-15, RPL-447, MCP 확정): 해제 Handoff 흐름 개정(§10.2.b 1·4·5·6단계). 시작은 GET `/disconnect/start` 303 고정 복귀·fragment 전달, consume 은 OAuth 호스트 페이지에서 fragment 제거 후 same-origin POST, 결과는 consume 페이지가 직접 표시. consume POST 의 Origin 정확 일치 허용은 2026-12-15 Owner 직접 승인, [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)·[RPL-447 코멘트 11590](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11590)으로 승인됨(설계 계약 범위, 조건은 4단계)
 - 변경 이력(2026-12-16, RPL-447, 구현 전 계약 공백 G1–G4·G8·G11): 동의 시각 기록 방식(G1, Owner 2026-12-16 확정 시각 유지 승인), 확정 세대 원자 비교(F114-M01), 최초 사용자 결합 두 분기(F114-m01), 로그인 Bridge 확정 API·오류 코드(G2), 로그인 시작 리다이렉트 값(G3), 동의 확인 토큰(G4), CORS 경로 추가(G2), 차단 시험 담당 매핑(G11). 위치는 §10.2 로그인 Bridge 절, §10.2.b CORS, §17.2.b. 구현·활성화는 범위 밖
 - 변경 이력(2026-12-17, RPL-448, Owner 결정): §10.2(h)(b) 표준 토큰 폐기(`/revoke`)를 제시 RT 1개에서 회전 사슬 단위로 개정하고 §10.2.d 신설. AT·다른 Family·Grant·동의는 유지. 발효는 별도 Owner Gate, 구현은 범위 밖
+- 변경 이력(2026-12-17, RPL-447, Owner 결정 Q1–Q4·D2–D6, Proposed): 최초 Dev AI 동의 시 자동 부여 개정안을 §3.10 '자동 부여 개정안'에 추가하고, §3.10 GRANTED 쓰기 경로 목록의 끊긴 참조를 고쳤으며, §10.2 동의 전제·확정 API (2)단계·403 표를 개정안에 맞췄다. 상태는 Draft 유지. 발효·구현·DEV 활성화는 Owner Gate 다. Owner 결정 필요 항목은 '미결'로 남긴다
 - 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
 - Implementation completed: No
 - Runtime supported: No
@@ -166,7 +167,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 - `mcpRevokedAfter` 는 차단 전이와 Dev AI 자격 회수·재조정의 차단 방향(§3.10)에서만 기록한다. 로그아웃은 기록하지 않는다(제품 로그아웃은 MCP grant 를 폐기하지 않는다. 의도된 동작이다, §14.1 N2). 값은 MUST `현재 시각 + 시계 오차 허용값(O-2)` 이다(`revokedAfter` 도 같다. 서버 간 시계가 앞서 있어도 방금 발급된 토큰이 살아남지 않게 한다). 두 값 모두 단조 증가(§8.1)한다.
 - **MCP 폐기 효력.** OAuth Lambda 는 MUST 아래 세 경로에서 family(또는 AS 세션)의 생성 시각이 `mcpRevokedAfter` 이하이면 거부하고 해당 family·세션을 폐기한다: (1) refresh, (2) code 교환, (3) AS 세션 사용. MCP 리소스 서버는 MUST 요청마다 읽는 같은 `account_status` 행에서 access 레코드의 서버 기록 `issuedAt`(§4.7, 서버 시계) `≤ mcpRevokedAfter` 이면 access 토큰을 거부한다(R2-2). Opaque 전환으로 토큰의 `iat` 대신 서버가 쓴 `issuedAt` 을 비교한다. 해제 후에도 차단 전에 만들어진 grant 와 AS 세션은 되살아나지 않는다. OAuth Lambda 의 세 경로와 MCP 리소스 서버는 같은 행의 `devAiAccess` 가 `"GRANTED"` 가 아니면 거부한다(§3.10 판정식). 사용자는 해제 후 다시 로그인한다.
 - **`mcpRevokedAfter` 저장·조회(R2-1).** `mcpRevokedAfter` 는 MUST TTL 이 없는 `account_status` 행의 속성으로 둔다. 별도 TTL 마커 항목에 두면 MUST NOT 안 된다(7일 뒤 삭제되면 90일짜리 grant 가 부활한다). 읽는 쪽은 MUST ConsistentRead 로 `account_status` 와 같은 읽기로 조회한다. 조회가 실패하면 MUST 503 fail-closed 다. 행이 없는 경우(= 거부, §3.3)와 조회 실패(= 503)는 MUST 구분한다. 값 없음(한 번도 차단된 적 없는 행)은 거부 사유가 아니다.
-- DynamoDB 에 `ACTIVE`(계정 상태)를 쓰는 경로는 네 가지뿐이며 MUST 모두 조건부 쓰기다: (1) 위 해제 2단계, (2) §3.6 재조정의 행 생성, (3) 가입 시 `account_status` 행 생성(`attribute_not_exists` 조건부 쓰기만 허용한다. R2-4), (4) INACTIVE→ACTIVE 가입 완료 갱신(§3.3). `GRANTED`(Dev AI 자격)를 쓰는 경로는 부여 2단계 하나뿐이다(§3.10 자동 GRANTED 경로 목록). 해제와 재조정은 `GRANTED` 를 쓰지 않는다. 조건 없는 쓰기로 `ACTIVE` 또는 `GRANTED` 를 기록하면 MUST NOT 안 된다.
+- DynamoDB 에 `ACTIVE`(계정 상태)를 쓰는 경로는 다섯 가지뿐이며 MUST 모두 조건부 쓰기다: (1) 위 해제 2단계, (2) §3.6 재조정의 행 생성, (3) 가입 시 `account_status` 행 생성(`attribute_not_exists` 조건부 쓰기만 허용한다. R2-4), (4) INACTIVE→ACTIVE 가입 완료 갱신(§3.3), (5) 자동 부여 개정안(§3.10 '자동 부여 개정안' §3)의 사본 행 생성(`attribute_not_exists` 조건부, 개정안 상태). `GRANTED`(Dev AI 자격)를 쓰는 경로는 부여 2단계 하나뿐이다. 자동 부여도 이 경로를 재사용하며 새 쓰기 경로를 만들지 않는다(§3.10 '자동 부여 개정안' §3). 해제와 재조정은 `GRANTED` 를 쓰지 않는다. 조건 없는 쓰기로 `ACTIVE` 또는 `GRANTED` 를 기록하면 MUST NOT 안 된다.
 - 차단 1단계(DynamoDB)가 실패하면 MUST 전이 전체를 실패시키고 Aurora 를 커밋하지 않는다.
 - 차단 2단계(Aurora 커밋)가 실패하면 DynamoDB 는 차단 상태로 남는다. 자동으로 되돌리지 않는다. 경보는 §3.6 이 올리고, 복구는 명시적 해제 전이로만 한다. 운영 복구 절차: 사본 `version` 이 Aurora 보다 앞서 있으면(차단 2단계 실패) 운영자가 해제 전이를 실행하거나 차단 전이를 재실행해 Aurora 를 커밋해 두 값을 맞춘다. 사본을 직접 고치지 않는다(§3.4).
 - 해제 2단계가 조건 불일치로 실패하면 쓰지 않고 재조정(§3.6)에 맡긴다. 그 외 실패는 재시도한다.
@@ -392,6 +393,98 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
 - 회수 2단계(Aurora) 실패 시 정본과 사본이 어긋난다. 사본이 막는 쪽이라 안전하며, 운영자가 같은 회수 API 를 재실행해 맞춘다(회수 실패 처리, 경보가 해소될 때까지).
 
 **근거:** RPL-464 본문(사용자 흐름 7, 수용 기준 "베타 승인 상태만으로 MCP 인가가 열리지 않는다"), §3.5, §3.6, §8.2, §10.2, §14.1 N2, §17.2.a, §17.3, M-19. Owner 지시(2026-12-10, Order 전달: "기존 account-status 행을 활용하는 최소안을 우선 검토"). Dev AI MCP 조건 (a)~(d)(정보 공유, 승인 아님). 독립 검수(harness-foundation-docs#93) MAJOR-1, MAJOR-1R, MAJOR-1R2. Jira: RPL-447, RPL-449.
+
+### 3.10.a 자동 부여 개정안 (2026-12-17 Owner 결정 Q1–Q4·D2–D6, RPL-447)
+
+> **상태: Proposed(개정안).** 이 블록은 계약을 발효하지 않는다. 발효·구현·DEV 활성화·PROD 배포는 Owner Gate 다. 구현은 구현 PR 에서 한다. §9 의 항목은 '미결'이며 확정으로 읽지 않는다. 이 블록이 바꾸는 것은 아래에 명시한 부분뿐이고, 나머지는 §3.10 의 O-18·I0–I6·DEC-127 을 그대로 따른다.
+
+**해결할 문제.** §10.2 는 동의 전에 `devAiAccess = GRANTED` 를 요구한다. 그런데 부여 경로는 운영자 수동 부여뿐이라 첫 사용자는 동의 단계에서 403 을 받는다. 공개 오픈 전에는 "최초 Dev AI 동의 확정 때 자격을 준다"는 경로가 필요하다. 동시에 회수된 계정이 다시 자격을 얻거나, 인증되지 않은 계정이 자격을 얻는 일은 막아야 한다.
+
+**1. 자격 획득 경로 (Q1·Q2 승인).**
+- 자동 부여는 **최초 Dev AI 동의 확정** 시점에 실행한다. 가입(§3.11) 시점이 아니다. 가입은 `devAiAccess` 를 읽지도 쓰지도 않는다(§3.5 경로 (3), §3.10 '가입 시 행 생성', §3.11.5). 이 규칙은 그대로 유지한다. 자동 부여는 동의 시점에 한 건씩 하는 전이이며 가입 규칙을 깨지 않는다.
+- Grant CLI 수동 부여는 필수 경로에서 뺀다.
+- 자동 부여 함수는 `autoGrantOnConsent(accountId)` 로 부른다. 부여 2단계(§3.10 부여 순서)의 쓰기 경로를 재사용하며 새 GRANTED 쓰기 경로를 만들지 않는다.
+- 공개 가입 진입점은 초대 없이 기존 Shared Signup(§3.11)을 재사용한다.
+- 운영자 회수(§9 공개 필수 조건)는 공개 오픈 전에 필수다.
+
+**2. 자동 부여 전제 (MUST).** 모두 만족해야 부여한다. 하나라도 어긋나면 `devAiAccess` 를 쓰지 않고 거부한다.
+
+| 조건 | 규칙 |
+|---|---|
+| 계정 | Aurora `status = ACTIVE` 이고 사본 `accountStatus = ACTIVE`(§3.3 판정과 같다). 정지·차단·`INACTIVE` 는 거부 |
+| 자격 이력 | Aurora `devAiAccess` 가 없음(최초)이면 신규 부여. `GRANTED` 이면 부여를 다시 쓰지 않고 사본 반영만 재개한다(I3). `REVOKED` 이면 거부한다. 회수 기록이 있는 계정의 자동 재부여는 MUST NOT(D5, DEC-127) |
+| 이메일 인증 | §4 의 인증 정의를 만족한다 |
+| 환경 | §4 의 스위치 조건을 만족한다 |
+
+**3. 실행 순서 (동의 확정 API 안).** §10.2 확정 API 의 (2)·(3a)·(4) 단계를 이렇게 바꾼다.
+
+1. (2) 계정 `ACTIVE` 와 `devAiAccess ≠ REVOKED` 를 확인한다. 어긋나면 403 `DEV_AI_NOT_GRANTED`, 핸드오프는 쓰지 않는다.
+2. (3) G4 토큰을 검증하고 소비한다(기존).
+3. (3a) `autoGrantOnConsent` 를 실행한다. §2 전제가 맞으면 부여 2단계로 Aurora 를 `GRANTED`, `version = newV`(I1)로 커밋하고 잠금을 푼 뒤, 사본을 I2 조건부 쓰기로 `devAiAccess = GRANTED` 로 맞춘다. 사본 행이 없으면 `attribute_not_exists(accountId)` 조건부 `PutItem` 으로 `accountStatus = ACTIVE`, `devAiAccess = GRANTED` 행을 만든다. 이 행 생성은 §3.5 목록의 다섯 번째 ACTIVE 쓰기 경로다(§3.5 목록 (5)). 사본 쓰기 조건 실패는 쓰지 않고 경보 1건을 낸다(I0).
+4. (4) 부여가 성공한 뒤에만 핸드오프 PutItem 을 한다(기존).
+
+- 3a 가 거부하면 4 를 하지 않는다. 사용자에게 403 을 준다.
+- 4 가 실패하면 확정 API 는 실패를 응답한다(성공 응답 금지). 부여는 이미 커밋되어 남는다. 사용자가 재동의하면 2 에서 `GRANTED` 를 보고 사본 반영만 재개하므로 중복 부여 없이 복구된다(I3). G4 토큰은 소비되었으므로 재동의에는 새 확인 토큰이 필요하다.
+- 자동 재시도는 하지 않는다(I0). 사용자의 재동의에 의한 같은 확정 API 재실행만 허용한다(§9 OD-4).
+
+**4. 이메일 인증과 환경 스위치 (D2·D3).**
+- **인증 정의(제안).** `shared_signup` 행에 `account_id` 가 있고 `state = COMPLETED` 이면 인증된 것으로 본다. 다른 제품(Carelog·Finance) 가입 계정은 이 행이 없으므로 인증되지 않은 것으로 판정한다. 인증 여부를 추정하지 않는다(D3).
+- **스위치 분리.** (a) 자동 부여 기능 스위치(기본 OFF). (b) 이메일 인증 강제 스위치. 인증 강제를 끄는 DEV 예외는 DEV 환경에서 설정값으로 명시했을 때만 허용한다. PROD 또는 공개 가입이 켜진 환경에서 강제를 끄는 것은 MUST NOT 이다. 설정 누락이나 알 수 없는 값은 강제 ON 으로 본다(fail-closed).
+- **공개 게이트.** 공개 가입 활성화 전 이메일 인증 강제 ON 을 필수 Gate 로 둔다(D2).
+- **설정 위치.** 기존 환경별 설정 구조(§17.2 공통 설정, DEV Terraform 변수)를 우선 재사용한다. 구체 키 이름은 구현 PR 에서 정하며 여기서 확정하지 않는다(§9 OD-2).
+
+**5. 불변조건 (MUST).**
+- **중복 부여 금지.** 동시 동의는 계정 잠금과 `devAiAccess` 최초 조건, I2 로 직렬화한다. 두 번째 요청은 `GRANTED` 를 보고 사본 반영만 한다.
+- **회수 우선.** 회수와 자동 부여는 같은 계정 잠금으로 직렬화한다(I1). 회수가 먼저 커밋되면 뒤의 자동 부여는 `REVOKED` 를 보고 거부한다. 자동 부여가 먼저 커밋되면 뒤의 회수가 그 자격을 회수한다.
+- **우회 금지.** 재로그인·재동의·refresh 는 자격을 새로 만들지 않는다. `REVOKED` 계정은 확정 API 에서 403 이다. 회수 이전의 grant·AS 세션은 `mcpRevokedAfter` 로 계속 거부한다(§3.10 기존 규칙).
+- **동의 실패·취소 시 부여 금지.** 부여는 확정 API 의 (2) 전제 검사를 통과한 뒤에만 한다. 동의 화면을 취소하면 확정 API 를 부르지 않으므로 부여가 없다.
+- **다른 제품 무영향.** 자동 부여는 `devAiAccess` 만 쓴다. `accountStatus`·`revokedAfter`·Aurora `status` 는 바꾸지 않는다(§3.10 조건 f). Carelog·Finance 로그인 경로는 `devAiAccess` 를 읽지 않는다.
+- **일괄 부여 금지.** 기존 계정에 배치·백필로 `GRANTED` 를 쓰지 않는다(D3). 자동 부여는 동의 시점의 단건 전이만이다.
+- **회수 기록 보존.** 회수 종결 기록을 덮어쓰지 않는다(I4, DEC-127).
+
+**6. 부분 실패 조건 (D6, 실패 주입 시험으로 검증).** 아래 네 조건을 모두 만족해야 '알려진 한계'로 둘 수 있다. 하나라도 못 만족하면 한계로 종결하지 않고 수정한다.
+
+| 조건 | 규칙 | 시험(제안 번호, NOT_RUN) |
+|---|---|---|
+| 동의 미완료 | 핸드오프가 없으면 토큰 발급과 MCP 접근이 불가하다 | T69 |
+| 재동의 멱등 복구 | 부여 뒤 PutItem 이 실패한 계정이 재동의하면 중복 부여 없이 사본 반영이 재개된다(I3) | T70 |
+| 중복 부여·회수 덮어쓰기 금지 | `REVOKED` 행에 `GRANTED` 를 쓰지 않는다. 운영자 회수 뒤 재시도로 자격이 돌아오지 않는다 | T71 |
+| 실패 시 성공 응답 금지 | 부여 뒤 PutItem 실패, Aurora 커밋 뒤 사본 쓰기 실패 각각에서 성공 응답과 성공 UI 가 나오지 않는다 | T72 |
+
+- 실패 주입 지점: (a) Aurora 커밋 뒤 사본 쓰기 전, (b) 사본 쓰기 뒤 핸드오프 PutItem 전, (c) 회수 커밋 뒤 재시도.
+- Saga, 분산 트랜잭션, 보상 처리 시스템은 추가하지 않는다. 필요성이 증명되지 않았다.
+
+**7. 기존 조항과의 관계.**
+
+| 조항 | 처리 |
+|---|---|
+| §3.5·§3.10 '가입 시 행 생성'·§3.11.5 (가입은 `devAiAccess` 를 쓰지 않는다) | 유지. 자동 부여는 가입이 아니라 동의 시점이다 |
+| §3.10 부여 순서의 I0 재시도 금지 | 사용자 재동의에 의한 재실행만 예외로 둔다(§9 OD-4) |
+| §3.6 결정 블록의 SHOULD(핸드오프 생성 시 그 계정만 즉시 재조정) | §9 OD-3 에서 MUST 승격 여부를 정한다 |
+| §3.5 `GRANTED` 쓰기 경로는 부여 2단계 하나뿐 | 유지. 자동 부여는 같은 경로를 재사용한다 |
+| §3.5 `ACTIVE` 쓰기 경로 (4가지 → 5가지) | 사본 행 생성(§3(3a))을 다섯 번째 경로로 추가했다 |
+| §10.2 확정 API (2)·403 표 | 이 블록의 §3 에 맞춰 본문을 바꿨다 |
+| DEC-127 (회수는 부여로 뒤집을 수 없다) | 유지. 자동 부여는 `REVOKED` 계정에 적용하지 않는다 |
+| #101 인증 결합, G5 b2 실제 Scope 동의 계약 | 이 문서에는 해당 본문이 없다(외부 Identity 저장소 기준). 정합화 NOT_RUN. 구현 PR 전에 확인한다 |
+
+**8. 구현 전 확인 항목 (NOT_RUN).**
+- 사본 행 생성 조건부 쓰기의 IAM 허용 여부(§17.3 Core 권한, 기존 조건부 `PutItem` 으로 충분한지).
+- `shared_signup` 행과 `account_id` 연결의 실제 데이터 존재(DEV 데이터 확인 전까지 UNKNOWN).
+- 이메일 인증 강제 스위치의 실제 설정 위치(UNKNOWN).
+
+**9. Owner 결정 필요 (추천 1개씩, 미결).**
+- **OD-1 기존 Carelog·Finance 계정 인증 증명.** 추천: 공개 출시 전에는 자동 부여 대상에서 뺀다. 재인증 경로는 공개 출시 후속 업무로 관리한다. 버리는 것: 기존 사용자의 즉시 이용. 숨은 비용: 기존 사용자 안내와 재인증 흐름 비용.
+- **OD-2 이메일 인증 강제 스위치 설정 위치.** 추천: 기존 환경별 설정 구조를 재사용하고, 키가 없거나 알 수 없으면 강제 ON 으로 둔다. 버리는 것: 설정 키 신설. 숨은 비용: 설정 누락을 배포 전에 잡는 검증이 필요하다.
+- **OD-3 재조정 SHOULD 를 MUST 로 올릴지.** 추천: 자동 부여 경로에서 그 계정만 즉시 재조정하는 것을 MUST 로 올린다. 버리는 것: 핸드오프 지연의 여유. 숨은 비용: 확정 API 응답 지연이 늘어난다.
+- **OD-4 I0 예외 범위.** 추천: 사용자가 같은 확정 API 를 재실행한 경우에만 부여 2단계 재시도를 허용하고, 자동 재시도는 금지를 유지한다. 버리는 것: 자동 복구. 숨은 비용: 사용자가 재동의해야 복구된다.
+- **OD-5 사본 행 생성 위치.** 요청안은 "잠금 안에서 행 생성"이었다. 추천: 부여 2단계 순서를 유지한다. 즉 Aurora 커밋 뒤 잠금을 풀고, 사본 행 생성을 `attribute_not_exists` 조건부로 쓴다. 이유: 잠금을 쥔 채 사본을 쓰면 부여 2단계 순서(Aurora 먼저)를 깨고, GRANTED 가 Aurora 커밋 전에 남을 수 있다. 버리는 것: 잠금 안 원자성. 숨은 비용: Aurora 커밋과 사본 생성 사이 창은 경보 대상이다.
+- **OD-6 DEV 예외 범위.** 추천: DEV 환경 전체에 적용하고 PROD 에는 적용하지 않는다. 버리는 것: E2E 계정만 허용하는 정밀 제어. 숨은 비용: DEV 가 외부에 열리면 인증 우회가 넓어진다. 그래서 DEV 노출 범위를 함께 관리한다.
+
+**10. 공개 출시 필수 (이번 Owner E2E 선행 조건이 아니다).**
+- 운영자 회수 CLI(공개 오픈 전 필수). 회수 API 재실행 경로는 유지한다.
+- 실제 운영자 식별을 담은 감사 기록. 현재 운영자 값이 식별되지 않는다(`operator=-`, Identity 측 확인 필요, NOT_RUN).
+- 회수 뒤 기존 AT·RT 로 MCP 접근이 차단되는지 검증(§4.7 검증, §3.10 MCP 폐기 효력). 시험 추가는 구현 PR 에서 한다.
+- 이메일 인증 강제 ON(공개 가입 전 필수 Gate), 기존 계정 재인증 경로(D3), Shared Signup 공개 진입점, 개인정보처리방침, 계정 삭제 경로, 공개 가입 남용 방지. 기존 Jira 를 재사용한다.
 
 ### 3.11 Shared Identity 가입과 Beta 연동 (RPL-464, 계약 초안, 2026-12-14 착수 승인)
 
@@ -1035,7 +1128,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 **활성화 조건(MUST, 두 가지 모두).** (1) O-18 결정됨(2026-12-10). (2) Bridge 활성화는 구현·U-10 전체 Gate·별도 Owner 활성화 승인 이후에만 한다. 자격 확인 없이 열면 모든 `ACTIVE` 제품 계정이 MCP grant 를 받는다.
 
 1. `/authorize` 에서 AS 세션이 없거나, 있어도 해당 client 에 대한 동의 기록(§4.7)이 없으면 OAuth Lambda 는 브라우저를 Identity 로그인으로 보낸다(서버가 꺼져 있으면 Wake, 브라우저 단계에서 READY 를 기다린다. `/token` 에는 Spring 이 끼지 않는다).
-2. 사용자가 Identity 에서 로그인하면 Identity 는 MUST 먼저 client 와 계정을 보여 주는 명시적 동의 화면을 띄운다(MUST). 동의 전에는 핸드오프를 기록하지 않는다(R2-3). 동의 기록(clientId·accountId)은 grant 발급 조건이다(§4.7 refresh 발급 정책). 동의 후 Identity 는 MUST DynamoDB 사본에서 `account_status = ACTIVE` 와 `devAiAccess = GRANTED`(§3.10)를 확인한 뒤 핸드오프 레코드 `{nonce 해시 → accountId, 인가 요청 결합값, clientId, consentedAt, exp}` 를 기록한다(DEC-131, G1). `consentedAt` 의 기록 주체는 Core 다(MUST, Owner 2026-12-16 확정 시각 유지 승인, D3). Core 는 확정 API 에서 자기 서버 시계 값을 쓴다. 확정 API 는 아래 「로그인 Bridge 확정 API」(G2)가 정한다. OAuth 는 consume 때 이 값을 검증하고 그대로 `Consent#` 에 쓴다(MUST, `:now` 로 덮어쓰지 않는다). 이 쓰기는 기존 consentVersion 원자 조건 검사(consent-store TransactWrite, DEC-131, §10.2.c)를 그대로 따른다. Core 는 `consentedAt` 을 클라이언트 입력으로 받지 않고 자기 서버 시계 값만 쓴다(MUST NOT 클라이언트 값). 핸드오프 `consentedAt` 은 확정 시각이며 interaction 생성 시각이나 클라이언트 입력값으로 대체하지 않는다(MUST NOT). 재시도 규칙은 G1 이 정한다. 신호 전달 경로는 G1·G2 로 정한다. Core 가 확정 API 에서 핸드오프에 확정 시각 `consentedAt` 을 쓰고, OAuth 가 consume 때 검증해 `Consent#` 에 저장한다(G1). `exp - 기록 시각 ≤ 60초` 가 MUST 다. 재동의 경로는 §10.2.c(RC-11·RC-12, 10.2.c-2·10.2.c-3)가 우선한다.
+2. 사용자가 Identity 에서 로그인하면 Identity 는 MUST 먼저 client 와 계정을 보여 주는 명시적 동의 화면을 띄운다(MUST). 동의 전에는 핸드오프를 기록하지 않는다(R2-3). 동의 기록(clientId·accountId)은 grant 발급 조건이다(§4.7 refresh 발급 정책). 동의 후 Identity 는 MUST DynamoDB 사본에서 `account_status = ACTIVE` 와 `devAiAccess ≠ REVOKED` 를 확인하고, 자동 부여(§3.10 '자동 부여 개정안', 2026-12-17 개정안)가 성공한 뒤에만 핸드오프 레코드 `{nonce 해시 → accountId, 인가 요청 결합값, clientId, consentedAt, exp}` 를 기록한다(DEC-131, G1). `consentedAt` 의 기록 주체는 Core 다(MUST, Owner 2026-12-16 확정 시각 유지 승인, D3). Core 는 확정 API 에서 자기 서버 시계 값을 쓴다. 확정 API 는 아래 「로그인 Bridge 확정 API」(G2)가 정한다. OAuth 는 consume 때 이 값을 검증하고 그대로 `Consent#` 에 쓴다(MUST, `:now` 로 덮어쓰지 않는다). 이 쓰기는 기존 consentVersion 원자 조건 검사(consent-store TransactWrite, DEC-131, §10.2.c)를 그대로 따른다. Core 는 `consentedAt` 을 클라이언트 입력으로 받지 않고 자기 서버 시계 값만 쓴다(MUST NOT 클라이언트 값). 핸드오프 `consentedAt` 은 확정 시각이며 interaction 생성 시각이나 클라이언트 입력값으로 대체하지 않는다(MUST NOT). 재시도 규칙은 G1 이 정한다. 신호 전달 경로는 G1·G2 로 정한다. Core 가 확정 API 에서 핸드오프에 확정 시각 `consentedAt` 을 쓰고, OAuth 가 consume 때 검증해 `Consent#` 에 저장한다(G1). `exp - 기록 시각 ≤ 60초` 가 MUST 다. 재동의 경로는 §10.2.c(RC-11·RC-12, 10.2.c-2·10.2.c-3)가 우선한다.
 3. 브라우저는 불투명 nonce 만 고정 콜백 경로 `{OAUTH_HOST}/oauth/login/callback` 으로 전달한다(D4, 아래 "로그인 콜백 계약"). nonce 는 MUST 32바이트 암호학적 난수(base64url)다.
 4. OAuth Lambda 는 MUST DynamoDB 조건부 consume(아직 소비되지 않았고 만료 전일 때만 성공)을 하고, 결합값이 대기 중인 인가 요청과 일치하는지 확인하고, `account_status` 와 `devAiAccess`(§3.10)를 다시 확인한다. 하나라도 실패하면 AS 세션을 만들지 않는다.
 5. 성공하면 AS 세션을 만든다. AS 세션에는 MUST 생성 시각을 기록하고 수명 상한을 둔다. 상한은 **절대 8시간**이다(O-12 결정, 2026-12-10).
@@ -1107,7 +1200,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 **로그인 Bridge 확정 API(MUST, G2).**
 - **경로·메서드.** `POST /api/v1/auth/dev-ai/consent/confirm`(Core). Identity 로그인 세션의 Bearer 토큰이 필요하다(토큰 출처는 §10.2.b 와 같다). Core 의 기존 CSRF 검증과 G4 확인 토큰, Origin 정확 일치를 함께 적용한다. Origin 은 `DEV_AI_FE_ORIGIN` 하나(동의 화면 FE 의 origin, 설정값, wildcard 금지)다. 동의 화면은 Owner Q2 결정(기존 oh-my-ai-fe 재사용)에 따라 FE 가 띄우므로 동의 화면과 확정 API 의 Origin 이 같은 변수로 맞춰진다.
 - **요청 JSON.** `{"clientId", "interactionUid", "bindingHash", "consentToken"}`. 형식은 G3·G4 와 같다. 그 밖의 필드는 거부한다. `accountId` 는 본문에서 받지 않는다(Bearer 에서 확정).
-- **처리(한 번의 POST).** (1) Bearer 인증과 `accountId` 확정. (2) `account_status = ACTIVE` 와 `devAiAccess = GRANTED` 확인(§10.2 2단계, §3.10). (3) G4 토큰 검증과 소비. (4) 핸드오프 PutItem: `{nonceHash, accountId, bindingHash, clientId, purpose = login_bridge, consentedAt = t, createdAt = t, expiresAt = t + 60, ttl}`(`t` 는 Core 서버 시계의 한 값, G1), 조건 `attribute_not_exists(nonceHash)`. Core 는 `Consent#` 를 쓰지 않는다. (5) 응답.
+- **처리(한 번의 POST).** (1) Bearer 인증과 `accountId` 확정. (2) `account_status = ACTIVE` 와 `devAiAccess ≠ REVOKED` 확인(개정안, §3.10 '자동 부여 개정안' §2). (3) G4 토큰 검증과 소비. (3a) 자동 부여(`autoGrantOnConsent`, 개정안 §3). 부여가 거부되면 403 `DEV_AI_NOT_GRANTED` 로 끝내고 핸드오프를 쓰지 않는다. (4) 핸드오프 PutItem: `{nonceHash, accountId, bindingHash, clientId, purpose = login_bridge, consentedAt = t, createdAt = t, expiresAt = t + 60, ttl}`(`t` 는 Core 서버 시계의 한 값, G1), 조건 `attribute_not_exists(nonceHash)`. Core 는 `Consent#` 를 쓰지 않는다. (5) 응답.
 - **응답 200.** `{"nonce": "<base64url 32바이트>", "expiresAt": <epoch seconds>}`. 브라우저는 이 nonce 로 `{OAUTH_HOST}/oauth/login/callback?nonce=…` 로 이동한다(§10.2 3단계). nonce 는 응답 본문에만 나오며 로그에 남기지 않는다.
 - **오류 코드.** 외부 응답 본문은 `{"error": "<코드>"}` 만 준다. 상세 사유는 내부 로그에만 남기고 nonce·토큰·bindingHash 원문은 남기지 않는다.
 
@@ -1115,7 +1208,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 |---|---|---|
 | 400 | `INVALID_REQUEST` | 형식 위반, 알 수 없는 필드 포함 |
 | 401 | `UNAUTHENTICATED` | Bearer 없음·무효 |
-| 403 | `DEV_AI_NOT_GRANTED` | 계정이 ACTIVE 가 아니거나, `devAiAccess` 가 `REVOKED` 또는 없음 |
+| 403 | `DEV_AI_NOT_GRANTED` | 계정이 ACTIVE 가 아니거나, `devAiAccess` 가 `REVOKED` 이거나, 자동 부여가 거부됨(개정안: 최초 사용자의 `없음` 은 부여 뒤 허용) |
 | 403 | `CSRF_INVALID` | Origin 불일치, G4 토큰 없음·불일치·재사용 |
 | 409 | `APPROVAL_PENDING` | 계정은 ACTIVE 이나 Dev AI 승인 절차 중(§3.10 에 있는 값만 쓴다. 매핑은 구현 PR 확인) |
 | 410 | `EXPIRED` | interaction 또는 확인 토큰 만료, 이미 consume 된 interaction |
