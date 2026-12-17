@@ -150,7 +150,7 @@ GSI: 초기 **없음**. 모든 Identity 접근 패턴은 기본 키로 해결된
 | 로그아웃 | — | 계약 §9 순서 유지: revokedAfter 마커 갱신(MUST) → refresh family revokedAt(조건부) → 제품 access token blacklist 기록(Gateway 경로, §6.1). 셋 다 성공해야 성공 | 조건부 |
 | 외부 계정 연결 | `EXT#` Get | Transact: `EXT#...OWNER` Put(attribute_not_exists) + 역참조 Put + 계정 존재 ConditionCheck | 트랜잭션 |
 | OAuth 로그인 bridge | — | handoff Put(attribute_not_exists, 기존 스키마) | 조건부 |
-| OAuth 동의 기록 | Consent·ClientEpoch | 기존 `consent-store`/`handoff-step2`와 **동일 조건식**(§6.3) | 트랜잭션 |
+| OAuth 동의 기록 | Consent·ClientEpoch | OAuth Lambda가 수행(Identity는 쓰지 않음, §6.3). 기존 `consent-store`/`handoff-step2`와 **동일 조건식** | 트랜잭션 |
 
 TTL: 정리 전용. 만료·회수 판정은 항상 `expiresAt`·마커 시각 비교로 한다(계약 §4 유지). DynamoDB TTL 삭제 지연(최대 수일)을 판정에 쓰지 않는다.
 

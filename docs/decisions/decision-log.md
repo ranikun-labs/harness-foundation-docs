@@ -6337,7 +6337,7 @@ superseded_by: []
 
 ---
 
-## DEC-152 — Platform V2 인증 계약을 Identity DynamoDB 단일 정본 기준으로 개정한다 (RPL-446, RPL-422)
+## DEC-153 — Platform V2 인증 계약을 Identity DynamoDB 단일 정본 기준으로 개정한다 (RPL-446, RPL-422)
 
 **Status:** proposed (계약 개정 초안. 계약 PR 병합·발효 승인 전까지 효력 없음)
 **Owner / scope:** core / `platform-v2-auth-contract.md` §2.1·§3.2~§3.6·§3.10·§3.11·§6.2·§9·§10.4·§11·§17.2.a
@@ -6345,7 +6345,7 @@ superseded_by: []
 **Approval source:** 방향은 DEC-151(2026-12-17 Owner 기술 방향 결정). 이 개정의 발효 승인은 별도 Owner Gate다.
 Jira: RPL-446 (상위 Epic RPL-422)
 **Document review:** 독립 검수 NOT_RUN(계약 개정 PR 검수 전).
-**번호 주의:** 이 초안 작성 시점 브랜치의 마지막 번호는 DEC-151이다. 다른 열린 PR과 번호가 겹치면 병합 순서에 따라 재번호한다.
+**번호 주의:** 이 초안 작성 시점 브랜치의 마지막 번호는 DEC-151이다. 열린 PR #116이 DEC-151(jti 결합)·DEC-152(scope 결합)를 쓰므로 이 초안은 DEC-153으로 재번호했다. DEC-151 번호 충돌(본 개정의 Owner 기술 방향 결정 vs #116의 jti 결정)은 Owner 결정 대상이며 미해결이다.
 
 결정(초안):
 
@@ -6362,7 +6362,7 @@ constraints: 과거 결정 본문은 수정하지 않는다. 보안 불변식(AC
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md]
 supersedes: [DEC-093, DEC-095, DEC-119, DEC-123]
 superseded_by: []
-대상 블록 후속 처리: 이 개정 PR이 반영될 때 DEC-093·DEC-095·DEC-119·DEC-123 블록의 `superseded_by`에 DEC-152를 추가한다. 이 초안은 대상 블록을 고치지 않는다. DEC-127은 재정의(공유 `version` 유지, Aurora 일치 요건 삭제)이며 대체하지 않는다. DEC-091은 부분 대체(DEC-151 기록), DEC-121은 유지한다.
+대상 블록 후속 처리: 이 개정 PR이 반영될 때 DEC-093·DEC-095·DEC-119·DEC-123 블록의 `superseded_by`에 DEC-153를 추가한다. 이 초안은 대상 블록을 고치지 않는다. DEC-127은 재정의(공유 `version` 유지, Aurora 일치 요건 삭제)이며 대체하지 않는다. DEC-091은 부분 대체(DEC-151 기록), DEC-121은 유지한다.
 
 ---
 
