@@ -6481,7 +6481,7 @@ Jira: RPL-446 (상위 Epic RPL-422)
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
-- 이미 발급된 Dev AI Access 의 최대 잔존 시간. 계약에 Dev AI access 수명 값이 없어 UNKNOWN 이다(MCP access 30분은 다른 토큰이다). [후속: DEC-164 로 Access 수명 30분이 확정되어 최대 잔존 시간은 30분으로 해소]
+- 이미 발급된 Dev AI Access 의 최대 잔존 시간. 계약에 Dev AI access 수명 값이 없어 UNKNOWN 이다(MCP access 30분은 다른 토큰이다). [후속: DEC-164 로 Access 수명 30분이 확정되어 최대 잔존 시간은 30분으로 해소; 표기는 30분(시계 오차 허용 적용 시 +O-2)로 통일]
 - Dev AI Access 에 대한 blacklist·즉시 무효화 장치를 둘지 여부.
 
 constraints: 발효는 #119 병합과 별도 Owner 발효 승인 뒤다. 구현·활성화는 이 결정의 범위가 아니다.
@@ -6509,7 +6509,7 @@ Jira: RPL-446 (상위 Epic RPL-422)
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
-- [후속: DEC-166 으로 `GRANT_PENDING#` 접두 이름 확정] 표식 키 모양. 작성자 제안은 pk `GRANT_PENDING#<accountId>`, sk `GRANT` 이며 기존 `REVOKE_PENDING#<accountId>`/`REVOKE` 규칙과 대칭이다. 기존 키 규칙과의 충돌은 발견하지 못했다(제안, Owner 확인 대기).
+- 표식 이름. 작성자 제안은 pk `GRANT_PENDING#<accountId>`, sk `GRANT` 이며 기존 `REVOKE_PENDING#<accountId>`/`REVOKE` 규칙과 대칭이다. 기존 키 규칙과의 충돌은 발견하지 못했다(제안, Owner 확인 대기). [후속: DEC-166 으로 `GRANT_PENDING#` 접두 이름만 확정, 키 모양은 작성자 확정안]
 - 재시도 진입점이 로그인인지 별도 호출인지, 경보 임계값.
 - 상한의 구체 값("요청당 1회")과 배치·스케줄러 재시도 금지는 작성자 제안이다(Owner 원문은 상한 유지까지).
 
@@ -6613,7 +6613,7 @@ Jira: RPL-446 (상위 Epic RPL-422)
 - Access Token 은 Dev AI 전용 JWT 이고 수명은 30분(1800초)이다. Refresh 는 DEC-157 의 D7 확정안(불투명 값, 유휴 30일, 절대 90일, 조건부 1회 회전)을 그대로 유지한다.
 - 서명 키는 Dev AI 전용이다(Finance 참조 키·제품 HMAC 키와 분리, 키 값은 문서에 쓰지 않는다).
 - `iss` 는 Identity 고정 발급자 URI, `aud` 는 Dev AI 전용 리소스 식별자다.
-- 이로써 DEC-159 가 미결로 둔 "일반 로그아웃 뒤 Access 최대 잔존 시간"은 30분(Access 수명)으로 확정된다. Refresh 폐기가 Access 를 즉시 무효화하지 않는다는 DEC-159 문장은 그대로다.
+- 이로써 DEC-159 가 미결로 둔 "일반 로그아웃 뒤 Access 최대 잔존 시간"은 30분(시계 오차 허용 적용 시 +O-2)으로 확정된다. Refresh 폐기가 Access 를 즉시 무효화하지 않는다는 DEC-159 문장은 그대로다.
 - Finance·Carelog·MCP 세션 계약은 바뀌지 않는다.
 
 결정하지 않은 것(미결·UNKNOWN, 이 DEC 로 확정하지 않는다):
@@ -6669,12 +6669,13 @@ Jira: RPL-446 (상위 Epic RPL-422)
 
 결정:
 
-- 자동 복구 표식 이름은 `GRANT_PENDING#` 접두다(DEC-160 의 표식 이름 미결 해소). 키 모양 pk `GRANT_PENDING#<accountId>`, sk `GRANT` 는 기존 `REVOKE_PENDING#` 과 대칭인 작성자 확정안으로 쓴다.
+- 자동 복구 표식 이름은 `GRANT_PENDING#` 접두다(DEC-160 의 표식 이름 미결 해소).
 - 신규 Dev AI 로그인 ID 는 허용 문자 `[a-z0-9._-]`, 길이 4~32자다(DEC-162 의 문자·길이 미결 해소).
-- 정규화·유일성 조건은 문서에 명시한다. 유일성은 정규화된 값의 `LOGIN#<normalized>` 조건부 Put 이다.
+- 정규화·유일성 조건은 계약 부록 J.5·J.8 에 명시한다.
 
 결정하지 않은 것(미결·UNKNOWN, 이 DEC 로 확정하지 않는다):
 
+- [작성자 확정안, Owner 확인 전 활성화 금지] 표식 키 모양 pk `GRANT_PENDING#<accountId>`, sk `GRANT`(기존 `REVOKE_PENDING#` 과 대칭). 유일성은 정규화된 값의 `LOGIN#<normalized>` 조건부 Put.
 - 정규화 세부(작성자 제안 유지): 입력 경계에서 서버가 ASCII 대문자를 소문자로 바꾼다, 첫·끝 글자 영숫자, 연속 구분자 거부, 비 ASCII 거부. 대문자 입력을 소문자로 받아들일지 거부할지는 구현 전 확인한다.
 - 기존 `LOGIN#` 키와의 충돌 사전 검사, 기존 계정 로그인 불변·소문자 조회 적용 여부(DEC-162 미결 유지).
 - 표식 쓰기 시점(인증 Transact 와 같은 트랜잭션인지), 재시도 진입점, 상한 구체 값(DEC-160 미결 유지).
