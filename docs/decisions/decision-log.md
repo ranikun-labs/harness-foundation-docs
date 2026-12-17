@@ -6417,13 +6417,14 @@ Jira: RPL-446 (상위 Epic RPL-422)
 - 수명: 유휴 30일(성공 회전마다 갱신), 절대 90일(최초 family 생성 시점 고정, 회전으로 연장하지 않는다).
 - 회전: 조건부 원자적 1회 소비. 재사용 시 family 폐기, grace 없음. 갱신할 때 ACTIVE·GRANTED·회수 마커(revokedAfter·mcpRevokedAfter)·REVOKE_PENDING# 를 다시 확인한다.
 - 경계: Family·발급·검증·폐기를 MCP OAuth refresh 와 분리한다.
-- 웹 전달: HttpOnly·Secure 쿠키 우선, CSRF·SameSite·Origin 검증을 포함한다. 기본안은 access 토큰을 기존 G2·G4 Bearer 계약으로 유지하는 것이다.
+- 웹 전달: refresh 는 HttpOnly·Secure 쿠키(MUST), access 는 메모리 보관 + Bearer(기존 G2·G4 계약 유지). CSRF·SameSite·Origin 검증을 포함한다. CORS credentials 는 Dev AI 로그인·refresh·로그아웃 경로에 한해 허용한다(2026-12-15 CORS 기록의 Dev AI 경로 대체).
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
 - access 토큰의 쿠키화 범위(G2·G4 인증 방식, CORS credentials, 전 엔드포인트 CSRF, oh-my-ai-fe 토큰 보관). 출시 필수 조건이 아닌 선택 사항으로만 기록한다.
 - 서명 키 값, `iss`·`aud` 값, refresh 엔드포인트 경로, 로그아웃 범위, 자동 부여 표식 이름, G5 고정 표 값.
 - SameSite 값(FE·API same-site 실측 전까지 NOT_RUN), 쿠키 이름·Path 택일.
+- 해제 화면 재로그인 요건(RPL-447 2026-12-15 Owner 승인)의 유지·폐지. 확정 전에는 유지한다(보수적 기본).
 
 constraints: 발효는 T1 발효 Gate 와 함께다. DEC-154·155·156 과 같은 게이트에 묶인다. 구현·AWS 리소스 생성·활성화는 이 결정의 범위가 아니다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md]
