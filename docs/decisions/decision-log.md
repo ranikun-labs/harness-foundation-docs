@@ -9638,3 +9638,19 @@ docs/adr/ADR-0011-local-product-notice-channel.md
 
 - Human-controlled·Local-only·Truthfulness 원칙이 유지되는가
 - Unknown·Automatic Apply·Self-approval이 재도입되지 않는가
+
+## 2026-12-17 Owner 메시지 결정 한 줄 기록 (RPL-446·RPL-447)
+
+- 형식: 날짜 | 결정 | 근거 | Jira. 상태 표시가 없는 줄은 확정 결정이다. DEC 번호는 부여하지 않았다(Main 판단 필요).
+- 발효 전 표시가 있는 줄은 계약 발효 승인과 별도다. 발효 승인 묶음은 docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md 에 있다.
+
+- 1. 2026-12-17 | 첫 연결 오류 뒤 "Claude 로 돌아가 다시 연결" 안내를 제공한다 (방향, 발효 전) | 근거: Owner 메시지 2026-12-17 로컬 E2E 종결 Goal | Jira: RPL-446
+- 2. 2026-12-17 | 쿠키 없이 완료 화면(uid)에 재진입하면 오류 화면을 유지하고 RC-2(c)로 계약에 명시한다 (발효 전) | 근거: Owner 메시지 2026-12-17 로컬 E2E 종결 Goal | Jira: RPL-446
+- 3. 2026-12-17 | 이메일 인증 코드 시도 초과는 영구 잠금 대신 기본 15분 임시 제한으로 두고, 재발급으로 우회하지 못하게 한다 (발효 전) | 근거: Owner 메시지 2026-12-17 로컬 E2E 종결 Goal | Jira: RPL-446
+- 4. 2026-12-17 | 가입 응답으로 계정 존재 여부를 불필요하게 노출하지 않는다 (원칙, 응답 형식은 미정) | 근거: Owner 메시지 2026-12-17 로컬 E2E 종결 Goal | Jira: RPL-446
+- 5. 2026-12-17 | 속도 제한은 API Gateway·애플리케이션 계층의 기존 기능을 우선 활용한다 (발효 전) | 근거: Owner 메시지 2026-12-17 로컬 E2E 종결 Goal | Jira: RPL-446
+- 6. 2026-12-17 | DEV 인증 코드 Adapter의 PROD 실행 금지를 절대 안전 경계로 확정한다 | 근거: Owner 메시지 2026-12-17 로컬 E2E 종결 Goal | Jira: RPL-446
+- 7. 2026-12-17 | OAuth는 Claude 클라이언트 우선 검증, 최소 mcp:read 권한으로 진행하며 실제 clientId·scope·등록 정보는 추측하지 않는다 (발효 전) | 근거: Owner 메시지 2026-12-17 로컬 E2E 종결 Goal | Jira: RPL-446
+- 8. 2026-12-17 | 토큰 시간 오차 허용 상한은 30초다 (기본값 10초 변경은 Owner 결정 대기, 발효 전) | 근거: Owner 메시지 2026-12-17 로컬 E2E 종결 Goal | Jira: RPL-446
+- 9. 2026-12-17 | REVOKED 계정의 신규 연결은 금지하되 기존 권한 폐기 경로는 막지 않는다 (발효 전, 운영자 재부여와의 관계 확인 대기) | 근거: Owner 메시지 2026-12-17 로컬 E2E 종결 Goal | Jira: RPL-446
+- 10. 2026-12-17 | 계약 MINOR-A(재연결 후 해제 범위 누락)를 MAJOR로 재분류하고 해제 기능 활성화 전에 해결한다 | 근거: Owner 메시지 2026-12-17 로컬 E2E 종결 Goal | Jira: RPL-447
