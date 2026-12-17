@@ -6720,7 +6720,7 @@ superseded_by: []
 **Status:** accepted (V0.1 방향, Owner 결정 2026-12-17). 구현 진행 중, 계약은 발효 전.
 **Owner / scope:** Identity·OAuth / Dev AI 로그인 재인증·동의 확인 (계약 §10.2 R5-m1, §10.2 G1(b), 승인 묶음 A15·A19)
 **Decision date:** 2026-12-17
-**Approval source:** 2026-12-17 Owner 직접 답(Main 세션 질문 박스). 기록 링크는 Main 이 RPL-447 코멘트로 추가한다(미기입).
+**Approval source:** 2026-12-17 Owner 직접 답(Main 세션 질문 박스). 구현 근거: oh-my-ai PR #517 (draft, base #501, HEAD 7db9d3bf26636c2e7a45dd70775d6ab566d7c8f7). Owner 기록 링크는 Main 이 RPL-447 코멘트로 추가한다(미기입).
 Jira: RPL-447 (상위 RPL-446)
 
 결정:
@@ -6733,7 +6733,7 @@ Jira: RPL-447 (상위 RPL-446)
 결정하지 않은 것(이 DEC 로 확정하지 않는다):
 
 - B안의 설계와 도입 시점.
-- `LoginOnce#` 1회 표식 제거에 따른 IAM·운영 문서 영향. 구현 후 확인.
+- `LoginOnce#` 1회 표식 제거에 따른 운영 문서 영향. 런타임 미사용과 IAM 제거는 구현 근거(OAUTH-LAMBDA.md, 검수 결과 인용)로 확인했다. 운영 문서 반영은 구현 후 확인.
 
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md]
 
