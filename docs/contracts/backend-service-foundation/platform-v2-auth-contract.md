@@ -15,6 +15,7 @@
 - 변경 이력(2026-12-17, RPL-448, Owner 결정): §10.2(h)(b) 표준 토큰 폐기(`/revoke`)를 제시 RT 1개에서 회전 사슬 단위로 개정하고 §10.2.d 신설. AT·다른 Family·Grant·동의는 유지. 발효는 별도 Owner Gate, 구현은 범위 밖
 - 변경 이력(2026-12-17, RPL-446·RPL-422, 개정 초안 · 발효 전): Identity 인증 정본을 Aurora 에서 DynamoDB 로 옮기는 Owner 기술 방향 결정(DEC-151, ADR-0025, 설계 `identity-dynamodb-transition-design.md` §10)에 맞춰 §2.1·§3.2~§3.6·§3.10·§3.11·§6.2·§9·§10.4·§11·§17.2.a 에 `[개정 RPL-446 / DEC-151 예정 · 발효 전]` 블록을 추가했다. 기존 문구는 지우지 않는다. 시험 T36~T68 은 의미 보존 매핑표(§3.10)로 옮긴다. 결정 기록은 DEC-154(초안, 3차 수정: dev 의 DEC-151 병합과 #116 재번호 예정(152·153)을 피하려 DEC-153 에서 변경. 2차 수정 RPL-446: DEC-152 는 열린 PR #116 이 쓰므로 재번호). 2차 수정으로 §3.5 회수 재시도 상한 문구 정합화, §3.10 가입 원자성·자격 자동 부여 실패 복구 블록, §10.2 Consent 쓰기 주체(OAuth Lambda 단일) 블록을 추가했다. 상태는 Draft 유지. 2026-12-17 #116 통합으로 §10.2 #116 통합(G4·G5, D-15, §17.2.b)과 DEC-155·156 을 추가했다.
 - 변경 이력(2026-12-17, RPL-446, Owner 결정 · 발효 전): Dev AI 웹 로그인 Refresh Token 계약 정합. 불투명 값·유휴 30일·절대 90일·조건부 1회 회전·해시 저장을 확정하고, Family·발급·검증·폐기를 MCP OAuth refresh 와 분리했다. §3.10 발급 클레임 집합·재판정 문장·UNKNOWN 목록(해소 표시)을 고치고, §4.8(레코드·수명·회전)과 §4.9(웹 전달) 개정 블록을 추가했다. access 쿠키화는 출시 필수 조건이 아닌 선택 사항이다. 결정 기록 DEC-157. 발효는 T1 발효 Gate 와 함께다.
+- 변경 이력(2026-12-17, RPL-446, Owner 결정 후속 · 발효 전): Dev AI 인증 후속 결정 6건을 부록 J 에 정리했다. 확정(DEC-158 토큰 전달·CORS credentials, DEC-159 로그아웃 범위, DEC-160 자격 복구 방향, DEC-161 MCP 방향, DEC-162 로그인 ID 방향)과 작성자 제안·미결(SameSite·쿠키 이름, Access 잔존 시간, `GRANT_PENDING#` 이름, MCP clientId·scope, 로그인 ID 구체 규칙, 이메일 키 HMAC DEC-163)을 구분했다. §3.10·§4.9·§9·§10.2 G5 에는 부록 J 를 가리키는 후속 주석만 추가했고 기존 문구는 바꾸지 않았다. #119 병합과 별도 Owner 발효 승인 전까지 효력 없음
 - **개정 블록 효력 규칙.** `[개정 RPL-446 / DEC-151 예정 · 발효 전]` 블록은 이 개정 PR 병합과 별도 Owner 발효 승인 전까지 효력이 없다(그때까지 기존 문구가 유효하다). 발효 뒤에는 같은 절의 기존 문구와 충돌하면 개정 블록이 우선하고, 기존 문구는 이력으로 남는다. 개정 블록은 다음 보안 불변식을 MUST NOT 약화한다: `ACTIVE`·`GRANTED` 일 때만 허용(행 없음·미지값·읽기 실패는 거부/503), 두 마커 단조 증가와 `iat`·생성 시각 ≤ 마커 거부, 회수·차단 우선, 동의 세대 결합, refresh 회전·재사용 시 family 폐기(grace 없음), ConsistentRead·fail-closed·캐시 금지, `sub = accountId`, 함수별 최소 권한과 세 권한(`kms:Sign`·Snapshot 데이터 읽기·`ses:SendEmail`) 분리
 - 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
 - Implementation completed: No
@@ -382,6 +383,8 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - **추천 1개(제안).** Dev AI 경로 요청당 1회 재시도 + 운영자 예외 복구. 이유: 쓰기 조건이 기존 것 하나라 새 권한·새 쓰기 경로가 필요 없다. 버리는 것: 자동 완결이 아니다. 사용자가 다시 요청해야 복구된다.
 > - **Owner 결정 필요.** (a) 재시도 진입점(Dev AI 로그인 또는 전용 자격 확인 호출), (b) 요청당 1회 상한, (c) 경보 임계값, (d) 재시도 대상 판정 방식(부여 대기 표식 방식)과 표식 이름.
 > - **효력·개정 범위.** 이 제안 블록은 개정 발효와 별개로 Owner 결정 전까지 효력이 없다. 채택하면 위 (b)의 "다음 로그인·배치 등 자동 재시도는 두지 않는다"와 DEC-154 의 "회복은 운영자 부여만" 지시를 개정한다. 이 두 지시는 Owner 확인 없이 바꾸지 않는다.
+
+> **[후속 개정 RPL-446 / DEC-160 · 발효 전] 위 자동 복구 제안의 방향이 2026-12-17 Owner 결정으로 확정됐다**(Dev AI 경로 한정, 요청당 1회, Open Beta 조건 재검사, REVOKED 자동 재부여 금지, 범용 프레임워크 금지). 표식 이름 `GRANT_PENDING#<accountId>`/`GRANT` 는 작성자 제안·미결이다. 세부와 확정·미결 구분은 부록 J.3 이 우선한다.
 
 
 **판정 지점과 판정식.** OAuth Lambda·MCP 리소스 Lambda 는 아래 6곳에서 MUST `account_status` 행을 ConsistentRead 로 읽고, 다음을 모두 만족할 때만 허용한다.
@@ -834,6 +837,8 @@ UPDATE shared_signup
 > - **access 토큰(기본안, 변경 없음).** 기존 G2·G4 계약(Identity 로그인 세션 Bearer, §10.2.b)을 유지한다.
 > - **access 쿠키화(선택 사항, 출시 필수 조건 아님).** access 까지 쿠키로 옮기는 안은 다음을 바꾼다. (1) G2·G4 인증 방식(Bearer → 쿠키), (2) CORS credentials 허용(위 CORS 항목과 같은 미확정 상태, Owner 확인 전 열지 않는다), (3) 전 엔드포인트 CSRF 방어, (4) oh-my-ai-fe 의 토큰 보관·전송 방식. 기본 방향은 access 를 메모리에 두고 Bearer 로 보내는 것이다. 이 선택 안은 기록만 하며 구현하지 않는다.
 
+> **[후속 개정 RPL-446 / DEC-158 · 발효 전]** 위 "CORS credentials(작성자 제안 · Owner 확인 전 활성화 금지)" 항목의 허용 여부는 2026-12-17 Owner 결정으로 확정됐다: 승인된 Dev AI FE Origin 한정 허용, wildcard+credentials 금지, CSRF·Origin 검증 유지, 쿠키 Domain 최소·이름 분리, access 쿠키화 이번 출시 제외. SameSite·쿠키 이름·Path·엔드포인트 경로는 미결로 남는다. 부록 J.1 이 우선한다.
+
 ## 5. 토큰 claims 와 알고리즘
 
 > 적용 범위: §5.1–§5.5 의 JWT 규칙은 Snapshot 토큰에만 적용한다. MCP access 토큰은 Opaque 이므로 JWT 가 아니며 §4.7 을 따른다.
@@ -1042,6 +1047,8 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 
 현재 코드의 로그아웃(carelog-be `AuthServiceImpl.java:84-92`, platform-core `AuthServiceImpl.java:98-103`)은 Redis blacklist 쓰기 후 세션을 삭제한다(순서가 이 계약과 반대). Redis 쓰기가 DB 트랜잭션 밖이고 마커가 없다. 세션 삭제는 계정 전체다(`tokenSessionPort.deleteForAccount(accountId)`, platform-core `:102`). 이 계약은 이를 아래로 대체하도록 요구한다. 제품 로그아웃 구현 변경은 별도 PR 에서 Owner 승인을 받는다(제품 인증 경계).
 
+> **[후속 개정 RPL-446 / DEC-159 · 발효 전]** 이 절의 폐기 3종은 제품(Finance·Carelog) 로그아웃 계약이며 바뀌지 않는다. 일반 Dev AI 로그아웃은 현재 로그인 Family 만 폐기하고, 전체 기기·차단·자격 회수·MCP 연결 해제는 별개 Use Case 다. Refresh 폐기를 발급된 Access 의 즉시 무효화로 쓰지 않는다. Dev AI Access 의 최대 잔존 시간은 계약에 값이 없어 UNKNOWN 이다. 부록 J.2.
+
 ### 9.2 실행 순서
 
 1. **마커**(DynamoDB): `revokedAfter` 를 `현재 + O-2` 로 갱신한다(기존 값이 이미 그 이상이면 변경 없이 성공, §8.1).
@@ -1225,6 +1232,8 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 > - **G2 확정 요청(#116 원문, T1 정합).** 요청 `{"clientId", "interactionUid", "bindingHash", "consentToken", "scope"}`. `scope` 는 G5 정규화 형태만 받는다. 처리 순서: (1) Bearer 인증과 `accountId`·`jti` 확인(jti 규칙). (2) `account_status = ACTIVE`·`devAiAccess = GRANTED` 확인. (2-a) 시계 검사 1차(§10.2 (k)(나): 역행·불연속(O-2 초과)·판독기 오류, 소비 전. 실패하면 토큰을 소비하지 않고 500 `GENERAL_FAILURE`). (3) G4 토큰 검증과 원자 1회 소비. (3-a) 시계 검사 2차(소비 직후. 실패하면 토큰은 이미 소비되었으므로 500 `GENERAL_FAILURE`, 클라이언트는 새 토큰이 필요하다). `t` 는 2차 검사를 통과한 값만 쓴다. (4) 핸드오프 PutItem: `{nonceHash, accountId, bindingHash, clientId, scope, purpose = login_bridge, consentedAt = t, createdAt = t, expiresAt = t + 60, ttl}`(`scope` 는 G5 정규화 값), 조건 `attribute_not_exists(nonceHash)`. Core 는 `Consent#` 를 쓰지 않는다. (5) 응답. 확정 때 `scope` 가 토큰 레코드 값과 정확히 같지 않으면 403 `CSRF_INVALID` 다. 해제(`purpose = disconnect`) 경로에는 (2-a)·(3-a)를 적용하지 않는다.
 > - **G2 오류 표(#116 변경).** 400 `INVALID_REQUEST`: 형식 위반, 알 수 없는 필드, scope 비정규 형태·빈 값, 미등록 clientId, 상한 초과 scope. 401 `UNAUTHENTICATED`: Bearer 없음·무효, `jti` 없음·UUID 아님(발급·확정 두 경로에서만). 403 `CSRF_INVALID`: Origin 불일치, 토큰 없음·만료·소비됨·불일치·재사용(구분하지 않는다). 403 `DEV_AI_NOT_GRANTED`: 계정이 ACTIVE 가 아니거나 `devAiAccess` 가 `GRANTED` 가 아니다(처리 (2) 계정 상태 실패, 본문 표와 같은 뜻). 410 `EXPIRED`: interaction 만료, 이미 consume 된 interaction 만. 503: Wake. 토큰 저장소 오류는 소비 여부 불명이며, 같은 요청 재전송이 403 이면 동의 화면을 다시 연다. 500 `GENERAL_FAILURE`: 그 밖의 실패, 시계 검사 1차(토큰 미소비)·2차(소비 후, 새 토큰 필요). 재시도는 새 확정 요청으로만 한다.
 > - **G3 쿼리(#116 변경).** 쿼리는 `clientId`·`interactionUid`·`bindingHash`·`scope` 네 개뿐이다. `scope` 의 출처는 OAuth 가 `/authorize` 에서 클라이언트 허용 목록으로 검증하고 interaction 에 저장한 값이다(G5). 세대 값은 싣지 않는다(F114-M01). 쿼리 값은 서명되지 않는다. 위변조 방지는 G5 결합 체인이 맡는다. 화면의 scope 는 쿼리 값이 아니라 G4 응답의 `client.scopes` 를 쓴다. 앱 이름은 고정 표에서만 가져온다.
+> **[후속 개정 RPL-446 / DEC-161 · 발효 전]** 초기 지원 Claude·ChatGPT 우선, 최소 권한 후보 `mcp:read` 는 방향만 확정됐다. 실제 `clientId`·등록 방식·요청 scope·G5 표 값은 확인하지 못해 UNKNOWN 이며 값을 만들어 넣지 않는다. 부록 J.4.
+>
 > - **G5 앱 정보와 실제 scope 결합(MUST, #116 b2안, DEC-156).**
 >   - 원칙: 화면은 권한 상한이 아니라 이번 OAuth 요청의 실제 scope 를 보여 준다. Identity 는 OAuth interaction 을 읽지 않는다(DEC-142 유지). 표시 → 동의 → 확정 → 발급 전체를 아래 결합 체인으로 검증한다. OAuth consume 의 최종 대조만으로 화면 표시가 신뢰된다고 가정하지 않는다.
 >   - 고정 표: 키는 `clientId`, 값은 `{name, scopes_cap}`(앱 이름, 허용 scope 상한)이다. 위치는 Identity 코드 상수다. 기존 클라이언트 등록 구조가 있으면 그것을 우선 재사용한다. 새 DB·관리 콘솔은 만들지 않는다. 불변식: 허용 `clientId` ⊆ 표, 발급 scope ⊆ 상한. 표의 실제 값(앱 이름·상한)은 구현 전 Owner 가 확정한다(UNKNOWN).
@@ -2801,3 +2810,116 @@ flowchart LR
 | 외부 Delta 검수(26aa76e) 반영 2026-12-14: I-R2-01 `getSignupState` 소비자 동작 표·#452 변경 목록 §3.11.6, I-R2-02 해제 재시도 재시작 경로 §10.2.b (너), §10.2 (h)(iv), §10.2.a P3 | §3.11.6, §10.2.b |
 | 외부 검수 R1(c700f60) 반영 2026-12-14: R1-M01 처리 순서 §3.11.7, R1-M02 `getSignupState` §3.11.1·§3.11.6, R1-M03 만료 정본 §3.11.2·§3.11.3, R1-m01 전환·롤백 §10.2.b, R1-m02 소유권·입력 계약 §3.11.6·§3.11.7, R1-N02 §10.2.b (거), 해제 브라우저 결합과 표시 규칙 §10.2.b | §3.11, §10.2.b |
 | 기존 §3.10(devAiAccess)·§3.3·§3.5·§10.2 (f)(h)(k), CLOSED 된 RPL-447 W·TTL 계약 | 변경 없음 |
+
+
+## 부록 J. 2026-12-17 Owner 결정 후속 개정 (RPL-446, DEC-158~DEC-163, 발효 전)
+
+이 부록은 #119 위에 쌓은 후속 개정이다. #119 병합과 별도 Owner 발효 승인 전까지 효력이 없다(기존 개정 블록 효력 규칙과 같다). 표기 규칙은 다음과 같다. **[확정]** 은 2026-12-17 Owner 결정 원문 범위다. **[제안·미결]** 은 작성자 제안이며 Owner 확인 전에는 활성화·구현하지 않는다. **UNKNOWN** 은 저장소·계약에서 확인하지 못한 값이다. 값을 만들어 넣지 않는다.
+
+### J.1 토큰 전달과 CORS credentials (DEC-158)
+
+**[확정]**
+- Refresh 는 HttpOnly·Secure 쿠키, Access 는 메모리 보관 + Bearer 다(§4.9 유지).
+- 승인된 Dev AI FE Origin 에 한해 CORS credentials 를 허용한다. wildcard Origin 과 credentials 의 조합은 금지한다. CSRF·Origin 검증을 유지한다.
+- 쿠키 `Domain` 은 최소 범위(§4.9 의 host-only 안과 양립)이고, 쿠키 이름은 기존 제품 쿠키와 분리한다.
+- Access 쿠키화는 이번 출시 범위에서 제외한다(§4.9 "선택 사항" 기록은 구현하지 않는다).
+- 대체 범위: §4.9 의 "CORS credentials(작성자 제안 · Owner 확인 전 활성화 금지)" 항목 중 "허용 자체는 Owner 확인 대상, 확정 전까지 열지 않는다" 부분은 이 확정으로 대체된다. 허용 대상은 승인된 FE Origin 으로 한정된다. 2026-12-15 CORS 형태 기록(3개 경로, credentials 없음)은 그대로 유지하는 추가 규칙이다.
+
+**미결 (UNKNOWN·NOT_RUN)**
+- SameSite 값. 실제 FE·API 의 scheme·site 관계를 확인한 뒤 확정한다. `SameSite=None` 을 기본으로 적용하지 않는다.
+- 쿠키 이름 구체 값·`Path`(§4.9 의 (가)/(나) 택일), 승인된 FE Origin 실제 값, Dev AI 로그인·refresh·로그아웃 엔드포인트 경로와 제품 `/api/v1/auth/login` 분리 여부.
+- 해제 화면 재로그인 유지·폐지(DEC-157 미결 그대로).
+
+### J.2 로그아웃 범위와 Access 잔존 시간 (DEC-159)
+
+**[확정]**
+- 일반 Dev AI 로그아웃은 현재 로그인 Family 만 폐기한다.
+- 전체 기기 로그아웃, 계정 차단, 자격 회수, MCP 연결 해제는 별개 Use Case 다. 일반 로그아웃이 이들을 대신하지 않고, 이들이 일반 로그아웃을 대신하지 않는다.
+- Finance·Carelog 의 로그아웃 계약(§9)은 바뀌지 않는다. §9.1 의 "폐기 3종"과 §9.2 순서는 제품 경로 계약으로 그대로다. 위 §3.10 UNKNOWN (5)(Dev AI 로그아웃에 제품 §9 폐기 3종을 적용할지)는 "적용하지 않고 Family 폐기만"으로 방향이 정해졌다. 엔드포인트·응답 형태는 미결이다.
+- Refresh 폐기는 이미 발급된 Access 의 즉시 무효화가 아니다. 이 계약은 둘을 같은 효과로 설명하지 않는다.
+
+**Access 최대 잔존 시간 (UNKNOWN)**
+- 계약에 Dev AI access 의 수명 값이 없다. §3.10 발급 클레임 집합은 `exp` 를 싣는다고만 쓰고 값을 정하지 않으며, §3.10 은 "이미 발급된 access 의 즉시 무효화는 수신자 검증 경로에 달려 있으며 보장하지 않는다(UNKNOWN)"로 남겨 두었다.
+- 인접 값이지만 같지 않은 것: MCP access 30분(§4.2, §10.2.d 잔여 위험)은 MCP Opaque 토큰이다. 제품 Access TTL(§9.8)은 환경변수 설정이며 실제 DEV 값이 UNKNOWN 이다. 어느 쪽도 Dev AI access 의 근거로 쓰지 않는다.
+- 따라서 일반 로그아웃 뒤 Dev AI Access 는 자기 `exp` 까지 유효할 수 있고, 그 최대 시간은 Dev AI access 수명이 정해질 때까지 UNKNOWN 이다. **[제안·미결]** Dev AI access 수명 값을 구현 전에 계약에 명시하고, 짧은 수명으로 잔존 위험을 제한하는 안을 우선 검토한다(리소스 서버 측 `jti` 폐기 목록은 요청마다 조회 비용을 늘리므로 별도 Owner 결정 대상이다). 값은 제안하지 않는다(근거 없음).
+
+### J.3 자격 자동 복구 — 부여 대기 표식 (DEC-160)
+
+§3.10 "자동 부여 실패 후 자동 복구 경로 [제안 · Owner 결정 대기]" 블록의 방향을 다음처럼 확정하고, 이름만 제안으로 둔다.
+
+**[확정]**
+- 부여 대기 표식은 Dev AI 가입·인증 완료 과정이 만든 것만 쓴다. 표식이 없거나 판정이 불가하면 부여하지 않는다(fail-closed).
+- 재시도는 Dev AI 전용 로그인 또는 별도 복구 Use Case 에서만 한다. Finance·Carelog 로그인 경로에서는 자격을 조회하지도 바꾸지도 않는다(조건 f, DEC-101 유지).
+- 재시도 때 Open Beta 자격 조건을 다시 검사하고, `accountStatus = ACTIVE`·`version`·미완료 `REVOKE_PENDING#` 없음을 다시 확인한다. `REVOKED` 계정을 자동으로 다시 부여하지 않는다(`attribute_not_exists(devAiAccess)` 조건 유지). 이미 `GRANTED` 이면 쓰지 않는다.
+- 요청당 재시도 상한(1회)을 유지한다. 배치·스케줄러 재시도와 범용 복구 프레임워크는 만들지 않는다.
+- 대체 범위: 기존 (b)의 "다음 로그인 등 자동 재시도는 두지 않는다"와 DEC-154 의 "회복은 운영자 부여만"은, 위 Dev AI 경로 요청당 1회 재시도에 한해 대체된다. 운영자 부여(RPL-537)는 재시도로 회복되지 않는 계정의 예외 복구로 남는다.
+
+**[제안·미결] 표식 키 (Owner 확인 전 구현·IAM 반영 금지)**
+- pk `GRANT_PENDING#<accountId>`, sk `GRANT`. 속성은 `createdAt`·`resolvedAt` 이며 Delete 없음, 미완료 = `resolvedAt` 없음. 기존 `REVOKE_PENDING#<accountId>`/`REVOKE`(§3.10, 설계 §4.2)와 대칭이다.
+- 충돌 확인: 설계 §4.2 키 목록에 `GRANT_PENDING#` 접두는 없고 `ENT#<product>`(제품 자격 이력)와도 겹치지 않는다. pk 접두가 다르므로 기존 키 규칙과의 충돌은 발견하지 못했다. 대안 이름은 필요하지 않다고 본다. 이 확인은 문서 대조이며 구현 시험은 NOT_RUN 이다.
+- 쓰기 조건과 `REVOKE_PENDING#` ConditionCheck 는 기존 자동 부여 트랜잭션을 재사용한다. 부여 성공 시 `resolvedAt` 설정 방식(같은 Transact 에 포함할지)은 구현 PR 이 정하고 계약을 개정한다(UNKNOWN). 새 IAM 쓰기 권한이 필요한지는 §17.3 대조 전까지 UNKNOWN 이다.
+- 표식을 만드는 시점이 이메일 인증 Transact(`INACTIVE → ACTIVE`)와 같은 트랜잭션인지 별도 쓰기인지도 구현 PR 이 정한다. 같은 트랜잭션이면 조건 f(인증 Transact 는 `devAiAccess` 를 쓰지 않음)와 충돌하지 않는지 대조가 필요하다(UNKNOWN).
+
+### J.4 MCP 클라이언트·scope (DEC-161)
+
+**[확정]** 초기 지원은 Claude·ChatGPT 를 우선한다. 최소 권한 후보는 `mcp:read` 다. 기존 OAuth 호환성 계약(§10.2, §17.2.c, G5)은 줄이지 않는다.
+
+**확인 결과 (UNKNOWN)**
+- 실제 `clientId` 값, 등록 방식(사전 등록·CIMD 등), 요청 scope, G5 고정 표의 값은 이 저장소의 계약·결정 기록·설계에서 확인하지 못했다. 계약은 G5 표의 실제 값을 "구현 전 Owner 가 확정한다(UNKNOWN)"로 남겼고(§10.2 G5), CIMD 실제 fetch 는 NOT_RUN 이다(§4.6 인근). Claude·ChatGPT 의 자동 재연결 여부도 UNKNOWN 이다(§10.2.c).
+- `clientId` 를 만들어 넣지 않는다. 확인할 곳은 MCP 서버 저장소의 클라이언트 등록 구조(계약 G5 가 "기존 클라이언트 등록 구조가 있으면 우선 재사용"으로 지목)다. 이 후속 브랜치 범위 밖이며 NOT_RUN 이다.
+- `mcp:read` 는 G5 정규화(허용 문자 `[A-Za-z0-9_.:-]`, 1–64자)에 형식상 맞는다. 다만 Claude·ChatGPT 가 실제로 이 scope 를 요청하는지는 UNKNOWN 이다.
+- **[제안·미결]** G5 고정 표에 넣을 후보 행은 Owner 가 실제 clientId·scope 를 확정한 뒤에만 작성한다. 지금은 표를 채우지 않는다.
+
+### J.5 신규 Dev AI 로그인 ID 정규화 (DEC-162)
+
+**[확정]** 신규 Dev AI 로그인 ID 는 ASCII 기반으로 정규화한다. 이메일·표시 이름에는 같은 ASCII 제한을 일괄 적용하지 않는다.
+
+**[제안·미결] 구체 규칙 (작성자 제안, Owner 확인 전 활성화 금지)**
+
+| 항목 | 제안 |
+|---|---|
+| 허용 문자 | 정규화 후 `[a-z0-9._-]`. 비 ASCII 문자는 변환(transliteration)하지 않고 거부한다 |
+| 길이 | 4~32자(정규화 후) |
+| 형태 | 첫 글자와 끝 글자는 영숫자. `..`·`__`·`--` 같은 연속 구분자와 공백은 거부한다 |
+| 대소문자 | 입력의 ASCII 대문자를 소문자로 바꿔 저장·잠금·로그인 조회에 같은 값을 쓴다. 표시용 원문은 저장하지 않는다(또는 구현 PR 이 결정) |
+| 정규화 시점 | 가입 요청과 로그인 요청 입력 경계에서 1회, 서버가 한다. 클라이언트 정규화에 의존하지 않는다 |
+| 유일성 | 정규화된 값으로 `LOGIN#<normalized>` 조건부 Put 을 가입 Transact 에 포함한다(§3.10 가입 원자성). 충돌은 409 계열이다 |
+
+**영향 서술**
+- 이메일(`EMAIL#`)·표시 이름은 이 규칙을 따르지 않는다. 이메일 정규화는 기존 설계 규칙이 정한다.
+- 기존 계정과의 충돌: 설계 §4.2 는 `LOGIN#<loginId>` 로 잠금을 두지만 기존 로그인 ID 의 허용 문자·대소문자 규칙은 이 저장소에서 확인하지 못했다(UNKNOWN). 기존 키가 대문자나 비 ASCII 를 포함하면 새 규칙의 소문자 키와 키 공간에서 충돌하지 않아 "겉보기에 같은 ID" 가 공존하는 위험이 있다. 활성화 전에 기존 `LOGIN#` 키의 소문자 정규화 충돌 사전 검사(설계 §7.2 와 같은 Validate 단계)를 둘 것을 제안한다(제안·미결).
+- 호환성: 기존 계정의 로그인은 이 규칙으로 바꾸지 않는다(제품 로그인 응답 불변, DEC-101). 기존 계정에 소문자 조회를 적용할지는 미결이다.
+
+### J.6 이메일 유일성 잠금 키 (D8, 제안·미결, DEC-163)
+
+**현재 계약 확인 (사실)**
+- 설계 §4.2 는 이메일 유일성 잠금을 pk `EMAIL#<normalized>`, sk `OWNER` 로 정의한다. 정규화된 이메일 평문이 DynamoDB 파티션 키 값이다. 계약 §3.10 가입 원자성도 같은 `EMAIL#` 잠금을 쓴다. 같은 평문 이메일은 `PROFILE.primaryEmail` 속성과 `EXT#` 잠금의 `emailSnapshot` 에도 있다. 키 값은 속성과 달리 조건 실패 메시지, 로그, CloudTrail 데이터 이벤트 등 운영 도구에 그대로 나타날 수 있다(노출 경로의 실제 활성 여부는 UNKNOWN).
+- 이미 계약에 있는 HMAC 선례: `shared_signup.owner_hmac = HMAC-SHA256(키, 정규화한 이메일)`(§3.11.2, D-5 승인). 이 키는 Identity 만 계산하고 Beta 와 공유하지 않는다.
+
+**[제안·미결] 비교**
+
+| 안 | 장점 | 한계 |
+|---|---|---|
+| 현행 평문 | 단순. 운영자 조회가 쉽다 | 키·로그에 이메일 평문 노출 |
+| 키 없는 SHA-256 | 평문 노출 제거, 키 관리 없음 | 이메일은 후보 집합이 작아 사전 대입으로 되돌려진다. 노출 완화가 약하다 |
+| 키 기반 HMAC-SHA256 (최소 변경안) | 키 없이는 추측 검증 불가. §3.11 선례와 같은 방식 | 키 관리·회전 비용이 생긴다 |
+
+**제안하는 최소 변경(확정 아님)**
+- 키: pk `EMAIL#<keyId>#<hex(HMAC-SHA256(K_email, normalized))>`, sk `OWNER`. 입력은 현행과 같은 정규화 값이다. `owner_hmac` 용 키와 분리(도메인 분리)하는 안을 제안한다. 같은 키를 쓰면 한쪽 유출이 다른 쪽에 번진다(결정 대기).
+- 키 보관: Identity 경계 안에서만(Secrets Manager 값 또는 KMS HMAC 키). 키 값은 이 문서에 쓰지 않는다. KMS HMAC 은 키가 KMS 밖으로 나오지 않지만 호출마다 KMS 의존이 생기는 트레이드오프가 있다(지연·비용은 UNKNOWN, 측정 NOT_RUN).
+- 회전 영향: pk 가 키에 의존하므로 회전하면 모든 `EMAIL#` 잠금 키가 바뀐다. 회전 중 유일성은 이전 `keyId` 키를 함께 확인해야 보장된다(같은 Transact 의 ConditionCheck 로 이전 키 부재 확인). 전량 재키잉은 별도 이전 작업이며 Query 권한 없이는 어렵다(§3.10 UNKNOWN (6) 의 IAM 한계와 같은 계열). 사고 대응이 아닌 정기 회전은 하지 않는 안이 단순하다. 선택은 Owner 결정이다.
+- 운영자 이메일 조회: 입력 이메일로 같은 HMAC 을 계산해 조회하므로 키 접근 권한을 가진 경로만 가능하다. 키 없이 키 값 목록 열람으로 이메일을 복원할 수 없게 된다.
+- 한계: `PROFILE.primaryEmail` 평문 속성은 그대로이므로 이 변경은 키·로그 노출만 줄인다. 속성 암호화는 이 제안 범위 밖이다.
+- 이 절 전체가 제안이며 DEC-163 은 proposed 다. 기존 `EMAIL#` 키 이전, Cutover 와의 순서, IAM, 테스트는 모두 미정·NOT_RUN 이다.
+
+### J.7 변경 위치 요약
+
+| 내용 | 위치 |
+|---|---|
+| 토큰 전달·CORS credentials 확정 | §4.9 후속 주석, 부록 J.1 |
+| 로그아웃 범위·Access 잔존 | §9 후속 주석, 부록 J.2 |
+| 자격 자동 복구 표식 | §3.10 후속 주석, 부록 J.3 |
+| MCP clientId·scope | §10.2 G5 후속 주석, 부록 J.4 |
+| 로그인 ID | 부록 J.5 |
+| 이메일 키 제안 | 부록 J.6 |
+| 결정 기록 | `docs/decisions/decision-log.md` DEC-158~DEC-163 |
