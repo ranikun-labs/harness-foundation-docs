@@ -124,6 +124,7 @@ product_client (참조 데이터)
 | refresh family | `ACCT#<accountId>` | `RFAM#<familyId>` | clientId, absoluteExpiresAt, revokedAt | absolute+계약 O-2(10초)+여유 |
 | refresh token | `RT#<sha256>` | `TOKEN` | familyId, accountId, expiresAt, consumedAt | absolute+계약 O-2(10초)+여유 |
 | signup | `SIGNUP#<applicationId>` | `APP` | state, generation, ticketHash, ownerHmac, accountId | 정책 결정 대기 |
+| 회수 미완료 표식(RPL-446, 작성자 제안) | `REVOKE_PENDING#<accountId>` | `REVOKE` | createdAt, resolvedAt (Delete 없음). 미완료 = resolvedAt 없음. 자동 부여 ConditionCheck `attribute_not_exists(pk) OR attribute_exists(resolvedAt)` | 없음 |
 | 감사 | `ACCT#<accountId>` | `AUDIT#<isoTime>#<id>` | actor, action, reason, requestId | 보존 정책 결정 후 |
 
 GSI: 초기 **없음**. 모든 Identity 접근 패턴은 기본 키로 해결된다(아래 표). 운영자 조회(이메일로 계정 찾기)는 `EMAIL#` 잠금 항목으로 해결한다. GSI 조회 결과로 유일성을 판정하지 않는다(GSI는 최종 일관).
@@ -139,13 +140,13 @@ GSI: 초기 **없음**. 모든 Identity 접근 패턴은 기본 키로 해결된
 | 기능 | 읽기 | 쓰기 (원자 단위) | 일관성 |
 |---|---|---|---|
 | 가입 | `EMAIL#`·`LOGIN#` 존재 확인은 하지 않는다(조건부 쓰기로 대체) | TransactWriteItems: `EMAIL#` Put(조건: `attribute_not_exists(pk) OR (attribute_not_exists(verifiedAt) AND pendingExpiresAt < :now)`, 인증 전 잠금은 `pendingExpiresAt` 보유) + `LOGIN#` Put(attribute_not_exists) + `PROFILE` Put + `CRED#PASSWORD` Put + account-status Put(INACTIVE, version=1, attribute_not_exists) + 감사 Put. shared signup 경로는 `SIGNUP#<applicationId>` 조건부 Update를 같은 트랜잭션에 넣는다(멱등) | 트랜잭션 |
-| 이메일 인증 완료 | `EMAILVER#` Get | (1) Transact: EMAILVER consumedAt 설정(조건: 미소비·미만료·시도 한도) + `EMAIL#` verifiedAt 설정·pendingExpiresAt 제거(조건 accountId 일치) + account-status INACTIVE→ACTIVE, version+1(조건 version=:v). **devAiAccess는 쓰지 않는다**(계약 §3.10 조건 f 유지). (2) Open Beta 조건 충족 시 별도 UpdateItem으로 자격 부여(아래 "자격 부여") | ConsistentRead |
+| 이메일 인증 완료 | `EMAILVER#` Get | (1) Transact: EMAILVER consumedAt 설정(조건: 미소비·미만료·시도 한도) + `EMAIL#` verifiedAt 설정·pendingExpiresAt 제거(조건 accountId 일치) + account-status INACTIVE→ACTIVE, version+1(조건 version=:v). **devAiAccess는 쓰지 않는다**(계약 §3.10 조건 f 유지). (2) Open Beta 조건 충족 시 별도 TransactWriteItems로 자격 부여(아래 "자격 부여") | ConsistentRead |
 | 로그인 | `LOGIN#`→accountId, `CRED#PASSWORD`, account-status | refresh family·token Put(Transact, 조건: account-status ACTIVE ConditionCheck) | ConsistentRead |
 | 토큰 갱신 | `RT#<hash>` Get | Transact: 이전 RT consumedAt(조건 미소비) + 새 RT Put + family 미폐기 ConditionCheck + account-status ACTIVE·revokedAfter 조건 | ConsistentRead |
 | 재사용 탐지 | 위 조건 실패 원인 재조회 | family revokedAt 설정 + 감사 | — |
 | 상태·자격 조회 | account-status Get | — | ConsistentRead |
 | 차단·정지·탈퇴 | — | 단일 UpdateItem: accountStatus, version+1, revokedAfter=now+계약 O-2(10초), mcpRevokedAfter=now+계약 O-2 (조건 version=:v, 마커 단조) + 감사(Transact) | 조건부 |
-| 자격 부여(자동) | — | UpdateItem devAiAccess=GRANTED, version+1. 조건: `version=:v AND accountStatus=ACTIVE AND attribute_not_exists(devAiAccess)`. **한 번이라도 REVOKED였던 계정은 자동 부여로 되살리지 않는다**(재부여는 운영자 Use Case만) | 조건부 |
+| 자격 부여(자동) | — | TransactWriteItems: account-status UpdateItem devAiAccess=GRANTED, version+1 + identity `REVOKE_PENDING#<accountId>` ConditionCheck(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`). 조건: `version=:v AND accountStatus=ACTIVE AND attribute_not_exists(devAiAccess)`. **한 번이라도 REVOKED였던 계정은 자동 부여로 되살리지 않는다**(재부여는 운영자 Use Case만) | 조건부 |
 | 자격 회수 | — | UpdateItem devAiAccess=REVOKED, version+1, mcpRevokedAfter 단조 증가. 조건 `version=:v`(충돌 시 재조회 후 재시도, 회수는 포기하지 않음) | 조건부 |
 | 로그아웃 | — | 계약 §9 순서 유지: revokedAfter 마커 갱신(MUST) → refresh family revokedAt(조건부) → 제품 access token blacklist 기록(Gateway 경로, §6.1). 셋 다 성공해야 성공 | 조건부 |
 | 외부 계정 연결 | `EXT#` Get | Transact: `EXT#...OWNER` Put(attribute_not_exists) + 역참조 Put + 계정 존재 ConditionCheck | 트랜잭션 |
@@ -351,7 +352,7 @@ Jira (RPL-422 하위 25건 + 관련). Order 1차 분류를 신규 설계로 확�
 ## 11. Dev AI V0.1 Open Beta 자격 정합화
 
 - 원칙: 가입 조건(이메일 소유 검증 완료 + 약관 동의 + 남용 방지 통과)을 충족한 계정은 운영자 승인 없이 `devAiAccess=GRANTED`.
-- 부여 시점 추천: 이메일 인증 완료로 ACTIVE 전이한 직후 같은 요청 안에서 별도 조건부 UpdateItem으로 부여(§4.4 "자격 부여"). 계정 전이와 자격 전이는 독립(계약 §3.10 조건 f 유지). 회수된 계정은 자동 부여 대상이 아니다.
+- 부여 시점 추천: 이메일 인증 완료로 ACTIVE 전이한 직후 같은 요청 안에서 별도 TransactWriteItems(account-status UpdateItem + REVOKE_PENDING# ConditionCheck)로 부여(§4.4 "자격 부여"). 계정 전이와 자격 전이는 독립(계약 §3.10 조건 f 유지). 회수된 계정은 자동 부여 대상이 아니다.
 - 유지: 계정 상태·자격 회수·OAuth 동의·회수 우선권. 모든 계정 무조건 부여 금지.
 - 남용 방지: Upstash rate limit(IP·이메일 도메인), 가입 일일 상한(설정값), 운영자 일괄 회수 Use Case(RPL-537).
 - 이메일 발송: SES 샌드박스(RPL-426) 해제가 Open Beta 선행 조건이 된다(샌드박스에서는 검증된 주소에만 발송 가능).
