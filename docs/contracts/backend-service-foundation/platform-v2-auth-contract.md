@@ -93,6 +93,7 @@
 > - **세션 책임 분리(MUST, RPL-446 명시).** 제품 로그인 세션(제품 access·refresh, Gateway blacklist, 제품 폐기 3종 §9.1)과 OAuth AS 세션·MCP 토큰(Consent·Grant·Token Family, `mcpRevokedAfter`)은 발급 주체·저장소·폐기 수단이 분리된다. 한쪽의 로그아웃·폐기는 다른 쪽을 암묵적으로 폐기하지 않는다. 제품 로그아웃은 MCP grant 를 폐기하지 않는다(§9 기존 규칙, §14.1 N2, T58 과 같다).
 >   - 계정 차단·회수는 양쪽에 모두 적용된다. 차단은 `accountStatus`(ACTIVE 판정)와 두 마커로 제품·MCP 경로를 모두 막는다. 자격 회수는 `devAiAccess`·`mcpRevokedAfter` 와 `REVOKE_PENDING#` 으로 MCP 경로를 막는다.
 >   - 제품 로그아웃이 기록하는 `revokedAfter` 는 MCP 판정에 쓰지 않는다. MCP 판정은 `accountStatus` 와 `mcpRevokedAfter` 만 쓴다(§3.10, 기존 문구와 같다).
+>   - Dev AI 로그인 세션은 폐기 판정에서 제품 로그인 세션 쪽(`revokedAfter` 적용)으로 본다. 로그아웃 범위는 UNKNOWN(§3.10 보충 UNKNOWN(5))이다.
 > - 유지되는 안전 계약: 세 권한(`kms:Sign`, Snapshot 데이터 읽기, `ses:SendEmail`)은 한 함수에 모으지 않는다. Identity Lambda 가 이메일 인증용 `ses:SendEmail` 을 가지면 `kms:Sign` 은 다른 함수가 가진다(§6.2 개정). 모든 Lambda 는 VPC 밖이다.
 
 ### 2.2 누가 무엇에 서명하고 누가 무엇을 검증하는가
@@ -347,7 +348,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - **문제.** 현재 로그인과 refresh 는 Carelog 제품 클레임(`organizationId`·`role`·`publicId`)을 제품 쪽 HTTP 조회(`CRMIdentityProjectionPort`)로 얻고, 역할이 `MANAGER` 가 아니면 거부한다(platform-services `AuthServiceImpl.java:58-62`·`:92-94`, `CRMIdentityClaimsPolicy`). 이 경로에 묶이면 Dev AI 로그인이 Carelog 가용성에 의존하고, 설계 §12.1 의 "ECS 없이 인증 성공" 목표를 만족하지 못한다.
 > - **Dev AI 로그인·refresh 계약(MUST).** Dev AI(플랫폼 계정) 로그인과 refresh 는 제품 클레임 조회를 포함해 어떤 제품 HTTP 호출도 하지 않는다. 판정과 발급은 Identity 정본만 쓴다: `<env>-platform-account-status` 항목(상태·자격·마커)과 `<env>-platform-identity` 의 자격증명·refresh family·`REVOKE_PENDING#` 항목.
 > - **발급 조건(MUST, 작성자 제안).** `accountStatus = ACTIVE` 이고, 같은 계정에 미완료 `REVOKE_PENDING#` 기록이 없어야 한다. refresh 도 이 조건 전체를 매번 다시 판정한다(아래 실패 모드). `devAiAccess = GRANTED` 요구 여부는 Owner 확정 대상이다(추천: 요구. 자격 없는 Shared Identity 계정이 Dev AI 토큰을 받는 경로를 막는다. 버리는 것: 가입만 한 계정의 로그인 편의). 행 없음·미지값은 거부, 읽기 실패는 503 이다.
-> - **발급 클레임 집합(MUST, 기존 이름 재사용).** access: `sub`(accountId, §5.2 와 같은 정의, 이메일·전화번호 금지), `jti`(발급마다 새 난수 UUID, MUST), `iat`, `exp`. refresh: `sub`, `jti`, `iat`, `exp`(기존 제품 refresh 와 같은 집합). `jti` 는 `identity-token-contract.md` §4 에서 Required 이고 계약 D-2 와 일치하며, #116 B안(access 마다 jti 결합)과도 맞는다. 이 추가 외에는 클레임을 늘리지 않는다. 제품 클레임 `organizationId`·`role`·`publicId` 는 MUST NOT 넣는다. 새 클레임 이름은 만들지 않는다. 자격 상태(`ACTIVE`·`GRANTED`)는 토큰에 싣지 않는다. 회수·차단이 재발급 없이 반영되어야 하기 때문이다.
+> - **발급 클레임 집합(MUST, 기존 이름 재사용).** access: `sub`(accountId, §5.2 와 같은 정의, 이메일·전화번호 금지), `jti`(발급마다 새 난수 UUID, MUST), `iat`, `exp`. refresh: `sub`, `jti`, `iat`, `exp`(기존 제품 refresh 와 같은 집합). `jti` 는 `identity-token-contract.md` §4 에서 Required 이고 계약 §15 의 D-2(차이 표, 절 번호로 구분)와 일치하며, #116 B안(access 마다 jti 결합)과도 맞는다. §4 의 Required 인 `iss`·`aud` 는 이 절에서 값을 정하지 않는다. 구현 PR 이 값을 정해 계약 개정으로 추가하며, 그 전에는 Dev AI access 발급을 활성화하지 않는다(MUST). 그 밖의 클레임은 늘리지 않는다. 제품 클레임 `organizationId`·`role`·`publicId` 는 MUST NOT 넣는다. 새 클레임 이름은 만들지 않는다. 자격 상태(`ACTIVE`·`GRANTED`)는 토큰에 싣지 않는다. 회수·차단이 재발급 없이 반영되어야 하기 때문이다.
 > - **경계 기준(MUST).** 두 경로는 발급 Use Case 와 수신자로 구분한다.
 >   - 제품 경로: 기존 Carelog·Finance 로그인·refresh 와 그 토큰(제품 클레임 포함). 발급·검증·응답 형식은 바꾸지 않는다(§1.2, DEC-101). 제품 클레임 서비스 장애의 영향도 기존대로다.
 >   - Dev AI 경로: 플랫폼 계정 전용 로그인·refresh Use Case. 제품 클레임이 없다.
@@ -361,23 +362,25 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 >   - refresh 는 기존 family 규칙을 그대로 쓴다. 회전 Transact 에 `account_status` ACTIVE·`revokedAfter` 조건을 넣고(설계 §4.4), 소비된 RT 재사용은 family 폐기, grace 없음이다(§4.3·§4.4).
 >   - (MUST) Dev AI refresh 는 발급 조건 전체(`ACTIVE`, 미완료 `REVOKE_PENDING#` 없음, `GRANTED` 요구 시 `GRANTED`)를 매번 다시 판정한다. family 생성 시각이 `mcpRevokedAfter` 또는 `revokedAfter` 이하이면 거부하고 family 를 폐기한다(§3 MCP 폐기 효력과 같은 시각 비교). 판정 불가는 503 이다.
 >   - 발급 후 회수·차단은 refresh 를 `mcpRevokedAfter`·`revokedAfter` 로 거부한다. 이미 발급된 access 의 즉시 무효화는 수신자 검증 경로에 달려 있으며 이 절은 보장하지 않는다(UNKNOWN).
-> - **UNKNOWN·Owner 결정 항목.** (1) Dev AI 서명 키가 Carelog 제품 HMAC 키인지 별도 키인지. 기존 §5.4 는 제품 HMAC 비밀값을 어떤 Lambda 에도 배포하지 않는다고 MUST NOT 한다. 따라서 Identity Lambda 가 제품 HMAC 키로 Dev AI 토큰을 서명하는 선택지는 §5.4 개정 없이는 불가하다. 별도 키를 기본 추천으로 한다. 참고로 §10.4 개정 블록은 제품 HMAC 키를 Identity Lambda 가 가진다고 쓰므로 §5.4 와 충돌한다. 이 충돌도 Owner 결정 대상이다. (2) 수신자·`aud`·`typ` 구분 방식. `identity-token-contract.md` §4 는 `iss`·`aud` 도 Required 로 둔다. 이 절은 값을 정하지 않으므로 구현 PR 이 정하고 계약 개정으로 기록한다(§5.3 과 같은 방식). 이 전까지 Dev AI access 의 `iss`·`aud` 는 UNKNOWN 이다. (3) 발급 조건에 `GRANTED` 를 요구할지. (4) Dev AI 토큰을 받는 경로(§10.2 Bridge 확정 API 의 Bearer 포함)가 Gateway 를 거치는지, 거치면 제품 클레임 필요 여부(§12.1 충돌). (5) Dev AI 로그아웃에 제품 §9 폐기 3종을 적용할지.
+> - **UNKNOWN·Owner 결정 항목.** (1) Dev AI 서명 키가 Carelog 제품 HMAC 키인지 별도 키인지. 기존 §5.4 는 제품 HMAC 비밀값을 어떤 Lambda 에도 배포하지 않는다고 MUST NOT 한다. 따라서 Identity Lambda 가 제품 HMAC 키로 Dev AI 토큰을 서명하는 선택지는 §5.4 개정 없이는 불가하다. 별도 키를 기본 추천으로 한다. 참고로 §10.4 개정 블록은 제품 HMAC 키를 Identity Lambda 가 가진다고 쓰므로 §5.4 와 충돌한다. 이 충돌도 Owner 결정 대상이다. (2) 수신자·`aud`·`typ` 구분 방식. `identity-token-contract.md` §4 는 `iss`·`aud` 도 Required 로 둔다. 이 절은 값을 정하지 않으므로 구현 PR 이 정하고 계약 개정으로 기록한다(§5.3 과 같은 방식). 이 전까지 Dev AI access 의 `iss`·`aud` 는 UNKNOWN 이다. (3) 발급 조건에 `GRANTED` 를 요구할지. (4) Dev AI 토큰을 받는 경로(§10.2 Bridge 확정 API 의 Bearer 포함)가 Gateway 를 거치는지, 거치면 제품 클레임 필요 여부(§12.1 충돌). (5) Dev AI 로그아웃에 제품 §9 폐기 3종을 적용할지. (6) D6: Identity Lambda IAM 에 `Query` 가 없어 'refresh family 전부 폐기'(§3.5 차단 항목, Dev AI refresh 의 family 폐기)를 그대로 구현할 수 없다. 대안은 마커 기반 일괄 무효화(추천: 조회 없이 `mcpRevokedAfter`·`revokedAfter` 비교로 거부) 또는 IAM 에 `Query` 추가 중 Owner 결정이다(D-6 과 별개).
 > - 유지되는 안전 계약: 제품 로그인·토큰 계약 변경 없음, `sub = accountId`, 이메일·전화번호 claim 금지, ConsistentRead·fail-closed, refresh 회전·재사용 시 family 폐기, 회수·차단 우선, 키 값 미기재.
 
 > **[개정 RPL-446 / DEC-151 예정 · 발효 전] §3.10 보충 — 자동 부여 실패 후 자동 복구 경로 [제안 · Owner 결정 대기].** 운영자 부여만이 유일한 정상 복구 경로가 되지 않도록 하는 최소 변경안이다. 확정 문구가 아니다. 발효 전에는 기존 문구(자동 부여 1회, 실패 시 미부여, 운영자 부여)가 유효하다.
 > - **문제.** 현재 자동 부여는 이메일 인증 직후 1회만 시도하고 실패하면 미부여로 남는다. 회복은 지표·경보와 운영자 부여 Use Case(RPL-537)뿐이다.
 > - **재시도 진입점(제안).** Identity Lambda 의 Dev AI 경로로 한정한다. Dev AI 로그인 또는 Dev AI 전용 멱등 "자격 확인" 호출 중 하나로 정한다. 제품 로그인 경로(조건 f)는 `devAiAccess` 를 계속 읽거나 쓰지 않는다.
+> - **재시도 대상(MUST, 제안).** 재시도는 Dev AI 가입·이메일 인증 Transact 가 서버에 남긴 부여 대기 표식(이름은 UNKNOWN, Owner 결정 (d))이 있는 계정에만 한다. 재시도 때도 원래 자동 부여와 같은 Open Beta 대상 판정 전체(설계 §11)를 다시 한다. Carelog·Finance 가입 계정은 이 표식이 없으므로 대상이 아니며 MUST NOT 부여한다. 표식이 없거나 판정이 불가하면 부여하지 않는다(fail-closed).
 > - **쓰기(제안).** 이메일 인증 직후 자동 부여와 같은 `TransactWriteItems` 를 그대로 재사용한다. `account_status` 의 `UpdateItem`(`devAiAccess = GRANTED`, `version + 1`, 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`)과 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`)를 묶는다.
 >   - 멱등: 재호출 때 이미 `GRANTED` 이면 쓰지 않고 성공을 돌려준다(I3' 와 같은 원칙).
 >   - 회수 우선: `devAiAccess` 속성이 있는 계정(`REVOKED` 포함)은 조건 실패로 절대 부여되지 않는다. 미완료 회수 표식이 있어도 조건 실패다.
 > - **상한·간격(제안).** 요청당 1회만 쓴다. 자동 재시도 루프나 배치는 두지 않는다. 시간 기반 재시도가 없으므로 다음 시도는 사용자의 Dev AI 요청으로만 일어난다. 실패는 503 또는 재시도 안내로 돌려주고 지표를 올린다.
 > - **경쟁 분석(제안).** 부여와 회수가 같은 `version` 에서 경합하면 하나만 성공한다(§3.10 회수 우선 증명). 회수가 먼저 기록되면 부여는 `attribute_not_exists(devAiAccess)` 로 실패한다. 부여가 먼저 기록되면 회수는 `version` 재조회 후 재시도로 반영된다. 따라서 재시도 경로가 회수를 뒤집을 수 없다.
-> - **남용 방지(제안).** 재시도 대상은 이메일 인증이 끝나 `ACTIVE` 가 된 계정(§3.10 조건 b)으로 한정한다. 인증되지 않은 계정은 진입점에서 거부한다.
-> - **정합성 영향.** 기존 쓰기 조건을 바꾸지 않는다. 조건 f(계정 전이와 자격 전이의 독립), `version` 단조 증가(I1'·I2'), 회수 우선과 충돌하지 않는다.
+> - **남용 방지(제안).** 재시도 대상은 위의 부여 대기 표식과 Open Beta 대상 판정 전체로 한정한다. 이메일 인증이 끝나 `ACTIVE` 인 계정이라도 표식이 없으면 거부한다(제품 가입 계정 포함).
+> - **정합성 영향(제안).** 기존 쓰기 조건은 바꾸지 않는다. 조건 f·`version` 단조 증가(I1'·I2')·회수 우선과의 정합은 쓰기 조건과 표식 조건으로 확보하는 것을 전제로 하며, 표식 방식은 Owner 결정 (d)에 묶인다. 이 제안이 기존 조항과 맞는지는 아직 확정되지 않았다.
 > - **운영자 부여는 예외 복구로 남긴다.** 재시도로도 회복되지 않는 계정(경보 대상)은 운영자 Use Case(RPL-537)로 처리한다. 운영자 부여 조건(§3.10 재부여 조건)은 그대로다.
 > - **대안(버린 것).** (가) 배치·스케줄러로 주기 재시도: 재시도 루프와 경합 증가, 누적 부여 위험. 버린다. (나) 제품 로그인 응답에 부여를 끼워 넣기: 조건 f 와 DEC-101(로그인 응답 불변) 위반. 버린다.
 > - **추천 1개(제안).** Dev AI 경로 요청당 1회 재시도 + 운영자 예외 복구. 이유: 쓰기 조건이 기존 것 하나라 새 권한·새 쓰기 경로가 필요 없다. 버리는 것: 자동 완결이 아니다. 사용자가 다시 요청해야 복구된다.
-> - **Owner 결정 필요.** (a) 재시도 진입점(Dev AI 로그인 또는 전용 자격 확인 호출), (b) 요청당 1회 상한, (c) 경보 임계값.
+> - **Owner 결정 필요.** (a) 재시도 진입점(Dev AI 로그인 또는 전용 자격 확인 호출), (b) 요청당 1회 상한, (c) 경보 임계값, (d) 재시도 대상 판정 방식(부여 대기 표식 방식)과 표식 이름.
+> - **효력·개정 범위.** 이 제안 블록은 개정 발효와 별개로 Owner 결정 전까지 효력이 없다. 채택하면 위 (b)의 "다음 로그인·배치 등 자동 재시도는 두지 않는다"와 DEC-154 의 "회복은 운영자 부여만" 지시를 개정한다. 이 두 지시는 Owner 확인 없이 바꾸지 않는다.
 
 
 **판정 지점과 판정식.** OAuth Lambda·MCP 리소스 Lambda 는 아래 6곳에서 MUST `account_status` 행을 ConsistentRead 로 읽고, 다음을 모두 만족할 때만 허용한다.
@@ -1181,7 +1184,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 > - **Consent 쓰기 주체는 OAuth Lambda 단일이다(MUST).** `Consent#`·`ClientEpoch`·`AuthTx` 의 생성·갱신은 OAuth Lambda 만 한다(설계 §6.3 추천 채택).
 > - Identity Lambda 는 handoff 행(`purpose=login_bridge`, `attribute_not_exists` 조건부 Put)만 쓴다. Identity Lambda IAM 에는 oauth-state 테이블의 Consent 쓰기 권한이 없다(설계 §4.4 IAM 표). `consentStore.record`(Identity 쓰기 전제)는 쓰지 않는다.
 > - Identity 가 핸드오프를 쓰기 전 확인하는 `account_status = ACTIVE`·`devAiAccess = GRANTED` 는 빠른 거절이다. 최종 판정은 OAuth Lambda 가 소비 때 다시 한다(§10.2 4).
-> - **G4 동의 확인 토큰 저장(MUST, MAJOR-2).** 발효 뒤 G4 동의 확인 토큰은 identity 테이블 항목에 해시로만 저장하고, 조건부 1회 소비한다(`attribute_not_exists(consumedAt)` 등, 설계 §6.1). 만료는 `expiresAt` 비교로 판정하며 TTL 은 정리 전용이다. **Redis 에 저장하지 않는다.** #116 의 `devai:consent:` 저장·GETDEL 소비 서술은 발효 뒤 이 블록이 우선한다. 단 #116 의 발급 API·스키마·no-store·Origin·300초 수명·만료·소비·불일치 403 통일·소비 결과 불명 시 성공으로 보지 않음은 유지한다. 403 통일의 근거는 저장소 중립 정책이다. 만료·소비·불일치 상태를 호출자에게 구분해 알리지 않아 토큰의 존재와 상태를 노출하지 않으며, 저장소가 Redis 든 DynamoDB 든 같다.
+> - **G4 동의 확인 토큰 저장(MUST, MAJOR-2).** 발효 뒤 G4 동의 확인 토큰은 identity 테이블 항목에 해시로만 저장하고, 조건부 1회 소비한다(`attribute_not_exists(consumedAt)` 등, 설계 §6.1). 만료는 `expiresAt` 비교로 판정하며 TTL 은 정리 전용이다. **Redis 에 저장하지 않는다.** #116 의 `devai:consent:` 저장·GETDEL 소비 서술은 발효 뒤 이 블록이 우선한다. 단 #116 의 발급 API·스키마·no-store·Origin·300초 수명·만료·소비·불일치 403 통일·소비 결과 불명 시 성공으로 보지 않음은 유지한다. 403 통일의 근거는 저장소 중립 정책이다. 만료·소비·불일치 상태를 호출자에게 구분해 알리지 않아 토큰의 존재와 상태를 노출하지 않으며, 저장소가 Redis 든 DynamoDB 든 같다. 아래도 유지한다: 소비 결과 불명 시 핸드오프 미기록·같은 토큰 재전송 금지·동의 화면 재오픈, access 의 `jti` 없으면 401(§3.10 Dev AI 발급 클레임), 갱신 뒤 재시작, G5 scope 결합.
 > - 유지되는 안전 계약: 동의 전 핸드오프 미기록(R2-3), 동의 세대 결합(S9), Consent 쓰기 단일 주체, OAuth 가 `consentedAt` 을 덮어쓰지 않음(G1).
 
 **활성화 조건(MUST, 두 가지 모두).** (1) O-18 결정됨(2026-12-10). (2) Bridge 활성화는 구현·U-10 전체 Gate·별도 Owner 활성화 승인 이후에만 한다. 자격 확인 없이 열면 모든 `ACTIVE` 제품 계정이 MCP grant 를 받는다.
