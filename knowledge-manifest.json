@@ -312,6 +312,20 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "ADR-0025",
+      "type": "adr",
+      "status": "draft",
+      "status_raw": "proposed",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "remaining_valid_scope": [
+        "ADR-0017·ADR-0020의 다른 서비스 schema 소유권, 서비스 간 FK·JOIN 금지, 제품의 Identity 데이터 직접 수정 금지"
+      ],
+      "path": "docs/adr/ADR-0025-relational-first-dynamodb-first-runtime.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "decision-log",
       "type": "decision",
       "status": "draft",
