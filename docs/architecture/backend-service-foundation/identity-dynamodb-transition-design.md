@@ -410,7 +410,7 @@ Non-VPC Lambda DynamoDB 읽기·쓰기 / Upstash 연결(복원 후 재연결) / 
 | D-6 | 전환 시 refresh 세션 폐기(재로그인 1회) | 승인 | 평문 단일 세션 이전 위험 제거 |
 | D-7 | Slice 1 YOU-CORE 구현 위임 + DEV AWS 리소스 생성(Lambda·테이블·IAM) | 설계 승인 후 별도 승인 | 계약 승인만으로 구현 위임을 추론하지 않음 |
 | D-8 | RPL-422 하위 Jira 변경 세트(§9) 적용 | 승인 시 Main이 일괄 반영 | |
-| D6 (UNKNOWN, D-6과 별개) | Identity Lambda IAM 에 `Query` 가 없어 'refresh family 전부 폐기' MUST 를 그대로 구현할 수 없음 | 마커 기반 일괄 무효화(조회 없이 `mcpRevokedAfter`·`revokedAfter` 비교로 거부) | IAM 에 `Query` 를 추가하면 최소 권한이 넓어진다. 마커 방식은 family 를 실제로 지우지 않는다. Owner 결정 |
+| D-9 (UNKNOWN, D-6과 별개) | Identity Lambda IAM 에 `Query` 가 없어 'refresh family 전부 폐기' MUST 를 그대로 구현할 수 없음 | 마커 기반 일괄 무효화(조회 없이 `mcpRevokedAfter`·`revokedAfter` 비교로 거부) | IAM 에 `Query` 를 추가하면 최소 권한이 넓어진다. 마커 방식은 family 를 실제로 지우지 않는다. Owner 결정 |
 
 출시 재개 조건: T1 계약 병합 → S1~S4 PASS → (데이터 있으면 S5) → RPL-547 E2E PASS → Owner 출시 승인.
 
