@@ -6421,7 +6421,7 @@ Jira: RPL-446 (상위 Epic RPL-422)
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
-- access 토큰의 쿠키화 범위(G2·G4 인증 방식, CORS credentials, 전 엔드포인트 CSRF, oh-my-ai-fe 토큰 보관). Owner 결정 대기다.
+- access 토큰의 쿠키화 범위(G2·G4 인증 방식, CORS credentials, 전 엔드포인트 CSRF, oh-my-ai-fe 토큰 보관). 출시 필수 조건이 아닌 선택 사항으로만 기록한다.
 - 서명 키 값, `iss`·`aud` 값, refresh 엔드포인트 경로, 로그아웃 범위, 자동 부여 표식 이름, G5 고정 표 값.
 - SameSite 값(FE·API same-site 실측 전까지 NOT_RUN), 쿠키 이름·Path 택일.
 
