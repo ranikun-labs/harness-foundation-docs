@@ -6352,7 +6352,7 @@ Jira: RPL-446 (상위 Epic RPL-422)
 - Owner 지시(2026-12-17, RPL-446 1차 검수 반영): Consent 쓰기 단일 Writer는 OAuth Lambda다. Identity Lambda는 handoff 행만 쓰며 oauth-state Consent 쓰기 권한이 없다(설계 §6.3).
 - Owner 지시(2026-12-17, RPL-446 1차 검수 반영): 가입은 TransactWriteItems 1회(전부 또는 전무)로 쓰고, 자격 자동 부여는 이메일 인증 직후 같은 요청 안에서 1회만 시도한다. 실패하면 미부여(fail-closed)로 남고, 회복은 지표·경보와 운영자 부여 Use Case(RPL-537)로만 한다. 미완료 회수는 identity 테이블 `REVOKE_PENDING#` 항목으로 남기고 재부여·자동 부여를 거부한다.
 - `account_status` 항목이 계정 상태·Dev AI 자격·두 마커의 단일 정본이다. Aurora 원천·사본 구조, 2-저장소 쓰기 순서, Aurora 행 잠금을 없애고 항목 `version` 조건부 쓰기(`newV = :readV + 1`)로 직렬화한다.
-- 자격 전이 I0~I6을 단일 항목 조건부 쓰기로 재작성한다. 자동 부여는 `TransactWriteItems`(account-status `UpdateItem` + identity `REVOKE_PENDING#` ConditionCheck `attribute_not_exists(pk) OR attribute_exists(resolvedAt)`)로 쓰며 조건은 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`다. 회수는 단일 `UpdateItem`이고 `version + 1`과 `mcpRevokedAfter` 단조 상승이며 재시도로 반드시 반영한다. 조건 f(계정·자격 전이 독립)는 유지한다.
+- 자격 전이 I0~I6을 항목 조건부 쓰기로 재작성한다. 자동 부여는 `TransactWriteItems`(account-status `UpdateItem` + identity `REVOKE_PENDING#` ConditionCheck `attribute_not_exists(pk) OR attribute_exists(resolvedAt)`)로 쓰며 조건은 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`다. 회수는 단일 `UpdateItem`이고 `version + 1`과 `mcpRevokedAfter` 단조 상승이며 재시도로 반드시 반영한다. 조건 f(계정·자격 전이 독립)는 유지한다.
 - 상시 재조정(O-4)은 Cutover 기간 한정으로 줄인다. PITR 복원 절차는 마커 상승 + 테이블 밖 기록 재적용 + 완료 전 트래픽 차단으로 유지한다.
 - `shared_signup`은 `identity` 테이블 `SIGNUP#` 항목으로 옮기고 V6 트리거 불변식을 조건식으로 옮긴다.
 - 로그아웃은 마커(MUST) → refresh family 폐기 → Gateway blacklist 순서이며 셋 다 성공해야 성공이다.

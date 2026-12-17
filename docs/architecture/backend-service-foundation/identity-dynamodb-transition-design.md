@@ -142,7 +142,7 @@ GSI: 초기 **없음**. 모든 Identity 접근 패턴은 기본 키로 해결된
 | 가입 | `EMAIL#`·`LOGIN#` 존재 확인은 하지 않는다(조건부 쓰기로 대체) | TransactWriteItems: `EMAIL#` Put(조건: `attribute_not_exists(pk) OR (attribute_not_exists(verifiedAt) AND pendingExpiresAt < :now)`, 인증 전 잠금은 `pendingExpiresAt` 보유) + `LOGIN#` Put(attribute_not_exists) + `PROFILE` Put + `CRED#PASSWORD` Put + account-status Put(INACTIVE, version=1, attribute_not_exists) + 감사 Put. shared signup 경로는 `SIGNUP#<applicationId>` 조건부 Update를 같은 트랜잭션에 넣는다(멱등) | 트랜잭션 |
 | 이메일 인증 완료 | `EMAILVER#` Get | (1) Transact: EMAILVER consumedAt 설정(조건: 미소비·미만료·시도 한도) + `EMAIL#` verifiedAt 설정·pendingExpiresAt 제거(조건 accountId 일치) + account-status INACTIVE→ACTIVE, version+1(조건 version=:v). **devAiAccess는 쓰지 않는다**(계약 §3.10 조건 f 유지). (2) Open Beta 조건 충족 시 별도 TransactWriteItems로 자격 부여(아래 "자격 부여") | ConsistentRead |
 | 로그인 | `LOGIN#`→accountId, `CRED#PASSWORD`, account-status | refresh family·token Put(Transact, 조건: account-status ACTIVE ConditionCheck) | ConsistentRead |
-| 토큰 갱신 | `RT#<hash>` Get | Transact: 이전 RT consumedAt(조건 미소비) + 새 RT Put + family 미폐기 ConditionCheck + account-status ACTIVE·revokedAfter 조건 | ConsistentRead |
+| 토큰 갱신 | `RT#<hash>` Get | Transact: 이전 RT consumedAt(조건 미소비) + 새 RT Put + family 미폐기 ConditionCheck + account-status ACTIVE·revokedAfter 조건. Dev AI refresh 는 발급 조건 전체(ACTIVE, GRANTED 요구 시 GRANTED, `REVOKE_PENDING#` 없음 ConditionCheck)와 family 생성 시각 대 `mcpRevokedAfter`·`revokedAfter` 비교를 다시 판정(RPL-446, 계약 §3.10 보충) | ConsistentRead |
 | 재사용 탐지 | 위 조건 실패 원인 재조회 | family revokedAt 설정 + 감사 | — |
 | 상태·자격 조회 | account-status Get | — | ConsistentRead |
 | 차단·정지·탈퇴 | — | 단일 UpdateItem: accountStatus, version+1, revokedAfter=now+계약 O-2(10초), mcpRevokedAfter=now+계약 O-2 (조건 version=:v, 마커 단조) + 감사(Transact) | 조건부 |
