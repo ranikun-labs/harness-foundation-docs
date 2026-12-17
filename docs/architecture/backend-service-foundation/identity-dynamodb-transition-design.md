@@ -14,7 +14,7 @@
 2. **DynamoDB 쪽 절반은 이미 있다.** `account-status`(version·revokedAfter·mcpRevokedAfter·devAiAccess), `identity-handoff`, `oauth-state`(Consent·ClientEpoch·AuthTx·Grant·토큰), `snapshot-session-revocation` 테이블과 IAM 역할이 Terraform에 정의돼 있고(기본 꺼짐), OAuth·MCP Lambda(Node)는 Core·Aurora를 호출하지 않는다. 지금 Aurora에 남은 것은 **계정·비밀번호·외부 계정·refresh 세션·shared_signup**이다.
 3. **핵심 변경은 "사본(mirror)을 정본으로 승격"**이다. 기존 계약의 2-저장소 쓰기 순서(§3.5)·재조정(§3.6)·I0~I2 잠금 규칙이 단일 저장소 조건부 쓰기·트랜잭션으로 바뀐다. 보안 불변식(ACTIVE만 허용, 단조 마커, 동의 세대, refresh 회전, fail-closed)은 그대로 유지한다.
 4. **Aurora는 지금 제거하지 않는다.** Finance·Carelog가 같은 `dev-shared` 클러스터를 쓴다. 이번 전환으로 제거되는 것은 `identity` 스키마 의존과 Core ECS 인증 경로뿐이다. 달러 절감은 작다(현재 DEV 월 ≈ $7.9, ECS는 이미 desired 0). 실제 이득은 **인증이 ECS·Aurora 기동 없이 동작**하는 것과 운영 복잡도 감소다.
-5. **출시 병목은 설계가 아니라 미배선 구간이다.** OAuth 로그인 경로는 현재 HEAD에서 503(로그인 의존성 미배선)이고, 동의 기록을 실제로 쓰는 운영 코드가 없다. 신규 Identity Lambda가 계정·로그인·handoff·Consent 쓰기를 맡는 것이 Critical Path다.
+5. **출시 병목은 설계가 아니라 미배선 구간이다.** OAuth 로그인 경로는 현재 HEAD에서 503(로그인 의존성 미배선)이고, 동의 기록을 실제로 쓰는 운영 코드가 없다. 신규 Identity Lambda가 계정·로그인·handoff 쓰기를 맡는 것이 Critical Path다. Consent 쓰기는 OAuth Lambda(Node) 단일 주체다(§6.3).
 
 ## 1. 신규 데이터베이스 전략 (Ranikun Labs 공통)
 
@@ -53,7 +53,7 @@ ecs-wake Lambda: gateway·core·carelog·finance ECS 기동
 [Dev AI 브라우저] ─/api/v1/auth/*─▶ API GW(devai) ─AWS_PROXY─▶ Identity Lambda(Java 21, Spring, SnapStart, 1024MB, Non-VPC)
                                                                  ├─ DynamoDB identity(계정·자격증명·유일성·세션·감사) [정본]
                                                                  ├─ DynamoDB account-status(상태·자격·마커) [정본으로 승격]
-                                                                 ├─ DynamoDB identity-handoff / oauth-state(Consent·ClientEpoch) [쓰기]
+                                                                 ├─ DynamoDB identity-handoff [Put만. Consent·ClientEpoch 쓰기는 OAuth Lambda 단일, oauth-state 권한 없음]
                                                                  └─ Upstash Redis(rate limit 보조, 정본 아님)
 [MCP 클라이언트] ─▶ OAuth Lambda(Node, 재사용) / MCP Lambda(Node, 재사용) ─▶ 같은 DynamoDB 테이블
 [Carelog/Finance] ─▶ 기존 SCG Gateway·제품 ECS·Aurora 유지 (토큰 검증 계약만 유지)
@@ -163,7 +163,7 @@ IAM 경계(초안):
 | Identity Lambda | Get/Put/Update/ConditionCheck (Delete 없음) | Get/Put/Update/ConditionCheck | Put | **없음**(Consent·ClientEpoch·AuthTx 쓰기는 OAuth Lambda 단일 주체, §6.3) |
 | OAuth Lambda | 없음 | Get/ConditionCheck (기존) | Update (기존) | 기존 |
 | MCP Lambda | 없음 | Get (기존) | 없음 | AccessToken#·Grant# Get (기존) |
-| 운영자 도구(RPL-537 후속) | Get + 감사 Put | Update(차단·자격) | 없음 | 없음 |
+| 운영자 도구(RPL-537 후속) | Identity Lambda Use Case 호출만, DynamoDB 직접 쓰기 권한 없음 | 없음 | 없음 | 없음 |
 
 ## 5. Domain · Repository · Adapter 개발 구조
 
@@ -200,7 +200,7 @@ adapter/lambda/       Lambda 진입점 (RPL-536 PlatformCoreLambdaHandler 재사
 | S6 | 마커 단조 증가, `iat ≤ marker` 거부 | §3.5·§8 | 동일(조건식 `marker < :new`) | 동일 |
 | S7 | JWT 발급·검증·만료 | HMAC, 공유 비밀(Core↔Gateway) | 1단계: 같은 HMAC 계약 유지(제품 호환). 2단계: ES256 + JWKS(identity-token-contract §9) 별도 결정 | 동일 → 후속 |
 | S8 | Refresh 회전·재사용 방지 | Aurora 1행 평문 rotate | 해시 저장 + family + 조건부 회전 + 재사용 시 family 폐기(계약 §4, DEC-105 grace 없음) | **강화** |
-| S9 | OAuth 동의 세대 결합 | consent-store·#497·1d8c803 | Java 쓰기가 Node와 **같은 조건식**을 쓰도록 계약 테스트로 고정. 동의 쓰기 주체를 하나로 정한다(§6.3) | 동일 |
+| S9 | OAuth 동의 세대 결합 | consent-store·#497·1d8c803 | Consent 쓰기 주체는 OAuth Lambda(Node) 단일이다(§6.3). Identity는 handoff만 쓴다. 기존 Node 조건식(consent-store·handoff-step2)을 그대로 재사용하고 계약 테스트로 고정한다 | 동일 |
 | S10 | 연결 해제·회수 | disconnect·revoke 사슬(§10.2.d) | 변경 없음(OAuth Lambda) | 동일 |
 | S11 | 동시성·멱등성·실패 복구 | 비관적 잠금, reconciler | 조건부 쓰기 + 멱등 처리(일반 가입 재시도는 `EMAIL#`·`LOGIN#` 조건 실패로 중복 생성 불가, shared signup은 `SIGNUP#` 항목). TransactionConflict는 O472-M01 규칙(재조회 3회 40ms → 503) | 동일 의미 |
 | S12 | 기존 계정 ID·제품 인증 계약 | `sub = accountId(UUID)` | UUID 그대로 이전 | 동일 |
