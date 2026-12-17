@@ -6344,7 +6344,7 @@ superseded_by: []
 **Decision date:** 미정(발효 승인일)
 **Approval source:** 방향은 DEC-151(2026-12-17 Owner 기술 방향 결정). 이 개정의 발효 승인은 별도 Owner Gate다.
 Jira: RPL-446 (상위 Epic RPL-422)
-**Document review:** 독립 검수 NOT_RUN(계약 개정 PR 검수 전).
+**Document review:** 독립 검수: #119 Delta MERGE_READY(59cda04), D7 반영 후 Delta 재검수 대상.
 **번호 주의:** 이 초안 작성 시점 브랜치의 마지막 번호는 DEC-151이다. 열린 PR #116이 DEC-151(jti 결합)·DEC-152(scope 결합)를 쓰므로 이 초안은 DEC-153으로 재번호했다가, dev 에 DEC-151(RPL-422 방향 결정)이 병합되고 #116 재번호(152·153)가 예정되어 DEC-154 로 다시 정했다. 2026-12-17 #116 통합 시 본 결정은 DEC-154, #116 의 DEC-151(jti)은 DEC-155, #116 의 DEC-152(scope)는 DEC-156 으로 둔다. 152 는 열린 #116 PR 이, 153 은 구 T1 브랜치가 쓰므로 피했다. DEC-151 번호 충돌(본 개정의 Owner 기술 방향 결정 vs #116의 jti 결정)은 #116 의 jti 결정을 DEC-155 로, scope 결정을 DEC-156 으로 재부여해 해소했다(2026-12-17). 번호 재부여는 T1 발효 승인과 함께 Owner 가 확인한다.
 
 결정(초안):
@@ -6372,7 +6372,7 @@ superseded_by: []
 
 ## DEC-155 — 동의 확인 토큰은 access JWT의 jti와 accountId·interactionUid·clientId에 묶는다 (RPL-447, #116 흡수)
 
-**Status:** accepted (방향 승인 2026-12-17). 효력은 T1 개정 블록과 함께 Owner 발효 승인 뒤 생긴다. 독립 검수·구현·활성화는 NOT_RUN
+**Status:** accepted (방향 승인 2026-12-17). 효력은 T1 개정 블록과 함께 Owner 발효 승인 뒤 생긴다. 독립 검수: #119 Delta MERGE_READY(59cda04), D7 반영 후 Delta 재검수 대상. 구현·활성화는 NOT_RUN
 **Owner / scope:** Identity(Core)·OAuth / G4 동의 확인 토큰 결합(§10.2 #116 통합 블록, §15 D-15)
 **Decision date:** 2026-12-17
 **Approval source:** Owner 직접 결정 2026-12-17(Identity 세션 원문 요지, RPL-447 B안 승인). 기록 링크는 Main 이 RPL-447 코멘트로 추가한다.
@@ -6382,12 +6382,12 @@ Jira: RPL-447, RPL-446(T1 통합)
 결정: access JWT 를 발급할 때마다 새 난수 `jti` 를 만들고, 동의 확인 토큰을 accountId·jti·interactionUid·clientId 에 묶는다. 기존 Bearer 해시 결합은 이 jti 결합으로 바꾼다. `jti` 는 토큰 식별자이며 로그인 세션 식별자(sid)가 아니다. 동의 중 access JWT 가 갱신되면 기존 확인 토큰을 재사용하지 않고 동의를 처음부터 다시 받는다. `jti` 없는 기존 JWT 는 동의 발급·확정 두 경로에서만 401 로 거부하고, 전역 JWT 검증은 바꾸지 않는다.
 
 constraints: sid 결합은 G-3 Owner 승인 뒤 별도 결정이다. Gateway·로그아웃·세션 정책은 바꾸지 않는다. 만료 403, `jti` 누락 401, 시계 오류 500 정책을 따른다.
-Document review: 독립 검수 NOT_RUN(계약 PR 검수 전).
+Document review: 독립 검수: #119 Delta MERGE_READY(59cda04), D7 반영 후 Delta 재검수 대상.
 대응 위치: 계약 §10.2 #116 통합 블록의 "결합 요소", "jti 규칙", "갱신 뒤 재시작", §15 D-15 설명.
 
 ## DEC-156 — 동의 화면은 이번 OAuth 요청의 실제 scope를 보여 주고 확정·consume에서 정확히 대조한다 (RPL-447, #116 흡수)
 
-**Status:** accepted (방향 승인 2026-12-17). 효력은 T1 개정 블록과 함께 Owner 발효 승인 뒤 생긴다. 독립 검수·구현·활성화는 NOT_RUN
+**Status:** accepted (방향 승인 2026-12-17). 효력은 T1 개정 블록과 함께 Owner 발효 승인 뒤 생긴다. 독립 검수: #119 Delta MERGE_READY(59cda04), D7 반영 후 Delta 재검수 대상. 구현·활성화는 NOT_RUN
 **Owner / scope:** Identity(Core)·OAuth / G5 동의 화면 앱 정보와 실제 scope 결합(§10.2 #116 통합 블록, §17.2.b)
 **Decision date:** 2026-12-17
 **Approval source:** Owner 직접 결정 2026-12-17(Identity 세션 원문 요지, RPL-447 b2안 승인). 기록 링크는 Main 이 RPL-447 코멘트로 추가한다.
@@ -6398,8 +6398,39 @@ Jira: RPL-447, RPL-446(T1 통합)
 
 constraints: 고정 표는 새 DB·관리 콘솔 없이 Identity 코드 상수로 둔다. scope 는 G3 쿼리 → G4 발급 응답·토큰 결합 → G2 확정·PutItem → §17.2.b consume 순으로 대조한다.
 번호 주의: 구 #116 의 "DEC-149 는 PR #112 가 쓰는 번호" 메모는 DEC-149 가 dev 에 병합되어 해소되었다.
-Document review: 독립 검수 NOT_RUN(계약 PR 검수 전).
+Document review: 독립 검수: #119 Delta MERGE_READY(59cda04), D7 반영 후 Delta 재검수 대상.
 대응 위치: 계약 §10.2 #116 통합 블록의 "G5", "G3 쿼리", "G2 확정 요청", §17.2.b 변경.
+
+---
+## DEC-157 — Dev AI 웹 로그인 Refresh Token은 불투명 값·유휴 30일·절대 90일·조건부 1회 회전으로 두고 MCP refresh와 분리한다 (RPL-446)
+
+**Status:** accepted (Owner 결정 2026-12-17). 효력은 T1 개정 블록과 함께 Owner 발효 승인 뒤 생긴다. 구현·활성화는 NOT_RUN
+**Owner / scope:** Identity(Core)·OAuth / Dev AI 웹 로그인 Refresh Token 계약(계약 §4.8·§4.9, §3.10 발급 클레임 집합·UNKNOWN 목록)
+**Decision date:** 2026-12-17
+**Approval source:** 2026-12-17 Owner 결정(Dev AI 웹 로그인 Refresh Token). 기록 링크는 Main 이 RPL-446 코멘트로 추가한다.
+Jira: RPL-446 (상위 Epic RPL-422)
+**Document review:** 독립 검수: 이 PR 의 D7 반영 HEAD 기준 Delta 재검수 대상(결과 미기록).
+
+결정:
+
+- 형식: 암호학적 난수 기반 불투명 값, 엔트로피 128비트 이상. 원문은 저장하지 않고 해시만 보관한다.
+- 수명: 유휴 30일(성공 회전마다 갱신), 절대 90일(최초 family 생성 시점 고정, 회전으로 연장하지 않는다).
+- 회전: 조건부 원자적 1회 소비. 재사용 시 family 폐기, grace 없음. 갱신할 때 ACTIVE·GRANTED·회수 마커(revokedAfter·mcpRevokedAfter)·REVOKE_PENDING# 를 다시 확인한다.
+- 경계: Family·발급·검증·폐기를 MCP OAuth refresh 와 분리한다.
+- 웹 전달: HttpOnly·Secure 쿠키 우선, CSRF·SameSite·Origin 검증을 포함한다. 기본안은 access 토큰을 기존 G2·G4 Bearer 계약으로 유지하는 것이다.
+
+결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
+
+- access 토큰의 쿠키화 범위(G2·G4 인증 방식, CORS credentials, 전 엔드포인트 CSRF, oh-my-ai-fe 토큰 보관). Owner 결정 대기다.
+- 서명 키 값, `iss`·`aud` 값, refresh 엔드포인트 경로, 로그아웃 범위, 자동 부여 표식 이름, G5 고정 표 값.
+- SameSite 값(FE·API same-site 실측 전까지 NOT_RUN), 쿠키 이름·Path 택일.
+
+constraints: 발효는 T1 발효 Gate 와 함께다. DEC-154·155·156 과 같은 게이트에 묶인다. 구현·AWS 리소스 생성·활성화는 이 결정의 범위가 아니다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md]
+supersedes: []
+superseded_by: []
+
+---
 
 ## DEC-147 — Governance v1.4·Taxonomy §8.3을 Owner 수락·발효한다 (RPL-208)
 
