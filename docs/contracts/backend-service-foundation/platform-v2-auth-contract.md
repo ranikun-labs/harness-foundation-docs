@@ -832,7 +832,7 @@ UPDATE shared_signup
 > - **해제 화면 재로그인과의 관계(미결).** 2026-12-15 RPL-447 Owner 승인 문장(refresh 는 웹에 저장하지 않는다)은 DEC-157(Owner 2026-12-17)로 대체한다. 해제 화면 진입 시 재로그인 요건의 유지·폐지는 Owner 확인 대상(미결)이다. 확정 전에는 해제 화면 재로그인을 유지한다(보수적 기본). 원문 기록은 바꾸지 않는다.
 > - **응답(MUST).** `Cache-Control: no-store`.
 > - **access 토큰(기본안, 변경 없음).** 기존 G2·G4 계약(Identity 로그인 세션 Bearer, §10.2.b)을 유지한다.
-> - **access 쿠키화(선택 사항, 출시 필수 조건 아님).** access 까지 쿠키로 옮기는 안은 다음을 바꾼다. (1) G2·G4 인증 방식(Bearer → 쿠키), (2) CORS credentials 허용, (3) 전 엔드포인트 CSRF 방어, (4) oh-my-ai-fe 의 토큰 보관·전송 방식. 기본 방향은 access 를 메모리에 두고 Bearer 로 보내는 것이다. 이 선택 안은 기록만 하며 구현하지 않는다.
+> - **access 쿠키화(선택 사항, 출시 필수 조건 아님).** access 까지 쿠키로 옮기는 안은 다음을 바꾼다. (1) G2·G4 인증 방식(Bearer → 쿠키), (2) CORS credentials 허용(위 CORS 항목과 같은 미확정 상태, Owner 확인 전 열지 않는다), (3) 전 엔드포인트 CSRF 방어, (4) oh-my-ai-fe 의 토큰 보관·전송 방식. 기본 방향은 access 를 메모리에 두고 Bearer 로 보내는 것이다. 이 선택 안은 기록만 하며 구현하지 않는다.
 
 ## 5. 토큰 claims 와 알고리즘
 
