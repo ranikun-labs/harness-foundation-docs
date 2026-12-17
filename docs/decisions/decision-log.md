@@ -6449,7 +6449,7 @@ Jira: RPL-446 (상위 Epic RPL-422)
 - 승인된 Dev AI FE Origin 에 한해 CORS credentials 를 허용한다. wildcard Origin 과 credentials 의 조합은 금지한다. CSRF·Origin 검증은 유지한다.
 - 쿠키 `Domain` 은 최소 범위로 둔다. 쿠키 이름은 기존 제품(Carelog·Finance) 쿠키와 분리한다.
 - Access 쿠키화는 이번 출시 범위에서 제외한다.
-- 이 결정은 DEC-157 이 "결정하지 않음"으로 남긴 CORS credentials 허용을 확정한다. 그 항목만 대체하며, 나머지 DEC-157 문장은 그대로다.
+- 이 결정은 DEC-157 이 "결정하지 않음"으로 남긴 CORS credentials 허용을 확정한다. 그 항목만 부분 대체하며(대체: DEC-157 '결정하지 않은 것'의 CORS credentials 허용 항목), 나머지 DEC-157 문장은 그대로다. credentials 는 Dev AI 전용 로그인·refresh·로그아웃 경로에만 적용하고, 활성화는 엔드포인트 경로·SameSite 확정과 계약 §10.2.b 별도 Owner Gate 이후에만 한다.
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
@@ -6491,7 +6491,7 @@ superseded_by: []
 
 ---
 
-## DEC-160 — Dev AI 자격 부여 실패는 Dev AI 경로의 부여 대기 표식으로만 요청당 1회 자동 복구한다 (RPL-446)
+## DEC-160 — Dev AI 자격 부여 실패는 Dev AI 경로의 부여 대기 표식으로만 자동 복구한다 (RPL-446)
 
 **Status:** accepted (방향, Owner 결정 2026-12-17). 표식 이름은 작성자 제안·미결
 **Owner / scope:** Identity(Core)·OAuth / Dev AI 인증 계약 (계약 부록 J)
@@ -6505,15 +6505,16 @@ Jira: RPL-446 (상위 Epic RPL-422)
 - Dev AI 가입·인증 완료 과정이 만든 부여 대기 표식이 있는 계정에만 재시도한다.
 - 재시도는 Dev AI 전용 로그인 또는 별도 복구 Use Case 에서만 한다. Finance·Carelog 로그인 경로에서는 자격을 조회하거나 바꾸지 않는다.
 - 재시도 때 Open Beta 자격 조건을 다시 검사하고, ACTIVE·`version`·`REVOKE_PENDING` 을 확인한다. `REVOKED` 계정은 자동으로 다시 부여하지 않는다. 이미 `GRANTED` 이면 쓰지 않는다.
-- 요청당 재시도 상한(1회)을 유지한다. 범용 복구 프레임워크는 만들지 않는다.
+- 요청당 재시도 상한을 유지한다. 새로운 범용 복구 프레임워크는 만들지 않는다.
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
 - 표식 이름. 작성자 제안은 pk `GRANT_PENDING#<accountId>`, sk `GRANT` 이며 기존 `REVOKE_PENDING#<accountId>`/`REVOKE` 규칙과 대칭이다. 기존 키 규칙과의 충돌은 발견하지 못했다(제안, Owner 확인 대기).
 - 재시도 진입점이 로그인인지 별도 호출인지, 경보 임계값.
+- 상한의 구체 값("요청당 1회")과 배치·스케줄러 재시도 금지는 작성자 제안이다(Owner 원문은 상한 유지까지).
 
 constraints: 발효는 #119 병합과 별도 Owner 발효 승인 뒤다. 구현·활성화는 이 결정의 범위가 아니다.
-대체 범위: 계약 §3.10 '자동 복구 경로 [제안]' 블록의 방향을 확정한다. DEC-154 의 '회복은 운영자 부여만' 지시는 이 방향에 맞게 개정된다(발효 시).
+부분 대체: DEC-154 의 '회복은 운영자 부여만' 지시를 Dev AI 경로 재시도에 한해 대체한다(발효 시). 계약 §3.10 '자동 복구 경로 [제안]' 블록의 방향을 확정한다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md]
 supersedes: []
 superseded_by: []
@@ -6564,7 +6565,7 @@ Jira: RPL-446 (상위 Epic RPL-422)
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
 - 허용 문자·길이·대소문자 처리·정규화 시점·유일성 조건의 구체 값(계약 부록 J.5 의 작성자 제안). Owner 확인 전 활성화하지 않는다.
-- 기존 계정의 로그인 ID 와의 충돌·호환 규칙(기존 `LOGIN#` 키의 대소문자·문자 집합 현황은 UNKNOWN).
+- 기존 계정의 로그인 ID 와의 충돌·호환 규칙. 기존 계정 로그인을 바꾸지 않는 안과 소문자 조회 적용 여부는 모두 작성자 제안·미결이다(기존 `LOGIN#` 키의 대소문자·문자 집합 현황은 UNKNOWN).
 
 constraints: 발효는 #119 병합과 별도 Owner 발효 승인 뒤다. 구현·활성화는 이 결정의 범위가 아니다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md]
