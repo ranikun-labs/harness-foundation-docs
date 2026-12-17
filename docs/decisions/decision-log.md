@@ -6333,6 +6333,32 @@ Jira: https://ranikunlabs.atlassian.net/browse/RPL-208
 constraints: 보호 규칙(main 필수 체크·PR 규칙, protect-dev)은 platform-infra Terraform으로만 바꾼다(DEC-085). 이 기록은 규칙 적용 완료를 주장하지 않는다.
 Jira: https://ranikunlabs.atlassian.net/browse/RPL-499
 
+## DEC-151 — 동의 확인 토큰은 access JWT의 jti와 accountId·interactionUid·clientId에 묶는다 (RPL-447)
+
+**Status:** accepted (계약 방향 승인. 계약 발효는 독립 검수 뒤, 구현·활성화는 NOT_RUN)
+**Owner / scope:** Identity(Core)·OAuth / G4 동의 확인 토큰 결합(§10.2)
+**Decision date:** 2026-12-17
+**Approval source:** Owner 직접 결정 2026-12-17(Identity 세션 원문 요지, RPL-447 B안 승인). 기록 링크는 Main 이 RPL-447 코멘트로 추가한다.
+Jira: RPL-447
+
+결정: access JWT 를 발급할 때마다 새 난수 `jti` 를 만들고, 동의 확인 토큰을 accountId·jti·interactionUid·clientId 에 묶는다. 기존 Bearer 해시 결합은 이 jti 결합으로 바꾼다. `jti` 는 토큰 식별자이며 로그인 세션 식별자(sid)가 아니다. 동의 중 access JWT 가 갱신되면 기존 확인 토큰을 재사용하지 않고 동의를 처음부터 다시 받는다. `jti` 없는 기존 JWT 는 동의 발급·확정 두 경로에서만 401 로 거부하고, 전역 JWT 검증은 바꾸지 않는다.
+
+constraints: sid 결합은 G-3 Owner 승인 뒤 별도 결정이다. Gateway·로그아웃·세션 정책은 바꾸지 않는다. 만료 403, `jti` 누락 401, 시계 오류 500 정책을 따른다.
+Document review: 독립 검수 NOT_RUN(계약 PR 검수 전).
+
+## DEC-152 — 동의 화면은 이번 OAuth 요청의 실제 scope를 보여 주고 확정·consume에서 정확히 대조한다 (RPL-447)
+
+**Status:** accepted (계약 방향 승인. 계약 발효는 독립 검수 뒤, 구현·활성화는 NOT_RUN)
+**Owner / scope:** Identity(Core)·OAuth / G5 동의 화면 앱 정보와 실제 scope 결합(§10.2, §17.2.b)
+**Decision date:** 2026-12-17
+**Approval source:** Owner 직접 결정 2026-12-17(Identity 세션 원문 요지, RPL-447 b2안 승인). 기록 링크는 Main 이 RPL-447 코멘트로 추가한다.
+Jira: RPL-447
+
+결정: 동의 화면은 권한 상한이 아니라 이번 OAuth 요청의 실제 scope 를 보여 준다. 앱 이름과 허용 상한은 Identity 고정 표(코드 상수)에서 가져온다. 미등록 clientId 와 상한 초과 scope 는 거부한다. Identity 는 OAuth interaction 을 읽지 않는다(DEC-142 유지). 발급 scope 는 표시·동의된 scope 와 정확히 같아야 하며, OAuth consume 에서 interaction scope 와 정규화 후 일치할 때만 code·토큰을 발급한다. 표의 실제 값과 정규화 상수는 구현 전 Owner 확정이 필요하다(현재 UNKNOWN).
+
+constraints: 고정 표는 새 DB·관리 콘솔 없이 Identity 코드 상수로 둔다. scope 는 G3 쿼리 → G4 발급 응답·토큰 결합 → G2 확정·PutItem → §17.2.b consume 순으로 대조한다. 번호 주의: DEC-149 는 PR #112(RPL-464)가 쓰는 번호다. 두 PR 머지 순서에 따라 재번호가 필요할 수 있다.
+Document review: 독립 검수 NOT_RUN(계약 PR 검수 전).
+
 ---
 
 # Part III. Workflow Decisions
