@@ -95,7 +95,7 @@
 > - **세션 책임 분리(MUST, RPL-446 명시).** 제품 로그인 세션(제품 access·refresh, Gateway blacklist, 제품 폐기 3종 §9.1)과 OAuth AS 세션·MCP 토큰(Consent·Grant·Token Family, `mcpRevokedAfter`)은 발급 주체·저장소·폐기 수단이 분리된다. 한쪽의 로그아웃·폐기는 다른 쪽을 암묵적으로 폐기하지 않는다. 제품 로그아웃은 MCP grant 를 폐기하지 않는다(§9 기존 규칙, §14.1 N2, T58 과 같다).
 >   - 계정 차단·회수는 양쪽에 모두 적용된다. 차단은 `accountStatus`(ACTIVE 판정)와 두 마커로 제품·MCP 경로를 모두 막는다. 자격 회수는 `devAiAccess`·`mcpRevokedAfter` 와 `REVOKE_PENDING#` 으로 MCP 경로를 막는다.
 >   - 제품 로그아웃이 기록하는 `revokedAfter` 는 MCP 판정에 쓰지 않는다. MCP 판정은 `accountStatus` 와 `mcpRevokedAfter` 만 쓴다(§3.10, 기존 문구와 같다).
->   - Dev AI 로그인 세션은 폐기 판정에서 제품 로그인 세션 쪽(`revokedAfter` 적용)으로 본다. 로그아웃 범위는 UNKNOWN(§3.10 보충 UNKNOWN(5))이다.
+>   - Dev AI 로그인 세션은 폐기 판정에서 제품 로그인 세션 쪽(`revokedAfter` 적용)으로 본다. 로그아웃 범위는 UNKNOWN(§3.10 보충 UNKNOWN(5))이다. [DEC-159 로 방향 확정(현재 로그인 Family 만 폐기), 부록 J.2 참조]
 > - 유지되는 안전 계약: 세 권한(`kms:Sign`, Snapshot 데이터 읽기, `ses:SendEmail`)은 한 함수에 모으지 않는다. Identity Lambda 가 이메일 인증용 `ses:SendEmail` 을 가지면 `kms:Sign` 은 다른 함수가 가진다(§6.2 개정). 모든 Lambda 는 VPC 밖이다.
 
 ### 2.2 누가 무엇에 서명하고 누가 무엇을 검증하는가
@@ -364,7 +364,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 >   - refresh 는 기존 family 규칙을 그대로 쓴다. 회전 Transact 에 `account_status` ACTIVE·`revokedAfter` 조건을 넣고(설계 §4.4), 소비된 RT 재사용은 family 폐기, grace 없음이다(§4.8).
 >   - (MUST) Dev AI refresh 는 발급 조건 전체(`ACTIVE`, `GRANTED`, 미완료 `REVOKE_PENDING#` 없음)를 매번 다시 판정한다. `GRANTED` 요구는 Owner 2026-12-17 결정으로 확정됐다(UNKNOWN (3) 해소). family 생성 시각이 `mcpRevokedAfter` 또는 `revokedAfter` 이하이면 거부하고 family 를 폐기한다(§3 MCP 폐기 효력과 같은 시각 비교). 판정 불가는 503 이다.
 >   - 발급 후 회수·차단은 refresh 를 `mcpRevokedAfter`·`revokedAfter` 로 거부한다. 이미 발급된 access 의 즉시 무효화는 수신자 검증 경로에 달려 있으며 이 절은 보장하지 않는다(UNKNOWN).
-> - **UNKNOWN·Owner 결정 항목.** [2026-12-17 Owner 결정으로 해소: refresh 형식(불투명 난수 128비트 이상, 해시 저장)과 수명(유휴 30일, 절대 90일)은 §4.8 로 확정했다. 아래 (1)·(3)·(6)의 일부도 같은 날 Owner 결정으로 해소했다. 나머지 항목은 미결이다.] (1) Dev AI 서명 키가 Carelog 제품 HMAC 키인지 별도 키인지. 기존 §5.4 는 제품 HMAC 비밀값을 어떤 Lambda 에도 배포하지 않는다고 MUST NOT 한다. 따라서 Identity Lambda 가 제품 HMAC 키로 Dev AI 토큰을 서명하는 선택지는 §5.4 개정 없이는 불가하다. 키 종류는 별도 키로 확정했다(Owner 2026-12-17 결정, §5.4 와 양립). 키 값은 미결이며 이 문서에 쓰지 않는다. §10.4 개정 블록의 제품 HMAC 키 서술은 이 결정과 아직 어긋나므로 정합 개정은 미결이다. (2) 수신자·`aud`·`typ` 구분 방식. `identity-token-contract.md` §4 는 `iss`·`aud` 도 Required 로 둔다. 이 절은 값을 정하지 않으므로 구현 PR 이 정하고 계약 개정으로 기록한다(§5.3 과 같은 방식). 이 전까지 Dev AI access 의 `iss`·`aud` 는 UNKNOWN 이다. (3) [해소] 발급 조건에 `GRANTED` 를 요구한다(Owner 2026-12-17 결정, 위 발급 조건). (4) Dev AI 토큰을 받는 경로(§10.2 Bridge 확정 API 의 Bearer 포함)가 Gateway 를 거치는지, 거치면 제품 클레임 필요 여부(§12.1 충돌). (5) Dev AI 로그아웃에 제품 §9 폐기 3종을 적용할지. (6) 설계 §14 D-9: Identity Lambda IAM 에 `Query` 가 없어 'refresh family 전부 폐기'(§3.5 차단 항목, Dev AI refresh 의 family 폐기)를 그대로 구현할 수 없다. 마커 기반 일괄 무효화(조회 없이 `mcpRevokedAfter`·`revokedAfter` 비교로 거부)는 Owner 2026-12-17 결정(마커 방식)으로 채택했다. IAM 에 `Query` 를 추가할지는 미결이다(D-6 과 별개).
+> - **UNKNOWN·Owner 결정 항목.** [2026-12-17 Owner 결정으로 해소: refresh 형식(불투명 난수 128비트 이상, 해시 저장)과 수명(유휴 30일, 절대 90일)은 §4.8 로 확정했다. 아래 (1)·(3)·(6)의 일부도 같은 날 Owner 결정으로 해소했다. 나머지 항목은 미결이다.] (1) Dev AI 서명 키가 Carelog 제품 HMAC 키인지 별도 키인지. 기존 §5.4 는 제품 HMAC 비밀값을 어떤 Lambda 에도 배포하지 않는다고 MUST NOT 한다. 따라서 Identity Lambda 가 제품 HMAC 키로 Dev AI 토큰을 서명하는 선택지는 §5.4 개정 없이는 불가하다. 키 종류는 별도 키로 확정했다(Owner 2026-12-17 결정, §5.4 와 양립). 키 값은 미결이며 이 문서에 쓰지 않는다. §10.4 개정 블록의 제품 HMAC 키 서술은 이 결정과 아직 어긋나므로 정합 개정은 미결이다. (2) 수신자·`aud`·`typ` 구분 방식. `identity-token-contract.md` §4 는 `iss`·`aud` 도 Required 로 둔다. 이 절은 값을 정하지 않으므로 구현 PR 이 정하고 계약 개정으로 기록한다(§5.3 과 같은 방식). 이 전까지 Dev AI access 의 `iss`·`aud` 는 UNKNOWN 이다. (3) [해소] 발급 조건에 `GRANTED` 를 요구한다(Owner 2026-12-17 결정, 위 발급 조건). (4) Dev AI 토큰을 받는 경로(§10.2 Bridge 확정 API 의 Bearer 포함)가 Gateway 를 거치는지, 거치면 제품 클레임 필요 여부(§12.1 충돌). (5) Dev AI 로그아웃에 제품 §9 폐기 3종을 적용할지. (6) 설계 §14 D-9: Identity Lambda IAM 에 `Query` 가 없어 'refresh family 전부 폐기'(§3.5 차단 항목, Dev AI refresh 의 family 폐기)를 그대로 구현할 수 없다. 마커 기반 일괄 무효화(조회 없이 `mcpRevokedAfter`·`revokedAfter` 비교로 거부)는 Owner 2026-12-17 결정(마커 방식)으로 채택했다. IAM 에 `Query` 를 추가할지는 미결이다(D-6 과 별개). [후속: (5) 로그아웃 범위는 DEC-159 로 방향 확정, 자동 복구 경로는 DEC-160 방향 확정 — 부록 J 참조]
 > - 유지되는 안전 계약: 제품 로그인·토큰 계약 변경 없음, `sub = accountId`, 이메일·전화번호 claim 금지, ConsistentRead·fail-closed, refresh 회전·재사용 시 family 폐기, 회수·차단 우선, 키 값 미기재.
 
 > **[개정 RPL-446 / DEC-151 예정 · 발효 전] §3.10 보충 — 자동 부여 실패 후 자동 복구 경로 [제안 · Owner 결정 대기].** 운영자 부여만이 유일한 정상 복구 경로가 되지 않도록 하는 최소 변경안이다. 확정 문구가 아니다. 발효 전에는 기존 문구(자동 부여 1회, 실패 시 미부여, 운영자 부여)가 유효하다.
@@ -384,7 +384,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - **Owner 결정 필요.** (a) 재시도 진입점(Dev AI 로그인 또는 전용 자격 확인 호출), (b) 요청당 1회 상한, (c) 경보 임계값, (d) 재시도 대상 판정 방식(부여 대기 표식 방식)과 표식 이름.
 > - **효력·개정 범위.** 이 제안 블록은 개정 발효와 별개로 Owner 결정 전까지 효력이 없다. 채택하면 위 (b)의 "다음 로그인·배치 등 자동 재시도는 두지 않는다"와 DEC-154 의 "회복은 운영자 부여만" 지시를 개정한다. 이 두 지시는 Owner 확인 없이 바꾸지 않는다.
 
-> **[후속 개정 RPL-446 / DEC-160 · 발효 전] 위 자동 복구 제안의 방향이 2026-12-17 Owner 결정으로 확정됐다**(Dev AI 경로 한정, 요청당 1회, Open Beta 조건 재검사, REVOKED 자동 재부여 금지, 범용 프레임워크 금지). 표식 이름 `GRANT_PENDING#<accountId>`/`GRANT` 는 작성자 제안·미결이다. 세부와 확정·미결 구분은 부록 J.3 이 우선한다.
+> **[후속 개정 RPL-446 / DEC-160 · 발효 전] 위 자동 복구 제안의 방향이 2026-12-17 Owner 결정으로 확정됐다**(Dev AI 경로 한정, Open Beta 조건 재검사, REVOKED 자동 재부여 금지, 요청당 재시도 상한 유지, 새 범용 복구 프레임워크 금지). "요청당 1회"라는 구체 값과 배치·스케줄러 재시도 금지는 작성자 제안·미결이다. 표식 이름 `GRANT_PENDING#<accountId>`/`GRANT` 는 작성자 제안·미결이다. 세부와 확정·미결 구분은 부록 J.3 이 우선한다.
 
 
 **판정 지점과 판정식.** OAuth Lambda·MCP 리소스 Lambda 는 아래 6곳에서 MUST `account_status` 행을 ConsistentRead 로 읽고, 다음을 모두 만족할 때만 허용한다.
@@ -823,7 +823,7 @@ UPDATE shared_signup
 > - **재사용과 동시 패자(MUST).** 소비된 해시가 다시 제출되면 family 를 폐기하고 `invalid_grant` 를 반환한다. 조건부 쓰기에서 진 동시 요청도 family 를 폐기하고 `invalid_grant` 를 반환한다. grace 는 없다(§4.4).
 > - **판정 불가(MUST).** 저장소 장애이거나 `TransactionConflict` 의 원인을 재조회로도 가리지 못하면 토큰을 발급하지 않고 재시도 가능한 503(`temporarily_unavailable`)을 반환한다. 이 경우 family 는 폐기하지 않는다(§4.3 6단계와 같은 방식).
 > - **MCP 예외 미적용(MUST).** MCP 의 `RevokedChain` 표식과 `revokeRequested`(§10.2.d) 예외는 Dev AI refresh 에 적용하지 않는다. Dev AI 경로는 이 표식을 만들지 않으며, 판정 불가는 위 503 으로 닫는다.
-> - **MCP 와의 경계(MUST).** Dev AI 와 MCP 는 family 키 공간, 발급·검증·폐기 Use Case 를 분리한다. 한쪽 family 를 다른 쪽 refresh Use Case 가 거부한다(§3.10 경계 기준). 폐기 경로(로그아웃·차단 포함)의 세부 범위는 §3.10 UNKNOWN (5)로 미결이다.
+> - **MCP 와의 경계(MUST).** Dev AI 와 MCP 는 family 키 공간, 발급·검증·폐기 Use Case 를 분리한다. 한쪽 family 를 다른 쪽 refresh Use Case 가 거부한다(§3.10 경계 기준). 폐기 경로(로그아웃·차단 포함)의 세부 범위는 §3.10 UNKNOWN (5)로 미결이다. [DEC-159 로 로그아웃 방향 확정, 부록 J.2 참조]
 > - **유지되는 안전 계약.** 원문 미저장, ConsistentRead, fail-closed, 재사용 시 family 폐기, grace 없음, 회수·차단 우선.
 
 > **[개정 RPL-446 / DEC-151 예정 · 발효 전] §4.9 Dev AI 웹 refresh 전달·보관 (Owner 결정 2026-12-17: refresh 는 HttpOnly·Secure 쿠키, access 는 메모리 보관 + Bearer. access 쿠키화는 선택 사항, 출시 필수 아님).**
@@ -831,13 +831,15 @@ UPDATE shared_signup
 > - **쿠키 이름·Path(작성자 제안, 확정 아님).** (가) `__Host-` 접두와 `Path=/`, 또는 (나) 접두 없이 `Path` 를 refresh 엔드포인트로 한정. 두 방식 모두 `Domain` 속성을 두지 않는다(host-only). 구현 PR 이 하나를 고르고 이 블록을 개정한다.
 > - **SameSite(UNKNOWN·NOT_RUN).** 값은 FE Origin 과 Identity API Origin 의 same-site 여부에 달려 있다. 실측 전까지 확정하지 않는다(§3.11.9 D-4 와 같은 취지). 교차 사이트이면 `SameSite=None; Secure` 가 필요할 수 있고, 그때 CSRF 방어가 더 중요해진다.
 > - **refresh·로그아웃 요청(MUST).** Origin 이 `DEV_AI_FE_ORIGIN` 과 정확히 일치해야 한다(wildcard 금지). 일치하지 않거나 없으면 거부한다(작성자 제안). CSRF 방어를 필수로 둔다.
-> - **CORS credentials(작성자 제안 · Owner 확인 전 활성화 금지).** 쿠키를 보내거나 설정하는 요청에 credentials 허용이 필요하다는 것이 변경 범위다. 후보 경로는 Dev AI 로그인(쿠키 설정), refresh, 로그아웃이다. Owner D7 원문은 CSRF·SameSite·Origin 검증과 변경 범위 제시만 요구했으므로, credentials 허용 자체는 Owner 확인 대상이다. 허용 Origin 은 `DEV_AI_FE_ORIGIN` 하나 정확 일치, wildcard 금지. 2026-12-15 CORS 형태 기록(§15 근거 목록, `/api/v1/auth/login`·consent/confirm·disconnect/handoff 3개 경로, credentials 없음)은 **대체가 아니라 추가**다. refresh·로그아웃 경로는 그 기록에 없다. Dev AI 로그인·refresh·로그아웃 엔드포인트 경로는 미결이다. 제품 `/api/v1/auth/login` 과 별도 엔드포인트여야 DEC-101(제품 로그인 응답 불변)이 문서 구조로 보장된다. 별도 경로 여부도 미결이다. 확정 전까지 Dev AI 경로에 credentials 를 열지 않는다. 제품(Carelog·Finance) 로그인 응답과 제품 경로는 불변이다(DEC-101).
+> - **CORS credentials(작성자 제안 · Owner 확인 전 활성화 금지).** 쿠키를 보내거나 설정하는 요청에 credentials 허용이 필요하다는 것이 변경 범위다. 후보 경로는 Dev AI 로그인(쿠키 설정), refresh, 로그아웃이다. Owner D7 원문은 CSRF·SameSite·Origin 검증과 변경 범위 제시만 요구했으므로, credentials 허용 자체는 Owner 확인 대상이다. 허용 Origin 은 `DEV_AI_FE_ORIGIN` 하나 정확 일치, wildcard 금지. 2026-12-15 CORS 형태 기록(§15 근거 목록, `/api/v1/auth/login`·consent/confirm·disconnect/handoff 3개 경로, credentials 없음)은 **대체가 아니라 추가**다. refresh·로그아웃 경로는 그 기록에 없다. Dev AI 로그인·refresh·로그아웃 엔드포인트 경로는 미결이다. 제품 `/api/v1/auth/login` 과 별도 엔드포인트여야 DEC-101(제품 로그인 응답 불변)이 문서 구조로 보장된다. 별도 경로 여부도 미결이다. 확정 전까지 Dev AI 경로에 credentials 를 열지 않는다. 제품(Carelog·Finance) 로그인 응답과 제품 경로는 불변이다(DEC-101). [DEC-158 로 방향 확정, 부록 J.1 참조]
 > - **해제 화면 재로그인과의 관계(미결).** 2026-12-15 RPL-447 Owner 승인 문장(refresh 는 웹에 저장하지 않는다)은 DEC-157(Owner 2026-12-17)로 대체한다. 해제 화면 진입 시 재로그인 요건의 유지·폐지는 Owner 확인 대상(미결)이다. 확정 전에는 해제 화면 재로그인을 유지한다(보수적 기본). 원문 기록은 바꾸지 않는다.
 > - **응답(MUST).** `Cache-Control: no-store`.
 > - **access 토큰(기본안, 변경 없음).** 기존 G2·G4 계약(Identity 로그인 세션 Bearer, §10.2.b)을 유지한다.
-> - **access 쿠키화(선택 사항, 출시 필수 조건 아님).** access 까지 쿠키로 옮기는 안은 다음을 바꾼다. (1) G2·G4 인증 방식(Bearer → 쿠키), (2) CORS credentials 허용(위 CORS 항목과 같은 미확정 상태, Owner 확인 전 열지 않는다), (3) 전 엔드포인트 CSRF 방어, (4) oh-my-ai-fe 의 토큰 보관·전송 방식. 기본 방향은 access 를 메모리에 두고 Bearer 로 보내는 것이다. 이 선택 안은 기록만 하며 구현하지 않는다.
+> - **access 쿠키화(선택 사항, 출시 필수 조건 아님).** access 까지 쿠키로 옮기는 안은 다음을 바꾼다. (1) G2·G4 인증 방식(Bearer → 쿠키), (2) CORS credentials 허용(위 CORS 항목과 같은 미확정 상태, Owner 확인 전 열지 않는다), (3) 전 엔드포인트 CSRF 방어, (4) oh-my-ai-fe 의 토큰 보관·전송 방식. 기본 방향은 access 를 메모리에 두고 Bearer 로 보내는 것이다. 이 선택 안은 기록만 하며 구현하지 않는다. [DEC-158: 이번 출시 범위 제외 확정, 부록 J.1 참조]
 
 > **[후속 개정 RPL-446 / DEC-158 · 발효 전]** 위 "CORS credentials(작성자 제안 · Owner 확인 전 활성화 금지)" 항목의 허용 여부는 2026-12-17 Owner 결정으로 확정됐다: 승인된 Dev AI FE Origin 한정 허용, wildcard+credentials 금지, CSRF·Origin 검증 유지, 쿠키 Domain 최소·이름 분리, access 쿠키화 이번 출시 제외. SameSite·쿠키 이름·Path·엔드포인트 경로는 미결로 남는다. 부록 J.1 이 우선한다.
+>
+> 대체 대상 원문(위 "CORS credentials" 항목): "확정 전까지 Dev AI 경로에 credentials 를 열지 않는다." — 이 문장은 "승인된 FE Origin 한정 허용"으로 대체된다. 단 credentials 는 Dev AI 전용 로그인·refresh·로그아웃 경로에만 적용하고, 실제 활성화는 엔드포인트 경로와 SameSite 확정, 그리고 §10.2.b 별도 Owner Gate 이후에만 한다. 그 전에는 열지 않는다.
 
 ## 5. 토큰 claims 와 알고리즘
 
@@ -1453,7 +1455,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 1. **결합 시작(Lambda).** 해제 화면이 브라우저를 `GET {OAUTH_HOST}/disconnect/start?clientId=..&disconnectKey=..` 로 보낸다(최상위 이동. GET 이 아니면 405). Lambda 가 해제용 interaction 을 만든다: 난수 `interactionUid`(별도 해제 interaction 이며 인가 interaction 과 uid 를 공유하지 않는다)와 `clientId`·`disconnectKey`(브라우저가 첫 요청 전에 만든 값)를 oauth-state Interaction 레코드(`purpose = disconnect`)에 서버 측으로 저장한다. 쿠키 `__Host-devai_bind` 가 이미 있으면 같은 값을 재사용하고(진행 중인 로그인 interaction 을 깨뜨리지 않는다), 없으면 M-9 사양(32바이트 난수, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age=600`, `Domain` 없음)대로 발급한다. `bindingHash = lowercase_hex(SHA-256("devai-bind-v1:" || bindSecret || ":" || interactionUid))`(M-9 와 같은 계산식, 입력 uid 만 해제 interaction 의 값)를 계산하고, `303` 으로 응답하되 **서버 설정 상수인 고정 복귀 URL 1개로만** 보내고, 복귀 URL 을 요청에서 받지 않는다(open redirect 금지, MUST). `bindingHash` 와 `interactionUid` 는 복귀 URL 의 fragment(`#interactionUid=..&bindingHash=..`)에만 담고 수명은 600초다. FE 복귀 페이지(이 fragment 를 받는 페이지)는 fragment 를 즉시 삭제(`replaceState`)하고 제3자 스크립트를 쓰지 않는다(MUST). 응답 헤더는 `Referrer-Policy: no-referrer`, `Cache-Control: no-store` 다. `bindSecret` 은 Core 에 넘기지 않는다(MUST NOT). 주의: `disconnectKey` 는 쿼리에 실려 접근 로그에 남을 수 있다. 비밀이 아니며 인증된 `accountId` 와 결합할 때만 의미가 있다(§10.2 (h) 불변식 (i)). 근거: oh-my-ai c6a721e `server/oauth/lambda-entry.mjs:161`(GET 이 아니면 405), `disconnect-flow.mjs:45-48`. 재동의 경로는 §10.2.c(RC-11·RC-12, 10.2.c-2·10.2.c-3)가 우선한다.
 2. 브라우저 → Core: 해제 요청(`bindingHash`, `interactionUid`, `clientId`, `disconnectKey`). Core 가 Bearer 토큰 인증과 CSRF 검증을 하고, 인증된 `accountId` 를 확정한다. 인가(그 계정의 해제인지)는 Core 가 판정한다. Core 는 `bindingHash` 형식(`^[0-9a-f]{64}$`)만 검사한다. Core 응답은 성공 시 `200 {nonce, expiresAt(epoch seconds)}`, 오류 시 `{error}` 이며 코드는 400·401·403·404·503 이다. **503(Wake)** 은 "진행 중"으로 표시하고 기존 Wake 경로로 READY 를 기다린 뒤 1단계부터 같은 키로 다시 시작한다(재시도로 본다). 2단계만 다시 호출하면 MUST NOT 이다("Core 가 중지된 경우" 절). Wake 뒤 다시 시작하는 것은 FE 내부의 재시도이므로 같은 키를 쓰고 `#retry` 진입과 같은 재시도로 취급한다. 단, 처음 해제를 시작할 때 이미 사용자 버튼 확인을 받은 흐름 안에서만 그렇다. **해제 화면의 로그인 단계에서 Core 가 503 을 주면 Wake 를 거친 뒤 로그인부터 다시 시도하고, 이때 화면 표시는 "진행 중"이다.** **Core 경로 CORS(기본 OFF, 활성화는 별도 Owner Gate).** CORS 는 기본으로 꺼져 있다(MUST). 켜는 것은 이 계약의 승인이 아니라 별도 Owner Gate 다. 근거: [RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561), [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589) 2항. 켤 때의 형태: Gateway 에서 `/api/v1/auth/login`, `/api/v1/auth/dev-ai/consent/confirm`(G2), `/api/v1/auth/dev-ai/disconnect/handoff` 세 경로에만 열고, 허용 Origin 은 `DEV_AI_FE_ORIGIN` 하나와 정확히 일치할 때만, 허용 메서드는 POST 와 preflight OPTIONS, 허용 헤더는 `Authorization`, `Content-Type` 만이다. credentials 와 wildcard 는 허용하지 않으며 그 밖의 경로는 MUST NOT 이다. Core 호스트는 `api.devai.ranikunlabs.com` 이며 실제 값은 설정으로 넣는다. **CORS 는 인증·인가·CSRF 방어를 대체하지 않는다.** Bearer 인증, Core 인가, CSRF 검증은 CORS 설정과 무관하게 그대로 MUST 유지한다. **Bearer 토큰 출처(MUST).** 해제 화면은 기존 Identity 로그인(`POST /api/v1/auth/login`, JSON 본문 응답)으로 받은 access token 을 쓴다. login 응답의 access token 만 메모리에 두고 `sessionStorage`·`localStorage` 에 저장하면 MUST NOT 이다. 토큰이 없으면 2단계를 실행하지 않는다(fail-closed). **Owner 승인 2026-12-15([RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561)).** (1) Core 토큰은 메모리에만 둔다. refresh token 은 웹에 저장하면 MUST NOT 이고, 해제 화면에 들어올 때마다 다시 로그인한다. 기존 Core 인증 계약과 토큰 수명은 바꾸지 않는다. (2) 로그인 진입점은 해제 화면 안에 둔다([RPL-447 코멘트 11562](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11562)). 기존 Core 로그인 API 를 재사용하고, 새 공용 로그인·세션 체계를 만들면 MUST NOT 이다([RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561), [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)). FE 공통 컴포넌트 재사용은 구현 권장이며 비규범이다(Owner 결정 아님, 근거 미연결(확인 필요)). **FE 보관 규칙(MUST).** `clientId` 는 서버 설정값 `OAUTH_CLIENT_ID` 와 같다. `disconnectKey` 는 `sessionStorage` 에 둔다. 600초는 해제 interaction 과 쿠키의 수명이며 키의 수명이 아니다. 기존 키는 consume 미완료 페이지의 "다시 시도" 링크로 들어온 경우에만 재사용한다. 이 링크는 FE 고정 복귀 URL 에 `#retry` 표식을 붙인 진입이고, 이때 `sessionStorage` 의 키를 쓴다. 그 밖의 진입에서는 항상 새 `disconnectKey` 를 만든다(MUST). 해제를 새로 시작할 때마다 새 키를 만들어 `sessionStorage` 에 덮어쓴다. 저장된 키를 다시 쓰는 경우는 "다시 시도" 링크(`/oauth/disconnect#retry`)로 들어왔을 때 하나뿐이다. `#retry` 는 들어오자마자 fragment 에서 지운다. **사용자 확인(MUST).** 사용자가 버튼을 누르기 전에는 해제를 시작하지 않는다. 새 해제든 재시도든 같다. 페이지에 들어오는 것만으로 1단계를 자동 시작하면 MUST NOT 이다. `#retry` 로 들어왔고 저장된 키가 없으면 새 키를 만들지 않고 해제도 시작하지 않으며 `/connect#disconnect` 안내 화면으로 보낸다. `#retry` 로 들어왔고 저장된 키가 있으면 사용자가 "다시 시도" 버튼을 눌러야 그 키로 1단계를 시작한다. 이유: 위조된 링크로 사용자 의사 없이 해제되는 것을 막기 위해서다. 이유: 해제 → 재연결(새 Family) → 다시 해제할 때 예전 키를 쓰면 예전 `:d` 범위만 처리되고 새 Family 는 남은 채로 "완료"가 표시되어 거짓 완료가 된다. 결과는 consume 페이지가 표시하고 FE 는 결과를 받지 않으므로 "완료 시에만 삭제" 규칙은 두지 않는다. 키는 위 덮어쓰기와 탭 종료(`sessionStorage` 소멸)로만 사라진다. nonce, `bindingHash`, `interactionUid`, access token 은 저장하면 MUST NOT 이다.
-   역참조(개정 제안, 미확정): Dev AI 로그인·refresh·로그아웃 경로의 credentials 허용은 §4.9 CORS credentials 항목(작성자 제안, Owner 확인 전 활성화 금지)에서 다룬다. 이 원문 문장은 그대로 유효하다.
+   역참조(개정 제안, 미확정): Dev AI 로그인·refresh·로그아웃 경로의 credentials 허용은 §4.9 CORS credentials 항목(작성자 제안, Owner 확인 전 활성화 금지)에서 다룬다. 이 원문 문장은 그대로 유효하다. [DEC-158 로 허용 방향 확정, 활성화는 별도 Gate, 부록 J.1 참조]
 3. Core 가 `purpose = disconnect` 인 1회용 Handoff 를 `identity-handoff` 에 기록한다(`PutItem`, `attribute_not_exists(nonceHash)`). nonce 는 128비트 이상 난수이고 **해시만 저장**한다. Core 는 nonce 원문을 브라우저에 돌려준다.
 4. 브라우저 → OAuth 호스트 consume 페이지: FE 는 Core 에서 nonce 를 받은 뒤 `{OAUTH_HOST}/disconnect/consume#nonce=..&interactionUid=..` 로 최상위 이동한다. OAuth 호스트가 제공하는 consume 페이지가 fragment 를 읽은 즉시 지우고(`history.replaceState`) 같은 origin 으로 POST 한다(본문: nonce, interactionUid). 쿠키는 같은 origin 요청이라 `SameSite=Lax` 그대로 실린다. 이 방식은 로그인 Bridge 의 D4 콜백 패턴("F. 교차 확인 메모"의 "D4 콜백(제안)", 문서 2055행 근처)을 재사용한다. nonce 를 쿼리나 로그에 남기면 MUST NOT 이다(§10.3 전달·콜백 규칙. 응답 `Referrer-Policy: no-referrer`, `Cache-Control: no-store`). **CORS 와 Origin(MUST).** CORS 는 열지 않는다(`Access-Control-Allow-Origin`·credentials 헤더 없음). consume POST 는 `Origin` 이 OAuth 자기 origin 과 정확히 같을 때만 허용하고 그 외에는 403 이다. 이는 "Origin 이 있으면 전부 거부"하던 규칙을 좁게 바꾸는 보안 변경이며, **2026-12-15 Owner 직접 승인, [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)·[RPL-447 코멘트 11590](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11590)**(설계 계약 범위만. 코드 병합·IAM·배포·활성화는 제외)로 승인되었다. 승인 조건(MUST, 11589 1항): (1) OAuth 자신의 승인된 HTTPS Origin 과 정확히 일치할 때만 허용한다. (2) `POST /disconnect/consume` 경로에만 적용한다. (3) 허용 Origin 은 서버 설정값 `OAUTH_ORIGIN` 과 대조하며 요청 `Host` 헤더를 신뢰하지 않는다(11590 조건). (4) 다른 Origin, `null` Origin, Origin 누락은 거부한다. (5) 전체 CORS, wildcard, 교차 Origin credentials 허용은 하지 않는다. (6) 기존 브라우저 결합, `bindingHash`, CSRF, `purpose`, nonce, `disconnectKey`, 사용자 인가 검증을 유지한다. consume 의 CSRF 방어는 Origin 정확 일치, 1회용 nonce, bind 쿠키 결합 세 가지로 이루어진다. (7) GET 시작 요청(`/disconnect/start`)은 interaction 과 결합 준비만 하고 실제 연결 해제나 토큰 폐기는 하지 않는다(MUST NOT). 기존 구현 근거: oh-my-ai `feat/RPL-448-oauth-service-assembly` 브랜치 c6a721e `server/oauth/lambda-entry.mjs:150-152` 에서 `isOriginAllowed(headers.origin, [])` 가 허용 목록이 비어 있으면 403 `origin_not_allowed` 를 반환한다(판정 함수는 `server/src/request-guard.mjs` 의 `isOriginAllowed`, MCP 요청 검사와 함께 쓴다). 좁힌 구현은 ff8ed62 로, `POST /disconnect/consume` 에서만 `OAUTH_ORIGIN` 과 정확히 일치하는 경우를 허용한다. 버린 대안: 교차 origin CORS(credentials 허용). 버린 비용은 FE 안의 결과 UX 일관성이다.
 5. Lambda 가 Interaction 레코드의 `bindSecret`·쿠키 값 일치를 확인하고 `bindingHash` 를 다시 계산해 consume 조건(`bindingHash = :binding`)에 쓴다. 다른 브라우저(쿠키 없음·불일치)는 조건 실패다. consume 이 성공하면 **consume 응답(`ALL_NEW`)의 `accountId`·`clientId`·`disconnectKey` 만** 써서 해제(§10.2 (h), §10.2.a S4)를 처리한다. 요청 본문의 `accountId`·`clientId` 는 받지 않는다(MUST NOT). 성공하면 해제 interaction 을 폐기하고 쿠키를 삭제한다(로그인 interaction 이 쿠키를 쓰는 중이면 삭제하지 않는다. 구현 PR 이 확정, UNKNOWN). consume 응답 필드는 `{status: "completed"|"incomplete", disconnectId: string|null}` 이다. `completed` 는 Family 논리 폐기를 확인했을 때만 쓴다(아래 6단계 기존 완료 규칙 유지).
@@ -2823,7 +2825,8 @@ flowchart LR
 - 승인된 Dev AI FE Origin 에 한해 CORS credentials 를 허용한다. wildcard Origin 과 credentials 의 조합은 금지한다. CSRF·Origin 검증을 유지한다.
 - 쿠키 `Domain` 은 최소 범위(§4.9 의 host-only 안과 양립)이고, 쿠키 이름은 기존 제품 쿠키와 분리한다.
 - Access 쿠키화는 이번 출시 범위에서 제외한다(§4.9 "선택 사항" 기록은 구현하지 않는다).
-- 대체 범위: §4.9 의 "CORS credentials(작성자 제안 · Owner 확인 전 활성화 금지)" 항목 중 "허용 자체는 Owner 확인 대상, 확정 전까지 열지 않는다" 부분은 이 확정으로 대체된다. 허용 대상은 승인된 FE Origin 으로 한정된다. 2026-12-15 CORS 형태 기록(3개 경로, credentials 없음)은 그대로 유지하는 추가 규칙이다.
+- **적용·활성화 조건(MUST).** credentials 는 Dev AI 전용 로그인·refresh·로그아웃 경로에만 적용한다. 제품(Carelog·Finance) 경로와 기존 3개 경로에는 열지 않는다. 활성화는 엔드포인트 경로와 SameSite 가 확정되고 §10.2.b 의 별도 Owner Gate 를 통과한 뒤에만 한다. 이 결정은 허용 방향의 확정이며 활성화 승인이 아니다.
+- 대체 범위: §4.9 의 "CORS credentials(작성자 제안 · Owner 확인 전 활성화 금지)" 항목 중 원문 문장 "확정 전까지 Dev AI 경로에 credentials 를 열지 않는다." 부분은 이 확정으로 대체된다. 허용 대상은 승인된 FE Origin 으로 한정된다. 2026-12-15 CORS 형태 기록(3개 경로, credentials 없음)은 그대로 유지하는 추가 규칙이다.
 
 **미결 (UNKNOWN·NOT_RUN)**
 - SameSite 값. 실제 FE·API 의 scheme·site 관계를 확인한 뒤 확정한다. `SameSite=None` 을 기본으로 적용하지 않는다.
@@ -2837,6 +2840,7 @@ flowchart LR
 - 전체 기기 로그아웃, 계정 차단, 자격 회수, MCP 연결 해제는 별개 Use Case 다. 일반 로그아웃이 이들을 대신하지 않고, 이들이 일반 로그아웃을 대신하지 않는다.
 - Finance·Carelog 의 로그아웃 계약(§9)은 바뀌지 않는다. §9.1 의 "폐기 3종"과 §9.2 순서는 제품 경로 계약으로 그대로다. 위 §3.10 UNKNOWN (5)(Dev AI 로그아웃에 제품 §9 폐기 3종을 적용할지)는 "적용하지 않고 Family 폐기만"으로 방향이 정해졌다. 엔드포인트·응답 형태는 미결이다.
 - Refresh 폐기는 이미 발급된 Access 의 즉시 무효화가 아니다. 이 계약은 둘을 같은 효과로 설명하지 않는다.
+- 제품 로그아웃의 계정 전체 `revokedAfter` 상승은 Dev AI refresh 도 거부한다(기존 §2.1 Dev AI 로그인 세션 서술과 §3.10 판정 조건, 98·366행 부근). 이는 제품 로그아웃의 효과이며 일반 Dev AI 로그아웃(Family 만)의 범위를 넓히지 않는다.
 
 **Access 최대 잔존 시간 (UNKNOWN)**
 - 계약에 Dev AI access 의 수명 값이 없다. §3.10 발급 클레임 집합은 `exp` 를 싣는다고만 쓰고 값을 정하지 않으며, §3.10 은 "이미 발급된 access 의 즉시 무효화는 수신자 검증 경로에 달려 있으며 보장하지 않는다(UNKNOWN)"로 남겨 두었다.
@@ -2851,8 +2855,9 @@ flowchart LR
 - 부여 대기 표식은 Dev AI 가입·인증 완료 과정이 만든 것만 쓴다. 표식이 없거나 판정이 불가하면 부여하지 않는다(fail-closed).
 - 재시도는 Dev AI 전용 로그인 또는 별도 복구 Use Case 에서만 한다. Finance·Carelog 로그인 경로에서는 자격을 조회하지도 바꾸지도 않는다(조건 f, DEC-101 유지).
 - 재시도 때 Open Beta 자격 조건을 다시 검사하고, `accountStatus = ACTIVE`·`version`·미완료 `REVOKE_PENDING#` 없음을 다시 확인한다. `REVOKED` 계정을 자동으로 다시 부여하지 않는다(`attribute_not_exists(devAiAccess)` 조건 유지). 이미 `GRANTED` 이면 쓰지 않는다.
-- 요청당 재시도 상한(1회)을 유지한다. 배치·스케줄러 재시도와 범용 복구 프레임워크는 만들지 않는다.
-- 대체 범위: 기존 (b)의 "다음 로그인 등 자동 재시도는 두지 않는다"와 DEC-154 의 "회복은 운영자 부여만"은, 위 Dev AI 경로 요청당 1회 재시도에 한해 대체된다. 운영자 부여(RPL-537)는 재시도로 회복되지 않는 계정의 예외 복구로 남는다.
+- 요청당 재시도 상한을 유지한다. 새로운 범용 복구 프레임워크는 만들지 않는다.
+- **[제안·미결] 구체 값(작성자 제안, Owner 원문은 "요청당 재시도 상한 유지"까지).** 상한 값은 "요청당 1회"로 제안한다. 배치·스케줄러 재시도는 금지하는 안을 제안한다. 두 값은 Owner 확인 전 확정이 아니다.
+- 대체 범위: 기존 (b)의 "다음 로그인 등 자동 재시도는 두지 않는다"와 DEC-154 의 "회복은 운영자 부여만"은, 위 Dev AI 경로 재시도(상한 값은 위 제안)에 한해 대체된다. 운영자 부여(RPL-537)는 재시도로 회복되지 않는 계정의 예외 복구로 남는다.
 
 **[제안·미결] 표식 키 (Owner 확인 전 구현·IAM 반영 금지)**
 - pk `GRANT_PENDING#<accountId>`, sk `GRANT`. 속성은 `createdAt`·`resolvedAt` 이며 Delete 없음, 미완료 = `resolvedAt` 없음. 기존 `REVOKE_PENDING#<accountId>`/`REVOKE`(§3.10, 설계 §4.2)와 대칭이다.
@@ -2862,7 +2867,7 @@ flowchart LR
 
 ### J.4 MCP 클라이언트·scope (DEC-161)
 
-**[확정]** 초기 지원은 Claude·ChatGPT 를 우선한다. 최소 권한 후보는 `mcp:read` 다. 기존 OAuth 호환성 계약(§10.2, §17.2.c, G5)은 줄이지 않는다.
+**[확정]** 초기 지원은 Claude·ChatGPT 를 우선한다. 최소 권한 후보는 `mcp:read` 다. 기존 OAuth 호환성 계약(§10.2, G5)은 줄이지 않는다.
 
 **확인 결과 (UNKNOWN)**
 - 실제 `clientId` 값, 등록 방식(사전 등록·CIMD 등), 요청 scope, G5 고정 표의 값은 이 저장소의 계약·결정 기록·설계에서 확인하지 못했다. 계약은 G5 표의 실제 값을 "구현 전 Owner 가 확정한다(UNKNOWN)"로 남겼고(§10.2 G5), CIMD 실제 fetch 는 NOT_RUN 이다(§4.6 인근). Claude·ChatGPT 의 자동 재연결 여부도 UNKNOWN 이다(§10.2.c).
@@ -2888,7 +2893,7 @@ flowchart LR
 **영향 서술**
 - 이메일(`EMAIL#`)·표시 이름은 이 규칙을 따르지 않는다. 이메일 정규화는 기존 설계 규칙이 정한다.
 - 기존 계정과의 충돌: 설계 §4.2 는 `LOGIN#<loginId>` 로 잠금을 두지만 기존 로그인 ID 의 허용 문자·대소문자 규칙은 이 저장소에서 확인하지 못했다(UNKNOWN). 기존 키가 대문자나 비 ASCII 를 포함하면 새 규칙의 소문자 키와 키 공간에서 충돌하지 않아 "겉보기에 같은 ID" 가 공존하는 위험이 있다. 활성화 전에 기존 `LOGIN#` 키의 소문자 정규화 충돌 사전 검사(설계 §7.2 와 같은 Validate 단계)를 둘 것을 제안한다(제안·미결).
-- 호환성: 기존 계정의 로그인은 이 규칙으로 바꾸지 않는다(제품 로그인 응답 불변, DEC-101). 기존 계정에 소문자 조회를 적용할지는 미결이다.
+- 호환성 **[제안·미결]**: 기존 계정의 로그인은 이 규칙으로 바꾸지 않는 안을 제안한다(제품 로그인 응답 불변, DEC-101). 기존 계정에 소문자 조회를 적용할지도 미결이다. Owner 확정 전에는 어느 쪽도 확정이 아니다.
 
 ### J.6 이메일 유일성 잠금 키 (D8, 제안·미결, DEC-163)
 
