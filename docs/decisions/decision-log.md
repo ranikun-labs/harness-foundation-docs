@@ -6345,7 +6345,7 @@ superseded_by: []
 **Approval source:** 방향은 DEC-151(2026-12-17 Owner 기술 방향 결정). 이 개정의 발효 승인은 별도 Owner Gate다.
 Jira: RPL-446 (상위 Epic RPL-422)
 **Document review:** 독립 검수 NOT_RUN(계약 개정 PR 검수 전).
-**번호 주의:** 이 초안 작성 시점 브랜치의 마지막 번호는 DEC-151이다. 열린 PR #116이 DEC-151(jti 결합)·DEC-152(scope 결합)를 쓰므로 이 초안은 DEC-153으로 재번호했다가, dev 에 DEC-151(RPL-422 방향 결정)이 병합되고 #116 재번호(152·153)가 예정되어 DEC-154 로 다시 정했다. DEC-151 번호 충돌(본 개정의 Owner 기술 방향 결정 vs #116의 jti 결정)은 Owner 결정 대상이며 미해결이다.
+**번호 주의:** 이 초안 작성 시점 브랜치의 마지막 번호는 DEC-151이다. 열린 PR #116이 DEC-151(jti 결합)·DEC-152(scope 결합)를 쓰므로 이 초안은 DEC-153으로 재번호했다가, dev 에 DEC-151(RPL-422 방향 결정)이 병합되고 #116 재번호(152·153)가 예정되어 DEC-154 로 다시 정했다. 2026-12-17 #116 통합 시 본 결정은 DEC-154, #116 의 DEC-151(jti)은 DEC-155, #116 의 DEC-152(scope)는 DEC-156 으로 둔다. 152 는 열린 #116 PR 이, 153 은 구 T1 브랜치가 쓰므로 피했다. DEC-151 번호 충돌(본 개정의 Owner 기술 방향 결정 vs #116의 jti 결정)은 Owner 결정 대상이며 미해결이다.
 
 결정(초안):
 
@@ -6369,6 +6369,37 @@ superseded_by: []
 대상 블록 후속 처리: 이 개정 PR이 반영될 때 DEC-093·DEC-095·DEC-119·DEC-123 블록의 `superseded_by`에 DEC-154를 추가한다. 이 초안은 대상 블록을 고치지 않는다. DEC-127은 재정의(공유 `version` 유지, Aurora 일치 요건 삭제)이며 대체하지 않는다. DEC-091은 부분 대체(DEC-151 기록), DEC-121은 유지한다.
 
 ---
+
+## DEC-155 — 동의 확인 토큰은 access JWT의 jti와 accountId·interactionUid·clientId에 묶는다 (RPL-447, #116 흡수)
+
+**Status:** accepted (계약 방향 승인. T1 통합 계약 블록에 포함. 계약 발효는 독립 검수 뒤, 구현·활성화는 NOT_RUN)
+**Owner / scope:** Identity(Core)·OAuth / G4 동의 확인 토큰 결합(§10.2 #116 통합 블록, §15 D-15)
+**Decision date:** 2026-12-17
+**Approval source:** Owner 직접 결정 2026-12-17(Identity 세션 원문 요지, RPL-447 B안 승인). 기록 링크는 Main 이 RPL-447 코멘트로 추가한다.
+Jira: RPL-447, RPL-446(T1 통합)
+원출처: #116(`claude/rpl-447-jti-scope-contract`, 구 번호 DEC-151). dev 의 DEC-151(RPL-422)과 번호가 충돌해 DEC-155 로 재부여했다. #116 은 T1 병합 뒤 superseded 로 닫는다(Main 처리).
+
+결정: access JWT 를 발급할 때마다 새 난수 `jti` 를 만들고, 동의 확인 토큰을 accountId·jti·interactionUid·clientId 에 묶는다. 기존 Bearer 해시 결합은 이 jti 결합으로 바꾼다. `jti` 는 토큰 식별자이며 로그인 세션 식별자(sid)가 아니다. 동의 중 access JWT 가 갱신되면 기존 확인 토큰을 재사용하지 않고 동의를 처음부터 다시 받는다. `jti` 없는 기존 JWT 는 동의 발급·확정 두 경로에서만 401 로 거부하고, 전역 JWT 검증은 바꾸지 않는다.
+
+constraints: sid 결합은 G-3 Owner 승인 뒤 별도 결정이다. Gateway·로그아웃·세션 정책은 바꾸지 않는다. 만료 403, `jti` 누락 401, 시계 오류 500 정책을 따른다.
+Document review: 독립 검수 NOT_RUN(계약 PR 검수 전).
+대응 위치: 계약 §10.2 #116 통합 블록의 "결합 요소", "jti 규칙", "갱신 뒤 재시작", §15 D-15 설명.
+
+## DEC-156 — 동의 화면은 이번 OAuth 요청의 실제 scope를 보여 주고 확정·consume에서 정확히 대조한다 (RPL-447, #116 흡수)
+
+**Status:** accepted (계약 방향 승인. T1 통합 계약 블록에 포함. 계약 발효는 독립 검수 뒤, 구현·활성화는 NOT_RUN)
+**Owner / scope:** Identity(Core)·OAuth / G5 동의 화면 앱 정보와 실제 scope 결합(§10.2 #116 통합 블록, §17.2.b)
+**Decision date:** 2026-12-17
+**Approval source:** Owner 직접 결정 2026-12-17(Identity 세션 원문 요지, RPL-447 b2안 승인). 기록 링크는 Main 이 RPL-447 코멘트로 추가한다.
+Jira: RPL-447, RPL-446(T1 통합)
+원출처: #116(구 번호 DEC-152). 번호는 DEC-156 으로 재부여했다. 구 번호 DEC-152 는 열린 #116 PR 이 쓰고, DEC-153 은 구 T1 브랜치가 쓰므로 피했다. DEC-149 는 dev 에 병합되어 있다(PR #112, RPL-464).
+
+결정: 동의 화면은 권한 상한이 아니라 이번 OAuth 요청의 실제 scope 를 보여 준다. 앱 이름과 허용 상한은 Identity 고정 표(코드 상수)에서 가져온다. 미등록 clientId 와 상한 초과 scope 는 거부한다. Identity 는 OAuth interaction 을 읽지 않는다(DEC-142 유지). 발급 scope 는 표시·동의된 scope 와 정확히 같아야 하며, OAuth consume 에서 interaction scope 와 정규화 후 일치할 때만 code·토큰을 발급한다. 표의 실제 값과 정규화 상수는 구현 전 Owner 확정이 필요하다(현재 UNKNOWN).
+
+constraints: 고정 표는 새 DB·관리 콘솔 없이 Identity 코드 상수로 둔다. scope 는 G3 쿼리 → G4 발급 응답·토큰 결합 → G2 확정·PutItem → §17.2.b consume 순으로 대조한다.
+번호 주의: 구 #116 의 "DEC-149 는 PR #112 가 쓰는 번호" 메모는 DEC-149 가 dev 에 병합되어 해소되었다.
+Document review: 독립 검수 NOT_RUN(계약 PR 검수 전).
+대응 위치: 계약 §10.2 #116 통합 블록의 "G5", "G3 쿼리", "G2 확정 요청", §17.2.b 변경.
 
 ## DEC-147 — Governance v1.4·Taxonomy §8.3을 Owner 수락·발효한다 (RPL-208)
 
