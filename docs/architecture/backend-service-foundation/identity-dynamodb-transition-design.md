@@ -121,8 +121,8 @@ product_client (참조 데이터)
 | 외부 계정 역참조 | `ACCT#<accountId>` | `EXT#<provider>#<subject>` | linkedAt | 없음 |
 | 이메일 인증 | `ACCT#<accountId>` | `EMAILVER#<id>` | codeHash, expiresAt, consumedAt, attempts | expiresAt+1일(정리용) |
 | 제품 자격 이력 | `ACCT#<accountId>` | `ENT#<product>` | state, grantedAt, revokedAt, source | 없음 |
-| refresh family | `ACCT#<accountId>` | `RFAM#<familyId>` | clientId, absoluteExpiresAt, revokedAt | absolute+계약 O-2(10초)+여유 |
-| refresh token | `RT#<sha256>` | `TOKEN` | familyId, accountId, expiresAt, consumedAt | absolute+계약 O-2(10초)+여유 |
+| refresh family | `ACCT#<accountId>` | `RFAM#<familyId>` | clientId, familyCreatedAt, absoluteExpiresAt, revokedAt, 발급 경로 구분값(필드명 UNKNOWN) | absolute+계약 O-2(10초)+여유 |
+| refresh token | `RT#<sha256>` | `TOKEN` | familyId, accountId, issuedAt, idleExpiresAt(구 expiresAt), consumedAt, 발급 경로 구분값(필드명 UNKNOWN) | absolute+계약 O-2(10초)+여유 |
 | signup | `SIGNUP#<applicationId>` | `APP` | state, generation, ticketHash, ownerHmac, accountId | 정책 결정 대기 |
 | 회수 미완료 표식(RPL-446, 작성자 제안) | `REVOKE_PENDING#<accountId>` | `REVOKE` | createdAt, resolvedAt (Delete 없음). 미완료 = resolvedAt 없음. 자동 부여 ConditionCheck `attribute_not_exists(pk) OR attribute_exists(resolvedAt)` | 없음 |
 | 감사 | `ACCT#<accountId>` | `AUDIT#<isoTime>#<id>` | actor, action, reason, requestId | 보존 정책 결정 후 |
