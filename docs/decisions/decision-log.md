@@ -6417,10 +6417,11 @@ Jira: RPL-446 (상위 Epic RPL-422)
 - 수명: 유휴 30일(성공 회전마다 갱신), 절대 90일(최초 family 생성 시점 고정, 회전으로 연장하지 않는다).
 - 회전: 조건부 원자적 1회 소비. 재사용 시 family 폐기, grace 없음. 갱신할 때 ACTIVE·GRANTED·회수 마커(revokedAfter·mcpRevokedAfter)·REVOKE_PENDING# 를 다시 확인한다.
 - 경계: Family·발급·검증·폐기를 MCP OAuth refresh 와 분리한다.
-- 웹 전달: refresh 는 HttpOnly·Secure 쿠키(MUST), access 는 메모리 보관 + Bearer(기존 G2·G4 계약 유지). CSRF·SameSite·Origin 검증을 포함한다. CORS credentials 는 Dev AI 로그인·refresh·로그아웃 경로에 한해 허용한다(2026-12-15 CORS 기록의 Dev AI 경로 대체).
+- 웹 전달: refresh 는 HttpOnly·Secure 쿠키(MUST), access 는 메모리 보관 + Bearer(기존 G2·G4 계약 유지). CSRF·SameSite·Origin 검증을 포함한다. CORS credentials 허용은 결정하지 않았다(아래 미결 항목).
 
 결정하지 않은 것(미결, 이 DEC 로 확정하지 않는다):
 
+- CORS credentials 허용(Dev AI 로그인·refresh·로그아웃 경로). 작성자 제안으로 변경 범위만 제시하며 Owner 확인 대상이다. 확인 전 활성화 금지. 엔드포인트 경로(제품 `/api/v1/auth/login` 과 분리 여부)도 미결이다.
 - access 토큰의 쿠키화 범위(G2·G4 인증 방식, CORS credentials, 전 엔드포인트 CSRF, oh-my-ai-fe 토큰 보관). 출시 필수 조건이 아닌 선택 사항으로만 기록한다.
 - 서명 키 값, `iss`·`aud` 값, refresh 엔드포인트 경로, 로그아웃 범위, 자동 부여 표식 이름, G5 고정 표 값.
 - SameSite 값(FE·API same-site 실측 전까지 NOT_RUN), 쿠키 이름·Path 택일.
