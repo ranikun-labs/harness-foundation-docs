@@ -6763,6 +6763,33 @@ affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contr
 
 ---
 
+## DEC-170 — A1~A23 계약을 2026-12-18 발효하고, 로그인 잠금·SES 응답 하한·인프라 조건을 함께 승인한다 (RPL-446)
+
+**Status:** accepted (계약 발효, Owner 승인 2026-12-18). 발효 대상 내용 SHA: c943f1e7ddde1e6922f2e347744ce9809b472689 (PR #120, 선행 PR #119 b1146c2c 포함).
+**Owner / scope:** Dev AI 인증 계약 (platform-v2-auth-contract.md, devai-v01-activation-bundle.md)
+**Decision date:** 2026-12-18
+**Approval source:** 2026-12-18 Owner 승인(Main 세션 전달). 근거 링크: RPL-446 코멘트(Main 추가 예정, 미기입).
+Jira: RPL-446 (상위 RPL-422)
+
+결정:
+
+- A1~A23 의 최종 정합화된 계약을 발효한다. 발효 대상 내용은 위 SHA 다. 이 발효 커밋 자체는 문서 상태 표기만 바꾼다.
+- 조건(발효와 함께 승인):
+  - 로그인 실패 10회·15분(900초) 잠금 정책을 유지한다. 잠금 악용 잔여 위험은 DEV 검증 단계에서 조건부 수용한다. 외부 Open Beta 공개 전 RPL-450 속도 제한을 적용·검증한다.
+  - 운영자 잠금 해제 권한은 비밀번호 해시 등 다른 민감 데이터에 접근하지 않도록 최소화한다.
+  - 최소 응답 시간 1.5초(platform-services #108 HEAD 59288d30)의 계정 열거 방지 효과와 Lambda 비용 영향을 DEV 에서 측정한다. 군(인증 전·ACTIVE·없음) 응답 분포가 분리되면 출시 판정은 BLOCKED 다.
+  - FE Origin 은 https://devai.ranikunlabs.com 을 유지한다. MCP 도메인 후보는 mcp.devai.ranikunlabs.com 이다.
+- 승인 묶음 §4 의 확정 값: scope `mcp:read`, clientId `devai-claude`(Main 명명, OAuth `OAUTH_CLIENT_ID` = Identity `CONSENTCLIENTS_0_CLIENTID`), SameSite `Lax`(같은 사이트 도메인, DEV 실측 필요).
+
+결정하지 않은 것(발효 범위 밖, 현재 fail-closed 기본):
+
+- 운영자 재부여와 A12 의 관계, Grant 0개 계정 해제 판정, 계정 식별 정보 마스킹 표시.
+- Gateway 속도 제한 값(RPL-450 에서 정함), 서명 알고리즘·kid 규칙, 쿠키 Max-Age.
+
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md]
+
+---
+
 ## DEC-147 — Governance v1.4·Taxonomy §8.3을 Owner 수락·발효한다 (RPL-208)
 
 **Status:** accepted
