@@ -3191,7 +3191,7 @@ flowchart LR
 
 ## 부록 L. Dev AI Google 로그인 계약 (RPL-557, Owner 결정 2026-12-18, 발효 전 · 구현 전)
 
-이 절은 계약 문장이다. 발효 전이며 구현 PR 의 검수 기준이다. 기능 플래그 ON(활성화)은 별도 Owner 승인 전에는 하지 않는다. 이 절은 Google 계정으로 로그인하거나 가입하는 경로만 정한다. 이메일 로그인, §3.10 자격 판정, §3.10.a 가입 응답, MCP OAuth 경로(§10.2 의 interactionUid·bindingHash·동의 흐름)는 바꾸지 않는다.
+이 절은 계약 문장이다. 발효 전이며 구현 PR 의 검수 기준이다. 기능 플래그 ON(활성화)은 별도 Owner 승인 전에는 하지 않는다. 이 절은 Google 계정으로 로그인하거나 가입하는 경로만 정한다. 이메일 로그인, §3.10 자격 판정, §3.10.a 가입 응답, §3.5 의 기존 문장, MCP OAuth 경로(§10.2 의 interactionUid·bindingHash·동의 흐름)는 바꾸지 않는다.
 
 **L.1 Owner 결정 (2026-12-18, RPL-557, 그대로 반영)**
 - "Google로 계속" 버튼 하나로 신규 회원가입과 기존 회원 로그인을 모두 처리한다(일반 SaaS 방식). 별도 Google 가입 화면은 없다.
@@ -3200,7 +3200,7 @@ flowchart LR
 - 회원가입과 Beta 이용 권한은 분리한다. Google 가입은 GRANTED 를 자동 부여하지 않는다. 권한 없는 계정의 로그인 결과는 기존 "권한 없음/승인 대기" 흐름을 재사용한다.
 - Google 인증은 기존 Identity(Identity Lambda, DynamoDB)에 최소 범위로 추가한다. 신규 인증 서버·DB 마이그레이션·새 테이블은 없다. 이메일 로그인은 유지한다.
 
-**L.2 작성자 기술 방향 (Owner 확정 아님, Owner 확인 대상)**
+**L.2 작성자 기술 방향 (Owner 확정 아님, Main 확정 항목은 L.10 참조)**
 - 서버 측 OIDC: Authorization Code + PKCE(S256) + nonce. 브라우저에는 토큰·client secret 을 두지 않는다.
 - 엔드포인트(GET): /api/v1/auth/dev-ai/google/start, /api/v1/auth/dev-ai/google/callback. 기존 /api/v1/auth/dev-ai/* 규칙을 따른다.
 - 대안 버림: 기존 Kakao OAuth 계층(Redis·JPA 전제로 store=dynamodb 에서 켜지지 않음), Cognito·Spring OAuth2 Client(신규 인증 서버), FE GSI 팝업(JWKS 검증과 서드파티 스크립트 필요), 이메일 자동 연결(ADR-0024 위반, 계정 선점 공격).
@@ -3210,20 +3210,20 @@ flowchart LR
 2. start: 기능 플래그 OFF 면 라우트를 노출하지 않는다(404, 작성자 제안). ON 이면 다음을 만든다.
    - state(256비트 이상 난수), nonce(128비트 이상), code_verifier(PKCE). state 원문은 URL 에만 있고 서버에는 해시만 둔다.
    - 결합 쿠키 값(256비트 이상 난수)의 해시를 서버 상태에 둔다. 원문은 쿠키에만 둔다.
-   - 서버 상태 OAUTHSTATE#<sha256(state)>(§L.5)에 nonce, code_verifier, 결합 쿠키 해시, 동의 진입값, 생성·만료 시각을 쓴다. 만료는 300초다. 동의 진입값은 start 시점 값을 그대로 저장하고, callback 의 쿼리 값을 다시 믿지 않는다(변조 방지).
+   - 서버 상태 OAUTHSTATE#<sha256(state)>(§L.5, Identity 테이블)에 nonce, code_verifier, 결합 쿠키 해시, 동의 진입값, 생성·만료 시각을 쓴다. 만료는 300초다. 동의 진입값은 start 시점 값을 그대로 저장하고, callback 의 쿼리 값을 다시 믿지 않는다(변조 방지).
    - 결합 쿠키 __Secure-devai_google_state: HttpOnly, Secure, Domain 미지정(host-only), Path=/api/v1/auth/dev-ai/google, Max-Age=300, SameSite=Lax.
      - SameSite=Lax 이유: 콜백은 Google 에서 돌아오는 cross-site top-level GET 이다. Strict 면 쿠키가 전송되지 않아 로그인이 실패한다. None 은 쓰지 않는다.
    - Google authorization endpoint 로 302. redirect_uri 는 설정 고정값만 쓴다. 요청 값: response_type=code, scope=openid email profile, state, nonce, code_challenge, code_challenge_method=S256.
 3. callback (순서 고정, MUST):
-   - (a) error 파라미터가 있으면 상태를 소비하고 FE 오류 경로(reason=google_denied)로 302.
-   - (b) state 해시로 조건부 소비 UpdateItem 1회: 조건 attribute_exists(pk) AND attribute_not_exists(consumedAt) AND expiresAt > :now. 갱신은 consumedAt = :now 와 REMOVE codeVerifier, ReturnValues = ALL_OLD(code_verifier 와 동의 진입값을 소비와 같은 호출에서 받기 위해). 실패면 reason=state_invalid.
-   - (c) 결합 쿠키 해시를 상수 시간 비교한다. 불일치면 reason=state_invalid. 소비된 상태는 되살리지 않는다. 트레이드오프: state 를 알고 있는 제3자가 1회를 먼저 소진할 수 있다(로그인 재시작으로 복구, 수용).
-   - (d) token endpoint 에 code, code_verifier, client_id, client secret(Secrets Manager), redirect_uri, grant_type=authorization_code 를 보낸다. 실패면 reason=token_exchange_failed. 응답 본문은 로그에 남기지 않는다.
+   - (a) error 파라미터가 있으면 상태를 소비하고 완료·오류 경로(google_denied)로 302.
+   - (b) state 해시로 조건부 소비 UpdateItem 1회: 조건 attribute_exists(pk) AND attribute_not_exists(consumedAt) AND expiresAt > :now. 갱신은 consumedAt = :now 와 REMOVE codeVerifier, ReturnValues = ALL_OLD(code_verifier 와 동의 진입값을 소비와 같은 호출에서 받기 위해). 실패면 invalid_state.
+   - (c) 결합 쿠키 해시를 상수 시간 비교한다. 불일치면 invalid_state. 소비된 상태는 되살리지 않는다. 트레이드오프: state 를 알고 있는 제3자가 1회를 먼저 소진할 수 있다(로그인 재시작으로 복구, 수용).
+   - (d) token endpoint 에 code, code_verifier, client_id, client secret(Secrets Manager), redirect_uri, grant_type=authorization_code 를 보낸다. 실패면 서버 사유(token_exchange_failed)를 로그에 남기고 FE 에는 general_error. 응답 본문은 로그에 남기지 않는다.
    - (e) id_token 은 token endpoint 의 TLS 직접 응답에서만 받는다. 이 경우 서명 검증 대신 아래 claim 을 검사한다(OIDC Core 의 직접 수신 예외). 다른 경로로 받은 id_token 은 쓰지 않는다. 서명 검증 라이브러리는 추가하지 않는다. 이 예외를 바꾸려면 Owner 확인이 필요하다.
-   - (f) claim 검사(MUST): iss == https://accounts.google.com, aud == 설정된 client id, azp 가 있으면 == client id, exp > now − O-2, iat ≤ now + O-2, nonce 는 저장값과 상수 시간 비교 일치, email_verified 는 불리언 true 만 허용(문자열 "true" 거부), email 형식 확인, sub 비어 있지 않음. 실패는 reason=id_token_invalid. email_verified 가 true 가 아니면 reason=email_not_verified.
-   - (g) 계정 처리: §L.4 표를 따른다. 신규 Google 계정은 SES 이메일 인증 없이 ACTIVE 로 만든다(L.1).
-   - (h) 계정이 ACTIVE 이고 devAiAccess = GRANTED 이면 기존 DevAiSessionService 의 세션 열기(openSession(accountId))를 재사용해 refresh 쿠키(__Secure-devai_refresh, DEC-165 규칙)를 심는다. access 는 쿠키나 URL 로 보내지 않는다(DEC-158). 302 목적지는 고정 FE Origin 의 /login/google/complete 이고, 저장된 동의 진입값이 있을 때만 붙인다. 완료 페이지는 진입값이 있으면 기존 동의 화면으로, 없으면 웹 홈으로 보낸다(FE 매핑 확인은 §L.10).
-   - (i) 계정이 ACTIVE 가 아니거나 devAiAccess 가 GRANTED 가 아니면 세션을 열지 않는다. reason=not_granted 로 FE 오류 경로에 보내고, FE 는 기존 "권한 없음/승인 대기" 흐름을 보인다. 기존 403 DEV_AI_NOT_GRANTED 응답 규칙은 그대로다. Google 가입은 GRANTED 를 쓰지 않는다.
+   - (f) claim 검사(MUST): iss == https://accounts.google.com, aud == 설정된 client id, azp 가 있으면 == client id, exp > now − O-2, iat ≤ now + O-2, nonce 는 저장값과 상수 시간 비교 일치, email_verified 는 불리언 true 만 허용(문자열 "true" 거부), email 형식 확인, sub 비어 있지 않음. 실패는 서버 사유(id_token_invalid, email_not_verified)를 로그에 남기고 FE 에는 general_error(email_not_verified 도 FE 에는 general_error). email_verified 가 true 가 아니면 계정을 만들거나 연결하지 않는다.
+   - (g) 계정 처리: §L.4 표를 따른다.
+   - (h) 계정이 ACTIVE 이고 devAiAccess = GRANTED 이면 기존 DevAiSessionService 의 세션 열기(openSession(accountId))를 재사용해 refresh 쿠키(__Secure-devai_refresh, DEC-165 규칙)를 심는다. access 는 쿠키나 URL 로 보내지 않는다(DEC-158). 302 목적지는 고정 FE Origin 의 완료 경로이고, 저장된 동의 진입값이 있을 때만 붙인다. 완료 후 동의 화면 또는 웹 홈 분기는 FE 소관이다(L.10).
+   - (i) 계정이 ACTIVE 가 아니거나 devAiAccess 가 GRANTED 가 아니면 세션을 열지 않는다. not_granted 로 FE 오류 경로에 보내고, FE 는 기존 "권한 없음/승인 대기" 흐름을 보인다. 기존 403 DEV_AI_NOT_GRANTED 응답 규칙은 그대로다. Google 가입은 GRANTED 를 쓰지 않는다.
    - (j) 결합 쿠키는 어느 분기에서든 Max-Age=0 으로 지운다.
    - 모든 리다이렉트 목적지는 설정된 고정 FE Origin 뿐이다(open redirect 금지, 쿼리로 외부 URL 을 받지 않는다).
 
@@ -3231,39 +3231,45 @@ flowchart LR
 
 | 경우 | 처리 | 쓰기 |
 |---|---|---|
-| GOOGLE#<sub> 있음 | 기존 Google 계정. ACTIVE·GRANTED 판정 후 로그인 | 없음 |
-| GOOGLE#<sub> 없음, 정규화 이메일의 EMAIL# 잠금 없음 | 신규 Google 가입(버튼 하나로 처리). SES 인증 생략 | Transact 1회(§L.4a) |
-| GOOGLE#<sub> 없음, EMAIL# 잠금이 확정(verified) | 자동 연결 금지(ADR-0024). reason=email_in_use | 없음 |
-| GOOGLE#<sub> 없음, EMAIL# 잠금이 인증 전(pending) | Google 검증 이메일이 잠금을 인수하고 신규 Google 가입 | Transact 1회(§L.4a, 인수 포함) |
+| EXT#google#<sub> 있음 | 기존 Google 계정. ACTIVE·GRANTED 판정 후 로그인 | 없음 |
+| EXT#google#<sub> 없음, 정규화 이메일의 EMAIL# 잠금 없음 | 신규 Google 가입(버튼 하나로 처리). SES 인증 생략. 계정은 ACTIVE 로 만든다 | Transact 1회(§L.4a) |
+| EXT#google#<sub> 없음, EMAIL# 잠금이 확정(verified) | 자동 연결 금지(ADR-0024). email_in_use | 없음 |
+| EXT#google#<sub> 없음, EMAIL# 잠금이 인증 전(pending) | Google 검증 이메일이 인증 전 잠금만 인수하고 신규 Google 가입 | Transact 1회(§L.4a, 인수 포함) |
 | email_verified 가 true 아님 | 거부. 계정 생성·연결 없음 | 없음 |
 | Google 계정 있음, 계정 비 ACTIVE(SUSPENDED 등) | 거부(§3.3 판정) | 없음 |
-| 로그인 성공, devAiAccess 가 GRANTED 아님 | 세션 미발급, reason=not_granted(§L.3 (i)) | 없음 |
-| GOOGLE# 있는데 PROFILE 등 짝이 없음 | 재생성 금지. 거부 후 운영 확인 대상(fail-closed) | 없음 |
+| 로그인 성공, devAiAccess 가 GRANTED 아님 | 세션 미발급, not_granted(§L.3 (i)) | 없음 |
+| EXT#google#<sub> 가 있는데 PROFILE 등 짝이 없음 | 재생성 금지. 거부 후 운영 확인 대상(fail-closed) | 없음 |
+
+**email_in_use 응답을 유지하는 근거 (2026-12-18 Main 확정)**
+- 이 응답은 Google 이 그 이메일의 소유를 증명한 사용자에게만 보인다. 제3자는 자기가 소유하지 않은 이메일로 이 응답을 받을 수 없으므로 타인 이메일 열거 위험이 없다.
+- 2026-12-17 Owner 결정 [4](가입 응답의 계정 존재 비노출)는 익명 가입 응답을 겨냥한다. Google 로 증명된 본인 이메일의 안내는 그 위험과 다르다.
+- 응답 문구는 "이 이메일은 비밀번호 계정이 있다. 이메일 로그인을 이용하라" 수준으로 한정한다. 연결 방법은 알리지 않는다(연결 기능은 후속).
 
 **L.4a 신규 Google 가입 Transact (1회, 전부 성공 또는 전무)**
 - ACCT#<accountId> / PROFILE: 정규화 이메일, createdAt, schemaVersion 을 쓴다.
-- GOOGLE#<sub> / OWNER: 조건 attribute_not_exists(pk). 이미 있으면 가입이 아니라 로그인 경로로 간다.
+- EXT#google#<sub> / OWNER: 조건 attribute_not_exists(pk). 이미 있으면 가입이 아니라 로그인 경로로 간다. 속성은 accountId, createdAt 만 쓰며 emailSnapshot 은 쓰지 않는다(§L.5).
 - EMAIL#<정규화 이메일 키> / OWNER: 조건 attribute_not_exists(pk) OR attribute_not_exists(verifiedAt). 인증 전 잠금이면 덮어써 인수한다. 확정(verified) 잠금이면 조건 실패로 email_in_use. verifiedAt = now 를 쓴다.
-- ACCT#<accountId> / CRED#GOOGLE: sub, linkedAt 을 쓴다.
-- account_status 행: accountStatus = ACTIVE, version = 1, 조건 attribute_not_exists(accountId). devAiAccess 는 쓰지 않는다(자동 부여 없음). 이 쓰기는 §3.5 의 ACTIVE 쓰기 경로 (3) "가입 시 account_status 행 생성"의 한 사례다. 값을 ACTIVE 로 만드는 것이 기존 문장 (3)에 들어가는지는 §L.10 확인 항목이다.
+- ACCT#<accountId> / EXT#google#<sub>: linkedAt 을 쓴다(역참조, 설계 §4.2 기존 행).
+- account_status 행: accountStatus = ACTIVE, version = 1, 조건 attribute_not_exists(accountId). devAiAccess 는 쓰지 않는다(자동 부여 없음).
+  - 이 행의 ACTIVE 생성은 §3.5 의 ACTIVE 쓰기 경로 (3) "가입 시 account_status 행 생성"의 명시 적용이다. 기존 문장은 바꾸지 않는다. 이 절이 다음을 정한다: Google 검증 이메일 가입은 이메일 인증 완료와 같게 ACTIVE 로 만든다.
 - 감사 기록 1건(§L.8).
-- 인수 경쟁: pending 가입의 인증 확정 Transact 는 EMAIL# 의 accountId 가 같고 미인증일 때만 성공한다(§3.10.a). 인수가 먼저면 인증 확정이 실패하고, 인증 확정이 먼저면 인수가 email_in_use 로 실패한다. 같은 항목의 조건부 쓰기라서 둘 중 하나만 성공한다.
-- 인수된 pending 계정에 남는 것: PROFILE, 비밀번호 자격, LOGIN# 잠금은 그대로 둔다. 그 계정은 INACTIVE 로 남아 판정에서 거부된다. 인수 사실을 pending 계정 쪽 감사에 남긴다.
-- 정규화: 이메일 가입과 같은 정규화 규칙을 쓴다. Gmail 점·플러스 규칙 같은 제공자별 정규화는 추가하지 않는다(이메일 가입과 같은 계정 판정을 유지하기 위함).
+- 인수 경쟁: 인수된 pending 가입의 이메일 확인 트랜잭션은 EMAIL# 의 accountId 가 자기 계정이고 미인증일 때만 성공하는 기존 조건(§3.10.a)을 쓴다. 인수 뒤에는 EMAIL# 소유자가 바뀌어 그 조건이 실패한다. 인수가 먼저면 확인 트랜잭션이 실패하고, 확인이 먼저면 인수가 email_in_use 로 실패한다. 같은 항목의 조건부 쓰기라서 둘 중 하나만 성공한다.
+- 인수당한 이전 pending 가입: PROFILE, 비밀번호 자격, LOGIN# 잠금은 그대로 둔다. INACTIVE 상태도 그대로 둔다. 새 상태(INACTIVE 전환 등)는 만들지 않는다. 판정은 기존처럼 거부로 끝난다. 인수 사실을 pending 계정 쪽 감사에 남긴다.
+- 정규화: 이메일 가입과 같은 정규화 규칙을 쓴다. Gmail 점·플러스 규칙 같은 제공자별 정규화는 추가하지 않는다.
 
-**L.5 DynamoDB 키 (Identity 테이블 <env>-platform-identity, 설계 identity-dynamodb-transition-design.md §4.2 표에 같은 행을 추가)**
+**L.5 DynamoDB 키 (Identity 테이블 <env>-platform-identity)**
 
 | 항목 | pk | sk | 속성 | TTL |
 |---|---|---|---|---|
-| Google 외부 계정 유일성 잠금 | GOOGLE#<sub> | OWNER | accountId, createdAt | 없음 |
-| Google 자격 | ACCT#<accountId> | CRED#GOOGLE | sub, linkedAt | 없음 |
-| Google 로그인 시작 상태(1회용) | OAUTHSTATE#<sha256(state)> | STATE | nonce, codeVerifier(소비 시 삭제), cookieHash, entryValue(동의 진입값), createdAt, expiresAt, consumedAt(소비 후에만 존재하는 sparse 속성) | ttl = createdAt + 300 (정리용. 판정은 expiresAt) |
+| 외부 계정 유일성 잠금(Google, 기존 행 재사용) | EXT#google#<sub> | OWNER | accountId, createdAt. emailSnapshot 은 쓰지 않는다 | 없음 |
+| 외부 계정 역참조(기존 행 재사용) | ACCT#<accountId> | EXT#google#<sub> | linkedAt | 없음 |
+| Google 로그인 시작 상태(1회용, 신규) | OAUTHSTATE#<sha256(state)> | STATE | nonce, codeVerifier(소비 시 삭제), cookieHash, entryValue(동의 진입값), createdAt, expiresAt, consumedAt(소비 후에만 존재하는 sparse 속성) | ttl = createdAt + 300 (정리용. 판정은 expiresAt) |
 
-- OAUTHSTATE# 는 MCP OAuth 의 oauth-state 테이블(§17.2.c)과 다르다. 이 상태는 Identity 테이블에 두고, oauth-state 테이블과 MCP 경로는 건드리지 않는다. 테이블 분리 대안은 §L.10 에 둔다.
-- GOOGLE# 잠금은 EMAIL# 과 같은 형태(OWNER 정렬 키, 조건부 쓰기)이고 GSI 를 쓰지 않는다.
-- 기존 EXT#<provider>#<subject> 외부 계정 잠금(설계 §4.2)과 역할이 같다. 이 절은 Main 결정대로 GOOGLE# 를 쓰며, EXT#google#<sub> 로 통합할지는 §L.10 확인 항목이다.
-- codeVerifier 는 소비 시 REMOVE 한다. PITR 설정은 구현 PR 이 확인한다(UNKNOWN).
-- DEC-167 의 HMAC 방향이 적용되면 Google 잠금의 이메일 키도 같은 함수를 쓴다. 현재는 정규화 이메일 평문 키 규칙(J.6 과 같음)을 따른다.
+- Google 계정은 기존 외부 계정 키 형식(EXT#<provider>#<subject>, 설계 §4.2)을 그대로 쓴다. 새 Google 전용 접두(GOOGLE#)와 새 CRED#GOOGLE 행은 만들지 않는다. 역참조 행이 자격 역할도 함께 하므로 CRED#GOOGLE 은 중복이다.
+- emailSnapshot 평문을 Google 행에 저장하지 않는다. 이메일은 PROFILE(정규화 이메일)과 EMAIL# 잠금에만 있다(J.6 의 평문 키 규칙과 같음).
+- OAUTHSTATE# 는 Identity 테이블에 둔다(IAM 신규 없음). MCP OAuth 의 oauth-state 테이블(§17.2.c)과는 다르다. oauth-state 테이블과 MCP 경로는 건드리지 않는다.
+- codeVerifier 는 소비 시 REMOVE 한다. PITR 설정은 구현 PR 이 확인한다.
+- DEC-167 의 HMAC 방향이 적용되면 EMAIL# 키는 그 함수를 쓰고, EXT# 키는 sub 를 쓰므로 영향이 없다.
 
 **L.6 상태·쿠키 요약**
 
@@ -3273,10 +3279,14 @@ flowchart LR
 | __Secure-devai_google_state | 무작위 256비트 | HttpOnly, Secure, host-only, Path=/api/v1/auth/dev-ai/google, SameSite=Lax | 300초, 콜백에서 삭제 |
 | __Secure-devai_refresh | DEC-165 규칙 | 기존 세션 쿠키 | 기존 규칙(유휴 30일, 절대 90일) |
 
-**L.7 실패 응답 코드**
-- start: 플래그 OFF 404(작성자 제안). 저장소 장애 503. 그 밖 500 GENERAL_FAILURE.
-- callback 의 브라우저 리다이렉트 사유(작성자 제안 값, 신규 이름): google_denied, state_invalid, token_exchange_failed, id_token_invalid, email_not_verified, email_in_use, not_granted, temporarily_unavailable(저장소 장애).
-- 기존 코드 재사용: 403 DEV_AI_NOT_GRANTED(세션 요청 단계), 503, 500 GENERAL_FAILURE. 기존 코드에 없는 새 API 오류 코드는 만들지 않는다. 리다이렉트 사유는 쿼리 값으로만 전달하고 사용자 식별값을 넣지 않는다.
+**L.7 FE 에 보이는 오류 코드 (계약에 두는 값은 이것뿐)**
+- email_in_use: 같은 이메일의 비밀번호 계정이 있다(본인 증명된 경우만).
+- not_granted: 로그인은 되었으나 Beta 이용 권한이 없다. 기존 권한 없음/승인 대기 흐름.
+- google_denied: 사용자가 Google 동의를 취소했다.
+- invalid_state: 로그인 시도가 만료되었거나 변조되었다. 다시 시작하라는 안내.
+- general_error: 그 밖의 모든 실패(토큰 교환, id_token 검사, email_verified 거부, 저장소 장애 포함). 화면 문구는 FE 소관이다.
+- 서버 사유(token_exchange_failed, id_token_invalid, email_not_verified, temporarily_unavailable 등)는 앱 로그에만 남기고 FE 로 보내지 않는다. 리다이렉트 쿼리에는 위 코드만 넣고 사용자 식별값은 넣지 않는다.
+- start 응답: 플래그 OFF 404(작성자 제안). 저장소 장애 503. 그 밖 500 GENERAL_FAILURE. 기존 코드 재사용(403 DEV_AI_NOT_GRANTED, 503, 500 GENERAL_FAILURE)이며 새 API 오류 코드는 만들지 않는다.
 
 **L.8 감사 기록**
 - 기록 사건: DEV_AI_GOOGLE_SIGNUP, DEV_AI_GOOGLE_LOGIN, DEV_AI_GOOGLE_EMAIL_IN_USE, DEV_AI_GOOGLE_PENDING_TAKEOVER, DEV_AI_GOOGLE_NOT_GRANTED.
@@ -3288,26 +3298,36 @@ flowchart LR
 - redirect URI(고정): https://api.devai.ranikunlabs.com/api/v1/auth/dev-ai/google/callback. DEV 와 PROD 의 Google 클라이언트를 분리하며 처음에는 Testing 상태로 테스트 사용자만 쓴다.
 - 인프라 변경(Main 전달, 이 PR 에서 검증하지 않음): identity-lambda 루트에 Secret 껍데기 1개와 env 2개를 추가한다. Identity Lambda 권한 경계(release-boundaries)는 ranikun/dev/identity/* GetSecretValue 를 이미 허용하므로 바꾸지 않는다. API Gateway 경로와 DynamoDB IAM 은 그대로다. platform-infra 쪽 적용은 운영 세션 게이트를 따른다(DEC-085·RPL-400).
 
-**L.10 Owner 확인·미결 (UNKNOWN 포함)**
-1. email_in_use 노출. 2026-12-17 Owner 결정 [4](가입 응답으로 계정 존재를 불필요하게 노출하지 않음)과 긴장이 있다. Main 결정은 email_in_use 안내다. 작성자 의견: 안내는 Google 로 본인 이메일을 증명한 사용자에게만 보이고, "비밀번호 계정이 있으니 이메일 로그인을 쓰라"까지만 알린다. 연결 방법은 알리지 않는다. 최종 수용은 Owner.
-2. pending 잠금 인수의 범위. 작성자 추천: 인증 전 잠금에만 허용하고, 인수된 pending 계정은 영구 INACTIVE 로 둔다. 버리는 것: pending 계정 사용자의 복구 편의.
-3. Google 신규 가입 계정의 ACTIVE 생성이 §3.5 (3) 해석에 들어가는지, 아니면 문장을 명시적으로 확장할지.
-4. GOOGLE#<sub> 대 기존 EXT#<provider>#<subject>. 작성자 추천: EXT#google#<sub> 로 통합해 외부 계정 잠금을 한 형식으로 둔다. Main 결정은 GOOGLE# 이므로 Main 또는 Owner 확인이 필요하다.
-5. OAUTHSTATE# 를 Identity 테이블에 둘지 별도 테이블로 둘지. 작성자 추천: Identity 테이블(IAM 신규 없음). 버리는 것: 테이블 단위 격리.
-6. 완료 페이지의 FE 분기(동의 화면 대 웹 홈)와 권한 없음 화면 매핑(reason=not_granted). 기존 화면이 이 경로에 연결되는지 UNKNOWN.
-7. 시계 오차 O-2 는 §5.5 의 확정 표기(10초, 상한 30초)를 따른다. 검증 코드의 실제 적용은 UNKNOWN.
-8. 기존 이메일 계정과 Google 계정의 연결 기능과 해제·재연결 흐름은 후속이며 이 절에 없다.
-9. 설계 §12.1 "기존 Gateway 가 검증 통과"는 제품 클레임 전제다. Google 경로는 기존 쿠키·세션을 재사용하므로 추가 변경이 없다는 점을 구현 PR 이 확인한다(UNKNOWN).
-10. 시험: 전부 NOT_RUN. 구현 PR 의 시험 항목은 이 절의 MUST 를 기준으로 한다.
+**L.10 확인 항목**
+
+**Main 확정 (2026-12-18 기술 판단, 이 절에 반영됨)**
+
+| 번호 | 항목 | 확정 내용 | 근거 |
+|---|---|---|---|
+| 1 | email_in_use | 유지. Google 로 소유를 증명한 사용자에게만 보인다(§L.4 근거) | 2026-12-17 [4] 위험(타인 이메일 열거)과 다르다 |
+| 2 | pending 잠금 인수 | 인증 전 잠금에만 허용. 인수당한 이전 pending 가입의 이메일 확인은 EMAIL# 소유자 조건으로 실패. INACTIVE 전환 같은 새 상태는 만들지 않는다 | §L.4a |
+| 3 | §3.5 (3) 해석 | 기존 문장은 바꾸지 않는다. Google 검증 이메일 가입은 이메일 인증 완료와 같게 ACTIVE 로 만든다고 이 절에서 명시 | §L.4a |
+| 4 | 키 형식 | GOOGLE# 폐기. 기존 EXT#google#<sub>/OWNER(accountId, createdAt만, emailSnapshot 없음) + 역참조 ACCT#<accountId>/EXT#google#<sub>. CRED#GOOGLE 제거(역참조와 중복) | §L.5 |
+| 5 | OAUTHSTATE# 위치 | Identity 테이블 | §L.5 |
+| 6 | FE 분기 | 계약에는 오류 코드만 둔다(§L.7). 화면 문구와 완료 페이지 분기는 FE 소관 | §L.7 |
+
+**Owner 확인 (1건)**
+1. 이메일 가입 인증 완료 시 자동 GRANTED(2026-12-17 Owner, §3.10 자동 부여)와 Google 가입 자동 부여 없음(2026-12-18)이 서로 다르다. 이 차이는 Owner 결정 대기이며 이 절은 해소하지 않는다. 발효 시 Owner 확인을 받는다.
+
+**구현 PR 확인 사항 (판단 아님, UNKNOWN)**
+- 시계 오차 O-2 는 §5.5 확정 표기(10초, 상한 30초)를 따른다. 검증 코드의 실제 적용은 UNKNOWN.
+- 설계 §12.1 "기존 Gateway 가 검증 통과"는 제품 클레임 전제다. Google 경로는 기존 쿠키·세션을 재사용하므로 추가 변경이 없는지 구현 PR 이 확인한다.
+- PITR 설정, 시험 전부(NOT_RUN). 구현 PR 의 시험 항목은 이 절의 MUST 를 기준으로 한다.
+- 기존 이메일 계정과 Google 계정의 연결 기능과 해제·재연결 흐름은 후속이며 이 절에 없다.
 
 **L.11 기존 불일치(기록만, 바꾸지 않음)**
-- 이메일 가입 인증 완료 시 자동 GRANTED(2026-12-17 Owner, §3.10 자동 부여)와 Google 가입은 자동 부여가 없다는 결정이 서로 다르다. 이 차이는 Owner 결정 대상이며 이 절은 해소하지 않는다. 발효 시 Owner 확인을 받는다.
+- 이메일 가입 인증 완료 시 자동 GRANTED(2026-12-17 Owner, §3.10 자동 부여)와 Google 가입은 자동 부여가 없다는 결정이 서로 다르다. 이 차이는 §L.10 Owner 확인 1번이다.
 
 **L.12 변경 위치**
 
 | 내용 | 위치 |
 |---|---|
 | Google 로그인·가입 계약(흐름·계정 처리·키·쿠키·오류·감사·설정) | 부록 L |
-| 키 행 추가 | 부록 L.5, identity-dynamodb-transition-design.md §4.2 |
-| 결정 기록 | docs/decisions/decision-log.md DEC-176 |
+| 키 행(OAUTHSTATE# 신규, EXT# 기존 행 재사용 메모) | 부록 L.5, identity-dynamodb-transition-design.md §4.2 |
+| 결정 기록 | docs/decisions/decision-log.md DEC-176 (근거: PR #123, RPL-557) |
 | 기존 규범 문장 변경 | 없음(발효 전 신규 절만 추가) |

@@ -117,7 +117,7 @@ product_client (참조 데이터)
 | 비밀번호 | `ACCT#<accountId>` | `CRED#PASSWORD` | loginId, passwordHash, credentialRevision | 없음 |
 | 이메일 유일성 잠금 | `EMAIL#<normalized>` | `OWNER` | accountId, verifiedAt | 없음 |
 | 로그인 ID 유일성 잠금 | `LOGIN#<loginId>` | `OWNER` | accountId | 없음 |
-| 외부 계정 유일성 잠금 | `EXT#<provider>#<subject>` | `OWNER` | accountId, emailSnapshot | 없음 |
+| 외부 계정 유일성 잠금 | `EXT#<provider>#<subject>` | `OWNER` | accountId, emailSnapshot (google 은 emailSnapshot 을 쓰지 않음, RPL-557 부록 L) | 없음 |
 | 외부 계정 역참조 | `ACCT#<accountId>` | `EXT#<provider>#<subject>` | linkedAt | 없음 |
 | 이메일 인증 | `ACCT#<accountId>` | `EMAILVER#<id>` | codeHash, expiresAt, consumedAt, attempts | expiresAt+1일(정리용) |
 | 제품 자격 이력 | `ACCT#<accountId>` | `ENT#<product>` | state, grantedAt, revokedAt, source | 없음 |
@@ -125,8 +125,6 @@ product_client (참조 데이터)
 | refresh token | `RT#<sha256>` | `TOKEN` | familyId, accountId, issuedAt, idleExpiresAt(구 expiresAt), consumedAt, 발급 경로 구분값(필드명 UNKNOWN) | absolute+계약 O-2(10초)+여유 |
 | signup | `SIGNUP#<applicationId>` | `APP` | state, generation, ticketHash, ownerHmac, accountId | 정책 결정 대기 |
 | 회수 미완료 표식(RPL-446, 작성자 제안) | `REVOKE_PENDING#<accountId>` | `REVOKE` | createdAt, resolvedAt (Delete 없음). 미완료 = resolvedAt 없음. 자동 부여 ConditionCheck `attribute_not_exists(pk) OR attribute_exists(resolvedAt)` | 없음 |
-| Google 외부 계정 잠금(RPL-557, 부록 L.5) | `GOOGLE#<sub>` | `OWNER` | accountId, createdAt | 없음 |
-| Google 자격(RPL-557, 부록 L.5) | `ACCT#<accountId>` | `CRED#GOOGLE` | sub, linkedAt | 없음 |
 | Google 로그인 시작 상태, 1회용(RPL-557, 부록 L.5) | `OAUTHSTATE#<sha256(state)>` | `STATE` | nonce, codeVerifier(소비 시 삭제), cookieHash, entryValue, createdAt, expiresAt, consumedAt | createdAt+300(정리용) |
 | 감사 | `ACCT#<accountId>` | `AUDIT#<isoTime>#<id>` | actor, action, reason, requestId | 보존 정책 결정 후 |
 
