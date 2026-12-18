@@ -3222,8 +3222,7 @@ flowchart LR
 **L.3 흐름**
 1. 기능 플래그(PLATFORM_IDENTITY_DEVAIAUTH_GOOGLE_ENABLED)가 OFF 면 start 와 callback 모두 404 다(작성자 제안, 라우트를 노출하지 않는다).
 2. FE 의 "Google로 계속" 버튼은 start 로 전체 페이지 이동한다(302 응답이 필요하므로 XHR 을 쓰지 않는다).
-   - 진입값 규칙(m1): 동의 진입값이 있으면 §10.2 "로그인 시작 리다이렉트(OAuth → Identity, MUST, G3)"의 형식·길이 규칙을 그대로 적용한다. 쿼리는 clientId, interactionUid, bindingHash 세 개뿐이다. 세 값은 모두 있거나 모두 없어야 한다. 같은 이름의 중복과 알 수 없는 이름은 400 으로 거부한다.
-   - scope 는 FE 가 보내지 않는다. 기존 G3 규칙이 알 수 없는 이름(scope)을 거부하기 때문이다. 화면의 scope 는 G4 응답의 client.scopes 를 쓴다. FE PR 은 start 쿼리에 세 값만 실어야 한다. 참고: §10.2 의 G3 "쿼리(#116 변경)" 문단은 scope 를 포함한 네 개를 말한다. 두 문단이 충돌하므로 Main 확인이 필요하다(§L.10).
+   - 진입값 규칙: Google start 진입값은 §10.2 #116 쿼리 네 값(clientId·interactionUid·bindingHash·scope)을 따른다(Main 확정). 네 값은 모두 있거나 모두 없을 때만 받는다. 형식·길이·중복·알 수 없는 이름의 거부 규칙은 그대로 적용하며, 위반은 400 으로 거부한다. scope 의 형식은 §10.2 #116 G5 정규화 규칙을 따른다(허용 목록 검증의 출처는 OAuth /authorize 가 interaction 에 저장한 값이다).
    - 웹 로그인 진입(진입값 없음)은 쿼리가 없다.
    - start 는 RPL-450 속도 제한 적용 대상이다(출시 전 필수, 운영 세션 적용).
 3. start 의 처리:
@@ -3245,7 +3244,7 @@ flowchart LR
    - (f-1) 진입값이 있었던 경우(M3): id_token 의 auth_time 이 있어야 하고, auth_time ≥ OAUTHSTATE.createdAt − O-2 이어야 한다. 아니면 invalid_state. 웹 로그인(진입값 없음)은 이 검사를 하지 않는다.
    - (f-2) 권위 이메일 조건(M1, §L.4): 이메일 도메인이 gmail.com 또는 googlemail.com 이거나 id_token 에 hd 클레임이 있어야 한다. 조건을 만족하지 않으면 신규 가입·pending 인수·email_in_use 안내를 모두 하지 않는다. 서버 사유 email_not_authoritative 를 로그에 남기고 FE 에는 general_error 를 보낸다. 사용자는 이메일 가입을 쓰면 된다. 이미 연결된 EXT#google#<sub> 로그인은 sub 기준이라 이 조건과 무관하다.
    - (g) 계정 처리: §L.4 표를 따른다.
-   - (h) 계정이 ACTIVE 이고 devAiAccess = GRANTED 이면 기존 DevAiSessionService 의 세션 열기(openSession(accountId))를 재사용해 refresh 쿠키(__Secure-devai_refresh, DEC-165 규칙)를 심는다. access 는 쿠키나 URL 로 보내지 않는다(DEC-158). 302 목적지는 고정 FE Origin 의 완료 경로이고, 저장된 진입값이 있을 때만 붙인다. 완료 후 동의 화면 또는 웹 홈 분기는 FE 소관이다(§L.10).
+   - (h) 계정이 ACTIVE 이고 devAiAccess = GRANTED 이면 기존 DevAiSessionService 의 세션 열기(openSession(accountId))를 재사용해 refresh 쿠키(__Secure-devai_refresh, DEC-165 규칙)를 심는다. access 는 쿠키나 URL 로 보내지 않는다(DEC-158). 302 목적지는 고정 FE Origin 의 완료 경로이고, 저장된 진입값(네 값)이 있을 때만 붙이며 같은 네 값을 되돌린다. 완료 후 동의 화면 또는 웹 홈 분기는 FE 소관이다(§L.10).
    - (i) 계정이 ACTIVE 가 아니거나 devAiAccess 가 GRANTED 가 아니면 세션을 열지 않는다. not_granted 로 FE 오류 경로에 보내고, FE 는 기존 "권한 없음/승인 대기" 흐름을 보인다. 기존 403 DEV_AI_NOT_GRANTED 응답 규칙은 그대로다. Google 가입은 GRANTED 를 쓰지 않는다.
    - (j) 결합 쿠키는 어느 분기에서든 Max-Age=0 으로 지운다.
    - 모든 리다이렉트 목적지는 설정된 고정 FE Origin 뿐이다(open redirect 금지, 쿼리로 외부 URL 을 받지 않는다).
@@ -3335,7 +3334,7 @@ flowchart LR
 | 6 | FE 분기 | 계약에는 오류 코드 5종만. 화면 문구와 완료 분기는 FE 소관 | §L.7 |
 | 7 | 권위 이메일(M1) | gmail.com·googlemail.com 또는 hd 클레임일 때만 가입·인수·안내. 그 밖은 general_error(email_not_authoritative) | §L.3 (f-2), §L.4 |
 | 8 | 재인증(M3) | 진입값 있는 start 는 max_age=0 과 prompt=select_account, callback 은 auth_time 검사. 웹 진입은 prompt=select_account. 실제 Google 동작은 DEV E2E 확인(UNKNOWN) | §L.3 (3-1), (f-1) |
-| 9 | 진입값·scope(m1) | start 쿼리는 clientId·interactionUid·bindingHash 세 개뿐. scope 는 보내지 않는다(G3 규칙이 거부). §10.2 G3 "쿼리(#116 변경)" 문단과의 충돌은 Main 확인 항목 | §L.3 (2) |
+| 9 | 진입값·scope(Main 확정) | Google start 는 §10.2 #116 쿼리 네 값(clientId·interactionUid·bindingHash·scope)을 따른다. 모두 있거나 모두 없을 때만 받고, 형식·길이·중복·모르는 이름 거부 규칙은 그대로 적용한다. 완료 302 에도 같은 네 값을 되돌린다. 오래된 '로그인 시작 리다이렉트'(세 개) 문단은 고치지 않는다 | §L.3 (2), (h) |
 | 10 | iss·flag·속도 제한(m2·m3) | iss 둘 다 허용. flag OFF 시 start·callback 404. start 는 RPL-450 속도 제한 대상 | §L.3 (1)(f) |
 
 **Owner 결정 (1건, 2026-12-18 결정됨, DEC-176)**
@@ -3349,9 +3348,6 @@ flowchart LR
 - PITR 설정, 시험 전부(NOT_RUN). 구현 PR 의 시험 항목은 이 절의 MUST 를 기준으로 한다.
 - 기존 이메일 계정과 Google 계정의 연결 기능과 해제·재연결 흐름은 후속이며 이 절에 없다.
 - 자동 부여 코드·테스트 제거(구현 PR).
-
-**Main 확인 항목 (계약 내부 문단 충돌)**
-- §10.2 "쿼리(#116 변경)" 문단은 scope 를 포함한 네 개 쿼리를 말하고, "로그인 시작 리다이렉트" 문단은 세 개를 말한다. 이 절은 세 개 규칙을 따른다(scope 는 start 에 보내지 않는다). 두 문단의 정리는 Main 결정이다.
 
 **L.11 기존 규범 문장 변경 (명시)**
 - §3.5 ACTIVE 쓰기 경로에 (5)를 더하는 개정 블록을 추가했다(발효 전). 기존 네 경로 문장은 바꾸지 않았다. 개정 블록 내용: Google 권위 이메일 가입 생성(attribute_not_exists 조건부 PutItem, version = 1, devAiAccess 미기록). 근거: Owner 2026-12-18 "회원가입 및 ACTIVE 상태와 Beta 이용 권한은 분리한다."
