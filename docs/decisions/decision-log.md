@@ -9744,3 +9744,50 @@ docs/adr/ADR-0011-local-product-notice-channel.md
 - 가입 응답 201 통일과 409 폐지, 안내 문구와 발송 방식
 - 해제 핸드오프의 devAiAccess=REVOKED 허용(ACTIVE만)
 - newerConnection·verifyOnly 응답 의미
+
+---
+
+## DEC-171 — 2026-12-18 회원 데이터 정본을 출시 이후 DynamoDB 공통 Identity로 통합하는 방향을 채택한다 (RPL-552)
+
+**Status:** accepted (방향 채택, Owner 2026-12-18). 계약·설계 발효가 아니다.
+**Owner / scope:** 전체 회원 데이터 정본(Identity SSOT) 방향 (Finance·Carelog·Dev AI 공통 Identity)
+**Decision date:** 2026-12-18
+**Approval source:** 2026-12-18 Owner 지시(Main 세션 전달, RPL-552 작업 지시 원문). 기록 링크는 Main 이 RPL-552 코멘트로 추가한다(미기입).
+Jira: RPL-552 (관련 RPL-446, RPL-51, RPL-55)
+
+결정:
+
+- 전체 회원 데이터의 SSOT를 DynamoDB로 통합하는 방향을 채택한다.
+- Finance·Carelog·Dev AI가 공통 Identity를 사용하도록 설계한다.
+- Aurora PostgreSQL은 제품별 비즈니스 데이터 중심으로 유지한다.
+- 시점: Dev AI V0.1 출시 이후. 지금은 상세 설계·구현·DB Migration·Cutover를 시작하지 않는다. V0.1 출시 범위는 바뀌지 않는다.
+
+결정하지 않은 것(범위 밖, 이 DEC 로 확정하지 않는다):
+
+- 상세 설계, Data Model, 계약 본문, 구현, DB Migration, Cutover 일정(출시 후 별도 승인).
+- 기존 Identity 관련 결정 DEC-170 과의 관계 정리(출시 후 RPL-552 에서 검토).
+
+affected_docs: [docs/decisions/decision-log.md]
+
+---
+
+## DEC-172 — 2026-12-18 Atlassian MCP는 직접 조회를 우선하고 Rovo 유료 통합 검색을 일반 개발 업무 기본값에서 뺀다 (RPL-553)
+
+**Status:** accepted (즉시 적용, Owner 2026-12-18).
+**Owner / scope:** Atlassian MCP 사용 정책 (Jira JQL·Confluence CQL·개별 리소스 직접 조회)
+**Decision date:** 2026-12-18
+**Approval source:** 2026-12-18 Owner 지시(Main 세션 전달, RPL-553 작업 지시 원문). 기록 링크는 Main 이 RPL-553 코멘트로 추가한다(미기입).
+Jira: RPL-553
+
+결정:
+
+- 기존 MCP 와 Connector 는 유지한다.
+- Jira JQL, Confluence CQL, 개별 리소스 직접 조회를 우선한다.
+- Rovo 유료 통합 검색은 일반 개발 업무에서 기본으로 사용하지 않는다.
+- 별도 구독이나 크레딧 구매는 하지 않는다.
+
+결정하지 않은 것(범위 밖, 이 DEC 로 확정하지 않는다):
+
+- 하네스 정책·Skill 의 영구 변경은 출시 이후 RPL-553 에서 정리한다.
+
+affected_docs: [docs/decisions/decision-log.md]
