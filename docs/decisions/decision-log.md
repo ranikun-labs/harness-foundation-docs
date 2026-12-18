@@ -9904,7 +9904,7 @@ affected_docs: [docs/decisions/decision-log.md]
 **Status:** accepted (방향 결정, Owner 2026-12-18). 계약 발효·구현·활성화 아님(부록 L 은 발효 전).
 **Owner / scope:** Dev AI 웹 로그인과 MCP OAuth 동의 진입 로그인의 Google 로그인 (Identity Lambda, DynamoDB)
 **Decision date:** 2026-12-18
-**Approval source:** 2026-12-18 Owner 결정(Main 세션 전달). 근거 링크: RPL-557 Jira 코멘트(Main 추가 예정, 미기입).
+**Approval source:** 2026-12-18 Owner 결정(Main 세션 전달). 근거 링크: 계약 PR https://github.com/ranikun-labs/harness-foundation-docs/pull/123 (RPL-557).
 Jira: RPL-557 (관련 RPL-446)
 
 결정:
@@ -9918,8 +9918,7 @@ Jira: RPL-557 (관련 RPL-446)
 결정하지 않은 것(범위 밖, 이 DEC 로 확정하지 않는다):
 
 - 서버 측 OIDC·PKCE·계정 처리 세부는 부록 L 의 작성자 제안이다. Owner 확인 전 활성화하지 않는다.
-- email_in_use 안내가 2026-12-17 가입 응답 비노출 결정과 맞는지(부록 L.10 1번).
-- 이메일 가입 자동 GRANTED(2026-12-17)와 Google 가입 자동 부여 없음의 불일치는 기록만 하고 바꾸지 않는다.
+- 이메일 가입 자동 GRANTED(2026-12-17)와 Google 가입 자동 부여 없음의 불일치(부록 L.10 Owner 확인 1건).
 
 affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md]
 
