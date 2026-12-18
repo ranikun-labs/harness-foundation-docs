@@ -354,7 +354,7 @@ Jira (RPL-422 하위 25건 + 관련). Order 1차 분류를 신규 설계로 확�
 ## 11. Dev AI V0.1 Open Beta 자격 정합화
 
 - 원칙: 가입 조건(이메일 소유 검증 완료 + 약관 동의 + 남용 방지 통과)을 충족한 계정은 운영자 승인 없이 `devAiAccess=GRANTED`. [2026-12-18 Owner 결정으로 대체(DEC-176): 가입 조건을 충족해도 GRANTED 를 자동으로 주지 않는다. 이메일·Google 가입 모두 권한은 운영자 부여(RPL-537)로만 준다.]
-- 부여 시점 추천: 이메일 인증 완료로 ACTIVE 전이한 직후 같은 요청 안에서 별도 TransactWriteItems(account-status UpdateItem + REVOKE_PENDING# ConditionCheck)로 부여(§4.4 "자격 부여"). 계정 전이와 자격 전이는 독립(계약 §3.10 조건 f 유지). 회수된 계정은 자동 부여 대상이 아니다.
+- [2026-12-18 Owner 결정 대체, DEC-176: 자동 부여 폐기. 권한은 운영자 부여(RPL-537)로만 준다] 부여 시점 추천(원문 이력): 이메일 인증 완료로 ACTIVE 전이한 직후 같은 요청 안에서 별도 TransactWriteItems(account-status UpdateItem + REVOKE_PENDING# ConditionCheck)로 부여(§4.4 "자격 부여"). 계정 전이와 자격 전이는 독립(계약 §3.10 조건 f 유지). 회수된 계정은 자동 부여 대상이 아니다.
 - (제안, Owner 결정 대기) 자동 부여가 실패하면 Dev AI 경로 요청당 1회 재시도로 복구한다. 재시도는 부여 대기 표식이 있는 Dev AI 가입 계정에만 하며 Carelog·Finance 가입 계정은 대상이 아니다. 같은 TransactWriteItems 를 재사용하고 운영자 부여는 예외 복구로 남긴다(계약 §3.10 보충 자동 복구 블록).
 - 유지: 계정 상태·자격 회수·OAuth 동의·회수 우선권. 모든 계정 무조건 부여 금지.
 - 남용 방지: Upstash rate limit(IP·이메일 도메인), 가입 일일 상한(설정값), 운영자 일괄 회수 Use Case(RPL-537).
