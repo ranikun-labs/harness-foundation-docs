@@ -6757,6 +6757,7 @@ Jira: RPL-446 (상위 RPL-422)
 
 - 최종 계약 발효 자체(별도 Owner 승인).
 - A20·A22·SES 응답 시간 차이 열거 가능성은 근거 분석 반영 대기다.
+- 이후 같은 PR에서 근거 반영됨(2026-12-18): A20(§10.2.c-4 안전성 근거), A22·SES(§3.10.a 2단계 블록).
 
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md]
 
