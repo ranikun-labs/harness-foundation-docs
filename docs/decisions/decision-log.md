@@ -9791,3 +9791,95 @@ Jira: RPL-553
 - 하네스 정책·Skill 의 영구 변경은 출시 이후 RPL-553 에서 정리한다.
 
 affected_docs: [docs/decisions/decision-log.md]
+
+---
+
+## DEC-173 — 2026-12-18 Dev AI V0.1 Identity 미확정 계약 값 4개와 시계 오차 기준을 확정한다 (RPL-446)
+
+**Status:** accepted (미확정 값 확정, Owner 2026-12-18). 계약 변경이 아니다.
+**Owner / scope:** Dev AI V0.1 Identity 계약 값 (devai-v01-activation-bundle.md §4 UNKNOWN 항목)
+**Decision date:** 2026-12-18
+**Approval source:** 2026-12-18 Owner 결정(Main 세션 전달). 근거 링크: RPL-446 Jira 코멘트(Main 추가 예정, 미기입).
+Jira: RPL-446
+
+결정:
+
+- `pending_window_seconds` = 900 (미인증 가입이 이메일·ID를 잡아두는 시간)
+- `code_ttl_seconds` = 900 (이메일 인증 코드 수명)
+- `max_attempts` = 5 (코드 입력 누적 상한, 재발급해도 초기화하지 않는다)
+- `resend_cooldown_seconds` = 60 (재발송 대기)
+- `account_status_clock_skew_seconds` = 10 (DEC-122·DEC-170 계약값을 그대로 쓴다)
+- Terraform 테스트 예시 30은 상한 검증용 값이며 기본값이 아니다.
+
+근거:
+
+- DEC-170 발효 번들(`docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md` §4)에서 위 4개 값이 미확정(UNKNOWN)이었다.
+- 코드(platform-services `DevAiAuthProperties`)는 기본값이 없고 양수만 요구한다. 값을 정하지 않으면 배포가 실패하거나 임의 값이 들어간다.
+
+불변조건 확인 (platform-services dev 48211b9 기준):
+
+- 재발송 대기 60초 < 코드 수명 900초를 만족한다.
+- 시도 횟수는 재발급 때 이어진다(초기화하지 않는다).
+- 인증 확정 트랜잭션은 EMAIL# 잠금의 accountId가 같고 아직 미인증일 때만 성공한다.
+- 코드 수명이 가입 대기 시간을 넘어도, 잠금이 다른 계정에 인수되면 옛 계정의 인증은 거부된다. 계정 중복은 생기지 않는다.
+- 알려진 사용성 한계: 가입 대기와 코드 수명이 같은 900초라서, 대기 시간 끝 무렵 재발송한 코드는 잠금 인수 시 거부될 수 있다.
+
+적용:
+
+- DEV identity-lambda tfvars에 반영한다. 배포 시점에 별도 승인을 받는다.
+
+결정하지 않은 것(범위 밖, 이 DEC로 확정하지 않는다):
+
+- PROD 값(출시 이후 별도 결정).
+- 알려진 사용성 한계(대기 끝 무렵 재발송 거부)의 개선 방향.
+
+관련: RPL-446
+
+---
+
+## DEC-174 — 2026-12-18 Dev AI V0.1 MCP 검증 범위를 claude.ai 원격 커넥터로 한정한다 (RPL-446)
+
+**Status:** accepted (즉시 적용, Owner 2026-12-18).
+**Owner / scope:** Dev AI V0.1 MCP 연결·도구 호출 검증 범위 (완료 기준)
+**Decision date:** 2026-12-18
+**Approval source:** 2026-12-18 Owner 결정(Main 세션 전달). 근거 링크: RPL-446 Jira 코멘트(Main 추가 예정, 미기입).
+Jira: RPL-446
+
+결정:
+
+- V0.1 완료 기준의 MCP 연결·도구 호출 검증은 claude.ai 원격 커넥터(정적 클라이언트 `devai-claude`)로 한정한다.
+- Claude Code·Codex·로컬 MCP 지원은 출시 이후 후속 과제로 분리한다.
+
+근거:
+
+- 현재 OAuth 구현은 정적 클라이언트 1개이고, 허용 redirect는 claude.ai·ChatGPT 콜백뿐이다 (oh-my-ai `dev server/oauth/assemble.mjs:222`).
+- Claude Code 루프백 콜백 허용은 인증 경계 변경이므로 V0.1 범위 밖이다.
+
+결정하지 않은 것(범위 밖, 이 DEC로 확정하지 않는다):
+
+- Claude Code·Codex·로컬 MCP 지원 방식과 redirect 허용 범위(후속 과제에서 별도 결정).
+
+관련: RPL-446
+
+---
+
+## DEC-175 — 2026-12-18 V0.1 DEV 적용의 AWS 접근은 기존 승인된 인증 환경과 GitHub Actions OIDC를 우선한다 (RPL-446)
+
+**Status:** accepted (즉시 적용, Owner 2026-12-18).
+**Owner / scope:** V0.1 DEV 적용 작업의 AWS 접근 방식
+**Decision date:** 2026-12-18
+**Approval source:** 2026-12-18 Owner 결정(Main 세션 전달). 근거 링크: RPL-446 Jira 코멘트(Main 추가 예정, 미기입).
+Jira: RPL-446
+
+결정:
+
+- 기존 승인된 인증 환경과 GitHub Actions OIDC 경로를 우선 사용한다.
+- 새 Access Key 발급은 하지 않는다.
+- 채팅을 통한 비밀값 전달은 하지 않는다.
+- 권한이 부족하면 Owner에게 연결 방법과 필요한 권한만 요청한다.
+
+결정하지 않은 것(범위 밖, 이 DEC로 확정하지 않는다):
+
+- IAM 역할·신뢰 정책의 변경(운영 세션 한 곳에서만 바꾸며, DEC-085·RPL-400 절차를 따른다).
+
+관련: RPL-446
