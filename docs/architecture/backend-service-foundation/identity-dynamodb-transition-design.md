@@ -125,6 +125,9 @@ product_client (참조 데이터)
 | refresh token | `RT#<sha256>` | `TOKEN` | familyId, accountId, issuedAt, idleExpiresAt(구 expiresAt), consumedAt, 발급 경로 구분값(필드명 UNKNOWN) | absolute+계약 O-2(10초)+여유 |
 | signup | `SIGNUP#<applicationId>` | `APP` | state, generation, ticketHash, ownerHmac, accountId | 정책 결정 대기 |
 | 회수 미완료 표식(RPL-446, 작성자 제안) | `REVOKE_PENDING#<accountId>` | `REVOKE` | createdAt, resolvedAt (Delete 없음). 미완료 = resolvedAt 없음. 자동 부여 ConditionCheck `attribute_not_exists(pk) OR attribute_exists(resolvedAt)` | 없음 |
+| Google 외부 계정 잠금(RPL-557, 부록 L.5) | `GOOGLE#<sub>` | `OWNER` | accountId, createdAt | 없음 |
+| Google 자격(RPL-557, 부록 L.5) | `ACCT#<accountId>` | `CRED#GOOGLE` | sub, linkedAt | 없음 |
+| Google 로그인 시작 상태, 1회용(RPL-557, 부록 L.5) | `OAUTHSTATE#<sha256(state)>` | `STATE` | nonce, codeVerifier(소비 시 삭제), cookieHash, entryValue, createdAt, expiresAt, consumedAt | createdAt+300(정리용) |
 | 감사 | `ACCT#<accountId>` | `AUDIT#<isoTime>#<id>` | actor, action, reason, requestId | 보존 정책 결정 후 |
 
 GSI: 초기 **없음**. 모든 Identity 접근 패턴은 기본 키로 해결된다(아래 표). 운영자 조회(이메일로 계정 찾기)는 `EMAIL#` 잠금 항목으로 해결한다. GSI 조회 결과로 유일성을 판정하지 않는다(GSI는 최종 일관).

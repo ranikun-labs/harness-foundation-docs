@@ -9896,3 +9896,31 @@ Jira: RPL-446
 affected_docs: [docs/decisions/decision-log.md]
 
 관련: RPL-446
+
+---
+
+## DEC-176 — 2026-12-18 Dev AI 로그인에 Google 로그인·가입을 추가하고, 가입과 Beta 이용 권한을 분리하며 기존 Identity에 최소 범위로 붙인다 (RPL-557)
+
+**Status:** accepted (방향 결정, Owner 2026-12-18). 계약 발효·구현·활성화 아님(부록 L 은 발효 전).
+**Owner / scope:** Dev AI 웹 로그인과 MCP OAuth 동의 진입 로그인의 Google 로그인 (Identity Lambda, DynamoDB)
+**Decision date:** 2026-12-18
+**Approval source:** 2026-12-18 Owner 결정(Main 세션 전달). 근거 링크: RPL-557 Jira 코멘트(Main 추가 예정, 미기입).
+Jira: RPL-557 (관련 RPL-446)
+
+결정:
+
+- "Google로 계속" 버튼 하나로 신규 회원가입과 기존 회원 로그인을 처리한다. 별도 Google 가입 화면은 없다.
+- 검증된 Google 이메일(email_verified=true)은 SES 이메일 인증을 생략한다. 같은 이메일의 기존 계정에는 자동 연결하지 않고 email_in_use 로 안내한다. 연결 기능은 후속이다.
+- Dev AI 웹 로그인과 MCP OAuth 동의 진입 로그인이 같은 Google 로그인 기능을 재사용한다. 동의 진입값이 있으면 완료 뒤 기존 동의 화면으로, 없으면 웹 홈으로 돌아간다.
+- 회원가입과 Beta 이용 권한은 분리한다. Google 가입은 GRANTED 를 자동 부여하지 않는다. 권한 없는 계정의 로그인 결과는 기존 "권한 없음/승인 대기" 흐름을 재사용한다.
+- 기존 Identity(Lambda·DynamoDB)에 최소 범위로 추가한다. 신규 인증 서버·DB 마이그레이션·새 테이블은 없다. 이메일 로그인은 유지한다. MCP OAuth 경로는 바꾸지 않는다.
+
+결정하지 않은 것(범위 밖, 이 DEC 로 확정하지 않는다):
+
+- 서버 측 OIDC·PKCE·계정 처리 세부는 부록 L 의 작성자 제안이다. Owner 확인 전 활성화하지 않는다.
+- email_in_use 안내가 2026-12-17 가입 응답 비노출 결정과 맞는지(부록 L.10 1번).
+- 이메일 가입 자동 GRANTED(2026-12-17)와 Google 가입 자동 부여 없음의 불일치는 기록만 하고 바꾸지 않는다.
+
+affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md]
+
+관련: RPL-557
