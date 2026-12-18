@@ -9899,7 +9899,7 @@ affected_docs: [docs/decisions/decision-log.md]
 
 ---
 
-## DEC-176 — 2026-12-18 Dev AI 로그인에 Google 로그인·가입을 추가하고, 가입과 Beta 이용 권한을 분리하며 기존 Identity에 최소 범위로 붙인다 (RPL-557)
+## DEC-176 — 2026-12-18 Dev AI 로그인에 Google 로그인·가입을 추가하고, 가입과 Beta 이용 권한을 분리해 이메일·Google 가입 모두 자동 부여하지 않으며 기존 Identity에 최소 범위로 붙인다 (RPL-557)
 
 **Status:** accepted (방향 결정, Owner 2026-12-18). 계약 발효·구현·활성화 아님(부록 L 은 발효 전).
 **Owner / scope:** Dev AI 웹 로그인과 MCP OAuth 동의 진입 로그인의 Google 로그인 (Identity Lambda, DynamoDB)
@@ -9913,12 +9913,14 @@ Jira: RPL-557 (관련 RPL-446)
 - 검증된 Google 이메일(email_verified=true)은 SES 이메일 인증을 생략한다. 같은 이메일의 기존 계정에는 자동 연결하지 않고 email_in_use 로 안내한다. 연결 기능은 후속이다.
 - Dev AI 웹 로그인과 MCP OAuth 동의 진입 로그인이 같은 Google 로그인 기능을 재사용한다. 동의 진입값이 있으면 완료 뒤 기존 동의 화면으로, 없으면 웹 홈으로 돌아간다.
 - 회원가입과 Beta 이용 권한은 분리한다. Google 가입은 GRANTED 를 자동 부여하지 않는다. 권한 없는 계정의 로그인 결과는 기존 "권한 없음/승인 대기" 흐름을 재사용한다.
+- 2026-12-18 추가 결정: 이메일 가입과 Google 가입의 Beta 권한 정책을 같게 한다. 두 방식 모두 GRANTED 를 자동 부여하지 않는다. 2026-12-17 '이메일 인증 완료 시 자동 GRANTED'(DEC-160 자동 복구 포함)는 이 결정으로 대체된다. 권한은 운영자 부여(RPL-537)로만 준다. 신규 운영자 시스템은 없다.
+- GRANT_PENDING# 표식은 폐기한다(DEC-166 의 표식 이름 확정은 이 결정으로 효력을 잃는다). 이메일 confirm 에서 쓰지 않으며 다른 쓰기 경로도 계약에 없다.
 - 기존 Identity(Lambda·DynamoDB)에 최소 범위로 추가한다. 신규 인증 서버·DB 마이그레이션·새 테이블은 없다. 이메일 로그인은 유지한다. MCP OAuth 경로는 바꾸지 않는다.
 
 결정하지 않은 것(범위 밖, 이 DEC 로 확정하지 않는다):
 
 - 서버 측 OIDC·PKCE·계정 처리 세부는 부록 L 의 작성자 제안이다. Owner 확인 전 활성화하지 않는다.
-- 이메일 가입 자동 GRANTED(2026-12-17)와 Google 가입 자동 부여 없음의 불일치(부록 L.10 Owner 확인 1건).
+- 자동 부여 코드·테스트의 정합화 구현은 구현 PR 에 위임한다(이 DEC 는 계약 결정만).
 
 affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md]
 

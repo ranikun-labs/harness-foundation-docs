@@ -350,7 +350,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 >   - **ConditionCheck 식(MINOR-B).** 자격 자동 부여 트랜잭션의 이 항목 조건은 `attribute_not_exists(pk) OR attribute_exists(resolvedAt)` 다. 회수 실패 이력이 없거나 종결된 경우에만 통과하고, 미완료면 트랜잭션 전체가 취소된다.
 >   - **재실패 처리(MINOR-B).** 회수가 다시 실패하면 표식을 다음으로 쓴다. 항목이 없으면 `attribute_not_exists(pk)` 조건의 `PutItem`(`createdAt` = 실패 시각)이다. 종결된 항목(`resolvedAt` 있음)이면 `UpdateItem` 으로 `REMOVE resolvedAt` 과 `createdAt` 갱신을 쓰며 조건은 `attribute_exists(resolvedAt)` 다. 이미 미완료인 항목이면 `createdAt` 을 바꾸지 않는다(최초 미완료 시각 보존).
 >   - 표식 기록도 실패하면 회수 API 는 실패를 반환하고 경보를 올린다(성공 반환 금지). 이 경우 자동 부여를 막는 표식이 없다는 한계를 알려진 한계로 기록하고, 실제 발생 여부는 구현 시험으로 확인한다(UNKNOWN).
-> - **자동 부여**: `TransactWriteItems` 1회로 `account_status` 의 `UpdateItem`(`devAiAccess = GRANTED`, `version + 1`, 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`)과 identity 테이블 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`)를 묶는다. 한 번이라도 `REVOKED` 였던 계정은 자동 부여로 되살리지 않는다. 조건 실패는 재시도하지 않고 실패로 끝낸다.
+> - **[2026-12-18 Owner 결정으로 대체(DEC-176): 이메일 인증 완료로 GRANTED 를 쓰지 않는다. 이메일 가입과 Google 가입 모두 자동 부여가 없고, 권한은 운영자 부여(RPL-537)로만 준다. 아래 원문은 이력이다.]** 자동 부여(원문): `TransactWriteItems` 1회로 `account_status` 의 `UpdateItem`(`devAiAccess = GRANTED`, `version + 1`, 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`)과 identity 테이블 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`)를 묶는다. 한 번이라도 `REVOKED` 였던 계정은 자동 부여로 되살리지 않는다. 조건 실패는 재시도하지 않고 실패로 끝낸다.
 > - **재부여(운영자 Use Case 만)**: 조건 `version = :readV AND accountStatus = ACTIVE AND devAiAccess = REVOKED`. `mcpRevokedAfter` 를 낮추지 않는다(조건 c 유지). 같은 계정에 미완료 회수 기록(`REVOKE_PENDING#`, 미해결)이 있으면 거부한다(DEC-127 "회수 요청을 부여로 뒤집지 않는다" 유지).
 > - **I5'** 자격 재조정은 Cutover 기간 한정이며 막는 방향만 쓴다(§3.6 개정).
 > - **I6'** 계정 차단·해제는 `devAiAccess` 를 읽거나 쓰지 않는다(변경 없음).
@@ -360,10 +360,10 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 >
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §3.10 보충 — 가입 원자성과 자격 자동 부여 실패 복구.** 가입 원자성은 §3.5 경로 (3)·§3.11 가입, 자격 부여는 이메일 인증 완료 직후 시도(설계 §4.4)에 적용한다.
 > - **가입 원자성(MUST).** 계정 PROFILE·자격증명·`EMAIL#`/`LOGIN#` 유일성 잠금·`account_status` 행(`INACTIVE`, `version = 1`, `attribute_not_exists` 조건)·감사 기록을 `TransactWriteItems` 1회로 쓴다. 전부 성공하거나 전무다. 실패하면 부분 항목은 0개여야 한다(MUST). 취소 사유는 `CancellationReasons` 의 항목별 인덱스로 구분하며, 재조회로 원인을 추정하지 않는다(MUST NOT). 유일성 조건 실패는 409 계열, 저장소 장애·타임아웃은 503 이다. 이메일 인증 Transact(`INACTIVE → ACTIVE`)는 `devAiAccess` 를 쓰지 않는다(조건 f 유지).
-> - **자격 자동 부여는 가입과 분리된 별도 쓰기다.** `TransactWriteItems` 1회로 `account_status` 의 `UpdateItem`(`devAiAccess = GRANTED`, `version + 1`, 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`)과 identity 테이블 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`, 미완료 기록 없음)를 묶는다. 실패하면 자격은 미부여(접근 거부, fail-closed, S5)로 남고 계정은 정상이다. 가입·인증 응답은 자격 부여 결과에 의존하지 않는다.
+> - **[2026-12-18 Owner 결정으로 대체(DEC-176): 자격 자동 부여 폐기. 아래 원문은 이력이다.]** 자격 자동 부여는 가입과 분리된 별도 쓰기다. `TransactWriteItems` 1회로 `account_status` 의 `UpdateItem`(`devAiAccess = GRANTED`, `version + 1`, 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`)과 identity 테이블 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`, 미완료 기록 없음)를 묶는다. 실패하면 자격은 미부여(접근 거부, fail-closed, S5)로 남고 계정은 정상이다. 가입·인증 응답은 자격 부여 결과에 의존하지 않는다.
 > - **복구 경로(누가·언제).**
 >   - (a) 조건 실패 = 자격 값 존재, 비`ACTIVE`, 또는 `version` 경합 중 하나다. 어느 경우든 자동 재시도하지 않는다. 성공으로 기록하지 않고 미부여 상태를 그대로 둔다. 원인은 재조회로 추정하지 않는다.
->   - (b) 저장소 오류(타임아웃·503)면 자동 부여는 **같은 요청 안에서 1회만** 시도하고, 실패하면 미부여(fail-closed)로 남는다. 다음 로그인·배치 등 자동 재시도는 두지 않는다. 회복은 (d) 지표·경보를 보고 운영자 부여 Use Case(RPL-537)로만 한다. 자격 부여 시점은 이메일 인증 완료 직후(설계 §4.4·§11)이며, 대상 판정(Open Beta 조건)은 기존 정책을 따르고 이 블록은 판정을 바꾸지 않는다. 운영자 부여 Use Case 의 조건은 `version = :readV AND accountStatus = ACTIVE AND (devAiAccess 없음 또는 REVOKED)` 이며, 미완료 회수 기록이 있으면 거부한다.
+>   - (b) 저장소 오류(타임아웃·503)면 자동 부여는 **같은 요청 안에서 1회만** 시도하고, 실패하면 미부여(fail-closed)로 남는다. 다음 로그인·배치 등 자동 재시도는 두지 않는다. 회복은 (d) 지표·경보를 보고 운영자 부여 Use Case(RPL-537)로만 한다. [2026-12-18 Owner 결정으로 대체(DEC-176): 이메일 인증 완료 직후 부여 시점은 없다] 자격 부여 시점은 이메일 인증 완료 직후(설계 §4.4·§11)이며, 대상 판정(Open Beta 조건)은 기존 정책을 따르고 이 블록은 판정을 바꾸지 않는다. 운영자 부여 Use Case 의 조건은 `version = :readV AND accountStatus = ACTIVE AND (devAiAccess 없음 또는 REVOKED)` 이며, 미완료 회수 기록이 있으면 거부한다.
 >   - **제품 경로 격리(MUST, 조건 f, L-4 유지).** Carelog·Finance·Gateway·제품 로그인 경로는 `devAiAccess` 를 읽거나 쓰지 않는다.
 >   - (c) 한 번이라도 `REVOKED` 였던 계정은 `attribute_not_exists(devAiAccess)` 조건 때문에 자동 부여가 막힌다(MUST). 되살리는 경로는 운영자 Use Case 재부여(조건 c 포함, RPL-537)뿐이다.
 >   - (d) 감지: 자동 부여 저장소 오류 카운터와, 부여 조건을 충족하는데 `devAiAccess` 가 없는 계정 수를 지표로 둔다. 0 초과가 지속되면 운영 경보를 낸다. 임계값·집계 주기는 구현 PR 에서 정하며 현재 UNKNOWN 이다.
@@ -391,6 +391,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - **UNKNOWN·Owner 결정 항목.** [2026-12-17 Owner 결정으로 해소: refresh 형식(불투명 난수 128비트 이상, 해시 저장)과 수명(유휴 30일, 절대 90일)은 §4.8 로 확정했다. 아래 (1)·(3)·(6)의 일부도 같은 날 Owner 결정으로 해소했다. 나머지 항목은 미결이다.] (1) Dev AI 서명 키가 Carelog 제품 HMAC 키인지 별도 키인지. 기존 §5.4 는 제품 HMAC 비밀값을 어떤 Lambda 에도 배포하지 않는다고 MUST NOT 한다. 따라서 Identity Lambda 가 제품 HMAC 키로 Dev AI 토큰을 서명하는 선택지는 §5.4 개정 없이는 불가하다. 키 종류는 별도 키로 확정했다(Owner 2026-12-17 결정, §5.4 와 양립). 키 값은 미결이며 이 문서에 쓰지 않는다. §10.4 개정 블록의 제품 HMAC 키 서술은 이 결정과 아직 어긋나므로 정합 개정은 미결이다. (2) 수신자·`aud`·`typ` 구분 방식. `identity-token-contract.md` §4 는 `iss`·`aud` 도 Required 로 둔다. 이 절은 값을 정하지 않으므로 구현 PR 이 정하고 계약 개정으로 기록한다(§5.3 과 같은 방식). 이 전까지 Dev AI access 의 `iss`·`aud` 는 UNKNOWN 이다. (3) [해소] 발급 조건에 `GRANTED` 를 요구한다(Owner 2026-12-17 결정, 위 발급 조건). (4) Dev AI 토큰을 받는 경로(§10.2 Bridge 확정 API 의 Bearer 포함)가 Gateway 를 거치는지, 거치면 제품 클레임 필요 여부(§12.1 충돌). (5) Dev AI 로그아웃에 제품 §9 폐기 3종을 적용할지. (6) 설계 §14 D-9: Identity Lambda IAM 에 `Query` 가 없어 'refresh family 전부 폐기'(§3.5 차단 항목, Dev AI refresh 의 family 폐기)를 그대로 구현할 수 없다. 마커 기반 일괄 무효화(조회 없이 `mcpRevokedAfter`·`revokedAfter` 비교로 거부)는 Owner 2026-12-17 결정(마커 방식)으로 채택했다. IAM 에 `Query` 를 추가할지는 미결이다(D-6 과 별개). [후속: (5) 로그아웃 범위는 DEC-159 로 방향 확정, 자동 복구 경로는 DEC-160 방향 확정 — 부록 J 참조]
 > - 유지되는 안전 계약: 제품 로그인·토큰 계약 변경 없음, `sub = accountId`, 이메일·전화번호 claim 금지, ConsistentRead·fail-closed, refresh 회전·재사용 시 family 폐기, 회수·차단 우선, 키 값 미기재.
 
+> [2026-12-18 Owner 결정으로 대체(DEC-176): 이 블록의 자동 복구와 GRANT_PENDING# 표식은 폐기한다. 이력으로만 남긴다.]
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §3.10 보충 — 자동 부여 실패 후 자동 복구 경로 [제안 · Owner 결정 대기].** 운영자 부여만이 유일한 정상 복구 경로가 되지 않도록 하는 최소 변경안이다. 확정 문구가 아니다. 발효 전에는 기존 문구(자동 부여 1회, 실패 시 미부여, 운영자 부여)가 유효하다.
 > - **문제.** 현재 자동 부여는 이메일 인증 직후 1회만 시도하고 실패하면 미부여로 남는다. 회복은 지표·경보와 운영자 부여 Use Case(RPL-537)뿐이다.
 > - **재시도 진입점(제안).** Identity Lambda 의 Dev AI 경로로 한정한다. Dev AI 로그인 또는 Dev AI 전용 멱등 "자격 확인" 호출 중 하나로 정한다. 제품 로그인 경로(조건 f)는 `devAiAccess` 를 계속 읽거나 쓰지 않는다.
@@ -408,6 +409,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - **Owner 결정 필요.** (a) 재시도 진입점(Dev AI 로그인 또는 전용 자격 확인 호출), (b) 요청당 1회 상한, (c) 경보 임계값, (d) 재시도 대상 판정 방식(부여 대기 표식 방식)과 표식 이름.
 > - **효력·개정 범위.** 이 제안 블록은 개정 발효와 별개로 Owner 결정 전까지 효력이 없다. 채택하면 위 (b)의 "다음 로그인·배치 등 자동 재시도는 두지 않는다"와 DEC-154 의 "회복은 운영자 부여만" 지시를 개정한다. 이 두 지시는 Owner 확인 없이 바꾸지 않는다.
 
+> [2026-12-18 Owner 결정으로 대체(DEC-176): 아래 자동 복구 방향과 GRANT_PENDING# 은 폐기한다.]
 > **[후속 개정 RPL-446 / DEC-160 · 발효(DEC-170, 2026-12-18)] 위 자동 복구 제안의 방향이 2026-12-17 Owner 결정으로 확정됐다**(Dev AI 경로 한정, Open Beta 조건 재검사, REVOKED 자동 재부여 금지, 요청당 재시도 상한 유지, 새 범용 복구 프레임워크 금지). "요청당 1회"라는 구체 값과 배치·스케줄러 재시도 금지는 작성자 제안·미결이다. 표식 이름 `GRANT_PENDING#<accountId>`/`GRANT` 는 작성자 제안·미결이다. 세부와 확정·미결 구분은 부록 J.3 이 우선한다.
 
 
@@ -3029,6 +3031,8 @@ flowchart LR
 
 ### J.3 자격 자동 복구 — 부여 대기 표식 (DEC-160)
 
+> [2026-12-18 Owner 결정으로 대체(DEC-176): 이 절의 자동 복구와 `GRANT_PENDING#` 표식은 폐기한다. 이메일 인증 완료는 GRANTED 를 쓰지 않는다. 아래 원문은 이력이다.] `GRANT_PENDING#` 은 이메일 confirm 에서 쓰지 않고, 다른 쓰기 경로도 계약에 없다(운영자 부여는 version 조건만 쓴다). 키 이름은 재사용하지 않는다.
+
 §3.10 "자동 부여 실패 후 자동 복구 경로 [제안 · Owner 결정 대기]" 블록의 방향을 다음처럼 확정하고, 이름만 제안으로 둔다.
 
 **[확정]**
@@ -3120,7 +3124,7 @@ flowchart LR
 - 일반 로그아웃 뒤 이미 발급된 Access 의 최대 잔존 시간은 30분(시계 오차 허용 적용 시 +O-2)이다(DEC-159 의 UNKNOWN 해소). 검증자의 시계 오차 허용(O-2 10초) 적용 여부는 UNKNOWN 이다. [2026-12-18 · A11 확정 표기] 시계 오차 설정값은 구현 기준 기본 10초, 상한 30초다(PR #108). 검증자 코드가 이 값을 실제로 적용하는지의 확인과 실측은 UNKNOWN·NOT_RUN으로 남긴다. Refresh 폐기가 Access 를 즉시 무효화하지 않는다는 점은 그대로다.
 - 쿠키 `__Secure-devai_refresh`, HttpOnly·Secure, `Domain` 미지정(host-only), `Path` 는 Dev AI 인증 API 에 필요한 최소 공통 경로. SameSite 는 실제 same-site 관계 확인 뒤 `Lax` 우선. 승인된 Origin 에 한해 credentials, CSRF·Origin 검증. §4.9 의 쿠키 이름·Path 택일 (가)/(나) 는 이름 확정과 `Path` 한정(나 계열)으로 해소되며 `__Host-` 접두 안은 쓰지 않는다.
 - Dev AI 인증 엔드포인트는 기존 API 버전·라우팅 규칙에 맞춰 제품 경로와 분리한다. 기존 Finance·Carelog·MCP 세션 계약은 불변이다.
-- 자동 복구 표식 이름 `GRANT_PENDING#`. 신규 로그인 ID 허용 문자 `[a-z0-9._-]`, 4~32자.
+- [2026-12-18 Owner 결정으로 대체(DEC-176): GRANT_PENDING# 폐기] 자동 복구 표식 이름 `GRANT_PENDING#`. 신규 로그인 ID 허용 문자 `[a-z0-9._-]`, 4~32자.
 - 이메일 인덱스 키는 HMAC-SHA256 방향이며 HMAC 키는 서명 키와 분리한다. 이메일 평문을 인덱스 키·로그·감사 기록에 불필요하게 노출하지 않는다.
 - 활성화 조건은 J.1 그대로다. 구현은 Draft 로 진행할 수 있으나 미발효 계약에 의존하는 코드의 병합·활성화는 금지다.
 
@@ -3140,7 +3144,7 @@ flowchart LR
 **미결·UNKNOWN**
 - SameSite 최종값(cross-site 이면 `Lax` 불가, 실측 NOT_RUN), 승인된 FE Origin 실제 값, 쿠키 `Max-Age`(제안: 회전 때마다 유휴 30일, 절대 만료를 넘지 않음), 추가 CSRF 방어 방식(제안: Origin 정확 일치 + `Content-Type: application/json` + 사용자 지정 헤더).
 - Access 서명 알고리즘·`kid` 규칙·키 보관 위치·환경변수 이름, 시계 오차 허용 적용(설정값 10초·상한 30초는 PR #108 기준으로 확정, 검증자 적용 코드 확인은 UNKNOWN).
-- 복구 Use Case 진입점(로그인 vs 별도 호출)과 상한 구체 값, 경보 임계값, `GRANT_PENDING#` 쓰기 시점.
+- 복구 Use Case 진입점(로그인 vs 별도 호출)과 상한 구체 값, 경보 임계값, `GRANT_PENDING#` 쓰기 시점. [2026-12-18 Owner 결정으로 대체(DEC-176): 자동 복구가 폐기되어 이 미결은 닫힌다.]
 - 이메일 정규화 규칙의 구체 내용, HMAC 키 보관·회전 주기·기존 키 이전, 평문 속성(`PROFILE.primaryEmail`, `EXT#` `emailSnapshot`) 처리, 가입 중복 응답에서 계정 존재 노출 여부.
 - 해제 화면 재로그인 유지·폐지, MCP `clientId`·등록 방식·scope(J.4 그대로 UNKNOWN), 로그인 ID 사전 검사.
 
@@ -3199,6 +3203,7 @@ flowchart LR
 - Dev AI 웹 로그인 화면과 MCP OAuth 동의 진입 로그인 화면이 같은 Google 로그인 기능을 재사용한다. 동의 진입값(clientId·interactionUid·bindingHash·scope)이 있으면 완료 뒤 기존 동의 화면으로, 없으면 웹 홈으로 돌아간다.
 - 회원가입과 Beta 이용 권한은 분리한다. Google 가입은 GRANTED 를 자동 부여하지 않는다. 권한 없는 계정의 로그인 결과는 기존 "권한 없음/승인 대기" 흐름을 재사용한다.
 - Google 인증은 기존 Identity(Identity Lambda, DynamoDB)에 최소 범위로 추가한다. 신규 인증 서버·DB 마이그레이션·새 테이블은 없다. 이메일 로그인은 유지한다.
+- 2026-12-18 추가 결정(DEC-176): 이메일 가입과 Google 가입의 Beta 권한 정책은 같다. 회원가입·ACTIVE 와 Beta 이용 권한(GRANTED)은 분리하며, 두 가입 방식 모두 GRANTED 를 자동 부여하지 않는다. 권한은 운영자 부여(RPL-537, §3.10 재부여 조건)로만 준다. 2026-12-17 '이메일 인증 완료 시 자동 GRANTED' 는 이 결정으로 대체된다. 신규 운영자 시스템은 없다.
 
 **L.2 작성자 기술 방향 (Owner 확정 아님, Main 확정 항목은 L.10 참조)**
 - 서버 측 OIDC: Authorization Code + PKCE(S256) + nonce. 브라우저에는 토큰·client secret 을 두지 않는다.
@@ -3311,8 +3316,8 @@ flowchart LR
 | 5 | OAUTHSTATE# 위치 | Identity 테이블 | §L.5 |
 | 6 | FE 분기 | 계약에는 오류 코드만 둔다(§L.7). 화면 문구와 완료 페이지 분기는 FE 소관 | §L.7 |
 
-**Owner 확인 (1건)**
-1. 이메일 가입 인증 완료 시 자동 GRANTED(2026-12-17 Owner, §3.10 자동 부여)와 Google 가입 자동 부여 없음(2026-12-18)이 서로 다르다. 이 차이는 Owner 결정 대기이며 이 절은 해소하지 않는다. 발효 시 Owner 확인을 받는다.
+**Owner 결정 (1건, 2026-12-18 결정됨, DEC-176)**
+1. 이메일 가입과 Google 가입 모두 Beta 권한(GRANTED)을 자동 부여하지 않는다. 2026-12-17 '이메일 인증 완료 시 자동 GRANTED'(§3.10 자동 부여, DEC-160 자동 복구 포함)는 대체되었다. 이메일 confirm 트랜잭션의 GRANT_PENDING# 표식과 자동 부여 문장은 위 원문 옆에 대체 메모를 달았다. 구현 코드와 테스트의 정합화는 구현 PR 에 위임한다.
 
 **구현 PR 확인 사항 (판단 아님, UNKNOWN)**
 - 시계 오차 O-2 는 §5.5 확정 표기(10초, 상한 30초)를 따른다. 검증 코드의 실제 적용은 UNKNOWN.
@@ -3321,7 +3326,7 @@ flowchart LR
 - 기존 이메일 계정과 Google 계정의 연결 기능과 해제·재연결 흐름은 후속이며 이 절에 없다.
 
 **L.11 기존 불일치(기록만, 바꾸지 않음)**
-- 이메일 가입 인증 완료 시 자동 GRANTED(2026-12-17 Owner, §3.10 자동 부여)와 Google 가입은 자동 부여가 없다는 결정이 서로 다르다. 이 차이는 §L.10 Owner 확인 1번이다.
+- 이메일 가입 인증 완료 시 자동 GRANTED(2026-12-17 Owner, §3.10 자동 부여)는 2026-12-18 결정으로 대체되었다. Google 가입과 같이 자동 부여가 없다. 이 차이는 2026-12-18 Owner 결정(DEC-176)으로 닫혔다(§L.10). 두 방식 모두 자동 부여가 없다. 기존 자동 부여 코드와 테스트의 제거는 구현 PR 범위다.
 
 **L.12 변경 위치**
 
