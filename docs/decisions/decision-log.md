@@ -6737,6 +6737,31 @@ Jira: RPL-447 (상위 RPL-446)
 
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md]
 
+---
+
+## DEC-169 — 2026-12-18 Owner가 A1~A23 결정 방향을 수용하고, 최종 계약 발효는 별도 승인으로 둔다 (RPL-446)
+
+**Status:** accepted (방향 수용, Owner 2026-12-18). 최종 발효는 아직 아니다. 계약 문서는 발효 전 상태를 유지한다.
+**Owner / scope:** Dev AI 인증 계약 전체 (계약 `platform-v2-auth-contract.md`, 승인 묶음 `devai-v01-activation-bundle.md`)
+**Decision date:** 2026-12-18
+**Approval source:** 2026-12-18 Owner 지시(Main 세션 전달, Goal 지시 요지). 기록 링크는 Main 이 RPL-446 코멘트로 추가한다(미기입).
+Jira: RPL-446 (상위 RPL-422)
+
+결정:
+
+- Owner 는 A1~A23 의 결정 방향을 수용한다. 이것은 방향 승인이다. 발효 승인이 아니다.
+- 최종 발효 전에 A11·A15·A18·A19·A20·A22 의 정리 항목을 계약에 반영한다. 정리 방식은 승인 묶음 맨 앞 표를 따른다.
+- 최종 발효 대상 HEAD 와 변경 사항은 하나의 승인 묶음으로 제시한다.
+
+결정하지 않은 것(이 DEC 로 확정하지 않는다):
+
+- 최종 계약 발효 자체(별도 Owner 승인).
+- A20·A22·SES 응답 시간 차이 열거 가능성은 근거 분석 반영 대기다.
+
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md]
+
+---
+
 ## DEC-147 — Governance v1.4·Taxonomy §8.3을 Owner 수락·발효한다 (RPL-208)
 
 **Status:** accepted
