@@ -9904,7 +9904,7 @@ affected_docs: [docs/decisions/decision-log.md]
 **Status:** accepted (방향 결정, Owner 2026-12-18). 계약 발효·구현·활성화 아님(부록 L 은 발효 전).
 **Owner / scope:** Dev AI 웹 로그인과 MCP OAuth 동의 진입 로그인의 Google 로그인 (Identity Lambda, DynamoDB)
 **Decision date:** 2026-12-18
-**Approval source:** 2026-12-18 Owner 결정(Main 세션 전달). 근거 링크: 계약 PR https://github.com/ranikun-labs/harness-foundation-docs/pull/123 (RPL-557).
+**Approval source:** 2026-12-18 Owner 결정(Main 세션 전달). 근거 링크: RPL-557 Jira 코멘트 https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=11760 및 https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=11761, RPL-446 Jira 코멘트 https://ranikunlabs.atlassian.net/browse/RPL-446?focusedCommentId=11764, 계약 PR https://github.com/ranikun-labs/harness-foundation-docs/pull/123 (RPL-557).
 Jira: RPL-557 (관련 RPL-446)
 
 결정:
@@ -9914,6 +9914,7 @@ Jira: RPL-557 (관련 RPL-446)
 - Dev AI 웹 로그인과 MCP OAuth 동의 진입 로그인이 같은 Google 로그인 기능을 재사용한다. 동의 진입값이 있으면 완료 뒤 기존 동의 화면으로, 없으면 웹 홈으로 돌아간다.
 - 회원가입과 Beta 이용 권한은 분리한다. Google 가입은 GRANTED 를 자동 부여하지 않는다. 권한 없는 계정의 로그인 결과는 기존 "권한 없음/승인 대기" 흐름을 재사용한다.
 - 2026-12-18 추가 결정: 이메일 가입과 Google 가입의 Beta 권한 정책을 같게 한다. 두 방식 모두 GRANTED 를 자동 부여하지 않는다. 2026-12-17 '이메일 인증 완료 시 자동 GRANTED'(DEC-160 자동 복구 포함)는 이 결정으로 대체된다. 권한은 운영자 부여(RPL-537)로만 준다. 신규 운영자 시스템은 없다.
+- [Main 보충, 2026-12-18] 권위 이메일 조건: gmail.com·googlemail.com 이거나 id_token 에 hd 클레임이 있을 때만 신규 가입·pending 인수·email_in_use 안내를 한다. 그 밖은 general_error. 진입값이 있는 로그인은 max_age=0 과 prompt=select_account 로 재인증을 요구하고 auth_time 을 검사한다. 실제 Google 동작은 DEV E2E 확인(UNKNOWN).
 - GRANT_PENDING# 표식은 폐기한다(DEC-166 의 표식 이름 확정은 이 결정으로 효력을 잃는다). 이메일 confirm 에서 쓰지 않으며 다른 쓰기 경로도 계약에 없다.
 - 기존 Identity(Lambda·DynamoDB)에 최소 범위로 추가한다. 신규 인증 서버·DB 마이그레이션·새 테이블은 없다. 이메일 로그인은 유지한다. MCP OAuth 경로는 바꾸지 않는다.
 
