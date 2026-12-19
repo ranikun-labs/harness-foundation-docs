@@ -14,7 +14,7 @@
 2. **Dev AI 경로는 이미 DynamoDB로 동작하는 조립이다.** 재사용 대상이다. 단, 일반 경로와 세션 모델·잠금·이메일 유일성 규칙이 서로 다르다(§3 갭 표의 G-2, G-3, G-5).
 3. **"완전 이전"의 범위가 문서마다 다르다.** DEC-151은 Identity만 옮기고 Finance·Carelog는 Aurora에 남긴다. DEC-171은 전체 회원 데이터를 DynamoDB SSOT로 통합하는 방향이다. 어느 범위인지 Owner가 정해야 단계 2 범위가 정해진다(§5 O-2).
 4. **가장 큰 실질 갭은 세 가지다.** (a) 일반 경로 포트 어댑터 누락, (b) Carelog·Finance·shared signup의 가입 흐름이 Aurora·JDBC에 묶여 있음, (c) 실행 진입점(Lambda 호스트)이 현재 dev 소스에 없음.
-5. **시간 조건 충돌.** DEC-171은 "Dev AI V0.1 출시 이후, 지금은 상세 설계·구현·Migration·Cutover를 시작하지 않는다"라고 정했다. 이 문서는 설계 초안이며 구현 착수가 아니다. 단계 2 착수 전에 Owner가 시점을 확정해야 한다(§5 O-1).
+5. **시간 조건 충돌.** DEC-171은 "Dev AI V0.1 출시 이후, 지금은 상세 설계·구현·Migration·Cutover를 시작하지 않는다"라고 정했다. 이 문서는 설계 초안이며 구현 착수가 아니다. 단계 2 착수 전에 Owner가 시점을 확정해야 한다(§5 O-1). (§8로 갱신됨)
 
 ## 1. 현재 Aurora(관계형)에 의존하는 Identity 기능
 
@@ -71,7 +71,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | G-1 | 일반 경로 포트 Bean(가입·자격·refresh·상태) | Aurora 어댑터만 Bean. Dynamo 어댑터는 Dev AI 조립 안에서만 생성 | `store=dynamodb`일 때 `AccountRegistrationPort`, `CredentialPort`, `RefreshFamilyPort`(또는 `TokenSessionPort` 대체), `AccountStatusPort` 읽기 어댑터를 Bean으로 노출. 키는 §4.2 표 그대로 | 포트 계약 동등(IdentityPortContractTest로 검증) | 중간. Bean 중복 충돌 위험. 조립 순서 문제 |
 | G-2 | refresh 세션 모델 | Aurora: 계정당 1행, 평문 원문 저장, 재사용 탐지 없음 (F4·F5) | `RT#<sha256>/TOKEN`, `ACCT#<id>/RFAM#<familyId>`(Dynamo 설계). 회전 TransactWrite 1회 | 재사용 시 family 폐기. 단일 활성 세션 또는 family 중 **Owner 결정** | **높음**. 일반 경로를 옮기면 보안 수준이 올라가지만 로그인 동작이 바뀐다. 평문 원문을 옮기면 안 된다(G-2-b) |
 | G-2-b | 기존 refresh 행 이전 | `refresh_token.refresh_token` 평문 500자 | 이전 금지 또는 해시 변환 후 family 생성. 기본안은 재로그인 1회(통합 설계 D-6) | 원문 토큰을 DynamoDB에 저장하지 않는다 | 높음. 원문 복사 시 DB 유출이 곧 세션 탈취다 |
-| G-3 | 이메일 유일성 | Aurora: `platform_accounts.primary_email`에 **제약 없음**(`V1` `:4-11`, `PlatformAccountEntity.java:44`). 로그인 ID만 UNIQUE | `EMAIL#<normalized>/OWNER` 잠금 + `attribute_not_exists` 조건(Dynamo 설계) | 이메일은 계정 간 유일(Dynamo 쪽 규칙). Aurora는 이 불변식이 없었다 | **높음**. Aurora 데이터에 같은 이메일이 여러 계정에 있으면 이관 시 충돌한다. 데이터 존재 여부는 UNKNOWN(U-3) |
+| G-3 | 이메일 유일성 | Aurora: `platform_accounts.primary_email`에 **제약 없음**(`V1` `:4-11`, `PlatformAccountEntity.java:44`). 로그인 ID만 UNIQUE | `EMAIL#<HMAC(normalized)>/OWNER` 잠금 + `attribute_not_exists` 조건(현행 코드: `adapter/dynamodb/DynamoAccountRegistrationAdapter.java:90`, HMAC 방향은 DEC-167) | 이메일은 계정 간 유일(Dynamo 쪽 규칙). Aurora는 이 불변식이 없었다 | **높음**. Aurora 데이터에 같은 이메일이 여러 계정에 있으면 이관 시 충돌한다. 데이터 존재 여부는 UNKNOWN(UNK-1) |
 | G-4 | 계정 상태 원장(차단·정지·탈퇴·권한 부여) | Aurora 행 잠금(`JpaAccountStatusLedgerAdapter.java:17`) | `account-status` 단일 항목 조건부 쓰기(`version = :readV`), 마커 단조 증가 | 전이는 한 곳에서만. version 단조. 마커 단독 갱신은 version 불요(계약 §3.2 개정 블록) | 중간. 일반 경로 원장 Bean이 없다(CLI opt-in만) |
 | G-5 | 로그인 잠금(실패 횟수 제한) | Aurora에 없음(`IdentityCredentialAdapter.java:40-56`에 카운터 없음). Dev AI는 `LOGINFAIL` 카운터 있음 | `ACCT#<id>/LOGINFAIL`, 익명 카운터 키(HMAC) | 존재 여부 누설 방지 응답 하한 | 중간. 일반 경로에 잠금을 넣으면 동작 변화. 빼면 Dev AI와 불일치 |
 | G-6 | 외부 계정(Kakao) | Aurora `external_identities` UNIQUE(provider, subject) | `EXT#<provider>#<subject>/OWNER` + 역참조 `ACCT#<id>/EXT#...` | provider·subject 유일. 계정 존재 조건 | 중간. Google은 이미 있음 |
@@ -111,7 +111,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 
 | # | 결정 | 추천 | 버리는 것 |
 |---|---|---|---|
-| O-1 | 시점: DEC-171이 "출시 후"로 정한 상세 설계·구현을 이 epic에서 지금 시작하는가 | 설계 초안까지만 지금. 구현(U-1 이후)은 Dev AI V0.1 출시 조건 확인 후 승인 | 출시 전 병목 해소 속도 |
+| O-1 | 시점: DEC-171이 "출시 후"로 정한 상세 설계·구현을 이 epic에서 지금 시작하는가 (§8로 갱신됨) | 설계 초안까지만 지금. 구현(U-1 이후)은 Dev AI V0.1 출시 조건 확인 후 승인 | 출시 전 병목 해소 속도 |
 | O-2 | 범위: Identity만(DEC-151) 또는 Finance·Carelog 계정까지(DEC-171) | Identity 일반 경로까지를 단계 2 범위로. Carelog·Finance 가입은 별도 epic | 전체 SSOT 통합의 한 번에 끝내기 |
 | O-3 | refresh 세션 모델: 계정당 1개 또는 family | family(재사용 탐지 있음). 보안 불변식 유지 | 일반 로그인 1기기 제한 동작 |
 | O-4 | 이메일 유일성 정책을 일반 계정에도 적용할지 | 적용(EMAIL# 잠금). 중복 데이터는 이관 전 정리 | 기존 계정의 중복 이메일 허용 |
@@ -122,6 +122,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | O-9 | `DynamoGrantPendingAdapter`(DEC-176 폐기 대상) 삭제 시점 | U-11로 별도 정리 | 즉시 삭제의 단순함 |
 | O-10 | Aurora 데이터 보존 기간과 Cutover 롤백 기준 | 통합 설계 §12 S5 Owner Gate 그대로 | — |
 | O-11 | "기존 Upstash" 위치(통합 설계 D-5) | Owner가 위치 1줄 제공 | — |
+| O-12 | 이전 계정의 이메일 잠금에 인증 근거가 없을 때 `verifiedAt`·`pendingExpiresAt` 처리 | 인증 전 잠금 상태로 두고 재인증을 요구한다(추천). 임의로 `verifiedAt`을 채우지 않는다 | 잠금 탈취 위험 방지 vs 재인증 부담 |
 
 ### 5.2 UNKNOWN (추측하지 않음)
 
@@ -129,15 +130,17 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 |---|---|---|---|
 | UNK-1 | 운영·DEV Aurora에 같은 이메일을 가진 계정이 있는가 | G-3 이관 충돌 | 읽기 전용 집계(Owner 승인 후) |
 | UNK-2 | 운영 데이터 규모(계정 수, refresh 행 수) | 이관 시간·비용 | 같은 방식 |
-| UNK-3 | Aurora 비밀번호 해시(BCrypt 파라미터)와 Dynamo 쪽 `PasswordEncoder` 설정이 같은가 | 해시 그대로 이전 가능 여부 | 두 설정 비교(코드 확인 가능, 이번 조사에서는 미확인) |
+| UNK-3 | Aurora 비밀번호 해시(BCrypt 파라미터)와 Dynamo 쪽 `PasswordEncoder` 설정이 같은가 | 해시 그대로 이전 가능 여부 | 두 설정 비교(코드 확인 가능, 이번 조사에서는 미확인) (§8로 갱신됨) |
 | UNK-4 | 실제 DEV에서 `/api/v1/auth/**`를 처리하는 곳이 platform-core인지 carelog-be인지(계약 U-1) | 구현 대상 판정 | DEV 라우팅 확인. carelog-be 인증 코드 비교는 이번 범위 밖(NOT_RUN) |
-| UNK-5 | Redis blacklist 지속성과 재시작 시 유지 여부(계약 U-4) | G-12 | Redis 설정 확인 |
+| UNK-5 | Redis blacklist 지속성과 재시작 시 유지 여부(계약 U-4). Gateway가 `blacklist:<token>` 키를 읽는 것은 확인됨(§3 T-06) | G-12 | Redis 설정 확인 |
 | UNK-6 | Identity Lambda 진입점이 어느 저장소·브랜치에 있는가(RPL-536 측정 코드 위치) | G-13 | platform-infra·RPL-536 브랜치 확인(이번 범위 밖) |
 | UNK-7 | `identity-table`·`account-status-table`의 실제 테이블 이름과 Terraform 정의(통합 설계 §4.2 `dev-platform-identity`) | 키·IAM 검증 | platform-infra 읽기(이번 범위 밖, NOT_RUN) |
 | UNK-8 | 기존 `shared_signup` 운영 행 존재 여부 | G-11 | 읽기 전용 집계 |
 | UNK-9 | 계약 §3.11.9의 Owner 미정 항목 | G-11 | 계약 문서 확인 |
+| UNK-10 | Carelog 측 계정 쓰기 주체와 `publicId`·`organizationId` 매핑 출처(carelog-be 인증·계정 코드 포함) | §8.1 단일 writer, §8.3 userId 매핑 | carelog-be 읽기 확인(이번 범위 밖, NOT_RUN) |
+| UNK-11 | 공유 가입 내부 API의 호출 측과 호출 계약 | G-11, §8.2 | 호출 측 저장소 확인(이번 범위 밖, NOT_RUN) |
 
-### 5.3 시험 기준 검증 상태
+### 5.3 시험 기준 검증 상태 (§8로 갱신됨)
 
 - 테스트 실행: NOT_RUN(문서 전용 작업).
 - AWS·DB 조회: NOT_RUN(이번 단계 범위 밖, 승인 없음).
@@ -160,7 +163,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 
 ## 8. 보강 (2차, 2026-12-19, RPL-559)
 
-이 절의 모든 항목은 **후보와 추천**이다. 결정이 아니다. DEC-171의 시점 변경은 별도 결정 기록 초안(`docs/RPL-559-dec171-timing`, dev 대상 PR)에서 다룬다. 외부 근거 중 Confluence 03(page 51904513), 05(page 51970049)는 2026-12-16 v2·v3이며 둘 다 PROPOSED(채택 미승인)다. 요지는 `/tmp/claude-0/s/029350314650/scratchpad/p17-confluence-context.md`에 있다.
+이 절의 모든 항목은 **후보와 추천**이다. 결정이 아니다. DEC-171의 시점 변경은 별도 결정 기록 초안(`docs/RPL-559-dec171-timing`, dev 대상 PR)에서 다룬다. 외부 근거 중 Confluence 03(page 51904513), 05(page 51970049)는 2026-12-16 v2·v3이며 둘 다 PROPOSED(채택 미승인)다. 요지는 Jira RPL-559 코멘트 11772 또는 Confluence 페이지 51904513·51970049를 참조한다.
 
 ### 8.1 데이터 모델 (후보)
 
@@ -181,7 +184,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 
 - 기존 Dev AI 테이블 재사용 여부(후보): `dev-platform-identity`(이름은 통합 설계 §4.2 기준이며 코드에는 런타임 주입만 있다. `DevAiAuthProperties.java:101` `identity-table`, UNK-7) 재사용을 추천한다. 그룹을 키 prefix로 나누고 writer는 Identity Lambda 하나로 둔다.
 - 트레이드오프: 테이블 단위 IAM 경계가 넓어진다(OAuth Lambda는 이 테이블 권한이 없어야 한다). 통합 설계 §4.1은 이를 이유로 별도 테이블을 추천했다. 제품 가입 saga나 Membership이 많아지면 테이블을 나누는 편이 낫다. 전환 초기에는 재사용하고 IAM 경계가 필요해질 때 분리한다.
-- 단일 writer 규칙(후보): 각 그룹의 쓰기 주체는 Identity Lambda 하나다. Carelog·Finance 서비스는 이 테이블에 직접 쓰지 않고 Identity API를 호출한다. 현재 Carelog 측 계정 쓰기 여부는 UNK-9(carelog-be, 범위 밖)다.
+- 단일 writer 규칙(후보): 각 그룹의 쓰기 주체는 Identity Lambda 하나다. Carelog·Finance 서비스는 이 테이블에 직접 쓰지 않고 Identity API를 호출한다. 현재 Carelog 측 계정 쓰기 여부는 UNK-10(carelog-be, 범위 밖)다.
 - GSI: 인증 판정에는 쓰지 않는다(Confluence 03 불변식, 최종 일관). 운영자 조회 등 실측 접근 패턴이 생길 때만 후보로 둔다. 초기 GSI는 없음(통합 설계 §4.2와 같음).
 - TTL: 정리 전용이다. 만료·폐기 판정은 저장된 시각과 마커 비교로 한다(계약 §4, 통합 설계 §4.4).
 
@@ -191,11 +194,11 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 |---|---|---|---|---|
 | `POST /api/v1/auth/login` | `ApiResponse<LoginResponse{accessToken, refreshToken}>` (`AuthController.java:52-56`, `dto/response/LoginResponse.java`) | access·refresh 모두 HMAC JWT, `sub=accountId`, access에 `organizationId`·`role`·`publicId` (`JwtTokenProvider.java:50-55`, refresh :64-67) | 응답 형태와 클레임 집합 유지 | 세션 모델을 바꾸면 "계정당 1행" 동작이 바뀐다(`TokenSessionJpaAdapter.replaceForAccount` :47-68). 로그인 응답의 Carelog 클레임 호출은 ECS 의존으로 남는다(`AuthServiceImpl.java:60`) |
 | `POST /api/v1/auth/refresh` | `ApiResponse<TokenRefreshResponse{accessToken, refreshToken}>` (`AuthController.java:73-77`) | 회전마다 새 refresh JWT (`AuthTokenIssuanceService.java:45-55`) | 응답 형태 유지. 재사용 탐지를 넣으면 중복 제출 클라이언트가 세션을 잃을 수 있다 | 계약 §4.4 "grace 없음(DEC-105)"과 맞춰야 한다. 재사용 탐지 기준이 바뀌면 기존 클라이언트 동작이 바뀐다 |
-| `POST /api/v1/auth/logout` | 본문 없음 (`AuthController.java:60`) | — | 차단 쓰기가 성공해야 성공(계약 §9) | **Gateway 호환 키 깨짐 위험**. `RedisTokenBlacklistAdapter`는 "Gateway-compatible blacklist key/value/TTL 계약"을 지킨다고 적혀 있다(`:11`, 쓰기 `:25`). Gateway가 Redis 키를 읽는다면, DynamoDB 마커로 바꾸기 전에 Gateway 검사 경로를 먼저 바꿔야 한다(계약 U-4, UNK-5) |
+| `POST /api/v1/auth/logout` | 본문 없음 (`AuthController.java:60`) | — | 차단 쓰기가 성공해야 성공(계약 §9) | **Gateway 호환 키 깨짐 위험**. `RedisTokenBlacklistAdapter`는 "Gateway-compatible blacklist key/value/TTL 계약"을 지킨다고 적혀 있다(`:11`, 쓰기 `:25`). Gateway가 `blacklist:<raw access token>` Redis 키를 읽는 것은 확인됨(platform-services `gateway-app/src/main/kotlin/com/ranikunlabs/platform/gateway/blacklist/RedisBlacklistService.kt:13`, 테스트 `gateway-app/src/test/kotlin/com/ranikunlabs/platform/gateway/filter/FinanceReferenceJwtVerifierTest.kt:203`). DynamoDB 마커로 바꾸기 전에 Gateway 검사 경로를 먼저 바꿔야 한다(계약 U-4, UNK-5) |
 | Kakao 인증 (`AuthController.java:80-90`) | Kakao 응답 DTO | 같은 HMAC JWT | 형태 유지 | Dynamo 구현 없음(G-6) |
 | Finance 참조 가입·로그인 (`FinanceReferenceAuthController.java:41`, `FinanceReferenceSignupController.java:40`) | `FinanceReferenceAccessTokenResponse{accessToken, tokenType, expiresAt}` | Finance 전용 JWT: `sub=accountId 문자열`, `iss`·`aud`는 설정값, `token_use=access`, 별도 서명 키 (`FinanceReferenceJwtAccessTokenIssuer.java:37-40`, `FinanceReferenceAccessService.java:61`) | 형태·클레임·서명 키 유지 | 서명 키가 Finance 설정에 따로 있다. 키 이전 시 Finance 검증 측 변경 필요 |
 | Dev AI 인증 (`DevAiAuthController.java` 엔드포인트, 본문 `:178`) | `{accessToken, tokenType, expiresAt}` + refresh는 쿠키 | access JWT: `iss`·`aud`·`sub=accountId`·`jti`만, 수명 1800초 (`DevAiJwtAccessTokenIssuer.java:18,50-52`) | DEC-164·DEC-165·DEC-177 유지 | Dev AI 토큰에는 `organizationId`가 없어 Carelog 리소스 접근에 쓸 수 없다. 이 분리는 유지해야 한다 |
-| 공유 가입 내부 API (`SharedSignupInternalController.java:43-61`) | 내부 전용 | — | 계약 §3.11 유지 | JDBC 의존(F12), 호출 측 계약 확인 필요(UNK-9) |
+| 공유 가입 내부 API (`SharedSignupInternalController.java:43-61`) | 내부 전용 | — | 계약 §3.11 유지 | JDBC 의존(F12), 호출 측 계약 확인 필요(UNK-11) |
 | Carelog 가입 (`CarelogRegistrationController.java:35`) | 가입 결과 | — | 상태 3종(PENDING·COMPLETED·CONFLICT) 유지 | Carelog 호출 saga(F10) |
 
 요약: 세 경로(일반·Finance·Dev AI)는 **같은 `sub`(계정 UUID)**를 쓴다. 토큰 형식·서명 키·발급자는 각각 다르다. 통합 시 바꾸면 안 되는 것은 `sub`, 응답 `{accessToken, refreshToken}` 형태, Carelog용 클레임 3종, Gateway가 읽는 블랙리스트 키다.
@@ -204,7 +207,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 
 현재 식별자(근거):
 - 계정 UUID: `platform_accounts.id`(`PlatformAccountEntity.java:27`). 일반 access·refresh의 `sub`(`JwtTokenProvider.java:50,64`), Dev AI `sub`(`DevAiJwtAccessTokenIssuer.java:52`), Finance `sub`(`FinanceReferenceAccessService.java:61`)가 같은 값이다.
-- Carelog 측 식별자: `organizationId`(테넌트), `publicId`(`CRMIdentityClaims.java`, Carelog 소유). 계정 UUID와 1:1 매핑이 필요하다. 매핑 출처는 Carelog 쪽 데이터(UNK-9).
+- Carelog 측 식별자: `organizationId`(테넌트), `publicId`(`CRMIdentityClaims.java`, Carelog 소유). 계정 UUID와 1:1 매핑이 필요하다. 매핑 출처는 Carelog 쪽 데이터(UNK-10).
 - 외부 계정: `provider + providerSubject`(`V1` `external_identities`), 계정 UUID로 연결.
 - Finance: 이름은 "opaque subject"이지만 실제 값은 계정 UUID 문자열이다(`FinanceReferenceAccessService.java:61`). 이 이름과 값의 차이는 문서상 위험이다. 나중에 실제로 opaque하게 바꾸면 Finance 검증이 깨진다.
 
@@ -221,7 +224,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 |---|---|---|---|
 | 비밀번호 해시 | 그대로 이관 가능(후보). 같은 BCrypt 인코더 빈을 쓴다 | `IdentityModuleConfiguration.java:36`(BCryptPasswordEncoder 기본 강도), `BcryptPasswordHashAdapter`가 같은 빈 사용. Aurora 행 샘플의 해시 접두(`$2a$` 등)와 강도는 **UNK-3** | 없음. 재해시하지 않는다. 해시 값을 로그·출력에 쓰지 않는다 |
 | 로그인 ID | 그대로 이관 | `V1` `password_credentials_login_id_key UNIQUE` | 없음. 대소문자 정규화 차이는 확인 필요(UNK-3 계열) |
-| 이메일 | 그대로 이관 + HMAC 인덱스 생성 | `PlatformAccountEntity.java:44`, Aurora에는 유일 제약이 없다 | 중복 이메일이 있으면 이관 전에 정리 필요(UNK-1) |
+| 이메일 | 그대로 이관 + HMAC 인덱스 생성 | `PlatformAccountEntity.java:44`, Aurora에는 유일 제약이 없다 | 중복 이메일이 있으면 이관 전에 정리 필요(UNK-1). 이전 계정의 `verifiedAt`·`pendingExpiresAt` 규칙은 아래 §8.5 M2 필수 항목 |
 | Access JWT | 서명 키를 그대로 쓰면 만료까지 유효 | `IdentityJwtProperties.secretKey`(`IdentityJwtProperties.java:12`) | 서명 키 교체 시 전원 재로그인. 키 교체는 별도 결정 |
 | Refresh JWT(일반) | 두 가지 방식 | 원문이 Aurora `refresh_token`에 평문 저장(`RefreshTokenEntity.java:39`, 길이 500, UNIQUE). 이관 시 원문을 SHA-256 해시로 `RT#`에 넣고 family를 만들면 유효 세션 유지 가능 | **추천: 재로그인 1회**(통합 설계 D-6, O-7). 이유: 원문 이관 자체가 노출 위험이고, 덤프 파일도 비밀로 다뤄야 한다 |
 | Dev AI refresh | 해당 없음 | Dynamo 원래 형식(무작위 토큰, 해시 저장) | 없음 |
@@ -235,7 +238,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 **흐름(후보)**
 1. M0 동결 조건(Owner 결정 O-10): Confluence 03은 상시 dual-write와 CDC를 제외했다. 따라서 Cutover 때는 짧은 쓰기 정지(로그인·가입·refresh 발급 중단)나, 정지 후 `updated_at` 기준 변경분 재추출 중 하나가 필요하다.
 2. M1 Export: Aurora identity 스키마에 읽기 전용 역할로 스냅샷을 뜬다. 테이블별로 스키마 버전(V6 기준)을 기록한다. 덤프 파일은 비밀로 취급한다(refresh 원문 포함).
-3. M2 Mapping: 버전 붙은 매핑 명세를 둔다. 항목은 source 테이블·컬럼, target 키, 타입·정밀도(`timestamp(6) with time zone` → UTC ISO), null·기본값, tenant, 관계·카디널리티, 삭제·tombstone(WITHDRAWN 등), 충돌 규칙, 알 수 없는 필드, 재시도 키다. 변환 불능·중복·고아 레코드는 **격리 목록**에 둔다. 조용히 버리지 않는다.
+3. M2 Mapping: 버전 붙은 매핑 명세를 둔다. 항목은 source 테이블·컬럼, target 키, 타입·정밀도(`timestamp(6) with time zone` → UTC ISO), null·기본값, tenant, 관계·카디널리티, 삭제·tombstone(WITHDRAWN 등), 충돌 규칙, 알 수 없는 필드, 재시도 키다. **이메일 잠금 항목의 `verifiedAt`·`pendingExpiresAt` 처리 규칙은 필수 항목이다.** 이전 계정에 인증 근거(검증 시각)가 없으면 `verifiedAt`을 임의로 채우지 않는다. 이 경우 잠금을 인증 전 상태로 둘지 여부가 Owner 결정(O-12)이다. 근거: `adapter/dynamodb/DynamoAccountRegistrationAdapter.java:91-95`의 인수 조건(`attribute_not_exists(verifiedAt) AND pendingExpiresAt < :now`)은 검증 없는 잠금을 다른 가입자가 가져갈 수 있게 한다. 변환 불능·중복·고아 레코드는 **격리 목록**에 둔다. 조용히 버리지 않는다.
 4. M3 Staging 적재: 운영 테이블과 분리된 staging 테이블에 idempotent 조건부 쓰기(`attribute_not_exists` 또는 버전 조건). 테이블별 키셋 체크포인트로 재시작한다.
 5. M4 검증(아래 체크리스트). 실패하면 M3부터 재실행한다.
 6. M5 역변환 round-trip: DynamoDB → 역 Export → 역 Mapping → Aurora staging → 같은 체크섬인지 확인한다. Cutover 후 새로 생긴 쓰기도 역변환할 수 있어야 한다(03 요구).
@@ -246,6 +249,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 - 건수: 테이블 그룹별 행 수 = 항목 수(예외 격리 목록 제외).
 - 키 집합 동일성: 계정 UUID, 로그인 ID, 이메일 HMAC 집합.
 - 유일성·관계: 이메일·로그인 ID 중복 0. 자격·상태·세션이 계정 UUID에 연결됨.
+- 이메일 잠금 보호: 이전된 계정의 이메일 잠금을 다른 계정이 가져가지 못함(`DynamoAccountRegistrationAdapter.java:91-95` 조건식을 이전 데이터에 대해 시험). 검증 근거가 없는 잠금은 인수 가능 상태가 되지 않아야 한다.
 - 시간대: 모든 타임스탬프를 UTC로 정규화한 뒤 비교.
 - tenant 격리: 제품 연결 항목의 `organizationId`가 원본과 같음.
 - 삭제·만료: WITHDRAWN과 만료 세션이 살아나지 않음. TTL 삭제 지연을 판정에 쓰지 않음.
@@ -267,23 +271,23 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 
 ### 8.6 하위 작업 분할과 완료 조건(DoD)
 
-승인 열 기준: "구현 가능"은 승인된 에픽 브랜치 안에서 진행 가능하다는 뜻이다. "Owner Gate"는 별도 승인이 필요하다. 실제 제품 인증·보안 변경은 병합 시 Owner 확인 대상이다(CLAUDE 기준 고정 목록).
+승인 열 기준: "구현 가능"은 **DEC-171 시점 변경 기록(hfd#126) 병합 및 구현 범위 승인 후**, 승인된 에픽 브랜치 안에서 진행 가능하다는 뜻이다. "Owner Gate"는 별도 승인이 필요하다. 실제 제품 인증·보안 변경은 병합 시 Owner 확인 대상이다(CLAUDE 기준 고정 목록).
 
 | ID | 제목 | 저장소 | 범위 | 완료 조건(DoD) | 의존 | 승인 |
 |---|---|---|---|---|---|---|
 | T-01 (U-1) | 일반 경로 포트 Bean 노출 | platform-services | `store=dynamodb`에서 가입·자격·상태 포트 Bean | 기동 테스트 PASS(관계형 플래그 제외). `store=jpa` 기동 결과 불변 | O-1, O-2 | 구현 가능 |
 | T-02 (U-2) | 상태 읽기 Dynamo 어댑터 | platform-services | `AccountStatusPort` ConsistentRead | 계약 §3.2 시험 PASS(행 없음·미지 값 거부) | T-01 | 구현 가능 |
 | T-03 (U-3) | refresh 세션 Dynamo 어댑터 | platform-services | 회전·재사용 탐지·원문 미저장 | 회전 1회, 재사용 시 family 폐기, 동시 회전 패자 처리 시험 PASS | O-3, O-7 | 구현 가능 (세션 모델 확정 후) |
-| T-04 (U-4) | 일반 가입 연결 | platform-services | 이메일·로그인 ID 중복 시험 | 동시 가입 50건 → 1건 성공 | O-4 | 구현 가능 |
-| T-05 (U-5) | 자격 확인·잠금 연결 | platform-services | 응답 하한, 실패 카운터 | 없는 ID와 틀린 비번 응답 동일, 상한 후 잠금 | O-5 | 구현 가능 |
-| T-06 (U-6) | 로그아웃·차단 마커 | platform-services, Gateway | 마커 기반 회수 + Gateway 블랙리스트 호환 | 계약 §9 순서 시험. Gateway 검사 경로 변경 후에만 Redis 제거 | O-3, UNK-5 | Gateway 변경 Owner 확인 |
-| T-07 (U-7) | Kakao·비밀번호 변경 Dynamo 어댑터 | platform-services | `EXT#`, `CRED#` 갱신 | 유일성·역참조 일치, 변경 시 세션 회수 | O-8 | 구현 가능 |
+| T-04 (U-4) | 일반 가입 연결 | platform-services | 이메일·로그인 ID 중복 시험 | 동시 가입 50건 → 1건 성공 | T-01, O-4 | 구현 가능 |
+| T-05 (U-5) | 자격 확인·잠금 연결 | platform-services | 응답 하한, 실패 카운터 | 없는 ID와 틀린 비번 응답 동일, 상한 후 잠금 | T-01, O-5 | 구현 가능 |
+| T-06 (U-6) | 로그아웃·차단 마커 | platform-services, Gateway | 마커 기반 회수 + Gateway 블랙리스트 호환. Finance Gateway 검증 경로(`FinanceReferenceJwtVerifierTest.kt:203`)를 범위에 포함 | 계약 §9 순서 시험. Gateway 검사 경로 변경 후에만 Redis 제거 | O-3, UNK-5 | Gateway 변경 Owner 확인 |
+| T-07 (U-7) | Kakao·비밀번호 변경 Dynamo 어댑터 | platform-services | `EXT#`, `CRED#` 갱신 | 유일성·역참조 일치, 변경 시 세션 회수 | T-01, O-8 | 구현 가능 |
 | T-08a (U-8a) | 제품 클라이언트 설정 이전 | platform-services, platform-infra | 시드 2행을 설정 항목으로 | 검증 함수 결과 동일 | O-8 | 설정 변경은 Owner Gate |
 | T-08b (U-8b) | Finance 가입 연결 | platform-services, finance 저장소 | Finance 가입 흐름 | Finance 계약 시험 PASS | O-2 | Owner 결정 후 |
 | T-08c (U-8c) | Carelog 가입 saga·shared signup | platform-services, carelog-be | saga 상태 전이, 멱등 | 상태 3종 시험 PASS | O-2, O-6 | Owner 결정 후 |
 | T-09 (U-9) | JPA↔Dynamo 포트 동등성 시험 | platform-services | `IdentityPortContractTest` 확장 | 같은 입력 같은 판정, 불일치 0 | T-01 이후 | 구현 가능 |
 | T-10 (U-10) | Identity Lambda 호스트 | platform-services | 핸들러, SnapStart 초기화 | 콜드 기동이 DB 없이 완료 | O-1 | 구현 가능(DEV 리소스는 Owner Gate) |
-| T-11 (U-11) | 죽은 코드 정리 | platform-services | `DynamoGrantPendingAdapter` 등 | 미배선 확인 후 삭제 | O-9 | 구현 가능 |
+| T-11 (U-11) | 죽은 코드 정리 | platform-services | `DynamoGrantPendingAdapter` 등 | 미배선 확인 후 삭제 | T-09, O-9 | 구현 가능 |
 | V-01 | 매핑 명세 문서 | harness-foundation-docs | §8.5 항목 구체화 | 리뷰 가능한 명세, 격리 규칙 포함 | O-2 | 문서 구현 가능 |
 | V-02 | Export·검증 도구(읽기 전용) | platform-services | 스냅샷 읽기와 체크섬 비교 | 로컬 합성 데이터 PASS. 실제 데이터 실행 없음 | V-01 | 구현 가능(실행은 Owner Gate) |
 | V-03 | staging 테이블·IAM | platform-infra | 테이블 생성 정의만 | 계획만. 생성은 운영 세션 한 곳만(DEC-085, RPL-400) | O-1 | Owner Gate |
