@@ -122,6 +122,12 @@
 >   - Dev AI 로그인 세션은 폐기 판정에서 제품 로그인 세션 쪽(`revokedAfter` 적용)으로 본다. 로그아웃 범위는 UNKNOWN(§3.10 보충 UNKNOWN(5))이다. [DEC-159 로 방향 확정(현재 로그인 Family 만 폐기), 부록 J.2 참조]
 > - 유지되는 안전 계약: 세 권한(`kms:Sign`, Snapshot 데이터 읽기, `ses:SendEmail`)은 한 함수에 모으지 않는다. Identity Lambda 가 이메일 인증용 `ses:SendEmail` 을 가지면 `kms:Sign` 은 다른 함수가 가진다(§6.2 개정). 모든 Lambda 는 VPC 밖이다.
 
+> **[개정 RPL-450 · 2026-12-19 · 발효 전] §2.1 IP 단위 요청 제한 카운터 저장소.** 위 개정 블록의 (a) "가입·로그인·인증코드 rate limit 카운터"를 Redis 용도에서 **제외**한다. Redis 허용 용도는 (b) Gateway blacklist 하나뿐이다. (a) 카운터는 DynamoDB identity 테이블 항목으로 정의한다.
+> - 키: `RL#<bucket>#<HMAC(IP 또는 IPv6 /64)>#<windowStart>`. `<bucket>` 은 아래 §11 개정 RPL-450 블록의 버킷 이름이다.
+> - 판정: 원자 `UpdateItem`(`ADD` 로 카운터 +1)에 조건식(카운터가 한도 미만일 때만 성공)을 붙여 한 번에 판정한다. 조건 실패는 제한 초과(429)다. 판정 근거는 키의 `windowStart` 시각 비교다. TTL 은 정리 전용이며, TTL 삭제 시점에 따라 판정이 달라지면 안 된다.
+> - 카운터는 정본이 아니다. 계정 상태·자격·마커 판정에 쓰지 않는다. §17.2.a 의 `version` 규칙은 이 항목에 적용하지 않는다(계정·자격 항목이 아니다). 카운터 쓰기는 Identity Lambda 만 한다(§2.1, §17.3).
+> - IP 원문은 저장하지도 로그에 남기지도 않는다. 해시 키는 이메일 인덱스 HMAC 키 `K` 에서 `K_ip = HMAC(K, "devai-ratelimit-ip")` 로 파생해 쓰며, `K` 를 그대로 재사용하지 않는다. 기존 로그인 실패 카운터의 `devai-loginfail-anon` 은 키 파생이 아니라 메시지 접두 방식(`HMAC(K, "devai-loginfail-anon\0" + …)`)이며, 이번 IP 키는 더 강한 키 파생을 쓴다. 두 방식의 통일 여부는 후속 과제다.
+
 ### 2.2 누가 무엇에 서명하고 누가 무엇을 검증하는가
 
 | 객체 | 서명 주체 | 서명 키 | 검증 주체 | 검증 방법 |
@@ -580,6 +586,7 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
   - `POST /api/v1/auth/dev-ai/signup`: 신규, 이메일 중복, 로그인 ID 중복 모두 `201 {"status": "verification_required"}` 다. 409 는 폐지한다. 400 과 503 은 그대로다.
   - 중복이면 계정·코드를 만들지 않고, 요청자 이메일로 "가입이 만들어지지 않았다" 안내를 보낸다.
   - 이메일 인증 제한 중 응답: confirm 은 `400 INVALID_REQUEST`, request 는 `202` 다. 429 는 쓰지 않는다.
+  - **[개정 RPL-450]** 위 규칙은 계정·이메일 단위 제한에 대한 것이다. IP 단위 제한 초과의 `429 RATE_LIMITED`(§11 개정 RPL-450)와 별개이며 충돌하지 않는다. IP 제한은 계정 존재를 드러내지 않는다.
   - **Owner 결정 대기:** 안내 문구, 로그인 ID 중복 안내가 로그인 ID 존재를 노출하는 문제의 수용 여부, 발송 방식(비동기 또는 시간 맞춤). 독립 검수 MINOR S1 이다.
 
 - **[4차 구현 사실 갱신(결정 아님, 발효 전) · 2026-12-17] 인증 API 로그인 실패 제한.** 구현 PR #108(platform-services, 미병합, HEAD a7ca0e65b73704deb76642d1554248622bc54c76, 독립 검수 4라운드 최종 MERGE_READY gate, CI 4/4 success). 이전 HEAD(92d8bf05…)와 3차 기록(c876e711…)은 대체됐다.
@@ -1911,6 +1918,26 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 - 모든 Lambda 는 VPC 밖이며 Redis·Aurora 를 쓰지 않는다.
 
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §11.** 위 줄은 "모든 Lambda 는 VPC 밖이며 Aurora 를 쓰지 않는다. Redis 는 Identity Lambda 만 §2.1 개정의 두 용도로 쓴다"로 바꾼다. Identity Lambda 도 Function URL 직접 호출 차단·예약 동시 실행 상한(O-10)·함수별 최소 권한을 MUST 따른다. OAuth·MCP Lambda 는 `identity` 테이블·제품 HMAC 에 접근하지 않는다(§10.4 개정).
+
+> **[개정 RPL-450 · 2026-12-19 · 발효 전] §11 IP 단위 요청 제한 계약 (Dev AI 인증 API).** 위 "RPL-450 에 위임" 항목의 세부 계약이다.
+> - 위 RPL-446 줄의 "Redis 두 용도"는 §2.1 개정 RPL-450 에 따라 (b) 하나로 읽는다(발효 전).
+> - **클라이언트 IP 출처.** 제한 키의 IP 는 API Gateway `requestContext` 의 `sourceIp` 만 신뢰한다(HTTP API payload v1.0 전제). `X-Forwarded-For` 등 클라이언트가 보낼 수 있는 헤더는 무시한다(위조 가능). payload 버전과 인프라 설정은 UNKNOWN 이며 인프라 확인 전에는 이 전제를 운영으로 보지 않는다. `sourceIp` 를 해석할 수 없으면 단일 `unknown` 버킷으로 계수한다(fail-closed).
+> - **진입 경로 전제(MUST).** 승인된 진입 경로(Cloudflare 등)가 API Gateway 앞에서 프록시하면 `sourceIp` 는 프록시 주소가 되어 모든 사용자가 한 버킷을 공유한다. 이때는 정상 사용자가 대량 429 를 받거나 제한이 무력화된다. 진입 경로 구성이 확인되기 전에는 이 제한을 운영에 켜지 않는다(확인 전까지 UNKNOWN).
+> - **응답 계약.** 제한 초과는 `429`, 헤더 `Retry-After`(초, 창 끝까지 남은 시간, 최소 1), 본문 `{"error":"RATE_LIMITED"}`. 계정 존재 여부·한도 값·남은 횟수는 응답하지 않는다. 카운터 저장소 장애는 `503` 으로 fail-closed 한다(요청을 통과시키지 않는다).
+> - **429 구분.** 이 429 는 IP 단위다. 가입 응답 형식(2차) 항목의 "429 는 쓰지 않는다"는 계정·이메일 단위 제한에 대한 규칙이며, 이 IP 제한과 별개다. 서로 충돌하지 않는다.
+> - **버킷과 기본 한도.** 설정으로 바꿀 수 있는 기본값이며 계약 고정값이 아니다. 모두 고정 창이다.
+>   - login 20/60s
+>   - signup 5/600s
+>   - verify-request 5/600s
+>   - verify-confirm 20/60s
+>   - google-start 20/60s
+>   - `consent` 공통 30/60s (consent-token·consent-confirm 두 경로 합산)
+>   - refresh 60/60s
+>   - 제외: logout, Google callback(state 검증으로 보호한다).
+>   - **버킷 판정 기준(MUST).** 버킷 판정은 원시 요청 문자열이 아니라 해당 핸들러에 실제로 도달하는 요청 기준이다. 디코딩·정규화 뒤의 경로를 핸들러 매핑과 같은 매처로 판정한다. 인코딩·대소문자·후행 슬래시·경로 매개변수 변형으로 계수 없이 통과하면 안 된다(MUST NOT). 판정할 수 없는 변형은 거부한다.
+> - **끄기 플래그.** `platform.identity.dev-ai-auth.ip-rate-limit.enabled`(기본 true). 운영 설정에서 이 값을 끄는 변경은 운영 설정 변경이므로 Owner 확인 대상이다.
+> - **§3.10.a 속도 제한 원칙과의 관계.** §3.10.a 는 "새 제한 장치를 설계하지 않고 기존 기능을 우선한다"고 정한다. API Gateway 스테이지 throttle 은 기존 기능이지만 IP 단위 계수를 제공하지 않아 이 항목을 막지 못한다. 따라서 이 IP 제한은 원칙의 예외가 아니라, 기존 기능으로 막을 수 없는 항목에 한한 보완이다.
+> - **한계(명시).** (1) 고정 창이라 창 경계 전후로 최대 2배 버스트가 가능하다. (2) 다수 IP 분산 공격은 막지 못한다. 보완은 API Gateway 스테이지 throttle(계획 값 10rps, burst 20, 적용 여부 UNKNOWN)과 예산 알람이다. 예산 알람은 별도 작업이며 아직 구현되지 않았다.
 
 - 토큰·code·state 원문은 MUST NOT 로그에 남긴다.
 

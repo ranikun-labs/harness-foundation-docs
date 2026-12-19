@@ -10007,3 +10007,12 @@ DEC-171 "결정하지 않은 것"과의 관계:
 
 affected_docs: [docs/decisions/decision-log.md]
 planned_supersession: "DEC-171 — 시점 항목만 부분 대체. 나머지 본문은 유효. 기록 병합 시 supersedes·superseded_by에 부분 대체임을 함께 적는다."
+
+## DEC-번호 미정(RPL-450) — 2026-12-19 IP 단위 요청 제한 카운터는 Redis 가 아니라 DynamoDB identity 테이블에 둔다 (RPL-450)
+
+**Status:** 제안 (Main 기술 판단 2026-12-19, Owner 확인 전). 계약 발효·구현 승인·운영 반영이 아니다.
+**Owner / scope:** Dev AI 인증 API IP 단위 요청 제한 카운터의 저장소와 계약 범위
+**Decision date:** 2026-12-19
+Jira: RPL-450
+근거: `platform-v2-auth-contract.md` §2.1·§11 개정 RPL-450 블록. Gateway 가 조회하는 Redis 의 위치와 VPC 밖 접근 가능 여부가 UNKNOWN(D-5)이라 Identity Lambda 가 의존할 수 없다. G4 동의 확인 토큰도 같은 이유로 Redis 에서 DynamoDB 로 옮겼다. 신규 ElastiCache·NAT 는 금지다.
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
