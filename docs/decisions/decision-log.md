@@ -9965,36 +9965,45 @@ affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-f
 
 ## DEC-178 — 2026-12-19 회원 SSOT DynamoDB 통합(DEC-171)의 준비 작업을 V0.1 출시 전 격리된 에픽 브랜치에서 병렬로 시작한다 (RPL-559, RPL-552)
 
-**Status:** accepted (Owner 2026-12-19 지시). 시점 항목만 부분 대체한다. 구현 착수 승인, 계약 발효, 운영 반영이 아니다.
+**Status:** accepted (Owner 2026-12-19 지시). DEC-171의 "시점" 항목만 부분 대체한다. 구현 착수 승인, 계약 발효, 운영 반영이 아니다.
 **Owner / scope:** 회원 데이터 정본(Identity SSOT) 통합 준비 작업의 시점과 진행 방식 (DEC-171 시점 항목 부분 대체)
 **Decision date:** 2026-12-19
-**Approval source:** 2026-12-19 Owner 지시(Main 세션 전달). Jira RPL-559 코멘트 11772 (기록 링크는 Main이 확인해 기입한다. 이 DEC 작성자는 코멘트 내용을 직접 확인하지 않았다).
+**Approval source:** 2026-12-19 Owner 지시(Main 세션 전달). Jira RPL-559 코멘트 11772. 작성자는 코멘트 원문을 직접 확인하지 않았다.
 Jira: RPL-559 (에픽), RPL-552 (DEC-171 관련 작업, 에픽 하위로 이동)
 관련: DEC-151, DEC-171, DEC-177
 
+DEC-171 원문 인용 (2026-12-18 기록, 이 DEC는 본문을 고치지 않는다):
+
+> 시점: Dev AI V0.1 출시 이후. 지금은 상세 설계·구현·DB Migration·Cutover를 시작하지 않는다. V0.1 출시 범위는 바뀌지 않는다.
+
+> 결정하지 않은 것(범위 밖, 이 DEC 로 확정하지 않는다):
+> - 상세 설계, Data Model, 계약 본문, 구현, DB Migration, Cutover 일정(출시 후 별도 승인).
+
 결정:
 
-- DEC-171의 "시점" 항목 중 **설계·분석과 승인된 구현 범위**는 출시 전에 병렬로 진행한다. 이전 문구의 "출시 이후에만 착수"를 이 범위에서 바꾼다.
-- 진행 방식:
-  - 에픽 통합 브랜치 `epic/RPL-559-identity-dynamodb`를 현재 dev 기준으로 구성한다.
-  - 하위 티켓별 feature 브랜치에서 구현하고, 에픽 브랜치로 병합한다.
-  - dev의 변경을 에픽 브랜치에 정기적으로 merge해 Drift를 줄인다.
-  - 공유 에픽 브랜치는 rebase나 force push를 하지 않는다.
-  - 에픽 → dev 병합은 V0.1 출시 이후 별도 승인으로 한다.
-- 분리 원칙: Dev AI V0.1 출시 업무와 Writer·Worktree를 분리한다. 출시 업무의 리소스와 진행을 방해하지 않는다.
+- DEC-171의 "시점" 항목 중 설계·분석, 그리고 하위 티켓별로 승인된 구현 범위는 출시 전에 진행한다. 이 DEC가 바꾸는 것은 이 범위의 시점뿐이다.
+- 위 범위는 격리된 에픽 통합 브랜치 `epic/RPL-559-identity-dynamodb`(현재 dev 기준으로 구성)에서 병렬로 진행한다.
+- 하위 티켓별 feature 브랜치에서 구현하고 에픽 브랜치로 병합한다.
+- dev 변경을 정기적으로 에픽에 merge해 Drift를 줄인다.
+- 공유 에픽 브랜치는 rebase나 force push를 하지 않는다.
+- 에픽 → dev 병합은 V0.1 출시 이후 별도 승인으로 한다.
+- Dev AI V0.1 출시 업무와 Writer·Worktree를 분리한다. 출시 업무의 리소스와 진행을 방해하지 않는다.
+- YOU-CORE 구현은 기존 위임 경계를 유지한다. 에픽에서 구현하는 범위는 위임된 승인 범위 안으로 한정한다.
+- 출시 후에는 준비된 결과를 재사용해 Delta 검수와 전환 절차만 진행할 수 있도록 준비한다.
+- DB Migration 코드는 에픽 브랜치 안에서만 작성할 수 있다(승인된 하위 티켓 범위). 작성한 코드의 실제 적용(DEV 포함)은 별도 승인이다.
 
-그대로 유지한다(이 DEC로 바꾸지 않는다):
+그대로 유지 (이 DEC로 바꾸지 않는다):
 
-- 실제 데이터 이전, 기존 Identity 제거, 공유 DEV 환경 변경, 운영 배포, DB Cutover는 하지 않는다. 각각 별도 Owner Gate다.
-- V0.1 출시 범위는 바뀌지 않는다.
-- DEC-171의 나머지 본문(통합 방향, Aurora는 제품별 비즈니스 데이터 중심 유지)은 그대로 둔다.
+- 실제 데이터 이전, 기존 Identity 제거, 공유 DEV 환경 변경, 운영 배포, DB Cutover. 각각 별도 Owner Gate다.
+- V0.1 출시 범위.
+- DEC-171의 통합 방향 결정(전체 회원 데이터 SSOT, Finance·Carelog·Dev AI 공통 Identity, Aurora는 제품별 비즈니스 데이터 중심 유지).
 
-결정하지 않은 것(이 DEC로 확정하지 않는다):
+DEC-171 "결정하지 않은 것"과의 관계:
 
-- 구현 착수 범위. 하위 티켓마다 승인 범위와 승인 레벨을 따로 정한다.
-- Data Model, API 계약 본문, 계약 개정. 계약 개정은 별도 PR과 독립 검수를 거친다(DEC-151 계획).
-- 기존 계정·토큰 이관 방식과 재로그인 범위(후보 상태, Owner 결정 대기).
-- 에픽 → dev 병합 시점과 기준(출시 이후 별도 승인).
+- 상세 설계, Data Model, 계약 본문, 구현, DB Migration, Cutover 일정은 여전히 이 DEC로 확정하지 않는다.
+- 설계·분석 산출물은 Owner 승인 전까지 후보이며 계약이나 발효가 아니다.
+- 구현과 DB Migration 작업은 하위 티켓별 승인 범위 안에서만 시작한다. Cutover 일정은 출시 이후 별도 승인이다.
+- DEC-170과의 관계 정리는 RPL-552 출시 후 검토로 남긴다.
 
 affected_docs: [docs/decisions/decision-log.md]
 planned_supersession: "DEC-171 — 시점 항목만 부분 대체. 나머지 본문은 유효. 기록 병합 시 supersedes·superseded_by에 부분 대체임을 함께 적는다."
