@@ -288,7 +288,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | T-09 (U-9) | JPA↔Dynamo 포트 동등성 시험 | platform-services | `IdentityPortContractTest` 확장 | 같은 입력 같은 판정, 불일치 0 | T-01 이후 | 구현 가능 |
 | T-10 (U-10) | Identity Lambda 호스트 | platform-services | 핸들러, SnapStart 초기화 | 콜드 기동이 DB 없이 완료 | O-1 | 구현 가능(DEV 리소스는 Owner Gate) |
 | T-11 (U-11) | 죽은 코드 정리 | platform-services | `DynamoGrantPendingAdapter` 등 | 미배선 확인 후 삭제 | T-09, O-9 | 구현 가능 |
-| V-01 | 매핑 명세 문서 | harness-foundation-docs | §8.5 항목 구체화 | 리뷰 가능한 명세, 격리 규칙 포함 | O-2 | 문서 구현 가능 |
+| V-01 | 매핑 명세 문서 | harness-foundation-docs | §8.5 항목 구체화 ([매핑 명세 초안](identity-dynamodb-mapping-spec.md)) | 리뷰 가능한 명세, 격리 규칙 포함 | O-2 | 문서 구현 가능 |
 | V-02 | Export·검증 도구(읽기 전용) | platform-services | 스냅샷 읽기와 체크섬 비교 | 로컬 합성 데이터 PASS. 실제 데이터 실행 없음 | V-01 | 구현 가능(실행은 Owner Gate) |
 | V-03 | staging 테이블·IAM | platform-infra | 테이블 생성 정의만 | 계획만. 생성은 운영 세션 한 곳만(DEC-085, RPL-400) | O-1 | Owner Gate |
 | V-04 | PITR·백업 계획 | platform-infra | 보관 기간·비용 | 계획 문서. 실제 활성화는 Owner Gate | O-10 | Owner Gate |
