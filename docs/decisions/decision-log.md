@@ -9926,3 +9926,37 @@ Jira: RPL-557 (관련 RPL-446)
 affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md]
 
 관련: RPL-557
+
+---
+
+## DEC-177 — 2026-12-19 Dev AI V0.1 토큰 발급자·대상, MCP 클라이언트 표시 이름, 인증 메일 발송 방식과 Secret 경로를 확정한다 (RPL-446)
+
+**Status:** accepted (Owner 2026-12-19). 계약 발효·발급 활성화·배포 아님. 발효와 활성화는 별도 Owner 승인(`devai-v01-activation-bundle`)을 따른다.
+**Owner / scope:** Dev AI V0.1 Access 토큰 iss·aud, MCP OAuth 클라이언트 표 값, 이메일 인증 발송 방식과 서명·HMAC 키 Secret 경로
+**Decision date:** 2026-12-19
+**Approval source:** 2026-12-19 Owner 결정(Main 세션 전달). 근거 링크: RPL-446 Jira 코멘트 https://ranikunlabs.atlassian.net/browse/RPL-446
+Jira: RPL-446 (관련 DEC-164, DEC-170, DEC-174)
+
+결정:
+
+- 토큰 발급자·대상: Issuer `urn:ranikunlabs:identity:devai`, Audience `devai-identity-api`. 기존 DEC-164 계약을 유지한다. 계약 J.8 작성자 확정안을 Owner가 확인했다.
+- MCP OAuth 클라이언트(§10.2 G5 고정 표): clientId `devai-claude`, 동의 화면 표시 이름 `Claude (claude.ai)`, scopes_cap `mcp:read`.
+- 표시 이름은 향후 Claude Code·ChatGPT·Codex 등 다른 클라이언트와 구분하기 위한 이름이다.
+- 인증 메일: SES 실발송으로 확정한다. 발신 주소 `verify@notify.ranikunlabs.com`.
+- Secret 경로(값은 문서·채팅·로그에 쓰지 않는다): 서명 키 `ranikun/dev/identity/devai-signing-key`, 이메일 HMAC 키 `ranikun/dev/identity/devai-email-hmac-key`.
+- DEV 검증은 DEV 메일함 모드가 아닌 실제 이메일 수신으로 한다.
+
+근거:
+
+- clientId `devai-claude` 채택은 DEC-174 에서 이미 기록됐다. 이 DEC 는 표시 이름과 상한(`mcp:read`)을 추가로 확정한다.
+- iss·aud 값은 J.8 작성자 확정안이며 Finance 참조 규칙(`urn:ranikunlabs:identity:<대상>`)을 따른다. Owner 문자열 확인 조건은 이 DEC 로 충족됐다.
+
+결정하지 않은 것(범위 밖, 이 DEC 로 확정하지 않는다):
+
+- Dev AI Access 발급 활성화, 운영 배포, AWS Apply, 소스 병합 승인. 기존 승인 경계를 그대로 유지한다.
+- claude.ai 실제 연결 호환성(정적 clientId 입력 가능 여부). DEV E2E 에서 확인하며 그전까지 UNKNOWN 이다.
+- Claude Code·Codex·로컬 MCP 지원(DEC-174 후속 과제).
+
+affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md]
+
+관련: RPL-446 (DEC-164, DEC-170, DEC-174)

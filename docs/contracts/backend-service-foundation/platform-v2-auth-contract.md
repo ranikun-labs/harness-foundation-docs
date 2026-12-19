@@ -1314,7 +1314,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 >
 > - **G5 앱 정보와 실제 scope 결합(MUST, #116 b2안, DEC-156).**
 >   - 원칙: 화면은 권한 상한이 아니라 이번 OAuth 요청의 실제 scope 를 보여 준다. Identity 는 OAuth interaction 을 읽지 않는다(DEC-142 유지). 표시 → 동의 → 확정 → 발급 전체를 아래 결합 체인으로 검증한다. OAuth consume 의 최종 대조만으로 화면 표시가 신뢰된다고 가정하지 않는다.
->   - 고정 표: 키는 `clientId`, 값은 `{name, scopes_cap}`(앱 이름, 허용 scope 상한)이다. 위치는 Identity 코드 상수다. 기존 클라이언트 등록 구조가 있으면 그것을 우선 재사용한다. 새 DB·관리 콘솔은 만들지 않는다. 불변식: 허용 `clientId` ⊆ 표, 발급 scope ⊆ 상한. 표의 실제 값(앱 이름·상한)은 구현 전 Owner 가 확정한다(UNKNOWN).
+>   - 고정 표: 키는 `clientId`, 값은 `{name, scopes_cap}`(앱 이름, 허용 scope 상한)이다. 위치는 Identity 코드 상수다. 기존 클라이언트 등록 구조가 있으면 그것을 우선 재사용한다. 새 DB·관리 콘솔은 만들지 않는다. 불변식: 허용 `clientId` ⊆ 표, 발급 scope ⊆ 상한. 표의 실제 값(앱 이름·상한)은 구현 전 Owner 가 확정한다(UNKNOWN). [DEC-177 · 2026-12-19 Owner 결정] `devai-claude` → `{name: "Claude (claude.ai)", scopes_cap: "mcp:read"}`. 실제 claude.ai 호환성은 DEV E2E 확인(UNKNOWN).
 >   - scope 출처: OAuth `/authorize` 검증 → interaction 저장 → G3 쿼리. interaction 의 저장값이 권위다. `/authorize` 뒤에 바꾸지 않는다.
 >   - 정규화(OAuth 와 Identity 가 같은 함수로 구현, 제안값, 구현 전 Owner 확정): (a) 공백으로 구분한 토큰 문자열. (b) 각 토큰은 1–64자, 허용 문자 `[A-Za-z0-9_.:-]`. (c) 빈 토큰·빈 문자열 거부. (d) 중복 제거. (e) 바이트 오름차순 정렬. (f) 단일 공백으로 잇는다. (g) 토큰 16개 이하, 결과 256바이트 이하. 비정규 입력은 고쳐 받지 않고 거부한다(G3). 같은 집합이면 입력 순서·중복과 무관하게 같은 문자열이 나와야 한다.
 >   - 위변조 방지(결합 체인): (1) 화면 값은 G4 응답 `client.scopes` 이며 같은 값이 토큰 레코드에 저장된다. (2) 확정 요청의 `scope` 는 토큰 레코드 값과 정확히 같아야 하고, 다르면 403 `CSRF_INVALID` 다. (3) 핸드오프 PutItem 에 같은 값을 쓴다. (4) OAuth consume 은 interaction scope 와 정규화 후 정확 일치를 확인한다(§17.2.b). 쿼리가 위조되면 consume 이 거부된다. 따라서 발급 scope 는 사용자가 본 scope 를 넘지 못한다. 잔여 위험은 위조된 화면을 본 사용자가 거부당하는 것뿐이며, 발급 거부로 막힌다.
@@ -3131,6 +3131,7 @@ flowchart LR
 
 **[작성자 확정안] (Owner 가 방향을 정했고 문자열·경로는 기존 규칙에서 도출. 기존 코드에는 같은 값이 없다 = UNKNOWN. Owner 문자열 확인 전 활성화 금지)**
 - `iss = urn:ranikunlabs:identity:devai`, `aud = devai-identity-api`. 근거: Gateway Finance 참조 검증기가 `iss = urn:ranikunlabs:identity:finance:reference`, `aud = finance-journal-reference`, 수명 상한 300초를 고정한다(`FinanceReferenceProfileGuard.kt:20-24`, `FinanceReferenceJwtVerifier.kt:51`). 같은 `urn:ranikunlabs:identity:<대상>` 규칙을 따르고 다른 `aud` 를 써서 Finance 경로에서 거부되게 한다(30분 수명도 300초 상한과 맞지 않는다). OAuth·MCP 의 `https://oauth.devai.ranikunlabs.com`(`OAUTH_ISSUER`)과 MCP 리소스 식별자와는 값·용도가 다르다.
+- [DEC-177 · 2026-12-19 Owner 결정] 위 `iss`·`aud` 문자열(`urn:ranikunlabs:identity:devai`, `devai-identity-api`)을 Owner 가 확정했다. 발급 활성화는 J.1 조건과 발효 승인 뒤에만 한다.
 - access 클레임은 `iss`, `aud`, `sub`, `jti`, `iat`, `exp` 로 한다(§3.10 클레임 집합에 `iss`·`aud` 를 더한다. 제품 클레임 금지 유지).
 - 엔드포인트(모두 POST, 기존 `/api/v1/auth/dev-ai/*` 규칙): `/api/v1/auth/dev-ai/signup`, `/api/v1/auth/dev-ai/email-verification/request`, `/api/v1/auth/dev-ai/email-verification/confirm`, `/api/v1/auth/dev-ai/session/login`, `/api/v1/auth/dev-ai/session/refresh`, `/api/v1/auth/dev-ai/session/logout`. 쿠키 `Path=/api/v1/auth/dev-ai/session` 이면 쿠키는 세션 3개 경로에만 실리고 가입·인증·동의 경로에는 실리지 않는다. Gateway 의 공개 경로 목록(`AuthPublicRequestMatcher.kt:33-36`)과 CORS 허용 목록(`DevAiCorsConfiguration.kt:59-64`)에는 아직 없으므로 구현 PR 에서 추가하되 활성화는 J.1 조건 이후다.
   - 6개 경로의 CORS 허용과 공개 경로 추가는 §10.2.b 세 경로 규칙의 개정이며, J.1 조건과 같은 Owner Gate 뒤에만 반영한다.
