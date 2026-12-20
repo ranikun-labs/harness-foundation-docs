@@ -16,7 +16,7 @@
 | [ADR-0025 Relational-first Design, DynamoDB-first Runtime](../../adr/ADR-0025-relational-first-dynamodb-first-runtime.md) | `proposed` / `accepted_with_constraints` (정책 방향만) | 데이터 전략 전제(§2). 이 문서는 ADR을 바꾸지 않는다 |
 | [Identity DynamoDB 전환 통합 설계](./identity-dynamodb-transition-design.md) | Proposed (dev) | Identity 세부 설계. 이 문서는 전략 층만 다룬다 |
 | [AWS v2 최적화 로드맵](./aws-v2-optimization-roadmap.md) | dev 기준 문서 | 비용·배치 비교 원본. 기준 구성에 drift 있음(X6) |
-| [Platform v2 인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) | dev 기준 계약 | §3.2 DynamoDB 원천 개정은 dev에서 **발효 전**이다(§2 주석) |
+| [Platform v2 인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) | dev 기준 계약 | §3.2 DynamoDB 원천 개정 블록은 DEC-170(2026-12-18)로 **발효**됐다(§2 표 참조) |
 | [Identity 전환 현황·갭 분석 (LM, PR #127)](https://github.com/ranikun-labs/harness-foundation-docs/pull/127) | **미병합** (base `epic/RPL-559-identity-dynamodb`, open) | 논리 모델 초안. dev 링크로 쓰지 않는다 |
 | Identity DynamoDB 전체 이관 문서 (`identity-dynamodb-full-migration.md`) | **에픽 브랜치에만 있음** (`epic/RPL-559-identity-dynamodb`) | dev에 없음. 근거 인용만 하고 링크하지 않는다 |
 | platform-services PR #112 (RPL-561) | **미병합** (base `epic/RPL-559-identity-dynamodb`, open) | DynamoDB 계정 상태 포트 판정 동등성 시험. 근거 후보 |
@@ -42,12 +42,12 @@
 | 범용 Converter, 자체 ORM, 영구 dual-write, AOP 가로채기 금지 | ADR-0025 §3 (:58) | 확인 |
 | ADR 상태 proposed / accepted_with_constraints (정책 방향만) | ADR-0025 머리말 (:4-6) | 확인 |
 | Identity 인증 정본 DynamoDB, 기존 userId·인증·인가 계약 유지 | ADR-0025 §2 항목 4 (:53) | 확인 |
-| 인증 계약 §3.2 원천 = DynamoDB `account_status` | 계약 §3.2 개정 블록 (:134-135) | **정정 필요**: dev에서 해당 블록은 "[개정 RPL-446 / DEC-151 예정 · 발효 전]"이다. 본문 원천은 여전히 Aurora (:130). "DEC-170 발효"는 dev 근거로 확인되지 않는다. DEC-170은 에픽 브랜치 `decision-log.md`에 있으며 A1~A23 계약 발효(PR #120)다. §3.2 개정과의 관계는 UNKNOWN(U-1) |
-| Mapper는 Adapter 내부 | transition-design §5 항목 5 (:189) | 확인 |
-| 포트 계약 테스트는 추상 테스트 1개 + JPA·DynamoDB Local 구현 | transition-design §5 항목 4 (:188) | 확인 (현재 빈 기반 클래스, X4) |
+| 인증 계약 §3.2 원천 = DynamoDB `account_status` | 계약 §3.2 개정 블록 (:160-163, 발효 표기 `발효(DEC-170, 2026-12-18)`), 활성 규칙 §0.1 (:57-60) | **확인(dev 10e63fe)**: 블록 헤더가 발효로 표기되고 §0.1이 발효 뒤 개정 블록 우선을 정한다. 본문 :156 Aurora 문구는 이력으로 남아 있다. DEC-170은 dev decision-log :6766에 accepted로 있고, activation-bundle §2.1(:41, A1)이 개정 블록 묶음을 발효 대상으로 든다. 개정 블록 안 `[제안]`·`[미결]` 항목은 발효 미확정(계약 :26) |
+| Mapper는 Adapter 내부 | transition-design §5 항목 5 (:190) | 확인 |
+| 포트 계약 테스트는 추상 테스트 1개 + JPA·DynamoDB Local 구현 | transition-design §5 항목 4 (:189) | 확인 (현재 빈 기반 클래스, X4) |
 | OAuth·MCP Lambda는 Node, Consent 쓰기 주체는 OAuth Lambda 하나 | transition-design §6.3 (:234-238) | 확인 |
-| 토큰 1단계 HMAC 유지, 2단계 ES256+JWKS는 별도 결정 | transition-design S7 (:203) | 확인 |
-| 이관은 일회성 CLI, refresh 미이전·재로그인 1회 | transition-design §7 (:245, :255) | 확인 |
+| 토큰 1단계 HMAC 유지, 2단계 ES256+JWKS는 별도 결정 | transition-design S7 (:204) | 확인 |
+| 이관은 일회성 CLI, refresh 미이전·재로그인 1회 | transition-design §7 (:246, :256) | 확인 |
 
 ---
 
@@ -65,8 +65,8 @@
 | Carelog BE | ECS, Java 17 / Boot 3.4, Aurora JSONB + Redis, Kakao egress | `carelog-be` CLAUDE.md, 빌드 설정 | 전환 대상 아님(단기·장기) |
 | Finance BE | ECS, Java 21 / Boot 4.1, Aurora | `finance-harness-be` | 저널만 장기 검토 |
 
-- 배치·스케줄러: Carelog의 `@Scheduled`·`@Async` 0건(재확인). Finance는 미확인(U-2).
-- NAT: `platform-infra` `environments/dev/shared/variables.tf` :46 `enable_nat_gateway`. 기본값 true 여부는 미확인(U-3).
+- 배치·스케줄러: Carelog의 `@Scheduled`·`@Async` 0건(재확인). Finance는 `finance-harness-be` 34be0ef에서 `@Scheduled`·`@Async` 0건(.kt·.java). Spring 외 스케줄러는 미확인(U-2 잔여).
+- NAT: `platform-infra` 3445530 `environments/dev/shared/variables.tf` :46-49 `enable_nat_gateway`, 기본값 `true`(:49) 확인.
 
 ### 3.2 Finance 저널 vs Carelog 데이터 패턴
 
@@ -97,7 +97,7 @@
 
 ```text
 [현재] ─▶ ① Identity (RPL-559, S1 Slice)
-           │  └ 선행: 계약 §3.2 발효 여부(U-1), Identity 포트 TCK
+           │  └ 선행: 계약 §3.2 발효 확인 완료(DEC-170), Identity 포트 TCK
            ├─▶ ② Finance 저널 (M4 측정 Gate 통과 후)
            │      └ 선행: Finance 포트 + JPA 동등성 100%
            ├─▶ ③ Gateway → API GW + Lambda authorizer
@@ -361,11 +361,11 @@ foundation-spring-starter (자동 구성, 별도 모듈)
 | ID | 문서·위치 | 현재 내용 | 기준 내용 | 고칠 곳 |
 |---|---|---|---|---|
 | X1 | full-migration M2 (에픽 브랜치 :241) | timestamp → UTC ISO | LM O-14: epoch 초 floor | 해당 문서 PR (O-14로 통일) |
-| X2 | transition-design §7 (:260) | "손실 없이 왕복" | 마이크로초·HMAC 단방향 손실 존재 → "초 정규화 후 동일" | transition-design PR |
+| X2 | transition-design §7 (:261) | "손실 없이 왕복" | 마이크로초·HMAC 단방향 손실 존재 → "초 정규화 후 동일" | transition-design PR |
 | X3 | LM (PR #127) 292행 | 문장 잘림 | 완결 문장 | PR #127 작성자 |
-| X4 | transition-design §5 (:188) | TCK 추상 테스트 설계 | 실제는 빈 기반 클래스 | transition-design PR 또는 구현 PR |
-| X5 | 계약 §3.2 본문 (:130) 및 원문 :156, :306, :310 | Aurora 정본 문구 잔존 | 개정 블록과 충돌. 발효 승인 후 정리 | 계약 PR (Owner 발효 승인 후) |
-| X6 | aws-v2-optimization-roadmap (:19-21, :113-121) | 4개 EC2 + RDS 구성 | 실제 DEV는 ECS Fargate + Aurora SV2 + Lambda | 로드맵 PR |
+| X4 | transition-design §5 (:189) | TCK 추상 테스트 설계 | 실제는 빈 기반 클래스 | transition-design PR 또는 구현 PR |
+| X5 | 계약 §3.2 본문 :156 및 원문 :306, :310 | 발효(DEC-170) 뒤에도 Aurora 정본 문구가 이력 없이 남아 있음 | 발효됨. 본문 잔존 문구는 이력 표기 정리 대상 (발효 블록이 우선) | 계약 PR (표기 정리만) |
+| X6 | aws-v2-optimization-roadmap (:19-21) | 4개 EC2 + RDS 구성 | 실제 DEV는 ECS Fargate + Aurora SV2 + Lambda | 로드맵 PR |
 | X7 | Carelog 외부 투영 (`ExternalManagerProjectionService.java` :47, V9 마이그레이션) | publicId와 accountId 구분 | PRODUCT_LINK 생성 규칙이 external_account_id 경로를 포함해야 함 (UNK-10, full-migration 에픽 브랜치) | Identity 설계 PR |
 
 ## §9. Owner 결정 후보 (각 추천 1개)
@@ -390,9 +390,9 @@ foundation-spring-starter (자동 구성, 별도 모듈)
 
 | ID | 항목 | 확인 방법 |
 |---|---|---|
-| U-1 | DEC-170(에픽 브랜치, A1~A23 발효)이 계약 §3.2 DynamoDB 원천 개정을 포함하는지. dev 계약 블록은 DEC-151 예정·발효 전 | 에픽 계약 PR 병합 및 Owner 발효 승인 확인 |
-| U-2 | Finance 배치·스케줄러 존재 여부 | Finance 저장소 검색 |
-| U-3 | `enable_nat_gateway` 기본값 | `shared/variables.tf` 기본값 확인 |
+| U-1 | 닫힘: DEC-170(2026-12-18 발효)이 §3.2 개정 블록을 포함함(dev 계약 :160, activation-bundle §2.1 :41). 잔여: 개정 블록 안 `[제안]`·`[미결]` 항목은 발효 미확정(계약 :26) | 해당 항목별 Owner 결정 |
+| U-2 | 닫힘(부분): finance-harness-be 34be0ef에서 `@Scheduled`·`@Async` 0건. 잔여: Spring 외 스케줄러 | 잔여 항목 조사 |
+| U-3 | 닫힘: `enable_nat_gateway` 기본값 `true` (platform-infra 3445530, `environments/dev/shared/variables.tf` :49) | — |
 | U-4 | Finance 저널 질문 수 상한 | 제품 요구 확인 |
 | U-5 | Aurora 재개 지연 실측 | M3 측정 |
 | U-6 | 예약 동시성 값 | 실측 후 결정 |
@@ -412,6 +412,6 @@ foundation-spring-starter (자동 구성, 별도 모듈)
 ### 10.3 다음 행동
 
 1. Owner: O-A, O-B, O-G, O-J 결정 요청 (질문 박스).
-2. 계약 §3.2 발효 상태 확인 (U-1). 확인 전에는 이 문서를 발효된 계약으로 쓰지 않는다.
+2. 계약 §3.2 발효 항목 중 `[제안]`·`[미결]` 표기 목록을 Owner와 확인한다 (U-1 잔여).
 3. drift X1~X7은 각 문서 PR에서 고친다.
 4. PR #127, #112는 base 브랜치 병합 후 이 문서 링크를 갱신한다.
