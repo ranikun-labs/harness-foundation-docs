@@ -10016,3 +10016,14 @@ planned_supersession: "DEC-171 — 시점 항목만 부분 대체. 나머지 본
 Jira: RPL-450
 근거: `platform-v2-auth-contract.md` §2.1·§11 개정 RPL-450 블록. Gateway 가 조회하는 Redis 의 위치와 VPC 밖 접근 가능 여부가 UNKNOWN(D-5)이라 Identity Lambda 가 의존할 수 없다. G4 동의 확인 토큰도 같은 이유로 Redis 에서 DynamoDB 로 옮겼다. 신규 ElastiCache·NAT 는 금지다.
 번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+
+## DEC-번호 미정(RPL-450) — 2026-12-20 해제 화면 Bearer 토큰을 기존 Dev AI 세션 로그인 토큰으로 통일한다 (RPL-450)
+
+**Status:** Owner 승인(2026-12-20). 계약 문서 정정 PR 범위이며 구현·활성화·병합·Apply·배포 승인이 아니다.
+**Owner / scope:** 연결 해제 화면(§10.2.b)의 Bearer 토큰 출처와 해제 CORS 구조
+**Decision date:** 2026-12-20
+Jira: RPL-450
+근거: [RPL-450 코멘트 11896](https://ranikunlabs.atlassian.net/browse/RPL-450?focusedCommentId=11896). `platform-v2-auth-contract.md` §10.2.b 개정 블록. 기존 Dev AI 가입·로그인·OAuth·MCP 경험과 API 계약은 유지하고, 재인증·보안 계약은 약화하지 않는다. 새 인증 체계는 만들지 않는다.
+결정: 해제 화면은 `POST /api/v1/auth/dev-ai/session/login` 이 준 access token 을 메모리에만 두고 쓴다(refresh 쿠키 미저장, `credentials: 'omit'`). 해제 CORS 는 Identity Lambda 설정이 담당한다. 알려진 한계(자격 회수된 ACTIVE 계정은 해제 화면에서 해제 불가)는 해제 기능 활성화 전 Owner 확인 대상으로 남긴다.
+번호: 최신 번호(DEC-178) 이후의 번호를 다른 브랜치와 충돌 없이 확정할 수 없어 미정으로 두고 병합 시 부여한다.
