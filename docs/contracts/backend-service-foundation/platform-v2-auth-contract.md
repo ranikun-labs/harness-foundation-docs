@@ -1911,7 +1911,7 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 
 이 절은 요약이다. 상세 설계·수치는 RPL-450 이 정한다.
 
-- 각 Lambda 의 Function URL 직접 호출은 MUST 차단한다. 승인된 진입 경로(Dev AI 인증: API Gateway HTTP API 사용자 지정 도메인, Cloudflare DNS 전용·프록시 끔)를 거치지 않은 요청이 함수에 도달하면 MUST NOT 안 된다. Dev AI 인증 Identity Lambda 는 Function URL 을 생성하지 않는다(MUST NOT). 차단 방식은 RPL-450 이 정한다. 이 요구가 없으면 Cloudflare 의 WAF·rate limit 이 우회된다.
+- 각 Lambda 의 Function URL 직접 호출은 MUST 차단한다. 승인된 진입 경로(Dev AI 인증: 기존 `api.devai` API Gateway HTTP API 사용자 지정 도메인, DNS 전용·프록시 끔. 상세는 §11 RPL-450 진입 경로 전제)를 거치지 않은 요청이 함수에 도달하면 MUST NOT 안 된다. Dev AI 인증 Identity Lambda 는 Function URL 을 생성하지 않는다(MUST NOT). 차단 방식은 RPL-450 이 정한다. 이 요구가 없으면 Dev AI 인증 경로에서는 API Gateway throttle·정확 경로 제한이 우회되고, 다른 Lambda 경로에서는 Cloudflare 의 WAF·rate limit 이 우회된다.
 - 각 Lambda 에 MUST 예약 동시 실행 상한을 둔다. 수치는 RPL-450 이 정한다(**결정 필요(Owner) O-10**). 상한이 없으면 한 함수의 폭주가 계정 전체 동시 실행을 소진하고, Snapshot 서명 요청이 KMS 비용·한도를 소모한다(MCP 경로는 KMS 를 쓰지 않는다, §4.7).
 - 각 Lambda 는 MUST 함수별 IAM 역할을 갖고 최소 권한이다. 특히 §2.1 의 세 권한(`kms:Sign`, Snapshot 데이터 읽기, `ses:SendEmail`)을 한 함수에 모으지 않는다. MCP 측 쓰기는 OAuth Lambda 의 토큰·grant 테이블 쓰기(§4.7)로만 한정한다. Snapshot 읽기 Lambda 는 `kms:Sign` 을 갖지 않고, OAuth Lambda 는 Snapshot 데이터 읽기 권한이 없다.
 - Snapshot 폐기 Lambda(§9.6)도 같은 보호를 받는다. 특히 Function URL 직접 호출 차단, 예약 동시 실행 상한, 요청 속도 제한이 필수다(토큰 없는 요청이 서명 검증 비용을 소모하지 못하게 한다). 권한은 §9.6.1 로 고정한다.
@@ -1922,7 +1922,7 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 > **[개정 RPL-450 · 2026-12-19 · 발효 전] §11 IP 단위 요청 제한 계약 (Dev AI 인증 API).** 위 "RPL-450 에 위임" 항목의 세부 계약이다.
 > - 위 RPL-446 줄의 "Redis 두 용도"는 §2.1 개정 RPL-450 에 따라 (b) 하나로 읽는다(발효 전).
 > - **클라이언트 IP 출처.** 제한 키의 IP 는 API Gateway `requestContext` 의 `sourceIp` 만 신뢰한다(HTTP API payload 1.0 MUST, 2.0 금지). `X-Forwarded-For` 등 클라이언트가 보낼 수 있는 헤더는 무시한다(위조 가능). `requestContext.identity` 가 없으면(payload 2.0·Function URL) aws-serverless-java-container 3.0.6 이 `127.0.0.1` 을 돌려주므로 역시 단일 버킷이 된다. `sourceIp` 를 해석할 수 없으면 단일 `unknown` 버킷으로 계수한다(fail-closed). 두 경우 모두 우회가 아니라 전체 요청의 429 위험이므로, lambda 프로필은 이 설정 오류를 503 으로 거부한다(SHOULD).
-> - **진입 경로 전제(MUST).** Dev AI 인증 경로는 API Gateway HTTP API → Identity Lambda(AWS_PROXY, payload 1.0, 정확 경로만 등록, `{proxy+}` 금지) 직결이며 Gateway(SCG)·Cloudflare Tunnel·ECS 를 거치지 않는다. 기존 ECS 경로는 Dev AI 공개 경로를 Gateway가 401로 막으므로(AuthPublicRequestMatcher 공개 목록에 없음) Rollback 대상 경로가 아니다. Rollback 은 Dev AI 인증 기능 플래그 끄기로 정의한다. 앞단 프록시(Cloudflare 프록시 등)를 API Gateway 앞에 두는 것은 MUST NOT 이다. 이 경우 `sourceIp` 는 프록시 주소가 되어 모든 사용자가 한 버킷을 공유한다. 이때는 정상 사용자가 대량 429 를 받거나 제한이 무력화된다. 진입 경로 구성이 확인되기 전에는 이 제한을 운영에 켜지 않는다(확인 전까지 UNKNOWN).
+> - **진입 경로 전제(MUST).** Dev AI 인증의 진입 호스트는 기존 `api.devai` API Gateway HTTP API 사용자 지정 도메인이다(호스트 유지로 Cookie·CORS 계약 유지). Dev AI 인증 경로는 이 API Gateway HTTP API → Identity Lambda(AWS_PROXY, payload 1.0, 정확 경로만 등록, `{proxy+}` 금지) 직결이며 Gateway(SCG)·ECS 를 거치지 않는다. Cloudflare Tunnel 은 이 API Gateway 뒤의 기존 HTTP_PROXY origin 이며 앞단이 아니므로, `api.devai` 레코드를 DNS 전용으로 두어도 Tunnel origin 경로와 공존한다. 현재 `api.devai` 레코드의 프록시 상태는 UNKNOWN 이며, DNS 전용 확인이 IP 제한 활성화의 선행 조건이다. 기존 ECS 경로는 Dev AI 공개 경로를 Gateway가 401로 막으므로(AuthPublicRequestMatcher 공개 목록에 없음) Rollback 대상 경로가 아니다. Rollback 은 Dev AI 인증 기능 플래그 끄기로 정의한다. 앞단 프록시(Cloudflare 프록시 등)를 API Gateway 앞에 두는 것은 MUST NOT 이다. 이 경우 `sourceIp` 는 프록시 주소가 되어 모든 사용자가 한 버킷을 공유한다. 이때는 정상 사용자가 대량 429 를 받거나 제한이 무력화된다. 진입 경로 구성이 확인되기 전에는 이 제한을 운영에 켜지 않는다(확인 전까지 UNKNOWN).
 > - **응답 계약.** 제한 초과는 `429`, 헤더 `Retry-After`(초, 창 끝까지 남은 시간, 최소 1), 본문 `{"error":"RATE_LIMITED"}`. 계정 존재 여부·한도 값·남은 횟수는 응답하지 않는다. 카운터 저장소 장애는 `503` 으로 fail-closed 한다(요청을 통과시키지 않는다).
 > - **429 구분.** 이 429 는 IP 단위다. 가입 응답 형식(2차) 항목의 "429 는 쓰지 않는다"는 계정·이메일 단위 제한에 대한 규칙이며, 이 IP 제한과 별개다. 서로 충돌하지 않는다.
 > - **버킷과 기본 한도.** 설정으로 바꿀 수 있는 기본값이며 계약 고정값이 아니다. 모두 고정 창이다.
@@ -1937,7 +1937,7 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 >   - **버킷 판정 기준(MUST).** 버킷 판정은 원시 요청 문자열이 아니라 해당 핸들러에 실제로 도달하는 요청 기준이다. 디코딩·정규화 뒤의 경로를 핸들러 매핑과 같은 매처로 판정한다. 인코딩·대소문자·후행 슬래시·경로 매개변수 변형으로 계수 없이 통과하면 안 된다(MUST NOT). 판정할 수 없는 변형은 거부한다.
 > - **끄기 플래그.** `platform.identity.dev-ai-auth.ip-rate-limit.enabled`(기본 true). 운영 설정에서 이 값을 끄는 변경은 운영 설정 변경이므로 Owner 확인 대상이다.
 > - **§3.10.a 속도 제한 원칙과의 관계.** §3.10.a 는 "새 제한 장치를 설계하지 않고 기존 기능을 우선한다"고 정한다. API Gateway 스테이지 throttle 은 기존 기능이지만 IP 단위 계수를 제공하지 않아 이 항목을 막지 못한다. 따라서 이 IP 제한은 원칙의 예외가 아니라, 기존 기능으로 막을 수 없는 항목에 한한 보완이다.
-> - **한계(명시).** (1) 고정 창이라 창 경계 전후로 최대 2배 버스트가 가능하다. (2) 다수 IP 분산 공격은 막지 못한다. 보완은 API Gateway 스테이지 기본 throttle(10rps, burst 20)·경로별 route throttle·Identity Lambda 예약 동시 실행(값은 Owner 결정 O-10)과 예산 알람이다. 예산 알람은 별도 작업이며 아직 구현되지 않았다.
+> - **한계(명시).** (1) 고정 창이라 창 경계 전후로 최대 2배 버스트가 가능하다. (2) 다수 IP 분산 공격은 막지 못한다. 보완은 API Gateway 스테이지 기본 throttle(10rps, burst 20)·경로별 route throttle·Identity Lambda 예약 동시 실행(값은 Owner 결정 O-10)과 예산 알람이다. 앞의 throttle 값은 계획 값이며 적용 여부는 UNKNOWN 이다(platform-infra 반영 전). 예산 알람은 별도 작업이며 아직 구현되지 않았다.
 
 - 토큰·code·state 원문은 MUST NOT 로그에 남긴다.
 
@@ -1949,7 +1949,7 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 
 | # | 항목 | 왜 문제인가 | 확인 방법 |
 |---|---|---|---|
-| U-1 | DEV 에서 `/api/v1/auth/**` 를 실제로 처리하는 곳(Core 인지 carelog-be 인지) | carelog-be 와 platform-core 양쪽에 인증 코드가 있다. 어느 쪽이 실제 로그인·refresh·로그아웃을 처리하는지에 따라 §3.7, §9 의 구현 대상이 달라진다 | DEV 라우팅(Gateway·Cloudflare) 확인 (Dev AI 인증 경로 한정 해소: Identity Lambda가 처리한다. 제품 경로는 미해결 유지) |
+| U-1 | DEV 에서 `/api/v1/auth/**` 를 실제로 처리하는 곳(Core 인지 carelog-be 인지) | carelog-be 와 platform-core 양쪽에 인증 코드가 있다. 어느 쪽이 실제 로그인·refresh·로그아웃을 처리하는지에 따라 §3.7, §9 의 구현 대상이 달라진다 | DEV 라우팅(Gateway·Cloudflare) 확인 (Dev AI 인증 경로: 계약상 처리 주체는 Identity Lambda로 확정. DEV 실제 라우팅은 인프라 반영 후 확인, UNKNOWN. 제품 경로는 미해결 유지) |
 | U-2 | 현재 제품 access / refresh 토큰 수명 값 | §3.7 의 제품 access 지연이 이 값이다 | 설정·코드 확인 |
 | U-3 | `/rag` 하류의 토큰 종류 검사 | Gateway 가 토큰 종류를 검사하지 않아 refresh JWT 가 Core 경로를 통과할 수 있다(추론, 테스트 없음). `/rag` 하류가 이를 막는지 확인하지 못했다 | 코드·테스트 확인 |
 | U-4 | Core 경로의 Redis 장애 동작, Redis 영속성(재시작 시 blacklist 유지 여부) | Finance 경로만 503 fail-closed 로 확인됐다(`JwtGlobalFilter.kt:96-112`). 그 외 경로는 오류 처리가 없고 테스트를 찾지 못했다(§9.8) | 코드·테스트·Redis 설정 확인 |
