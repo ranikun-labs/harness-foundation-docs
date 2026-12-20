@@ -26,11 +26,11 @@
 
 ## §1. 결론 요약
 
-1. 장기 방향은 "Identity·Dev AI·OAuth·MCP는 Lambda + DynamoDB, Carelog는 PostgreSQL 유지, Finance 저널은 측정 후 DynamoDB 검토"다.
-2. 고정비의 주범은 DB 엔진이 아니라 NAT, 상시 ECS task, ALB다. S1(NAT 끄기 + scale-to-zero + Identity Lambda)에서 대부분 줄어든다(가정값).
-3. S2(Carelog만 PostgreSQL)와 S3(전부 DynamoDB)의 월 비용 차이는 몇 달러 수준(가정값)이다. 따라서 Carelog 전환 근거는 비용이 아니라 첫 요청 지연과 운영 복잡도여야 한다.
-4. Backend Foundation은 지금 라이브러리로 만들지 않는다. 두 번째 도메인(Finance 저널)이 생길 때 추출하고, 첫 추출 후보는 DynamoDB 트랜잭션 어댑터다.
-5. 제품 데이터 Migration은 P0~P4 단계로 나누고, Cutover(P3)와 불가역 단계(P4)는 각각 Owner 승인을 받는다.
+1. 최종 목표는 Dev AI·Identity·Finance·Carelog 전 서비스의 Lambda + DynamoDB 전환(S3)이다. 실행 경로는 S2(Carelog만 PostgreSQL 유지)를 거치는 단계안(S2→S3)이며, S2는 최종 목표가 아니다. ECS·Aurora 고정비와 Scale-to-Zero 기동 의존을 구조적으로 없애는 것이 목적이다.
+2. 고정비 전제("주범은 NAT")는 정정한다. 라이브 DEV NAT는 이미 꺼졌을 가능성이 높다(정황, U-3). ECS·ALB 상시비 전제도 재산정(M5)이 필요하다. 전환 근거는 고정비가 아니라 기동 의존 제거다.
+3. S2와 S3의 월 비용 차는 몇 달러 수준(가정값)이다. S3 근거는 비용이 아니라 ECS·Aurora 기동 지연과 Scale-to-Zero 의존 제거다. Carelog의 FK·JSONB·비관적 잠금·테넌트 필터는 PostgreSQL 영구 유지 근거가 아니라 전환 난도와 설계 조건으로 분석한다(§3.9).
+4. Backend Foundation은 언어 독립 규칙 명세와 공용 시험 벡터를 정본으로 먼저 만든다. Java 코드는 DynamoTransactions 하나만 같은 저장소 모듈(Java 17)로 분리한다. 패키지 게시는 두 번째 소비자가 생길 때다(§4.9).
+5. 제품 데이터 Migration은 P0~P4 단계로 나누고, Cutover(P3)와 불가역 단계(P4)는 각각 Owner 승인을 받는다. 실제 검증 전 ECS·Aurora 제거는 금지한다.
 
 ## §2. 이미 정해진 전제 (재론하지 않음)
 
@@ -66,7 +66,7 @@
 | Finance BE | ECS, Java 21 / Boot 4.1, Aurora | `finance-harness-be` | 저널만 장기 검토 |
 
 - 배치·스케줄러: Carelog의 `@Scheduled`·`@Async` 0건(재확인). Finance는 `finance-harness-be` 34be0ef에서 `@Scheduled`·`@Async` 0건(.kt·.java). Spring 외 스케줄러는 미확인(U-2 잔여).
-- NAT: `platform-infra` 3445530 `environments/dev/shared/variables.tf` :46-49 `enable_nat_gateway`, 기본값 `true`(:49) 확인.
+- NAT(정정): 라이브 부재 정황만 있다. `platform-infra` `.github/actions/dev-terraform-plan/action.yml` :26-29("NAT-free DEV shape that matches live"), :126-127(`enable_nat_gateway=false` 강제), `.github/workflows/dev-shared-plan.yml` :78(`nat_free` true), `environments/dev/finance/variables.tf` :144-154(IGW-only). 반면 `environments/dev/shared/variables.tf` :49 기본값은 `true`로 코드 drift다. 라이브 상태는 UNKNOWN(U-3, 운영 세션 읽기 조회 필요). 계정 식별자는 인용하지 않는다.
 
 ### 3.2 Finance 저널 vs Carelog 데이터 패턴
 
@@ -75,8 +75,8 @@
 | 조회 축 | 사용자 1명 기준, 커서 기반 | 조직 테넌트 필터(`TenantAspect`) + 환자·관계 |
 | 집계·정렬 | 없음 | COALESCE 기간 정렬, JSONB 검색 |
 | 동시성 | revision 조건부 쓰기로 충분(가정) | 비관적 락(`PESSIMISTIC_WRITE`, `CustomerEventRepository.java` :19) |
-| 참조 무결성 | 약함 | FK 다수, 무결성 검사 코드 71곳 (Finance 15곳, 재확인 미실시) |
-| 판정 | DynamoDB 적합 가능 (PK=user, SK=occurredAt#id, 타입 GSI, TransactWrite + revision) | PostgreSQL 유지 |
+| 참조 무결성 | 약함 | DB FK 10개(Flyway V1·V4·V5·V8·V9, 그중 4개는 platform_accounts 참조라 Identity 전환 시 제외 → 제품 FK 6), JPA 연관 5개. 이전 문서의 '무결성 검사 71곳'은 출처를 재현할 수 없어 정정한다(U-14) |
+| 판정 | DynamoDB 적합 가능 (PK=user, SK=occurredAt#id, 타입 GSI, TransactWrite + revision) | 최종 목표 DynamoDB, 난도는 §3.9 |
 
 - Finance 쿼리 근거: `JournalReadPersistence.kt` :40(동적 SQL), :56(상세 SQL). 질문 수 상한은 UNKNOWN(U-4).
 
@@ -89,7 +89,7 @@
 | Core 제품 인증 Aurora 테이블 | Aurora | Identity M6 이후 읽기 전용 → 제거 Gate | 전환 단계 |
 | Finance 저널 | Aurora + ECS | DynamoDB (M4 측정 Gate 통과 시) | §3.2 |
 | Finance 분석 집계(미래) | — | S3 Export + Athena. PostgreSQL 상시 운영 없음 | 상시 비용 회피 |
-| Carelog | Aurora + ECS 유지 | PostgreSQL 유지 (scale-to-zero 가능성만 검토) | §3.2, 비용 차이 작음 |
+| Carelog | Aurora + ECS 유지 | 전 서비스 DynamoDB(S3 최종 목표). 난도 분해 §3.9, 도메인 단위 일괄 Cutover(테이블 단위 부분 이관·영구 dual-write 금지) | §3.9 |
 | Shared AI (SSE·장시간, zip 140MB) | ECS | 추가 검토 (응답 스트리밍 또는 SQS 분리) | Lambda 제약 |
 | PostgreSQL 유지 + Lambda 앞단 | 비추천 | 비추천 (VPC·NAT·RDS Proxy 비용) | 고정비 역행 |
 
@@ -102,25 +102,26 @@
            │      └ 선행: Finance 포트 + JPA 동등성 100%
            ├─▶ ③ Gateway → API GW + Lambda authorizer
            │      └ 선행: T-06 로그아웃 마커 완료
-           └─▶ ④ Carelog (조건부, 기본 보류 = S2 추천)
-                  └ 선행: 첫 요청 지연 실측(M3) 불만족 시에만
+           └─▶ ④ Carelog (최종 목표 단계, 도메인 단위 일괄 Cutover)
+                  └ 선행: 부분 문자열 검색 요구 확정(O-L), 접근 패턴·GSI 산출, L1-b·L2 통과, 이관 리허설(P2)
 ```
 
-- 병행 가능: ① 과 ②의 설계 작업. 구현 순서는 ①이 끝난 뒤.
+- S2(Carelog만 PostgreSQL)는 ①~② 이후의 중간 단계이며 최종 목표가 아니다.
+- 병행 가능:
 - 차단: ③은 ① 완료 후에도 T-06 전까지 시작하지 않는다.
 
 ### 3.5 고정비 시나리오 (월, 가정값)
 
 | 시나리오 | 구성 | 월 비용(가정) | 메모 |
 |---|---|---|---|
-| S0 현재 | NAT·ALB·상시 ECS task·Aurora 최소 | 약 $200 이상 | 현재 구성에서 가장 큼 |
-| S1 단기 | NAT 끔, scale-to-zero, Identity Lambda | 약 $5~15 + 가동 비례 | 가장 큰 절감 |
-| S2 장기 추천 | S1 + Carelog만 PostgreSQL | 약 $1~5 추가 | Carelog Aurora SV2 0 ACU·900초 일시정지 |
-| S3 전부 DynamoDB | 전 영역 DynamoDB | 약 0 | S2와 차이는 몇 달러. Carelog 전환 비용 대비 실익 작음 |
+| S0 현재 | ECS·ALB·Aurora(NAT 라이브 여부 UNKNOWN) | 기존 NAT 전제 기준 합계는 폐기. 재산정 필요(M5) | ECS·ALB 상시비 전제 재산정 |
+| S1 단기 | scale-to-zero 기본, Identity Lambda, NAT 라이브 부재 확인 후 | 가정값 재산정 필요 | 중간 단계 |
+| S2 중간 단계 | S1 + Carelog만 PostgreSQL | 가정: 몇 달러 추가 | 최종 목표 아님. Aurora 재개 지연과 ECS 기동 의존이 남음(재개 실측 UNKNOWN, M3) |
+| S3 최종 목표 | 전 서비스 DynamoDB (Dev AI·Identity·Finance·Carelog) | 가정: 유휴 ≈ 0, 저장·요청 비례 | 근거는 비용이 아니라 기동 의존 제거. 전환 비용이 가장 큼 |
 
-- 추천: S2 (O-A 참조).
+- 최종 목표 S3, 실행 경로 S2→S3 (O-A 참조). 실제 검증 전 ECS·Aurora 제거 금지.
 - Aurora 재개 지연(재개 실측 UNKNOWN, U-5)은 S2에서도 남는다. 첫 요청 지연은 M3로 측정한다.
-- NAT를 끄면 Carelog의 Kakao 외부 호출 경로가 바뀐다(O-B 참조, 운영 변경).
+- NAT 상태는 라이브 확인 전까지 가정하지 않는다(O-B 대체). NAT 제거 시 Carelog Kakao 외부 호출 영향을 확인 대상으로 둔다.
 
 ### 3.6 측정 계획
 
@@ -144,6 +145,57 @@
 | Non-VPC Lambda는 IAM만 의존 | 네트워크 격리 약화 | IAM 최소 권한 + 테이블 단위 정책 |
 | ecs-wake 인증 없음(HMAC 하나) | 무단 기동 | 전환 기간 한정 유지, 인증 추가 검토 |
 | 배포 단위 이원화(Lambda·ECS) | 롤백 경로 두 개 | 배포 단위별 롤백 표 작성 |
+
+### 3.8 전 서비스 서버리스 후보 비교 (9개 축, 비용은 가정값)
+
+| 축 | S2 중간 (Carelog PG 유지) | S3 최종 (전부 DynamoDB) | S2→S3 전환 |
+|---|---|---|---|
+| 비용 | 유휴 Aurora 0 ACU, 잔여 수 달러(가정) | 유휴 ≈ 0, 저장·PITR·요청 비례(가정) | 전환기 중첩 비용 |
+| 데이터 정합성 | FK·CHECK·UNIQUE | 조건식·ConditionCheck·version CAS | 도메인별 L1-b·L2 통과 후 다음 도메인 |
+| 접근 패턴 | 임의 쿼리 | 사전 설계 필요, 부분 문자열 검색 약점 | 패턴·GSI를 Carelog 착수 전 산출 |
+| 트랜잭션 | 제한 없음 | TransactWriteItems 최대 100개·4MB, 항목 400KB | 집계 단위당 1트랜잭션 |
+| 테넌트 격리 | Hibernate @Filter. TenantAspect.java :20-27에서 TenantContext가 null이면 필터 비활성(fail-open 구조) | 키에 ORG# 필수(fail-closed). LeadingKeys는 접두 제한일 뿐 | S3가 더 강함 |
+| Cold Start | ECS + Aurora 재개 + ecs-wake (재개 지연 UNKNOWN) | SnapStart(Identity Java 21 선례) 또는 Node/Python, Non-VPC | 실측 M1~M3 전 UNKNOWN |
+| 운영 복잡도 | Lambda·ECS·Aurora 3계열 | 1계열, 접근 패턴 변경 비용 큼 | 중간 단계가 가장 복잡 → 단계 최소화 |
+| Migration 비용 | Carelog 0 | Carelog 제품 테이블 7개 재설계·이관 | 툴킷 C1~C6 재사용 |
+| PostgreSQL 복귀 가능성 | 해당 없음 | 논리 모델·매핑 규칙·C6 역이관 도구를 유지하면 가능. HMAC·마이크로초는 역이관 불가역 | 이중 어댑터가 아니라 역이관 도구 유지 |
+
+### 3.9 Carelog 관계형 의존 분해 (전환 난도, 설계 조건)
+
+원칙: 아래 항목은 PostgreSQL 영구 유지의 근거가 아니다. 각 항목의 난도와 DynamoDB 설계 조건만 적는다. 근거 위치는 carelog-be 02ea01d 기준이다.
+
+| 의존 | 근거 위치 | 난도 | DynamoDB 설계 조건 |
+|---|---|---|---|
+| JSONB 저장만(연산자 질의 0건) | 일지 JSONB 컬럼 | 하 | 문서 속성으로 저장 |
+| refresh 비관적 잠금 | Identity 이관 범위 | 하 | Identity 설계(version CAS)에서 처리 |
+| 관계 중복 방지 | RelationRepository.java :27-31 | 중 | 잠금 항목 attribute_not_exists |
+| 일정 상태 전이 | CustomerEventRepository.java :19-27 | 중 | version CAS |
+| 테넌트 필터 | TenantAspect.java :20-27 | 중 | PK에 ORG# 필수 |
+| COALESCE 기간 정렬 | 일정·일지 정렬 쿼리 | 중 | effectiveAt 계산 속성 + GSI |
+| 부분 문자열 이름 검색 | UserRepository.java :38, :43 | **상** | org 파티션 Query + 메모리 필터. 암호화 필드는 HMAC blind index. 검색 인프라 금지 후보 |
+| 일지 previousId 체인 | 일지 서비스 | 하 | SK를 JOURNAL#root#v<n>으로 |
+| 멱등 기록 | 요청 멱등 처리 | 하 | ClientRequestToken 방식 |
+| 제품 FK 6 | Flyway V1·V4·V5·V8·V9 | 중 | ConditionCheck |
+| Redis 블랙리스트·OAuth state | 인증 계열 | 하 | DynamoDB TTL |
+| Kakao egress | 외부 호출 | 하 | Non-VPC 영향 확인(NAT 정정과 연계) |
+
+- 종합 난도: 중. 유일한 상 항목은 부분 문자열 검색이다(O-L).
+- 테이블 12개 중 5개가 인증 계열, 제품 테이블은 7개다(입력 분석 기준).
+- 추론·확인 필요: JournalServiceImpl.java :124 findById(previousId)가 Hibernate 테넌트 필터 밖일 가능성(U-15). Carelog 메인에 시험 확인을 요청할 후보다.
+
+### 3.10 Track F: NAT·ECS·ALB·Aurora 제거 가능 조건 (체크리스트, 실행 아님)
+
+이 절은 제거 조건만 정한다. 이 문서는 어떤 리소스도 제거하거나 변경하지 않는다.
+
+| 대상 | 위치 | 제거 전 필수 조건 |
+|---|---|---|
+| NAT | platform-infra `environments/dev/shared/main.tf` :44-65 | 운영 세션이 라이브 부재를 읽기 조회로 확인 → private egress 사용 0 확인 → 기본값 false PR(plan_destroy_gate, Owner allow_destroy) |
+| ECS gateway | `platform/services.tf` :105-152 | API GW + authorizer 전환, T-06 완료, RPL-450 동등 검증 |
+| ECS core | 같은 파일 | Identity Lambda 정본 + 인증 경로 이전 완료 |
+| ECS carelog·finance | 같은 파일 | 도메인 L1-b·L2 통과, 이관 리허설(P2), Cutover(P3) 후 관찰, 역이관 리허설(C6) |
+| 클러스터·Cloud Map·ecs-wake | `environments/dev/ecs-wake/main.tf` :100-110 | 위 서비스 0개 후 Owner allow_destroy |
+| ALB | `platform/ingress.tf` :18 | 라이브 여부 확인, Tunnel 경로 검증. 기본값 `platform/variables.tf` :74-77과 `idle-scale-to-zero.tf` :2 주석 불일치 확인 |
+| Aurora | `environments/dev/shared/main.tf` :105-136, deletion_protection :118 | 쓰기·연결 0 관찰, Identity M6, 도메인 Cutover P3·P4 Owner 승인, 수동 스냅샷·복원 리허설, deletion_protection 해제 별도 Owner 승인, 스냅샷 보관 기간 결정(O-N) |
 
 ## §4. Backend Foundation (Track C)
 
@@ -201,7 +253,7 @@ foundation-api        (포트·값 객체, Spring 비의존)
    ▲
 foundation-adapter-aws (DynamoDB 어댑터, AWS SDK v2)
    ▲
-foundation-spring-starter (자동 구성, 별도 모듈)
+(보류) foundation-spring-starter: 만들지 않음 (§4.9)
 ```
 
 - Java 버전: Carelog는 Java 17 / Boot 3.4, platform-core는 Java 21 / Boot 4.1.1. 라이브러리는 **Java 17 바이트코드**, 코어는 Spring 비의존.
@@ -237,6 +289,28 @@ foundation-spring-starter (자동 구성, 별도 모듈)
 - 의존 라이선스 호환 확인
 - 공개 범위 결정 충돌 점검 (design-system decision-log)
 - 라이선스·공개 여부는 **Owner 결정(O-J)**. 이 문서는 공개를 제안하지 않는다.
+
+### 4.9 추천 범위 (2026-12-20 분석)
+
+추천: 지금 코드 패키지를 게시하지 않는다. 언어 독립 규칙 명세와 공용 시험 벡터(JSON)를 정본으로 먼저 둔다. Java 코드는 DynamoTransactions 하나만 같은 저장소의 Java 17(`--release 17`) 라이브러리 모듈로 분리한다. 나머지는 두 번째 소비자가 생길 때 판단한다.
+
+| 후보 | 현재 사용처(사실) | 추출 시점 | 언어 독립 필요 |
+|---|---|---|---|
+| DynamoTransactions | identity adapter/dynamodb/DynamoTransactions.java :35-227, 어댑터 7개(Registration, StatusStore, ConsentConfirmToken, EmailVerification, GoogleAccount, GrantPending, RefreshToken). AccountStatusStoreException 결합(:3, :163, :184, :208, :213, :224) | 지금(예외 결합 해제 후) | 의미 규칙(자리표시자 검사, 취소 원인 인덱스 판정, Conflict만 3회 재시도) |
+| HMAC 파생 | 4방식 상이: 이메일 인덱스 keyId#hex(HmacEmailIndexKeyer.java :31), 인증 코드 해시, loginfail-anon 접두(DynamoCredentialAdapter.java :223-231, keyId 없음), Owner 바인딩(OwnerBindingHasher.java :21, :34-44) | 코드 보류, 규칙·벡터만 지금 | 필요 |
+| 시간 변환 | floorSeconds는 RPL-565 브랜치에만(IdentityItemConverter.java :112). ceil 함수는 코드에 없음 | 규칙·벡터만 | 필요 |
+| Mapper | DynamoAccountProfileMapper 1곳 | 추출 안 함 | 아니오 |
+| 저장소 계약 | 포트 30여 개, identity 전용. IdentityPortContractTest.java :13-21은 빈 뼈대 | 보류(계약 시험 2개 이후 testFixtures) | 명세로 |
+| Lambda Runtime | StreamLambdaHandler.java :35-54, aws-serverless-java-container-springboot4 3.0.6(Boot 4 전용) | 보류, 체크리스트·시험 먼저 | 아니오 |
+| Migration Toolkit | RPL-565 1회 사용 | 두 번째 도메인(Finance 저널) 때 C1~C4만 | 보고 JSON 형식만 |
+
+- 패키지 구조(추천, 승인 전): platform-core 안 foundation-dynamo(Spring 비의존, AWS SDK v2만, `--release 17`) + foundation-spec-vectors. verifyModuleBoundaries(platform-core/build.gradle.kts :53-55, :74-76)에 라이브러리 분류 추가가 필요하다. 이는 빌드 게이트 변경이므로 독립 검수 대상이다.
+- 게시 방식: GitHub Packages Maven, SemVer 0.x, 1.0 이후 japicmp 검사, BOM. Starter는 만들지 않는다(Boot 3·4 Jackson 분기).
+- 언어 비강제: Carelog는 Boot 3.4.5·Java 17, Finance는 Boot 4.1.0·Java 21. 두 저장소 모두 DynamoDB·HMAC 코드가 0건이다. 모든 Lambda를 Java로 강제하지 않는다.
+- 언어 독립 계층: spec/<rule>.md + vectors/<rule>.v<N>.json(불변, 시험 전용 키만). 정본 위치는 hfd를 추천하고(O-E), 각 저장소는 SHA 고정 복사 + CI 해시 비교.
+- 금지 추상화: 범용 ORM·자동 Mapper, Repository<T,ID>, 공통 Hasher 인터페이스, 공통 시간 래퍼, Boot Starter, 공통 Lambda 핸들러 기반, Migration 프레임워크·DSL, Consent·ClientEpoch Java 재구현, 이벤트 발행 추상화.
+- 크리티컬 사실(Owner 결정 O-M): 이메일 정규화가 2종이다. DevAiEmail.java :25는 trim + NFC + 소문자, OwnerBindingHasher.java :51은 strip + NFKC + 소문자. 통일하면 기존 키가 바뀌어 이관이 필요하다. 추천은 용도별 유지 + 명세로 고정이다.
+- UNKNOWN: Node OAuth·MCP TransactWrite·IP HMAC 동작, aws-serverless-java-container 3.0.6의 Boot 4.1.1 동작, 정규화 차이의 실데이터 영향. 빌드·시험은 NOT_RUN.
 
 ## §5. 저장소 전환 가능성 (Track E)
 
@@ -367,13 +441,15 @@ foundation-spring-starter (자동 구성, 별도 모듈)
 | X5 | 계약 §3.2 본문 :156 및 원문 :306, :310 | 발효(DEC-170) 뒤에도 Aurora 정본 문구가 이력 없이 남아 있음 | 발효됨. 본문 잔존 문구는 이력 표기 정리 대상 (발효 블록이 우선) | 계약 PR (표기 정리만) |
 | X6 | aws-v2-optimization-roadmap (:19-21) | 4개 EC2 + RDS 구성 | 실제 DEV는 ECS Fargate + Aurora SV2 + Lambda | 로드맵 PR |
 | X7 | Carelog 외부 투영 (`ExternalManagerProjectionService.java` :47, V9 마이그레이션) | publicId와 accountId 구분 | PRODUCT_LINK 생성 규칙이 external_account_id 경로를 포함해야 함 (UNK-10, full-migration 에픽 브랜치) | Identity 설계 PR |
+| X8 | platform-infra `environments/dev/shared/variables.tf` :49 (NAT 기본값 `true`) | 같은 저장소 CI 설정(`dev-terraform-plan/action.yml` :26-29, :126-127)은 NAT-free 강제 | 코드 기본값과 CI 강제 불일치 | platform-infra PR (Owner 확인 후 기본값 정정) |
+| X9 | ALB·scale-to-zero 기본값과 주석: `platform/variables.tf` :74-77(enable_alb 기본 true), `idle-scale-to-zero.tf` :2("Tunnel, no ALB"), `platform/dev-pinned.tfvars` :3 | 기본값과 주석·고정값이 서로 다르다 | 상시비 가정 재산정 전 정리 | platform-infra PR |
 
 ## §9. Owner 결정 후보 (각 추천 1개)
 
 | ID | 결정 질문 | 추천 | 트레이드오프 |
 |---|---|---|---|
-| O-A | 장기 목표를 어디까지로 할지 | **S2** (Carelog만 PostgreSQL) | S3는 몇 달러 절감을 위해 Carelog 전환 위험을 진다. S2가 위험 대비 실익이 큼 |
-| O-B | NAT를 끄는 S1을 지금 실행할지 | 지금 실행하지 않고 설계만 유지 | Carelog Kakao egress를 public IP로 바꾸는 운영 변경이 필요함. 운영 변경이라 별도 승인 |
+| O-A | 최종 목표 | **S3 최종 목표 확정 (Owner 2026-12-20, Jira RPL-566 코멘트 11853)**. 실행 경로는 S2→S3 단계안, S2는 중간 단계 | 전환기 중첩 비용. 실제 검증 전 ECS·Aurora 제거 금지 |
+| O-B | (대체) NAT 라이브 상태 확인 + 코드 기본값 정정 | 운영 세션에 읽기 조회 티켓, 기본값 정정 PR만 먼저 | 라이브 상태가 다르면 운영 변경은 별도 승인 대상. 기존 'NAT 끄기 지금' 후보는 폐기 |
 | O-C | Finance 저널 P1·P2를 진행할지 | 측정(M4) 설계 후 진행 | 측정 없이 진행하면 비용·지연 근거가 가정값에 머문다 |
 | O-D | Foundation 게시 시점 | 첫 외부 소비자 착수 때 게시. 그 전엔 모노레포 모듈 | 조기 게시는 API 변경 비용을 키운다 |
 | O-E | 두 언어 계약 시험 벡터 정본 위치 | hfd 계약 부록. 각 저장소 시험이 같은 벡터 사용 | 벡터 동기화 비용이 생긴다 |
@@ -383,6 +459,10 @@ foundation-spring-starter (자동 구성, 별도 모듈)
 | O-I | Cutover 시 refresh 미이전·전체 재로그인 1회 확정 | 확정 | 사용자 1회 재로그인 부담 |
 | O-J | 라이선스·공개 여부 | 이 문서에서 결정하지 않음. 별도 Owner 결정 | 공개 시 제품명·계정 정보 제거 비용 |
 | O-K | RDS Proxy 도입 보류, Gateway 대체 착수는 T-06 이후 | 보류 | 연결 폭주 위험은 연결 상한으로 임시 관리 |
+| O-L | Carelog 부분 문자열 검색 요구 수준 | 추천: org 단위 메모리 필터, 검색 인프라(OpenSearch 등) 금지 | 검색 요구가 커지면 설계 재검토 |
+| O-M | 이메일 정규화 통일 여부(NFC vs NFKC) | 추천: 용도별 유지 + 명세 고정 | 통일은 기존 키 변경과 이관이 필요 |
+| O-N | Aurora 제거 전 수동 스냅샷 보관 기간 | 추천: 90일을 가정값으로 두고 Owner 확정 | 짧으면 복구 여지 감소, 길면 스냅샷 비용 증가(가정) |
+| O-P | loginfail·Owner 바인딩 keyId 접두(키 회전) | 추천: 접두 규칙을 명세에 고정하고 회전 절차를 이관 전에 정의 | 회전 절차가 없으면 키 교체 시 조회 실패 위험 |
 
 ## §10. UNKNOWN과 다음 행동
 
@@ -392,7 +472,7 @@ foundation-spring-starter (자동 구성, 별도 모듈)
 |---|---|---|
 | U-1 | 닫힘: DEC-170(2026-12-18 발효)이 §3.2 개정 블록을 포함함(dev 계약 :160, activation-bundle §2.1 :41). 잔여: 개정 블록 안 `[제안]`·`[미결]` 항목은 발효 미확정(계약 :26) | 해당 항목별 Owner 결정 |
 | U-2 | 닫힘(부분): finance-harness-be 34be0ef에서 `@Scheduled`·`@Async` 0건. 잔여: Spring 외 스케줄러 | 잔여 항목 조사 |
-| U-3 | 닫힘: `enable_nat_gateway` 기본값 `true` (platform-infra 3445530, `environments/dev/shared/variables.tf` :49) | — |
+| U-3 | 라이브 NAT 상태. 코드 기본값은 `true`(platform-infra `environments/dev/shared/variables.tf` :49)이고 CI는 NAT-free를 강제한다(§3.1). 라이브는 미확인 | 운영 세션 읽기 조회(계정 식별자 인용 금지) |
 | U-4 | Finance 저널 질문 수 상한 | 제품 요구 확인 |
 | U-5 | Aurora 재개 지연 실측 | M3 측정 |
 | U-6 | 예약 동시성 값 | 실측 후 결정 |
@@ -402,6 +482,10 @@ foundation-spring-starter (자동 구성, 별도 모듈)
 | U-10 | PROD 데이터 규모 | 운영 데이터 조사 (Owner 승인 필요) |
 | U-11 | 서울 리전 단가 | AWS 가격표 확인 |
 | U-12 | 실제 ECS task 크기, 요청량, Redis 실제 위치 (D-5) | 운영 지표 확인 |
+| U-13 | 라이브 ALB·assign_public_ip 여부 | 운영 세션 읽기 조회 |
+| U-14 | '무결성 검사 71곳' 출처 재현 불가. 확인된 것: DB FK 10개(제품 6), JPA 연관 5개 | 출처 재조사 또는 폐기 |
+| U-15 | JournalServiceImpl.java :124 findById(previousId)가 테넌트 필터 밖일 가능성 | Carelog 메인에 시험 확인 요청 |
+| U-16 | Aurora 재개 최대 지연(약 15초 가정의 근거 미확인), ECS 기동 시간 | M3 측정 |
 
 ### 10.2 NOT_RUN (이 문서 작성 중 실행하지 않은 것)
 
@@ -411,7 +495,7 @@ foundation-spring-starter (자동 구성, 별도 모듈)
 
 ### 10.3 다음 행동
 
-1. Owner: O-A, O-B, O-G, O-J 결정 요청 (질문 박스).
+1. Owner: O-A(확정 반영), O-B(대체), O-G, O-J, O-L~O-P 결정 요청 (질문 박스)
 2. 계약 §3.2 발효 항목 중 `[제안]`·`[미결]` 표기 목록을 Owner와 확인한다 (U-1 잔여).
 3. drift X1~X7은 각 문서 PR에서 고친다.
 4. PR #127, #112는 base 브랜치 병합 후 이 문서 링크를 갱신한다.

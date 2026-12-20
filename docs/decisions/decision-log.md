@@ -10007,3 +10007,5 @@ DEC-171 "결정하지 않은 것"과의 관계:
 
 affected_docs: [docs/decisions/decision-log.md]
 planned_supersession: "DEC-171 — 시점 항목만 부분 대체. 나머지 본문은 유효. 기록 병합 시 supersedes·superseded_by에 부분 대체임을 함께 적는다."
+
+- 2026-12-20 Owner 결정(DEC 번호 미정, RPL-566): 장기 목표는 Dev AI·Identity·Finance·Carelog 전 서비스의 Lambda + DynamoDB 전환(S3)이다. S2(Carelog만 PostgreSQL)는 중간 단계이며, 실제 검증 전 ECS·Aurora 제거는 금지한다. 근거: Jira RPL-566 코멘트 11853. 설계 문서: docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md
