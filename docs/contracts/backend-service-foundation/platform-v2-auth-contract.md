@@ -114,7 +114,7 @@
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §2.1 주체·Lambda 접근 경계.**
 > - Identity(Core, ECS·Aurora) 주체는 **Identity Lambda**(Java 21 Spring Boot, SnapStart, VPC 밖)로 바뀐다. 계정 상태·Dev AI 자격·두 마커의 정본은 DynamoDB `<env>-platform-account-status` 항목이고, 계정 상세·자격증명·refresh family 는 신규 `<env>-platform-identity` 테이블이다(설계 §4). Aurora 는 Identity 원천이 아니다(Finance·Carelog 의 Aurora 사용은 그대로다).
 > - 제품 access·refresh 토큰 발급과 Bridge 핸드오프 기록(§10)은 Identity Lambda 가 맡는다. 제품 HMAC 계약은 그대로다(§2.2 서명 키 변경 없음).
-> - "모든 Lambda 는 Aurora·Redis 에 접근하지 않는다"를 다음으로 바꾼다: **Identity Lambda 만** Redis 에 접근할 수 있고, 용도는 (b) Gateway 가 조회하는 제품 access 토큰 blacklist 기록 하나뿐이다. (a) 가입·로그인·인증코드 rate limit 카운터는 Redis 에 두지 않고 DynamoDB identity 테이블에 둔다(아래 RPL-450 블록, 근거: platform-services c4117e2 `adapter/dynamodb/DynamoDevAiIpRateLimiter.java:25, 64`, `DevAiAuthConfiguration.java:149-157`). Redis 는 정본이 아니다(상태·자격·마커를 Redis 에 두거나 캐시하지 않는다). OAuth·MCP·Snapshot 읽기·Snapshot 폐기 Lambda 는 기존대로 Aurora·Redis 에 접근하지 않는다. Identity Lambda 도 Aurora 에 접근하지 않는다. 위 Redis 용도 제한은 그대로이며, G4 동의 확인 토큰은 Redis 에 저장하지 않는다(§10.2 개정).
+> - "모든 Lambda 는 Aurora·Redis 에 접근하지 않는다"를 다음으로 바꾼다: **Identity Lambda 만** Redis 에 접근할 수 있고, 용도는 (a) 가입·로그인·인증코드 rate limit 카운터, (b) Gateway 가 조회하는 제품 access 토큰 blacklist 기록 두 가지뿐이다. Redis 는 정본이 아니다(상태·자격·마커를 Redis 에 두거나 캐시하지 않는다). OAuth·MCP·Snapshot 읽기·Snapshot 폐기 Lambda 는 기존대로 Aurora·Redis 에 접근하지 않는다. Identity Lambda 도 Aurora 에 접근하지 않는다. 위 Redis 두 용도 제한은 그대로이며, G4 동의 확인 토큰은 Redis 에 저장하지 않는다(§10.2 개정). [RPL-450 발효 전: (a) rate limit 카운터는 아래 RPL-450 블록에서 DynamoDB 로 정의한다. 발효 시 이 블록을 갱신한다. 근거: platform-services c4117e2 `adapter/dynamodb/DynamoDevAiIpRateLimiter.java:25, 64`, `DevAiAuthConfiguration.java:149-157`.]
 > - (b) 의 Redis 는 Gateway 가 실제로 조회하는 인스턴스여야 한다. 그 위치와 VPC 밖 접근 가능 여부는 UNKNOWN(D-5 조사 중)이며, 확인 전에는 이 경로를 운영 중으로 보지 않는다.
 > - **세션 책임 분리(MUST, RPL-446 명시).** 제품 로그인 세션(제품 access·refresh, Gateway blacklist, 제품 폐기 3종 §9.1)과 OAuth AS 세션·MCP 토큰(Consent·Grant·Token Family, `mcpRevokedAfter`)은 발급 주체·저장소·폐기 수단이 분리된다. 한쪽의 로그아웃·폐기는 다른 쪽을 암묵적으로 폐기하지 않는다. 제품 로그아웃은 MCP grant 를 폐기하지 않는다(§9 기존 규칙, §14.1 N2, T58 과 같다).
 >   - 계정 차단·회수는 양쪽에 모두 적용된다. 차단은 `accountStatus`(ACTIVE 판정)와 두 마커로 제품·MCP 경로를 모두 막는다. 자격 회수는 `devAiAccess`·`mcpRevokedAfter` 와 `REVOKE_PENDING#` 으로 MCP 경로를 막는다.
@@ -126,7 +126,7 @@
 > - 키: `RL#<bucket>#<HMAC(IP 또는 IPv6 /64)>#<windowStart>`. `<bucket>` 은 아래 §11 개정 RPL-450 블록의 버킷 이름이다.
 > - 판정: 원자 `UpdateItem`(`ADD` 로 카운터 +1)에 조건식(카운터가 한도 미만일 때만 성공)을 붙여 한 번에 판정한다. 조건 실패는 제한 초과(429)다. 판정 근거는 키의 `windowStart` 시각 비교다. TTL 은 정리 전용이며, TTL 삭제 시점에 따라 판정이 달라지면 안 된다.
 > - 카운터는 정본이 아니다. 계정 상태·자격·마커 판정에 쓰지 않는다. §17.2.a 의 `version` 규칙은 이 항목에 적용하지 않는다(계정·자격 항목이 아니다). 카운터 쓰기는 Identity Lambda 만 한다(§2.1, §17.3).
-> - IP 원문은 저장하지도 로그에 남기지도 않는다. 해시 키는 이메일 인덱스 HMAC 키 `K` 에서 `K_ip = HMAC(K, "devai-ratelimit-ip")` 로 파생해 쓰며, `K` 를 그대로 재사용하지 않는다. 기존 로그인 실패 카운터의 `devai-loginfail-anon` 은 키 파생이 아니라 메시지 접두 방식(`HMAC(K, "devai-loginfail-anon\0" + …)`)이며, 두 방식 모두 용도별 도메인 분리를 보장한다(IP 키는 라벨 파생, 로그인 실패는 메시지 접두). 통일 방향은 별도 결정(RPL-450)이다.
+> - IP 원문은 저장하지도 로그에 남기지도 않는다. 해시 키는 이메일 인덱스 HMAC 키 `K` 에서 `K_ip = HMAC(K, "devai-ratelimit-ip")` 로 파생해 쓰며, `K` 를 그대로 재사용하지 않는다. 기존 로그인 실패 카운터의 `devai-loginfail-anon` 은 키 파생이 아니라 메시지 접두 방식(`HMAC(K, "devai-loginfail-anon\0" + …)`)이며, 두 방식은 용도별로 분리한다(전제: 같은 키를 쓰는 다른 HMAC 입력이 해당 접두로 시작하지 않는다). 통일 방향은 별도 결정(RPL-450)이다.
 
 ### 2.2 누가 무엇에 서명하고 누가 무엇을 검증하는가
 
