@@ -38,6 +38,7 @@
 |---|---|---|
 | 신규·Identity 운영 저장소 기본값은 DynamoDB On-demand | ADR-0025 §2 항목 2 (`docs/adr/ADR-0025-...md` :51) | 확인 |
 | Finance·Carelog는 당분간 Aurora 유지 | ADR-0025 §2 항목 5 (:54) | 확인 |
+| 회원 데이터 정본은 DynamoDB 공통 Identity, Aurora는 제품별 비즈니스 데이터 중심 유지 | DEC-171 (decision-log :9750, RPL-552, 2026-12-18) | 방향 채택. 2026-12-20 Owner 결정으로 Aurora 항목은 장기 목표 기준 부분 대체(S3, DEC 번호 미정, RPL-566 코멘트 11853). 실제 검증 전 제거 금지로 당분간 유지 |
 | 전환 방식은 Export → Transform → Validate → Import → Reconcile → Cutover | ADR-0025 §2 항목 3 (:52) | 확인 |
 | 범용 Converter, 자체 ORM, 영구 dual-write, AOP 가로채기 금지 | ADR-0025 §3 (:58) | 확인 |
 | ADR 상태 proposed / accepted_with_constraints (정책 방향만) | ADR-0025 머리말 (:4-6) | 확인 |
@@ -62,8 +63,8 @@
 | Identity Lambda | Java 21, SnapStart, Non-VPC, DynamoDB | `platform-infra` `environments/dev/identity-lambda/main.tf` :283, :300 (snap_start), :308 (Non-VPC) | 전환 Slice 1 대상 |
 | Dev AI OAuth·MCP | Node Lambda | transition-design :42 | 재사용 |
 | ecs-wake | Python Lambda, 128MB, 타임아웃 10초, 예약 동시성 2 | `platform-infra` `environments/dev/ecs-wake/main.tf` :100-110 | ECS 소멸 시 폐기 |
-| Carelog BE | ECS, Java 17 / Boot 3.4, Aurora JSONB + Redis, Kakao egress | `carelog-be` CLAUDE.md, 빌드 설정 | 전환 대상 아님(단기·장기) |
-| Finance BE | ECS, Java 21 / Boot 4.1, Aurora | `finance-harness-be` | 저널만 장기 검토 |
+| Carelog BE | ECS, Java 17 / Boot 3.4, Aurora JSONB + Redis, Kakao egress | `carelog-be` CLAUDE.md, 빌드 설정 | 단기 유지, 최종 S3 전환 대상(난도 §3.9) |
+| Finance BE | ECS, Java 21 / Boot 4.1, Aurora | `finance-harness-be` | 저널 우선, 최종 전 영역 S3 |
 
 - 배치·스케줄러: Carelog의 `@Scheduled`·`@Async` 0건(재확인). Finance는 `finance-harness-be` 34be0ef에서 `@Scheduled`·`@Async` 0건(.kt·.java). Spring 외 스케줄러는 미확인(U-2 잔여).
 - NAT(정정): 라이브 부재 정황만 있다. `platform-infra` `.github/actions/dev-terraform-plan/action.yml` :26-29("NAT-free DEV shape that matches live"), :126-127(`enable_nat_gateway=false` 강제), `.github/workflows/dev-shared-plan.yml` :78(`nat_free` true), `environments/dev/finance/variables.tf` :144-154(IGW-only). 반면 `environments/dev/shared/variables.tf` :49 기본값은 `true`로 코드 drift다. 라이브 상태는 UNKNOWN(U-3, 운영 세션 읽기 조회 필요). 계정 식별자는 인용하지 않는다.
@@ -107,7 +108,7 @@
 ```
 
 - S2(Carelog만 PostgreSQL)는 ①~② 이후의 중간 단계이며 최종 목표가 아니다.
-- 병행 가능:
+- 병행 가능: ① 과 ②의 설계 작업. 구현 순서는 ①이 끝난 뒤.
 - 차단: ③은 ① 완료 후에도 T-06 전까지 시작하지 않는다.
 
 ### 3.5 고정비 시나리오 (월, 가정값)
@@ -249,12 +250,14 @@
 제품 (identity, carelog, finance)
    │
    ▼
-foundation-api        (포트·값 객체, Spring 비의존)
+foundation-dynamo      (DynamoTransactions, Spring 비의존, AWS SDK v2, --release 17)
    ▲
-foundation-adapter-aws (DynamoDB 어댑터, AWS SDK v2)
+foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전용)
    ▲
 (보류) foundation-spring-starter: 만들지 않음 (§4.9)
 ```
+
+- 모듈 이름은 §4.9 추천 이름과 같다. 별도 foundation-api·foundation-adapter-aws 모듈은 §4.9 추천에 없다.
 
 - Java 버전: Carelog는 Java 17 / Boot 3.4, platform-core는 Java 21 / Boot 4.1.1. 라이브러리는 **Java 17 바이트코드**, 코어는 Spring 비의존.
 - 숨은 비용: 두 Boot 버전을 한 라이브러리로 묶으면 starter가 두 벌 필요할 수 있다(UNKNOWN, U-7).
@@ -457,7 +460,7 @@ foundation-adapter-aws (DynamoDB 어댑터, AWS SDK v2)
 | O-G | Docker 필요 계약·동시성 시험(L1-b, L2)을 병합 필수 체크로 지정할지 | 지정 (Identity 포트 한정으로 시작) | CI 시간과 비용이 늘어난다 |
 | O-H | product grant 키 형식 | 후보 B `PRODUCT_LINK` 채택 | 키 형식 변경은 되돌리기 어렵다 |
 | O-I | Cutover 시 refresh 미이전·전체 재로그인 1회 확정 | 확정 | 사용자 1회 재로그인 부담 |
-| O-J | 라이선스·공개 여부 | 이 문서에서 결정하지 않음. 별도 Owner 결정 | 공개 시 제품명·계정 정보 제거 비용 |
+| O-J | 라이선스·공개 여부 | 이 문서에서 결정하지 않음. 별도 Owner 결정. 현재 All rights reserved 유지. 게시·라이선스 변경은 별도 Owner 승인 | 공개 시 제품명·계정 정보 제거 비용 |
 | O-K | RDS Proxy 도입 보류, Gateway 대체 착수는 T-06 이후 | 보류 | 연결 폭주 위험은 연결 상한으로 임시 관리 |
 | O-L | Carelog 부분 문자열 검색 요구 수준 | 추천: org 단위 메모리 필터, 검색 인프라(OpenSearch 등) 금지 | 검색 요구가 커지면 설계 재검토 |
 | O-M | 이메일 정규화 통일 여부(NFC vs NFKC) | 추천: 용도별 유지 + 명세 고정 | 통일은 기존 키 변경과 이관이 필요 |
@@ -497,5 +500,5 @@ foundation-adapter-aws (DynamoDB 어댑터, AWS SDK v2)
 
 1. Owner: O-A(확정 반영), O-B(대체), O-G, O-J, O-L~O-P 결정 요청 (질문 박스)
 2. 계약 §3.2 발효 항목 중 `[제안]`·`[미결]` 표기 목록을 Owner와 확인한다 (U-1 잔여).
-3. drift X1~X7은 각 문서 PR에서 고친다.
+3. drift X1~X9은 각 문서 PR에서 고친다.
 4. PR #127, #112는 base 브랜치 병합 후 이 문서 링크를 갱신한다.
