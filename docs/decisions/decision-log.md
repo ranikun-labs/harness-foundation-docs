@@ -10069,3 +10069,50 @@ Jira: RPL-566 (Platform V2 서버리스 전환·Backend Foundation), RPL-400 (DE
 반영 위치: oh-my-ai `skills/work-assignment/SKILL.md` §1 담당 세션 표는 Dev AI Order가 이 DEC를 근거로 갱신한다. Confluence는 신규 문서를 만들지 않고 이 기록을 링크한다.
 번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
 affected_docs: [docs/decisions/decision-log.md]
+
+
+
+## DEC-번호 미정(RPL-401) — 2026-12-21 독립 검수를 ADVISORY 기본·REQUIRED 선택으로 바꾸고 검수 증명 체계(영수증·nonce·실행 결합·강도 증명·외부 해시)를 제거한다 (RPL-401, RPL-294)
+
+**Status:** accepted (Owner 전략 결정 2026-12-21). 기존 가드를 즉시 끄는 승인이 아니다. 구현·병합·Apply·배포 승인이 아니다.
+**Owner / scope:** 독립 검수 정책(ADVISORY·REQUIRED), 검수 증명 체계, 검수 결과 기록, 검수 교훈 전달
+**Decision date:** 2026-12-21
+**Approval source:** 2026-12-21 Owner 전략 결정(Jira RPL-401 코멘트 12028, RPL-294 코멘트 12029).
+Jira: RPL-401, RPL-294
+근거: [RPL-401 코멘트 12028](https://ranikunlabs.atlassian.net/browse/RPL-401?focusedCommentId=12028), [RPL-294 코멘트 12029](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=12029).
+관련: RPL-541(AUTO 자동 실행 옵션), RPL-533·RPL-540(서버 측 보호 준비)
+
+결정:
+
+- D1: 고객용 Dev AI와 Ranikun Labs 내부 하네스의 검수 정책은 두 가지다.
+  - ADVISORY(기본): 검수를 권장하되 생략할 수 있다.
+  - REQUIRED: 저장소·프로젝트가 명시적으로 켜는 필수 검수다.
+- 내부 STANDARD 이상 필수 검수를 기본으로 강제하는 안은 반려됐다.
+- AUTO는 검수 정책이 아니라 자동 실행 옵션이다(RPL-541).
+- QUICK·STANDARD·HIGH·GATE는 위험 분석과 검수 추천 기준이다.
+- QUICK·STANDARD·HIGH·GATE는 검수 강제나 Owner 직접 병합의 근거가 아니다.
+- D2: 영수증·nonce·실행 결합·모델/강도 증명으로 병합을 막지 않는다.
+- D2: REQUIRED도 이 증명 체계를 다시 켜는 뜻이 아니다.
+- D3: 검수 결과는 GitHub PR에 최소 기록만 남긴다.
+  - 기록 항목: 판정 또는 NOT_RUN/SKIPPED, HEAD, 주요 발견, CI.
+  - 허위 PASS·MERGE_READY 표기는 금지한다.
+- D4: 외부 검수 해시를 제거한다. 원격 판정 모듈은 재사용을 전제하지 않는다.
+- D5: RPL-533·540의 서버 측 보호 준비는 독립 진행한다.
+- D6: 검수에서 나온 재사용 가능한 교훈을 기존 AI Knowledge(docs 레포 history)로 비동기 전달하는 흐름을 설계한다.
+- D6: 저장 실패는 병합을 막지 않는다(RPL-294).
+
+유지 (이 결정으로 바꾸지 않는다):
+
+- GitHub 필수 CI
+- 저장소 권한, 보호 브랜치
+- 운영 배포, 데이터 손실 방지, 보안
+- Owner 승인 경계
+
+주의:
+
+- 이 결정은 기존 가드를 즉시 끄는 승인이 아니다.
+- 신뢰 루트 변경은 현재 승인 절차(Owner GitHub 승인)로 반영한다.
+
+반영 위치: oh-my-ai `instructions/harness.md`·`config/review-policy.json`·`skills/agent-review` (RPL-401 P1 PR에서 반영).
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+affected_docs: [docs/decisions/decision-log.md]
