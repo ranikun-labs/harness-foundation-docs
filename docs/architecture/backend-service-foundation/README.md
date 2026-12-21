@@ -103,7 +103,7 @@ docs/architecture/backend-service-foundation/
 | [documentation-ownership-and-placement.md](./documentation-ownership-and-placement.md) | Foundation vs 각 MSA 레포 vs Domain 문서 배치 원칙 | Draft | Foundation + all MSA repositories | `harness-foundation-docs` | Not implemented / Not runtime-supported / Not released |
 | [aws-v1-mvp-deployment-plan.md](./aws-v1-mvp-deployment-plan.md) | AWS V1 MVP 토폴로지, 배포·보안·복구와 Go-Live 실행 계획 | Draft | Platform Services, Finance, Carelog, AWS Runtime | `harness-foundation-docs` | Planning only; not implemented / not deployed |
 | [aws-v2-optimization-roadmap.md](./aws-v2-optimization-roadmap.md) | 실측 기반 V2 최적화 후보와 portfolio before/after evidence | Draft | AWS V1 services and V2 candidates | `harness-foundation-docs` | Baseline not yet measured; no candidate is mandatory |
-| [serverless-platform-and-backend-foundation.md](./serverless-platform-and-backend-foundation.md) | 차세대 서버리스 전환 로드맵, Backend Foundation 구조, 저장소 전환 조건, Migration Toolkit 설계 (RPL-566) | Proposed | Identity, Finance, Carelog, Backend Foundation | `harness-foundation-docs` | Design proposal only; not approved for implementation, repository creation, publishing, or migration |
+| [serverless-platform-and-backend-foundation.md](./serverless-platform-and-backend-foundation.md) | 차세대 서버리스 전환 로드맵, Backend Foundation 구조, 저장소 전환 조건, Migration Toolkit 설계, 구현 Epic RPL-595 책임 경계 (RPL-566) | Proposed | Identity, Finance, Carelog, Backend Foundation | `harness-foundation-docs` | Design proposal only; not approved for implementation, repository creation, publishing, or migration |
 
 공통 통신·메시징·확장 선택의 Decision Record는
 [`ADR-0015`](../../adr/ADR-0015-platform-communication-messaging-scaling.md)다.

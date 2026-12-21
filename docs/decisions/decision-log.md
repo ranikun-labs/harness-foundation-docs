@@ -10043,3 +10043,213 @@ ADR-0025 §2 항목 5와의 관계:
 
 affected_docs: [docs/decisions/decision-log.md, docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md]
 planned_supersession: "DEC-171 — 장기 목표 기준으로 'Aurora는 제품별 비즈니스 데이터 중심 유지' 항목만 부분 대체. 실제 검증 전 제거 금지로 당분간 유지. 기록 병합 시 supersedes·superseded_by에 부분 대체임을 함께 적는다."
+
+---
+
+## DEC-번호 미정(RPL-450) — 2026-12-19 IP 단위 요청 제한 카운터는 Redis 가 아니라 DynamoDB identity 테이블에 둔다 (RPL-450)
+
+**Status:** 제안 (Main 기술 판단 2026-12-19, Owner 확인 전). 계약 발효·구현 승인·운영 반영이 아니다.
+**Owner / scope:** Dev AI 인증 API IP 단위 요청 제한 카운터의 저장소와 계약 범위
+**Decision date:** 2026-12-19
+Jira: RPL-450
+근거: `platform-v2-auth-contract.md` §2.1·§11 개정 RPL-450 블록. Gateway 가 조회하는 Redis 의 위치와 VPC 밖 접근 가능 여부가 UNKNOWN(D-5)이라 Identity Lambda 가 의존할 수 없다. G4 동의 확인 토큰도 같은 이유로 Redis 에서 DynamoDB 로 옮겼다. 신규 ElastiCache·NAT 는 금지다.
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+
+## DEC-번호 미정(RPL-450) — 2026-12-20 해제 화면 Bearer 토큰을 기존 Dev AI 세션 로그인 토큰으로 통일한다 (RPL-450)
+
+**Status:** Owner 승인(2026-12-20). 계약 문서 정정 PR 범위이며 구현·활성화·병합·Apply·배포 승인이 아니다.
+**Owner / scope:** 연결 해제 화면(§10.2.b)의 Bearer 토큰 출처와 해제 CORS 구조
+**Decision date:** 2026-12-20
+Jira: RPL-450
+근거: [RPL-450 코멘트 11896](https://ranikunlabs.atlassian.net/browse/RPL-450?focusedCommentId=11896). `platform-v2-auth-contract.md` §10.2.b 개정 블록. 기존 Dev AI 가입·로그인·OAuth·MCP 경험과 API 계약은 유지하고, 재인증·보안 계약은 약화하지 않는다. 새 인증 체계는 만들지 않는다.
+결정: 해제 화면은 `POST /api/v1/auth/dev-ai/session/login` 이 준 access token 을 메모리에만 두고 쓴다(refresh 쿠키 미저장, `credentials: 'omit'`). 해제 CORS 는 Identity Lambda 설정이 담당한다. 알려진 한계(자격 회수된 ACTIVE 계정은 해제 화면에서 해제 불가)는 해제 기능 활성화 전 Owner 확인 대상으로 남긴다.
+번호: 최신 번호(DEC-178) 이후의 번호를 다른 브랜치와 충돌 없이 확정할 수 없어 미정으로 두고 병합 시 부여한다.
+
+
+## DEC-번호 미정(RPL-566) — 2026-12-21 세션별 책임(R&R)과 저장소 관리 책임을 확정하고, 관리 책임과 개별 작업 Writer를 구분한다 (RPL-566, RPL-400)
+
+**Status:** accepted (Owner 결정 2026-12-21, Ranikun Main 세션 지시). 조직 개편·신규 세션 생성·운영 정책 확대가 아니다. 구현·병합·Apply·배포 승인이 아니다.
+**Owner / scope:** 세션별 담당 범위, 저장소 관리 책임, DEC-085 운영 책임 세션 지정, 제품 세션의 위임 Writer 범위
+**Decision date:** 2026-12-21
+**Approval source:** 2026-12-21 Owner 지시(Ranikun Main 세션). 작성자는 Ranikun Main이다.
+Jira: RPL-566 (Platform V2 서버리스 전환·Backend Foundation), RPL-400 (DEC-085)
+관련: DEC-085, DEC-171, DEC-178
+
+결정:
+
+| 세션 | 맡는 일 | 관리 책임 저장소 |
+|---|---|---|
+| Ranikun Main | 공통 Identity(Lambda+DynamoDB), SQL-first Backend Foundation, JPA↔DynamoDB Repository Parity Test Kit, 양방향 DB Migration Toolkit, 공통 Lambda Runtime, AWS·GitHub·Cloudflare·Terraform·CI/CD, 조직 기술 표준·비용 최적화 | platform-services, platform-infra, harness-foundation-docs, shared-ai-architecture |
+| Dev AI Main | Dev AI 제품·MCP·OAuth·오픈베타 | oh-my-ai-fe, Dev AI 제품 범위 |
+| Carelog Main | Carelog 제품, 공통 플랫폼 적용 | carelog-be, carelog-fe, carelog-architecture |
+| Finance Main | Finance 제품, 공통 플랫폼 적용 | finance-harness-be, finance-harness-fe, finance-harness-docs, finance-harness-architecture |
+| Dev AI Order | AI Harness·Skill·F4·검수 자동화 (운영개선·PR 정리 포함) | oh-my-ai, ai-instructions |
+| Design System | 공통 UI·디자인 | design-system, react-product-foundation |
+
+- DEC-085의 "운영 세션"은 Ranikun Main이다. GitHub·OIDC·IAM 설정 변경은 Ranikun Main만 맡는다. 다른 세션은 Ranikun Main에 티켓으로 요청한다.
+- 저장소 관리 책임과 개별 작업 Writer를 구분한다. 관리 책임 세션은 그 저장소의 공통 계약·보안·고위험 승인 경계·병합 순서를 책임진다. 모든 구현을 관리 책임 세션이 직접 하라는 뜻은 아니다.
+- 제품 세션은 명시적으로 위임된 Issue·Branch·Worktree·변경 범위 안에서 독립 Writer로 작업할 수 있다. 예: Dev AI Main이 platform-services의 OAuth·MCP 범위를 위임받아 구현.
+- 단일 Writer 계약, 공통 계약·보안·고위험 승인 경계는 그대로다. 같은 작업이나 겹치는 변경 범위를 두 세션이 동시에 구현하지 않는다.
+- Ranikun Main은 공통 기반과 계약을 제공하고 제품 세션의 적용을 조율한다. 제품별 구현을 모두 직접 맡지 않는다.
+
+인계 기준:
+
+- Identity → Dev AI Main: DEV Identity Lambda 배포와 가입·로그인·폐기 E2E 통과 후, Dev AI Main이 MCP·OAuth E2E와 출시 판정을 맡는다.
+- Backend Foundation → Carelog·Finance: Ranikun Main은 첫 애그리거트 참조 구현(Repository 포트 + 추상 계약 테스트)까지 맡는다. 참조 구현이 dev에 병합되면 나머지 전환은 제품 세션이 맡는다.
+- Migration Toolkit: 도구 병합 후 제품 데이터 매핑 정의는 제품 세션이 맡는다. 실제 데이터 이관은 Owner Gate다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- 기존 Owner 확인 대상, 고위험 승인 경계, 단일 Writer 계약, DEC-178 에픽 브랜치 운영.
+- 진행 중인 구현과 Dev AI 출시 우선순위.
+
+반영 위치: oh-my-ai `skills/work-assignment/SKILL.md` §1 담당 세션 표는 Dev AI Order가 이 DEC를 근거로 갱신한다. Confluence는 신규 문서를 만들지 않고 이 기록을 링크한다.
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+affected_docs: [docs/decisions/decision-log.md]
+
+
+
+## DEC-번호 미정(RPL-566) — 2026-12-21 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 올린다 (RPL-566, RPL-595)
+
+**Status:** accepted (Owner 결정 2026-12-21). 계약 발효·Migration·Cutover·Aurora 제거·패키지 공개 승인이 아니다.
+**DEC 번호:** 미정. dev 병합 시 번호를 부여한다.
+**Owner / scope:** 저장소 전략(Relational-first Design / DynamoDB-first Runtime / Migration-ready), Backend Foundation·Migration Toolkit 구현 순서
+**Decision date:** 2026-12-21
+**Approval source:** 2026-12-21 Owner 지시(Platform V2 Main 세션, RPL-566 설계 마무리 요청). Jira 코멘트 링크는 dev 병합 시 갱신한다.
+**Jira:** RPL-566, RPL-595 (Epic: RPL-596~601)
+
+결정: 저장소 전략을 유지한다. Aurora는 주력 운영 저장소에서 제외하고 상시 운영하지 않으며, PostgreSQL·RDB와의 설계·데이터 호환성은 유지한다. 공통 모듈(Backend Foundation·Migration Toolkit)은 Identity 재사용 → 최소 구현 → Notification 적용 검증 → Finance·Carelog 점진 적용 순서로 구현 우선순위를 올린다.
+
+근거: RPL-566 설계 문서(`docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md` §1.1, §4.10·§4.11), 구현 작업 구성은 RPL-595.
+
+남는 게이트: 실제 데이터 이관, DB Cutover, Aurora 제거, 신규 저장소 생성, 패키지 공개는 기존 Owner Gate를 그대로 유지한다.
+
+affected_docs:
+- docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md
+- docs/architecture/backend-service-foundation/README.md
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-번호 미정(RPL-401) — 2026-12-21 독립 검수를 ADVISORY 기본·REQUIRED 선택으로 바꾸고 검수 증명 체계(영수증·nonce·실행 결합·강도 증명·외부 해시)를 제거한다 (RPL-401, RPL-294)
+
+**Status:** accepted (Owner 전략 결정 2026-12-21). 기존 가드를 즉시 끄는 승인이 아니다. 구현·병합·Apply·배포 승인이 아니다.
+**Owner / scope:** 독립 검수 정책(ADVISORY·REQUIRED), 검수 증명 체계, 검수 결과 기록, 검수 교훈 전달
+**Decision date:** 2026-12-21
+**Approval source:** 2026-12-21 Owner 전략 결정(Jira RPL-401 코멘트 12028, RPL-294 코멘트 12029).
+Jira: RPL-401, RPL-294
+근거: [RPL-401 코멘트 12028](https://ranikunlabs.atlassian.net/browse/RPL-401?focusedCommentId=12028), [RPL-294 코멘트 12029](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=12029).
+관련: RPL-541(AUTO 자동 실행 옵션), RPL-533·RPL-540(서버 측 보호 준비)
+
+결정:
+
+- D1: 고객용 Dev AI와 Ranikun Labs 내부 하네스의 검수 정책은 두 가지다.
+  - ADVISORY(기본): 검수를 권장하되 생략할 수 있다.
+  - REQUIRED: 저장소·프로젝트가 명시적으로 켜는 필수 검수다.
+- 내부 STANDARD 이상 필수 검수를 기본으로 강제하는 안은 반려됐다.
+- AUTO는 검수 정책이 아니라 자동 실행 옵션이다(RPL-541).
+- QUICK·STANDARD·HIGH·GATE는 위험 분석과 검수 추천 기준이다.
+- QUICK·STANDARD·HIGH·GATE는 검수 강제나 Owner 직접 병합의 근거가 아니다.
+- D2: 영수증·nonce·실행 결합·모델/강도 증명으로 병합을 막지 않는다.
+- D2: REQUIRED도 이 증명 체계를 다시 켜는 뜻이 아니다.
+- D3: 검수 결과는 GitHub PR에 최소 기록만 남긴다.
+  - 기록 항목: 판정 또는 NOT_RUN/SKIPPED, HEAD, 주요 발견, CI.
+  - 허위 PASS·MERGE_READY 표기는 금지한다.
+- D4: 외부 검수 해시를 제거한다. 원격 판정 모듈은 재사용을 전제하지 않는다.
+- D5: RPL-533·540의 서버 측 보호 준비는 독립 진행한다.
+- D6: 검수에서 나온 재사용 가능한 교훈을 기존 AI Knowledge(docs 레포 history)로 비동기 전달하는 흐름을 설계한다.
+- D6: 저장 실패는 병합을 막지 않는다(RPL-294).
+
+유지 (이 결정으로 바꾸지 않는다):
+
+- GitHub 필수 CI
+- 저장소 권한, 보호 브랜치
+- 운영 배포, 데이터 손실 방지, 보안
+- Owner 승인 경계
+
+주의:
+
+- 이 결정은 기존 가드를 즉시 끄는 승인이 아니다.
+- 신뢰 루트 변경은 현재 승인 절차(Owner GitHub 승인)로 반영한다.
+
+반영 위치: oh-my-ai `instructions/harness.md`·`config/review-policy.json`·`skills/agent-review` (RPL-401 P1 PR에서 반영).
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+affected_docs: [docs/decisions/decision-log.md]
+
+
+## DEC-143 — RPL-482 작업을 진행한다 (Context 사용률 권고 기준 정본화 포함)
+
+**Status:** accepted
+**Owner / scope:** governance / oh-my-ai Context 사용률 권고 기준(Resume·인계 고려 40·60·80%)
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "진행 (추천)". 기록: [Jira RPL-482](https://ranikunlabs.atlassian.net/browse/RPL-482)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: RPL-482 작업을 진행한다. 수치 정본은 RPL-482 작업 결과로 정한다.
+
+constraints: 40·60·80%는 권고 기준이며 강제하지 않는다. 측정값이 없으면 UNKNOWN이고 사용량 상한(usageCeilingPercent)과 다르다. 현재 정본 미정 상태(oh-my-ai `instructions/harness.md` Core 플랫폼 계약).
+consequences: 정본 미정 상태가 이어지는 동안 권고 수치를 확정 기준으로 쓰지 않는다.
+affected_docs:
+- oh-my-ai `instructions/harness.md` (Context 사용률 항목, RPL-482 표기)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-144 — RPL-444는 티켓을 만든 뒤 동시 진행 PR 상한이 풀린 다음 착수한다
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai 착수 순서와 동시 진행 PR 상한
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "티켓 생성, PR 상한 해소 후 착수 (추천)". 기록: [Jira RPL-444](https://ranikunlabs.atlassian.net/browse/RPL-444)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: RPL-444 티켓을 생성하고, 한 워크스트림의 열린 PR이 상한(3개 이하) 안으로 줄어든 뒤 착수한다.
+
+constraints: 착수 전 상한 해소를 확인한다. 같은 공유 파일을 고치는 PR은 동시에 1개만 연다(oh-my-ai `instructions/harness.md` 동시 진행 PR 상한).
+consequences: 상한이 풀리기 전에는 RPL-444 구현을 시작하지 않는다.
+affected_docs:
+- oh-my-ai `instructions/harness.md` (동시 진행 PR 상한)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-145 — 검수 기록은 한정 허용한다
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai 독립 검수 기록(receipt) 허용 범위
+**Decision date:** 2026-12-10
+**Approval source:** Owner 결정 2026-12-10, 결정 질문 박스 응답 "한정 허용 (추천)". 기록: [Jira RPL-511](https://ranikunlabs.atlassian.net/browse/RPL-511) 코멘트 11409
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 검수 기록은 한정된 범위에서만 허용한다. 허용 범위의 세부 조건은 Jira 코멘트 원문을 따르며, 이 기록은 세부 조건을 추정하지 않는다.
+
+constraints: 현재 oh-my-ai `skills/agent-review/SKILL.md` 문구는 이 결정의 근거 키를 RPL-401로 인용한다. 키 정합성은 Main 확인 대기 상태다.
+consequences: 허용 범위 세부가 확인되기 전까지 이 결정을 넓게 해석하지 않는다.
+affected_docs:
+- oh-my-ai `skills/agent-review/SKILL.md` (검수 기록 항목)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-146 — 출처를 알 수 없는 외부 스킬 3개는 보류한다
+
+**Status:** deferred
+**Owner / scope:** governance / oh-my-ai 외부 스킬 출처·라이선스 확인 대상 3개
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11, 결정 질문 박스 응답 "보류". 관련 Jira: [RPL-214](https://ranikunlabs.atlassian.net/browse/RPL-214)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 출처가 확인되지 않은 외부 스킬 3개는 보류한다. 대상 3개의 목록과 식별 근거는 이 기록에 적지 않으며 RPL-214에서 확인한다.
+
+defer_reason: Owner 결정 원문이 "보류"다. 보류 사유는 원문에 없다.
+revisit_condition: UNKNOWN (Owner 확인 필요)
+constraints: deferred 상태는 현재 Scope에 포함하지 않는다(Part II §5). 재개하려면 revisit_condition 충족과 새 Decision이 필요하다.
+consequences: 출처 미확인 상태가 유지되는 동안 라이선스 근거가 없는 스킬이 남을 수 있다.
+affected_docs: []
+supersedes: []
+superseded_by: []
