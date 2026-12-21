@@ -10027,3 +10027,45 @@ Jira: RPL-450
 근거: [RPL-450 코멘트 11896](https://ranikunlabs.atlassian.net/browse/RPL-450?focusedCommentId=11896). `platform-v2-auth-contract.md` §10.2.b 개정 블록. 기존 Dev AI 가입·로그인·OAuth·MCP 경험과 API 계약은 유지하고, 재인증·보안 계약은 약화하지 않는다. 새 인증 체계는 만들지 않는다.
 결정: 해제 화면은 `POST /api/v1/auth/dev-ai/session/login` 이 준 access token 을 메모리에만 두고 쓴다(refresh 쿠키 미저장, `credentials: 'omit'`). 해제 CORS 는 Identity Lambda 설정이 담당한다. 알려진 한계(자격 회수된 ACTIVE 계정은 해제 화면에서 해제 불가)는 해제 기능 활성화 전 Owner 확인 대상으로 남긴다.
 번호: 최신 번호(DEC-178) 이후의 번호를 다른 브랜치와 충돌 없이 확정할 수 없어 미정으로 두고 병합 시 부여한다.
+
+
+## DEC-번호 미정(RPL-566) — 2026-12-21 세션별 책임(R&R)과 저장소 관리 책임을 확정하고, 관리 책임과 개별 작업 Writer를 구분한다 (RPL-566, RPL-400)
+
+**Status:** accepted (Owner 결정 2026-12-21, Ranikun Main 세션 지시). 조직 개편·신규 세션 생성·운영 정책 확대가 아니다. 구현·병합·Apply·배포 승인이 아니다.
+**Owner / scope:** 세션별 담당 범위, 저장소 관리 책임, DEC-085 운영 책임 세션 지정, 제품 세션의 위임 Writer 범위
+**Decision date:** 2026-12-21
+**Approval source:** 2026-12-21 Owner 지시(Ranikun Main 세션). 작성자는 Ranikun Main이다.
+Jira: RPL-566 (Platform V2 서버리스 전환·Backend Foundation), RPL-400 (DEC-085)
+관련: DEC-085, DEC-171, DEC-178
+
+결정:
+
+| 세션 | 맡는 일 | 관리 책임 저장소 |
+|---|---|---|
+| Ranikun Main | 공통 Identity(Lambda+DynamoDB), SQL-first Backend Foundation, JPA↔DynamoDB Repository Parity Test Kit, 양방향 DB Migration Toolkit, 공통 Lambda Runtime, AWS·GitHub·Cloudflare·Terraform·CI/CD, 조직 기술 표준·비용 최적화 | platform-services, platform-infra, harness-foundation-docs, shared-ai-architecture |
+| Dev AI Main | Dev AI 제품·MCP·OAuth·오픈베타 | oh-my-ai-fe, Dev AI 제품 범위 |
+| Carelog Main | Carelog 제품, 공통 플랫폼 적용 | carelog-be, carelog-fe, carelog-architecture |
+| Finance Main | Finance 제품, 공통 플랫폼 적용 | finance-harness-be, finance-harness-fe, finance-harness-docs, finance-harness-architecture |
+| Dev AI Order | AI Harness·Skill·F4·검수 자동화 (운영개선·PR 정리 포함) | oh-my-ai, ai-instructions |
+| Design System | 공통 UI·디자인 | design-system, react-product-foundation |
+
+- DEC-085의 "운영 세션"은 Ranikun Main이다. GitHub·OIDC·IAM 설정 변경은 Ranikun Main만 맡는다. 다른 세션은 Ranikun Main에 티켓으로 요청한다.
+- 저장소 관리 책임과 개별 작업 Writer를 구분한다. 관리 책임 세션은 그 저장소의 공통 계약·보안·고위험 승인 경계·병합 순서를 책임진다. 모든 구현을 관리 책임 세션이 직접 하라는 뜻은 아니다.
+- 제품 세션은 명시적으로 위임된 Issue·Branch·Worktree·변경 범위 안에서 독립 Writer로 작업할 수 있다. 예: Dev AI Main이 platform-services의 OAuth·MCP 범위를 위임받아 구현.
+- 단일 Writer 계약, 공통 계약·보안·고위험 승인 경계는 그대로다. 같은 작업이나 겹치는 변경 범위를 두 세션이 동시에 구현하지 않는다.
+- Ranikun Main은 공통 기반과 계약을 제공하고 제품 세션의 적용을 조율한다. 제품별 구현을 모두 직접 맡지 않는다.
+
+인계 기준:
+
+- Identity → Dev AI Main: DEV Identity Lambda 배포와 가입·로그인·폐기 E2E 통과 후, Dev AI Main이 MCP·OAuth E2E와 출시 판정을 맡는다.
+- Backend Foundation → Carelog·Finance: Ranikun Main은 첫 애그리거트 참조 구현(Repository 포트 + 추상 계약 테스트)까지 맡는다. 참조 구현이 dev에 병합되면 나머지 전환은 제품 세션이 맡는다.
+- Migration Toolkit: 도구 병합 후 제품 데이터 매핑 정의는 제품 세션이 맡는다. 실제 데이터 이관은 Owner Gate다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- 기존 Owner 확인 대상, 고위험 승인 경계, 단일 Writer 계약, DEC-178 에픽 브랜치 운영.
+- 진행 중인 구현과 Dev AI 출시 우선순위.
+
+반영 위치: oh-my-ai `skills/work-assignment/SKILL.md` §1 담당 세션 표는 Dev AI Order가 이 DEC를 근거로 갱신한다. Confluence는 신규 문서를 만들지 않고 이 기록을 링크한다.
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+affected_docs: [docs/decisions/decision-log.md]
