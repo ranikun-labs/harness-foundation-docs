@@ -134,6 +134,8 @@ GSI: 초기 **없음**. 모든 Identity 접근 패턴은 기본 키로 해결된
 
 속성: `accountStatus`, `version`, `revokedAfter`, `mcpRevokedAfter`, `devAiAccess`, `updatedAt` (기존 `DynamoAccountStatusMirrorAdapter`와 동일). 의미만 바뀐다: "Aurora의 사본" → "상태·자격·마커의 정본". `version`은 "Aurora 버전과 같은 값"(계약 §17.2.a) → "이 항목 자체의 단조 증가 버전". TTL 없음(기존 유지).
 
+> 데이터 계약 Delta(RPL-565, 제안·미병합): 이전 산출물에는 시각 보조 속성 `<속성>Micros`가 추가된다. 4.2의 `PROFILE`·`EXT#…/OWNER`·`ACCT#…/EXT#…` 항목과 이 표의 `updatedAt`이 대상이다. 상세는 §7.2.1.
+
 `product_entitlement`가 여러 제품으로 늘면 `devAiAccess` 외 속성(`entitlements` Map)을 추가한다. 지금은 Dev AI 하나라 기존 속성 유지(OAuth·MCP 코드 무변경).
 
 ### 4.4 API별 접근 패턴과 원자성
@@ -272,7 +274,7 @@ Upstash를 인증 정본으로 쓰지 않는다. **주의: 저장소 어디에�
 | `password_credentials.password_hash`, `credential_revision`, `external_identities.provider`(`google`만), `provider_subject` | (1) 원본 보존 | 값 완전 일치 | 코드 `IdentityItemConverter.java:184-186`·`:203-209` | 손실 없음 |
 | `login_id` (대소문자 포함) | (1) 원본 보존. 기존 계정에 소문자화를 적용하는 것은 **결정 전까지 불허** | 값 완전 일치(대소문자 구분) | PostgreSQL은 `varchar(255) UNIQUE`, 대소문자 구분(`V1__identity_schema.sql:16`·`:21`). 런타임 Dynamo 로그인은 입력을 그대로 `LOGIN#`로 완전 일치 조회(`DynamoCredentialAdapter.java:105`). 신규 Dev AI 로그인 ID의 `[a-z0-9._-]` 4~32자는 DEC-166(`decision-log.md:6661`)·인증 계약 `:3093-3100`이 정했지만 **신규 가입 대상**이다. 소문자 저장 행은 작성자 제안이고, 기존 계정에 적용할지는 `[제안·미결]`(계약 `:3109`) | 코드는 원문 그대로 통과(`IdentityItemConverter.java:184`)라 근거와 일치. 단 대소문자만 다른 login_id 쌍이 Aurora에 있는지 미확인(V-01 #127 UNK-B). 이관 전 읽기 전용 충돌 점검이 필요하다 |
 | `primary_email` | (2) 승인된 정규화(trim + NFC + 소문자). 원래 표기는 복원되지 않는다 | 정규화된 값끼리 일치 | 런타임이 이미 정규화 값을 `PROFILE.primaryEmail`로 저장하고 잠금 키도 같은 규칙(`DynamoAccountRegistrationAdapter.java:105`·`:147-149`, Google 가입은 `DynamoGoogleAccountAdapter.java:112`). 인증 계약 `:3107`은 이메일 정규화를 기존 설계 규칙이 정한다고 쓴다. V-01 #127 §4.1·O-15는 같은 규칙을 이전 기준으로 추천(**승인 대기**) | 코드는 같은 정규화(`IdentityItemConverter.java:173`). 정규화 규칙 자체는 기존 런타임과 일치하므로 새 손실이 아니다. 단 Aurora의 원래 표기를 화면·메일에 쓰는 경로가 있는지는 미확인 |
-| `created_at`, `updated_at` (계정) — **시간 정밀도** | 승인 대기 — **허용 아님**. 기본값은 원본 보존 | 원천이 `timestamp(6)`(마이크로초)이므로 마이크로초까지 일치해야 한다. 초 단위 내림 일치는 V-01 #127 병합(승인) 전까지 합격 기준이 아니다 | 원천 `timestamp(6) with time zone`(`V1__identity_schema.sql:8-9`). 대상 저장 단위가 계약으로 정해진 적이 없다: 런타임은 신규 항목을 epoch **초** 숫자로(`DynamoAccountRegistrationAdapter.java:84`·`:106`), `DynamoAccountProfileMapper`는 ISO 문자열로(`:61`) 써서 둘이 다르다(V-01 O-14 미결) | **결함 후보(사실)**: 코드는 마이크로초를 버린다(`IdentityItemConverter.java:112`·`:174`·`:191`). 신규 항목이 초 단위라는 사실은 "이관 데이터의 마이크로초 손실 승인"이 아니다 |
+| `created_at`, `updated_at` (계정) — **시간 정밀도** | 승인 대기 — **허용 아님**. 기본값은 원본 보존 | 원천이 `timestamp(6)`(마이크로초)이므로 마이크로초까지 일치해야 한다. 초 단위 내림 일치는 V-01 #127 병합(승인) 전까지 합격 기준이 아니다 | 원천 `timestamp(6) with time zone`(`V1__identity_schema.sql:8-9`). 대상 저장 단위가 계약으로 정해진 적이 없다: 런타임은 신규 항목을 epoch **초** 숫자로(`DynamoAccountRegistrationAdapter.java:84`·`:106`), `DynamoAccountProfileMapper`는 ISO 문자열로(`:61`) 써서 둘이 다르다(V-01 O-14 미결) | **결함 후보(사실)**: 코드는 마이크로초를 버린다(`IdentityItemConverter.java:112`·`:174`·`:191`). 신규 항목이 초 단위라는 사실은 "이관 데이터의 마이크로초 손실 승인"이 아니다. 해소안: platform-services `fix/RPL-565-preserve-timestamp-precision` @ `47d19daf71c00fe8d48eeebd9758683741cc10cc`(미병합, base epic `4f5da80a`)가 보조 속성으로 마이크로초를 보존한다(§7.2.1). 병합 전까지 이 행은 결함 후보 그대로다. 실제 손실 단위는 밀리초가 아니라 초였다 |
 | `external_identities.created_at` → `EXT…/OWNER.createdAt`, 역참조 `linkedAt` | **제품·데이터 결정 필요**. 기본값은 원본 보존 | 결정 전까지 마이크로초까지 일치 | PostgreSQL에는 `linked_at`이 없다(`V1__identity_schema.sql:39`). 런타임 `linkedAt`은 연결 시각 epoch 초(`DynamoGoogleAccountAdapter.java:118`). 코드의 "created_at을 linkedAt으로 쓴다"는 매핑은 V-01 #127 §1.2의 추천이며 Owner 결정 전(`IdentityItemConverter.java:207-209` 주석) | **결함 후보**: (a) 마이크로초 손실(위와 동일), (b) 한 값을 `createdAt`과 `linkedAt` 두 속성으로 복제해 의미 구분이 근거 없이 정해짐 |
 | `password_credentials.created_at/updated_at`, `external_identities.updated_at`, `email_snapshot` | 근거 문서 없음 → 원본 보존이 기본값. **제품·데이터 결정 필요** | 결정 전까지 보존 필요 | 원천 열(`V1__identity_schema.sql:18-19`, `:38`, `:40`). 정방향 변환 항목에 대응 속성이 없다(`IdentityItemConverter.java:181-209`). 이 열들을 버려도 된다는 기존 계약은 이 문서와 V-01 #127 초안에서 찾지 못했다(미확인) | **결함 후보**: 정방향에서 버려지고 역방향이 복원하지 못한다 |
 | `refresh_token`, `carelog_registration_operation` | 왕복 대상 아님(폐기·미이전) | 해당 없음 | 이 문서 §7.2 표(재로그인 1회) | 의도된 비이전 |
@@ -280,6 +282,39 @@ Upstash를 인증 정본으로 쓰지 않는다. **주의: 저장소 어디에�
 위 표에 없는 항목(휘발 항목, 제품 설정, 공유 가입 상태 등)은 왕복 범위를 정하기 전까지 합격 기준이 없다. (2)·시각 항목이 "승인 대기"인 동안은 왕복 시험이 통과해도 "가역"이라 보고하지 않고 "(1) 보존 + (2) 기존 계약이 정한 정규화 + 미승인 손실(결함 후보 목록)"으로 보고한다.
 
 **후속(RPL-565 범위 밖, 제안):** 결함 후보 3건(시간 정밀도, 외부 계정 시각 의미, 버려지는 열)은 (i) 대상 저장 속성을 추가해 원본을 보존하거나, (ii) Owner가 V-01 #127의 손실 목록을 승인하는 것 중 하나로 닫는다. 이 문서는 어느 쪽도 정하지 않는다.
+
+#### 7.2.1 데이터 계약 Delta: 시각 마이크로초 보조 속성 (RPL-565, 제안·미병합)
+
+상태: platform-services `fix/RPL-565-preserve-timestamp-precision` @ `47d19daf71c00fe8d48eeebd9758683741cc10cc`(base epic `4f5da80a`)의 변경이다. 이 브랜치가 병합되기 전에는 아래 "이후" 모양이 계약이 아니라 제안이다.
+
+| 항목 | 이전 | 이후 (추가분만) |
+|---|---|---|
+| `ACCT#<id>` / `PROFILE` | `createdAt`(Number, epoch 초) | + `createdAtMicros`(Number, epoch 마이크로초) |
+| account-status `<id>` | `updatedAt`(Number, epoch 초) | + `updatedAtMicros`(Number, epoch 마이크로초) |
+| `EXT#<provider>#<subject>` / `OWNER` | `createdAt`(Number, 초) | + `createdAtMicros` |
+| `ACCT#<id>` / `EXT#<provider>#<subject>` (역참조) | `linkedAt`(Number, 초) | + `linkedAtMicros` |
+
+- 규칙: 초 속성은 그대로 두고 `floor(Micros / 10^6)`과 같아야 한다. 보조 속성은 PostgreSQL `timestamp(6)` 원천 값을 그대로 담는다.
+- 쓰기 주체: 일회성 Migration Converter(`IdentityItemConverter`)만 쓴다. 런타임 쓰기 경로(`DynamoAccountRegistrationAdapter`, `DynamoGoogleAccountAdapter`, `DynamoAccountStatus*Adapter`)는 이 브랜치에서 바뀌지 않으며 초만 쓴다.
+- 읽기 주체: (a) 역변환기(`IdentityReverseItemConverter`)는 `Micros`가 있으면 그 값을 쓰되 초 속성의 floor와 다르면 `TIME_MISMATCH`, 없으면 초 × 10^6으로 읽는다(구 형식 호환). (b) 검증기(`IdentityMigrationVerifier`)는 초 속성과 `Micros`가 모두 원천과 맞아야 하며 `Micros` 누락은 `MISSING_VALUE`다. (c) 런타임 판독기(`DynamoAccountProfileMapper` 등)는 초 속성만 읽고 `Micros`를 모른다.
+- 효과: 위 4개 시각 필드의 마이크로초 손실(§7.2 표의 결함 후보 1)이 이 브랜치 병합 후 해소된다. 외부 계정 한 값이 `createdAt`과 `linkedAt`으로 복제되는 문제(결함 후보 2)와 버려지는 열(결함 후보 3)은 해소되지 않으며 "제품·데이터 결정 필요"로 유지한다.
+
+#### 7.2.2 호환성 검토 (RPL-565)
+
+| 항목 | 영향 |
+|---|---|
+| 구 형식 항목 읽기 | 역변환기는 `Micros`가 없으면 초 × 10^6으로 읽어 동작은 하지만, 원래 마이크로초는 복원되지 않는다. "구 형식 읽힘"은 "마이크로초 보존됨"이 아니다 |
+| 런타임이 쓰는 신규 항목 | 런타임은 계속 초만 쓴다. 따라서 Migration 산출물(마이크로초 보존)과 런타임 신규 항목(초 단위)의 정밀도가 다르다. 역방향(Aurora 복원)에서는 런타임 신규 항목이 초 × 10^6으로 복원되며, 원천에 없던 정밀도를 만들지는 않는다 |
+| 기존 DEV 데이터 재검증 | 이 브랜치 이전에 만든 이관 산출물이나 DEV 항목을 새 검증기로 재검증하면 `Micros` 누락이 `MISSING_VALUE`로 나온다. 데이터 오류가 아니라 구 형식이므로, 재검증 전에 재변환하거나 아래 결정 2를 정해야 한다 |
+| Aurora 역방향 왕복 | 이관 산출물은 마이크로초까지 왕복한다(시험 통과만으로 가역성을 선언하지 않는다는 원칙은 유지). 구 형식·런타임 신규 항목은 초 단위까지만 왕복한다 |
+| 롤백 | 보조 속성을 무시하면 기존 동작과 같다(런타임 판독기는 `Micros`를 읽지 않고 초 속성은 유지). 보조 속성이 붙은 항목을 되돌릴 때 삭제는 필수가 아니다 |
+| 추가 비용 | 항목당 Number 속성 1개(최대 4개 항목 유형). 읽기 경로 변경 없음 |
+
+#### 7.2.3 결정 필요 (결정하지 않음, 권고만)
+
+1. 런타임 쓰기 경로에도 `Micros`를 쓸 것인가. 권고: 쓰지 않는다. 런타임은 원천 정밀도가 없는 신규 데이터라 초 단위가 계약이고, 쓰면 읽기·쓰기 경로 4곳과 시험을 바꿔야 한다. 마이크로초가 정렬·감사에 필요하다는 근거가 나오면 그때 별도 결정한다.
+2. 검증기의 구 형식 `MISSING_VALUE`를 경고로 낮출 것인가. 권고: 낮추지 않는다. 이관 산출물에서 `Micros` 누락은 손실 신호이므로 실패를 유지하고, 구 형식 항목은 재변환으로 닫는다. 경고로 낮추려면 "구 형식 허용 구간"을 명시적 옵션으로 두고 기본값은 실패로 한다.
+3. `createdAt`/`linkedAt` 중복 매핑과 버려지는 열의 처리는 §7.2 표의 "제품·데이터 결정 필요"를 그대로 유지한다.
 
 ### 7.3 실행 조건
 
