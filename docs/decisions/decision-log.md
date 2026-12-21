@@ -9960,3 +9960,23 @@ Jira: RPL-446 (관련 DEC-164, DEC-170, DEC-174)
 affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md]
 
 관련: RPL-446 (DEC-164, DEC-170, DEC-174)
+
+## DEC-178 — 2026-12-21 이메일 정규화를 trim → NFC → lowercase(Locale.ROOT) 한 규칙으로 통일하고 NFKC≠NFC 입력은 거부한다 (RPL-562)
+
+**Status:** accepted (Owner 위임, Jira 코멘트 11866). 계약 정본 반영 완료. 구현·배포 아님.
+**Owner / scope:** Dev AI Identity 이메일 정규화(`owner_hmac` 계산, DynamoDB `EMAIL#` 중복 판정)
+**Decision date:** 2026-12-21
+**Approval source:** Owner 위임 결정(RPL-562 Jira 코멘트 11866).
+Jira: RPL-562 (에픽 RPL-559)
+
+결정:
+
+- 정규화 순서: trim → Unicode NFC → lowercase(`Locale.ROOT`).
+- NFKC 결과가 NFC 결과와 다르면(전각·호환 문자) 잘못된 이메일로 거부한다.
+
+근거:
+
+- DynamoDB 가입 경로와 JPA 경로가 같은 이메일을 다르게 판정하면 중복 가입 또는 오거부가 생긴다. 판정 키(HMAC)가 입력 형태에 따라 갈리지 않게 한다.
+
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §3.11.2, §3.11.7]
+관련: RPL-562 (RPL-559 에픽)
