@@ -148,7 +148,7 @@ Owner 결정은 이 ADR의 방향만 승인한다. 아래 항목은 승인되지
 | Producer 저장소 | 원자 기록 | 발행 방식 | 근거 |
 |---|---|---|---|
 | PostgreSQL (Aurora, 전환기 호환 경로) | 도메인 변경과 `outbox` 행을 같은 로컬 트랜잭션에 기록 | 커밋 직후 빠른 경로 발행 + 깨어 있을 때 보정(하트비트 600초 이내) + 3시간 강제 보정 | 짧은 주기 폴링은 auto_pause를 깨고, 30분 주기는 하루 약 12시간 최소 용량을 유지시킨다. 상세 근거는 상세 설계 §3 |
-| DynamoDB | TransactWriteItems로 도메인 항목과 `outbox` 항목을 같은 트랜잭션에 기록 | DynamoDB Streams → Lambda(빠른 경로) + GSI sweeper(24시간 초과 보정) | Streams 보존 기간(24시간)을 넘는 미발행 건을 GSI로 회수한다. 상세 설계 §4 |
+| DynamoDB | TransactWriteItems로 도메인 항목과 `outbox` 항목을 같은 트랜잭션에 기록 | DynamoDB Streams → Lambda(빠른 경로) + GSI 보정(독립 10분 주기, Streams 보존 24시간 초과분 회수) | Streams 보존 기간(24시간)을 넘는 미발행 건을 GSI로 회수한다. 상세 설계 §4 |
 
 Outbox 행의 소유권은 Producer에 있다. Notification 저장소에는 Producer의 Outbox를 두지 않는다.
 
@@ -237,18 +237,15 @@ Producer 트랜잭션 + Outbox
 
 ## 8. 미결정과 Owner 결정 필요
 
-상세 설계 문서 §16의 Owner 결정(분류 1, 실제 제품·보안·비용) 10건을 따른다. 추천 1개씩이다.
+상세 설계 문서 §16의 Owner 결정(분류 1, 실제 제품·보안·비용) 5건이다. 추천 1개씩이다.
 
-- 방치 건 최악 지연: 3시간 강제 보정 추천
 - 이메일 결과 불명 건: 재발송 금지 추천(결정 11 전제)
 - Inbox 보존 기간: 90일 추천
-- 전환기 Relay VPC 방식: C(Producer 앱 안 보정, 전환기 한정) 추천
 - Carelog 리마인더 원천 소유자: Carelog가 업무 사실 발행, Notification은 발송 예약 소유 추천
-- 저장소 해석: 기존 DynamoDB 사용 범위 내 2 테이블 추천
-- SQS Gate 1 Dev 큐 생성: 승인 요청 제출 추천(이 ADR로 승인되지 않음)
-- VAPID 키 생성·보관: Secrets Manager 추천
 - SES 발신 분리와 평판 위험 수용: 알림 전용 하위 도메인과 킬 스위치 추천
 - 이메일 주소와 계정 조회 방식: (나) 서비스 인증 조회 경로 추천. (다) 연락처 사본은 DEC-093 때문에 추천하지 않는다
+
+설계 기본값으로 확정한 항목(결정 1·4·6·7·9·10·14)과 정본 개정 항목(분류 2)은 상세 설계 §14에서 처리한다. 큐 생성과 비밀값 생성은 기존 Gate가 그대로 적용된다.
 
 ## 9. 검증 계획
 

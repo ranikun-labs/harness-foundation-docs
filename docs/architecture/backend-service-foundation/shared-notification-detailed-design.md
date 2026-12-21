@@ -27,7 +27,7 @@
 | i. DLQ 런북·관측·큐 수 | 환경별 수신 큐 1 + DLQ 1. 보존은 수신 4일, DLQ 14일 | §11 |
 | j. 비용 | 주력 경로는 VPC 고정비가 없다. 전환기 Relay의 VPC 비용은 §3.9. 단가는 재확인 전 추정 | §12 |
 | k. 물리 결정 | 테이블 2, GSI 2, 수신 큐 1 + DLQ 1. 하트비트는 pipeline 테이블 | §13 |
-| l. Drift | 28건. 분류: (1) 실제 결정 5, (2) 정본 개정 필요 10, (3) 설계 기본값 3, (4) 문서 정합 10 | §14, §16 |
+| l. Drift | 28건. 분류: (1) 실제 결정 2, (2) 정본 개정 필요 10, (3) 설계 기본값 6, (4) 문서 정합 10. Owner 결정은 5건 | §14, §16 |
 | m. 구현 레인 | RPL-579 → RPL-580 → (RPL-581 ∥ RPL-585) → RPL-590. 선행: Identity 계약·IAM·서비스 경로 | §15 |
 
 ## 1. 배경과 범위
@@ -57,7 +57,7 @@
 | Inbox | 사용자 앱 안의 알림 목록 항목 |
 | Dispatch | Intent 한 건을 채널 한 곳으로 보내는 작업 단위. 상태와 lease를 가진다 |
 | Schedule | 미래 시각에 Intent를 만들 예약. 정본 항목과 due 포인터로 나뉜다 |
-| 참조 조회 | 계정 정본을 복제하지 않고, 발송 직전 원천(Identity 내부 API)에 조회해 쓰고 버린다(DEC-093 참조 방식). 저장하지 않는다 | §9.1 |
+| 참조 조회 | 계정 정본을 복제하지 않는다. 발송 직전에 원천(`account_status` 사본 또는 결정 12 조회 경로)을 확인하고 값을 저장하지 않는다(§9.1) |
 | Tombstone | 취소된 예약의 종결 기록. 늦게 도착한 생성 이벤트를 막는 데 쓴다 |
 
 ## 2. 구성과 데이터 흐름
@@ -67,7 +67,8 @@
    업무 변경 + outbox 기록 (같은 트랜잭션)
         |
         |-- 빠른 경로: 커밋 직후 발행 시도
-        |-- 보정 경로: 깨어 있을 때 보정 + 3시간 강제 보정 (§3)
+        |-- 보정 경로(주력 DynamoDB, §4.3): 독립 10분 주기 샤드 조회
+        |-- 보정 경로(전환기 PostgreSQL, §3): 깨어 있을 때 보정 + 3시간 강제 보정
         v
 [SQS Standard: notification-intake-<env>] --(redrive)--> [DLQ: notification-intake-dlq-<env>]
         |
@@ -167,6 +168,8 @@ mark:   UPDATE outbox SET published_at = now()
 - 쓰기 주체: Producer 런타임 역할. 조건은 `dynamodb:LeadingKeys`로 자기 producer 키만 허용하고, 쓰기는 `dbTouchedAt < :now - 300`일 때만 한다.
 - 읽기 주체: Relay 역할만 읽는다. Consumer와 Dispatch 역할은 접근하지 않는다.
 - Relay는 보정 시점마다 하트비트를 DynamoDB에서 읽는다. DB를 깨우지 않고 판단한다.
+- 확인 주기: 깨어 있을 때 보정은 Relay가 1분 주기로 하트비트를 읽어 판단하되 DB는 깨우지 않는다(DynamoDB 읽기만). 강제 보정은 3시간마다다. 하트비트 쓰기는 Producer 요청 경로에서 5분에 한 번 이하다.
+- 결정 4 방식별 필요 여부: 방식 A(VPC Lambda)와 방식 B(VPC 밖 Lambda + Data API)는 Producer가 쓰는 하트비트와 Relay가 읽는 하트비트 사이에 cross-service IAM이 필요하다(D27). 방식 C(Producer 앱 안 보정)는 Producer 런타임이 자기 DB 접속 상태를 직접 알므로 하트비트와 cross-service IAM이 필요 없다.
 - 선행 의존: Producer 역할의 cross-service 쓰기 IAM은 운영 세션(platform-infra)이 만든다(D27).
 
 ### 3.9 Relay의 VPC 접근 방식 (전환기 한정)
@@ -211,7 +214,8 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 
 - Outbox 항목에 `pending_shard`(0~9)와 `status = PENDING`일 때만 존재하는 sparse 속성을 둔다.
 - GSI `pending-by-shard`: 파티션 키 `pending_shard`, 정렬 키 `created_at`.
-- 보정은 §3.3의 규칙(깨어 있을 때 또는 3시간 강제)과 같은 주기에 샤드별로 `created_at < now - 5분`을 조회해 발행한다.
+- 보정은 전환기 규칙(§3.3)과 분리된 독립 주기로 돈다. 주기는 10분(권장 범위 5~15분)이다.
+- 샤드별로 `created_at < now - 5분`인 미발행 항목을 조회해 발행한다. DB를 깨우지 않으므로 Aurora 정책과 무관하다.
 - 발행 완료 시 `pending_shard`를 제거해 GSI에서 빠지게 한다.
 
 ### 4.4 복구 시나리오
@@ -366,6 +370,7 @@ GSI1 `unread-by-user` (sparse, core):
 - 적용 조건:
   - 생성·변경: 조건 `attribute_not_exists(pk) OR (source_version < :v AND status <> CANCELLED)`. 성공 시 `source_version = :v`.
   - 취소: 항목이 없으면 tombstone(`status = CANCELLED`, `source_version = :v`)을 만든다. 상태가 ACTIVE이면 `CANCELLED`로 바꾸고 `source_version = :v`로 한다(조건 `source_version < :v`). 상태가 FIRED이면 상태를 바꾸지 않고 `cancelled_after_fire = true`만 둔다.
+    - 취소 쓰기의 조건이 실패하면 항목을 강한 일관성으로 다시 읽고, 읽은 상태에 맞는 분기로 다시 적용한다. 상태가 FIRED이면 `cancelled_after_fire` 분기로 간다. 상태를 추측해 덮어쓰지 않는다.
 - 결과:
   - 생성 v1 → 취소 v2: 취소가 적용돼 CANCELLED.
   - 취소 v2가 먼저 도착: tombstone. 뒤에 온 생성 v1은 `CANCELLED`와 `source_version`(v2 > v1) 때문에 거부된다.
@@ -406,6 +411,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 
 - claim 조건: `status ∈ {pending, retry_wait} AND next_at <= now`, 또는 `status = leased AND lease_until < now`. 성공 시 `fence = fence + 1`, `attempt = attempt + 1`, `lease_until = now + 60초`.
 - 주소·계정 조회는 `sending` 기록 전에 한다. 조회가 실패하면 `retry_wait`로 바꾼다. 외부 호출이 없었으므로 안전하다.
+- 조회 실패는 `attempt`에 세지 않는다. claim이 올린 `attempt`를 조건 `fence = :my_fence`로 되돌려 저장한다. 이 실패는 별도 기한 72시간(최초 실패 시각 기준)만 적용한다.
 - `sending` 기록: 조건 `status = leased AND fence = :my_fence`. 이 기록이 성공한 뒤에만 외부 호출을 한다.
 - 만료된 `leased`: 외부 호출 전이므로 다시 claim해도 중복 발송이 없다.
 - 만료된 `sending`은 claim 조건에 없다. 보정 루틴이 due 인덱스의 `sending` 항목을 조건부로 바꾼다.
@@ -440,7 +446,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | 전제 | SES 결과 수신 경로가 있어야 조정이 가능하다(결정 11) | 없음 |
 
 - 추천: 선택 A. 이메일 중복은 계정 관련 알림에서 신뢰 사고가 되기 때문이다.
-- Web Push는 `Topic` 헤더(최대 32자 URL-safe, 같은 값이면 제공자가 대기 메시지를 대체)를 `dispatch_key` 해시로 설정하고 불명 건 1회 재시도를 허용한다. 웹 알림 `tag`를 함께 써서 화면 중복도 막는다.
+- Web Push는 `Topic` 헤더(최대 32자 URL-safe, 같은 값이면 제공자가 대기 메시지를 대체)를 `dispatch_key` 해시로 설정한다. 불명 건 재시도도 채널 한도 5회 안에서 허용한다(§7.2). 웹 알림 `tag`를 함께 써서 화면 중복도 막는다.
 - SES 송신 API가 호출자 지정 멱등 토큰을 받는지는 확인하지 못했다(NOT_RUN). 받는다면 이 표를 다시 본다.
 
 ### 7.5 숨은 비용
@@ -460,10 +466,10 @@ dead: 최대 시도 또는 재시도 기간 초과
 ```text
 1) SCHEDDUE#<shard>에서 sk < now# 범위로 포인터 조회 (shard 0~9)
 2) 포인터마다:
-   a) 정본 SCHED#<id>/META를 강한 일관성 읽기(ConsistentRead)
+   a) 포인터 조회와 정본 SCHED#<id>/META 읽기는 모두 강한 일관성 읽기(ConsistentRead)로 한다
    b) 판단:
-      - META가 없거나 status ≠ ACTIVE → 포인터만 삭제 (stale)
-      - META.version ≠ 포인터.version 또는 META.fire_at ≠ 포인터.fire_at → 포인터만 삭제 (stale)
+      - META가 없거나 status ≠ ACTIVE → 읽은 포인터 version을 조건으로 포인터만 삭제 (stale)
+      - META.version ≠ 포인터.version 또는 META.fire_at ≠ 포인터.fire_at → 읽은 포인터 version을 조건으로 포인터만 삭제 (stale)
         (정확한 포인터는 변경 트랜잭션이 이미 만들어 두었다)
       - 일치 → c)
    c) 한 트랜잭션:
@@ -474,9 +480,11 @@ dead: 최대 시도 또는 재시도 기간 초과
 3) 트랜잭션이 실패하면:
    - ConditionalCheckFailed: 다른 실행이나 변경·취소가 먼저 커밋했다. 아무것도 쓰지 않는다. 다음 주기에 정본 기준으로 다시 판단한다
    - 조절·네트워크 실패: 아무것도 커밋되지 않았다. 다음 주기에 재시도한다
+   - 낡은 포인터 삭제의 조건(읽은 포인터 version)이 실패하면 아무것도 하지 않는다. 다음 주기에 다시 읽고 판단한다
 ```
 
 - 원자성 때문에 "Intent는 있는데 포인터가 남은" 상태는 생기지 않는다. 정리 트랜잭션은 필요 없다.
+- 방어선: 정본이 ACTIVE이고 fire_at이 지났는데 대응 포인터가 없으면 정본이 발화되지 않은 상태다. §11.3 알람으로 잡는다.
 
 ### 8.3 경쟁 조건 표
 
@@ -526,14 +534,14 @@ dead: 최대 시도 또는 재시도 기간 초과
 |---|---|---|
 | Intent 만료 전 | `expires_at` | suppressed |
 | 수신 설정 켜짐 | Preference | suppressed |
-| 계정 활성 | `account_status` 사본 | 비활성 → suppressed. 조회 실패 → retry_wait |
+| 계정 활성 | `account_status` 사본 | 비활성 → suppressed. 조회 실패 또는 행 없음 → retry_wait. 행 없음은 사본 적재 지연일 수 있어 suppressed로 보내지 않는다. 72시간이 지나도 행이 없으면 dead이고 알람이다 |
 | 이메일 주소 해석(이메일 채널) | 결정 12 경로 | 조회 실패 → retry_wait. 이메일 없음 → suppressed |
 | 세션 유효(Push) | `SESS#<id>/STATE` | revoked → 구독 inactive + suppressed |
 | 구독 활성(Push) | `PUSH#` status | inactive → suppressed |
 | 예약 상태(예약 알림) | 정본 META: status = FIRED, cancelled_after_fire ≠ true, fired_version = Intent.schedule_version | 불일치 → suppressed |
 | 억제 목록 | `SUPPRESS#` | 존재 → suppressed |
 
-- 제품 멤버십은 v1 재검증에서 제외한다. Producer가 이벤트를 만든 시점에만 확인한다. 멤버십이 끝난 뒤 발송 전까지 지연 동안 알림이 갈 수 있다(§17, D28).
+- 제품 멤버십은 v1 재검증에서 제외한다. Producer가 이벤트를 만든 시점에만 확인한다. 멤버십이 끝나면 Producer는 해당 계정의 미발화 예약을 취소하는 이벤트(`aggregate_version` 포함)를 발행해야 한다. 이것은 제품 계약 요구이며 §6.5 취소 규칙으로 처리된다. 멤버십이 끝난 뒤 발송 전까지 지연 동안 알림이 갈 수 있다(§17, D28).
 
 ### 9.2 개인정보와 금지 값
 
@@ -654,6 +662,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | unknown_outcome 건수 | > 0이면 일일 검토 | 조정 대상 확인(§7.4) |
 | SES 반송률·불만율 | 기준 초과 | 발송 중지 여부 확인(§11.5) |
 | 예약 포인터 잔존 | 발화 시각이 지났는데 1시간 넘게 남음 | §8.2 원인 확인 |
+| 발화되지 않은 정본(ACTIVE이고 fire_at이 1시간 넘게 지났는데 대응 포인터 없음) | > 0 호출 | 포인터 누락 원인 확인(§8.2) |
 | DynamoDB 조절 오류 | > 0 경고 | 용량 모드·핫 키 확인 |
 
 - 임계 숫자는 Dev 측정 뒤 정한다. 여기서는 종류와 방향만 확정한다.
@@ -753,9 +762,9 @@ dead: 최대 시도 또는 재시도 기간 초과
 | D3 | 4 | 이벤트 명명 규칙 미정 | 정본 `<domain>.<aggregate>.<past-tense-fact>` 적용 | — |
 | D4 | 3 | 순서·fan-out 요구 | 전역 순서 없음. 예약 순서는 §6.5. SNS 보류 | — |
 | D5 | 3 | DLQ 런북 소유자 없음 | §11.2 초안. 운영 세션이 소유자 지정 | — |
-| D6 | 1 | Aurora 접근 Relay의 VPC 비용 | 전환기 한정. 방식 A·B·C 비교(§3.9) | 결정 4 |
+| D6 | 3 | Aurora 접근 Relay의 VPC 비용 | 전환기 한정. 방식 A·B·C 비교(§3.9) | 결정 4 |
 | D7 | 2 | ADR-0025·0026 미병합(둘 다 Proposed, PR #129 브랜치) | 미병합 Proposed로만 인용. 기본값은 진행. ADR-0026 확정 시 Carelog·Finance Outbox 위치 재검토 | 결정 8 |
-| D8 | 1 | SQS Gate 1 미승인(gate.sqs-introduction deferred) | 본 문서는 Gate 1 입력. Dev 큐 생성은 별도 승인 | 결정 7 |
+| D8 | 3 | SQS Gate 1 미승인(gate.sqs-introduction deferred) | 본 문서는 Gate 1 입력. Dev 큐 생성은 별도 승인 | 결정 7 |
 | D9 | 4 | Shared Audit 책임 중복 위험 | Notification 사건은 감사 사실이 아니다. RPL-107·RPL-111과 책임을 나눈다. 본문 확인 NOT_RUN | — |
 | D10 | 4 | Finance 저장소의 NATS 문구 | 본 저장소에 근거 없음. Finance 저장소에서 확인 NOT_RUN | — |
 | D11 | 4 | causation_id 사용 | 정본 선택 필드. 예약 발화 Intent는 원천 event_id 기록 | — |
@@ -763,7 +772,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | D13 | 1 | Carelog 리마인더 트리거 소유자 없음 | Carelog가 업무 사실을 발행, Notification은 발송 예약만 소유(권장) | 결정 5 |
 | D14 | 2 | AWS V1 런타임(ADR-0022 in_review: 독립 EC2 4대)과 서버리스 가정의 충돌 | 정본 런타임 기준 확인 후 ADR-0022 또는 본 설계를 개정 | 결정 8 |
 | D15 | 4 | Aurora 파라미터(min 0, auto_pause 900s) 근거 없음 | platform-infra Terraform 확인 NOT_RUN. §3.2 전제 | — |
-| D16 | 1 | VAPID 키 보관 | Secrets Manager. 생성은 운영 세션, 승인 뒤 | 결정 9 |
+| D16 | 3 | VAPID 키 보관 | Secrets Manager. 생성은 운영 세션, 승인 뒤 | 결정 9 |
 | D17 | 4 | 입력 상태 목록에 `sending`·`unknown_outcome` 없음 | §7.1에 추가 | — |
 | D18 | 4 | 입력 요청의 레인 명명(B~F)과 명세(A~D) 불일치 | §15.1 티켓 기준 | — |
 | D19 | 2 | ADR-0023 §8 "내부 Job = Spring Boot Worker + JPA"와 Lambda + DynamoDB lease 차이 | ADR-0023 §8 적용 범위를 알림 파이프라인에는 적용하지 않는다고 정본에 명시 개정 | 결정 13 |
@@ -774,22 +783,22 @@ dead: 최대 시도 또는 재시도 기간 초과
 | D24 | 2 | DEC-093: 계정 정본 복제 금지. 초안의 투영 방식은 위반이었다 | 복제하지 않는다. 계정 상태는 기존 `account_status` 사본을 읽는다. 이 읽기 주체 추가는 계약 개정과 IAM 선행(정정 완료) | D25 |
 | D25 | 2 | platform-v2-auth-contract §3.2: `account_status` 사본 읽기 범위는 Identity다. Notification 읽기는 계약 밖이다 | 계약 개정으로 Notification 읽기 주체를 추가하고 IAM 읽기 권한을 부여한다(운영 세션) | §15.4 |
 | D26 | 2 | 세션 폐기 이벤트 계약 없음 | `identity.session.revoked` 계약 추가 | §15.4 |
-| D27 | 2 | 하트비트 쓰기 역할이 Producer에서 `notification-pipeline`에 쓰는 cross-service IAM | 키 조건으로 자기 producer 키만 허용. 운영 세션이 IAM 생성 | §3.8 |
+| D27 | 2 | 하트비트 쓰기 역할이 Producer에서 `notification-pipeline`에 쓰는 cross-service IAM(방식 A·B에서만 필요) | 키 조건으로 자기 producer 키만 허용. 운영 세션이 IAM 생성. 방식 C는 불필요 | §3.8 |
 | D28 | 3 | 제품 멤버십 재검증 원천 없음 | v1 제외(Producer 이벤트 시점 확인). 한계로 기록 | §9.1, §17 |
 
 ### 14.1 Owner 결정 후보 14건 분류
 
 | 결정 | 분류 | 처리 |
 |---|---|---|
-| 1 Relay 방치 건 최악 지연 | 1 | §16 |
+| 1 Relay 방치 건 최악 지연 | 3 | 설계 기본값: 3시간 강제 보정 + 깨어 있을 때 보정. 6시간이나 30분을 택하면 비용·지연 결정이 된다 |
 | 2 이메일 결과 불명 건 재발송 | 1 | §16 |
 | 3 Inbox 보존 기간 | 1 | §16 |
-| 4 전환기 Relay VPC 방식 | 1 | §16 |
+| 4 전환기 Relay VPC 방식 | 3 | 설계 기본값: C(Producer 앱 안 보정, 전환기 한정). A를 택하면 고정비(약 20 USD 이상) 결정이 된다 |
 | 5 Carelog 리마인더 원천 | 1 | §16 |
-| 6 저장소 해석 | 1 | §16 |
-| 7 SQS Gate 1 승인 | 1 | §16 |
+| 6 저장소 해석 | 3 | 설계 기본값: 기존 DynamoDB 사용 범위 내 2 테이블 |
+| 7 SQS Gate 1 승인 | 3 | 기존 Gate 유지. 큐 생성은 Gate 1 승인 뒤 운영 세션이 한다. 이 문서로 승인되지 않는다 |
 | 8 ADR-0025·0026 미병합 상태 진행 | 2 | D7, D14 정본 확인. 기본값 진행 |
-| 9 VAPID 키 | 1 | §16 |
+| 9 VAPID 키 | 3 | 기존 Gate 유지. 비밀값 생성은 승인 뒤 운영 세션이 Secrets Manager에 둔다 |
 | 10 DLQ 장기 보관 | 3 | 설계 기본값 14일, 장기 보관 없음 |
 | 11 SES 발신 분리와 평판 위험 | 1 | §16 |
 | 12 이메일·계정 조회 방식 | 1 | §16 |
@@ -798,9 +807,9 @@ dead: 최대 시도 또는 재시도 기간 초과
 
 ### 14.2 분류 요약
 
-- (1) 실제 결정: D6, D8, D13, D16, D23 → Owner 결정 10건(§16)
+- (1) 실제 결정: D13, D23 → Owner 결정 5건(§16: 2, 3, 5, 11, 12)
 - (2) 정본 개정 필요: D1, D7, D14, D19, D21, D22, D24, D25, D26, D27 → 10건
-- (3) 설계 기본값: D4, D5, D28 → 3건. 결정 10, 14도 여기에 속한다
+- (3) 설계 기본값: D4, D5, D6, D8, D16, D28 → 6건. Owner 결정 1, 4, 6, 7, 9, 10, 14도 여기에 속한다
 - (4) 문서 정합화: D2, D3, D9, D10, D11, D12, D15, D17, D18, D20 → 10건
 
 ## 15. (m) 구현 레인과 의존 순서
@@ -845,7 +854,7 @@ A(RPL-578 계약 승인, 스키마 동결)
 | 이메일 주소 조회 경로(결정 12 (나)) | D23, D25. 서비스 인증 조회 경로 신설 | Identity, Gateway | 결정 12 확정 뒤 |
 | 세션 폐기 이벤트 `identity.session.revoked` | D26. 구독 비활성화 원천 | Identity | RPL-580 구독 API 전 |
 | 계정 상태 변경 이벤트(`identity.account.*`) | 계정 비활성화 우선 발행. Draft | Identity | 계약 승인 뒤 |
-| 하트비트 쓰기 IAM | D27 | 운영 세션 | 전환기 Relay 시작 전 |
+| 하트비트 쓰기 IAM(방식 A·B에서만, C는 불필요) | D27 | 운영 세션 | 전환기 Relay 시작 전 |
 | 큐·테이블·IAM 생성 요청 | 운영 세션 소유 | platform-infra | Gate 1 승인 뒤 |
 | Producer Outbox 구현(제품별 1건)과 published-events 계약 | 이 설계를 쓰는 Producer가 없으면 알림이 생기지 않는다 | 제품 저장소별 | 각 제품 계획 |
 | SES 결과 수신 경로와 configuration set | §11.5 | RPL-581 또는 운영 세션 | RPL-581 |
@@ -857,18 +866,13 @@ A(RPL-578 계약 승인, 스키마 동결)
 
 ## 16. Owner 결정 (분류 1: 실제 제품·보안·비용 결정)
 
-Owner에게 올리는 결정은 10건이다. 각 항목은 추천 1개다. 나머지 분류(정본 개정, 설계 기본값, 문서 정합화)는 §14에서 처리한다. 답은 해당 결정만 승인한다.
+Owner에게 올리는 결정은 5건이다(실제 제품·보안·비용). 각 항목은 추천 1개다. 기술 세부(결정 1·4·6·7·9·10·14)는 설계 기본값으로 확정해 §14.1에서 처리한다. 결정 1·4를 A로 바꾸면 고정비·지연 결정이 생기므로 그때 다시 올린다. 큐 생성과 비밀값 생성은 기존 Gate가 그대로 적용된다. 답은 해당 결정만 승인한다.
 
 | # | 결정 | 선택지 | 추천 | 추천 근거 |
 |---|---|---|---|---|
-| 1 | 방치된 Outbox 건의 최악 지연 | 3시간 강제 보정 / 6시간 / 30분 | 3시간 | 30분은 Aurora를 하루 약 12시간 깨운다. 트래픽이 있으면 지연은 수 분이다 |
 | 2 | 이메일 결과 불명 건 | A: 재발송 금지 / B: 재발송 | A | 중복은 되돌릴 수 없다. 누락은 Inbox로 보완된다(§7.4). 결정 11의 결과 수신을 전제로 한다 |
 | 3 | Inbox 보존 기간 | 90일 / 365일 / 무기한 | 90일 | 개인정보 최소화와 저장 비용 |
-| 4 | 전환기 Relay의 VPC 접근 방식 | A: VPC Lambda + Interface Endpoint / B: VPC 밖 Lambda + Aurora Data API / C: Producer 앱 안 보정 | C(전환기 한정) | A는 고정비 약 20 USD 이상. B는 깨움 특성 측정 전이다. C는 고정비가 없고 Aurora 제거와 함께 사라진다. NAT는 금지다 |
 | 5 | Carelog 리마인더 원천 소유자 | Carelog가 업무 사실 발행, Notification은 발송 예약 소유 / Notification이 업무 판단까지 소유 | 전자 | 업무 판단을 Notification이 가지면 도메인 경계가 깨진다 |
-| 6 | "새 저장소 없음" 해석 | 기존 DynamoDB 사용 범위 내 2 테이블 / 새 데이터베이스 제품 | 기존 DynamoDB 2 테이블 | 저장소 제품을 늘리지 않는 정책과 맞는다 |
-| 7 | SQS Gate 1 Dev 큐 생성 | 승인 요청 제출 / 보류 | 승인 요청 제출 | 생성은 Gate 1 승인 뒤 운영 세션이 한다. 이 문서는 승인이 아니다 |
-| 9 | VAPID 키 생성·보관 | 운영 세션이 생성해 Secrets Manager에 보관 / 저장소 보관 | Secrets Manager | 비밀값을 코드 저장소에 두지 않는다 |
 | 11 | SES 알림 발신 분리와 평판 위험 | 알림 전용 하위 도메인 + configuration set + 반송률 킬 스위치, 계정 평판 공유 위험 수용 / 인증 메일과 발신 경로 공유 | 전자 | 인증 메일 도달률을 보호한다. 계정 단위 평판 공유 위험은 남는다. Owner 수용이 필요하다 |
 | 12 | 이메일 주소와 계정 조회 방식 | (가) Identity 서버 안에서 발송 / (나) 서비스 인증 조회 경로 신설 / (다) 연락처 최소 사본 | (나) | 아래 표 |
 
@@ -885,6 +889,7 @@ Owner에게 올리는 결정은 10건이다. 각 항목은 추천 1개다. 나�
 | 추천 여부 | 보류(결합도) | 추천 | 추천하지 않음(DEC-093 복제 금지) |
 
 - (나)의 선행 의존: Identity 인증 계약 개정, Gateway 경로 신설, 서비스 인증 키 발급 정책(운영 세션). 결정 승인 뒤 §15.4로 진행한다.
+- (나)의 보안 조건: 서비스 인증 키 권한을 조회 전용으로 제한한다. 호출 한도를 계정 단위와 전체 단위로 둔다. 계정이 없음과 비활성을 같은 응답으로 돌려 계정 존재를 노출하지 않는다. 인증 키 교체 주기와 긴급 폐기 절차를 둔다. Notification 쪽 로그에는 조회 결과의 식별자를 남기지 않는다.
 
 ### 16.2 결정 기록 규칙
 
