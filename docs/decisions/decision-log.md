@@ -10069,3 +10069,18 @@ Jira: RPL-566 (Platform V2 서버리스 전환·Backend Foundation), RPL-400 (DE
 반영 위치: oh-my-ai `skills/work-assignment/SKILL.md` §1 담당 세션 표는 Dev AI Order가 이 DEC를 근거로 갱신한다. Confluence는 신규 문서를 만들지 않고 이 기록을 링크한다.
 번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
 affected_docs: [docs/decisions/decision-log.md]
+
+
+## DEC-번호 미정(RPL-566) — 2026-12-21 Identity·Carelog·Finance를 Lambda+DynamoDB 중심 Serverless로 전환하고 Aurora 유지 계약을 개정한다 (RPL-566)
+
+**Status:** accepted_with_constraints (Owner 결정 2026-12-21). 전략 방향만 확정한다. 구현 위임·Source Merge·실제 DB Cutover·파괴적 변경·운영 배포·인프라 Apply 승인이 아니다.
+**Owner / scope:** Identity·Carelog·Finance의 실행 환경(Lambda)과 운영 저장소(DynamoDB) 전환 방향, ADR-0025 Aurora 유지 계약 개정
+**Decision date:** 2026-12-21
+Jira: RPL-566
+근거: [ADR-0026](../adr/ADR-0026-serverless-transition-for-core-products.md)
+결정: Identity·Carelog·Finance를 Lambda+DynamoDB 중심으로 전환한다. SQL-first 도메인 설계와 JPA 기준 구현은 유지하고, 저장소 종속은 Repository Port로 분리한다. JPA와 DynamoDB Adapter의 동작 일치는 Parity Test로 확인한다. 양방향 Migration Toolkit은 단계적으로 구현하고, 실제 운영 데이터 이전·Cutover는 제품별 별도 Owner Gate다.
+부분 대체: DEC-151의 "Finance·Carelog는 당분간 Aurora 유지" 조항, DEC-171의 "Aurora는 제품별 비즈니스 데이터 중심 유지" 해석 (ADR-0026 §5 범위). 나머지 본문은 유효하다.
+유지: DEC-171 통합 방향(회원 정본 DynamoDB), DEC-178.
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+affected_docs: [docs/decisions/decision-log.md]
+planned_supersession: "DEC-151·DEC-171 — 위 조항만 부분 대체. 기록 병합 시 supersedes·superseded_by에 부분 대체임을 함께 적는다."
