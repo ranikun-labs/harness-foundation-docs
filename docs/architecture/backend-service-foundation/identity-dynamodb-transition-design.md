@@ -260,24 +260,26 @@ Upstash를 인증 정본으로 쓰지 않는다. **주의: 저장소 어디에�
 
 역전환(DynamoDB → PostgreSQL): 같은 Mapper의 역방향. refresh family는 PostgreSQL 쪽에 대응 테이블이 없으므로 폐기(재로그인). 왕복 테스트를 계약 테스트에 포함한다.
 
-**왕복 충실도 정정 (RPL-565).** 이 절의 초안은 "손실 없이 왕복"이라 썼지만 정방향 변환은 시각을 초 단위로 내리고 이메일을 정규화한다. 그래서 "손실 없음" 대신 필드를 세 분류로 나누고, 분류마다 왕복 합격 기준(비교 규칙)을 따로 둔다. 테스트 통과만으로 가역성을 확정하지 않는다. 아래 분류는 기준 코드(platform-services `IdentityItemConverter`·`IdentityReverseItemConverter`·`IdentityRoundTripTest`, 브랜치 `feat/RPL-565-identity-reverse-converter`)와 V-01 매핑 명세(harness-foundation-docs PR #127, 미병합) 초안에서 확인된 사실만 적었다. 근거가 없는 분류는 추측하지 않고 "제품·데이터 결정 필요"로 둔다.
+**왕복 충실도 정정 (RPL-565).** 이 절의 초안은 "손실 없이 왕복"이라 썼지만 정방향 변환은 시각을 초 단위로 내리고 이메일을 정규화한다. 그래서 "손실 없음" 대신 필드를 분류하고, 분류마다 왕복 합격 기준을 따로 둔다.
 
-| 분류 | 필드 | 왕복 합격 기준 | 근거·상태 |
-|---|---|---|---|
-| (1) 원본 보존 | `accounts.id`, `status`, `version`, `dev_ai_access` | 값 완전 일치(바이트 동일) | 코드: 정방향이 그대로 쓰고 역방향이 그대로 읽는다. 시험에서 값이 달라지면 왕복 실패로 확인 |
-| (1) 원본 보존 | `password_credentials.login_id`, `password_hash`, `credential_revision` | 값 완전 일치 | 코드·시험 동일. V-01 §1.2: login_id는 원문 그대로 |
-| (1) 원본 보존 | `external_identities.provider`(현재 `google`만 지원), `provider_subject` | 값 완전 일치 | 코드·시험 동일. 지원 밖 provider는 변환 거부(UNKNOWN_ENUM) |
-| (2) 승인된 정규화 | `platform_accounts.primary_email` | 원본이 아니라 정규화 값(trim + NFC + 소문자)끼리 일치. 원래 대소문자·공백은 복원되지 않는다 | 근거: V-01 #127 §4.1 규칙 C·O-15. **승인 대기**(#127 미병합, 명세도 초안). 승인 전까지 확정 규칙이 아니다 |
-| (2) 승인된 정규화 | `created_at`, `updated_at`, 외부 계정 `created_at` (마이크로초 정밀도 버림) | 마이크로초는 복원되지 않는다. 합격 기준은 (3)의 시각 비교 규칙 | 근거: V-01 #127 §4.3. **승인 대기**. 기준 코드는 초 단위 내림. 저장 단위·타입(초/밀리초, 숫자/문자열)은 #127 O-14가 미결 |
-| (3) 의미상 동등 허용 | 위 시각 필드 | UTC로 정규화한 뒤 초 단위(내림) 값이 같으면 동등. 마이크로초 차이는 허용. 문자열 시각 등 형식이 다르면 실패(TIME_MISMATCH) | 기준 코드의 비교 규칙. 허용 정밀도(초 vs 밀리초)는 O-14 결정에 따라 바뀐다 |
-| (3) 의미상 동등 허용 | 이전 잠금 표식 `legacyUnverified`(이메일 잠금 항목) | 비교 대상 아님. PostgreSQL 원천에 대응 열이 없다 | 근거: V-01 #127 §1.3a·O-12 (**승인 대기**) |
-| 대상 아님(폐기·미이전) | `refresh_token`, `carelog_registration_operation` | 왕복 대상이 아니다 | 이 문서 §7.2 표. refresh는 재로그인 1회 |
-| **제품·데이터 결정 필요** | 이메일 원래 표기(대소문자·공백)를 보존해야 하는가 | 미정 | 정규화는 되돌릴 수 없다. 표시용 이메일이 원본 표기여야 하는지 근거 문서가 없다 |
-| **제품·데이터 결정 필요** | 마이크로초 시각 손실 허용 여부와 단위(초/밀리초) | 미정 | 감사·정렬·동시성 비교에 마이크로초가 쓰이는지 근거 문서가 없다. O-14 결정 필요 |
-| **제품·데이터 결정 필요** | 외부 계정 연결 시각의 원래 의미(`linkedAt`과 `created_at` 구분) | 미정 | 기준 코드는 같은 값(`createdAtMicros`)에서 두 속성을 만든다. 둘을 따로 비교해야 하는지 근거가 없다 |
-| **제품·데이터 결정 필요** | `login_id` 대소문자 정규화(Aurora 규칙과 Dynamo 완전 일치 비교의 차이) | 미확인 | V-01 #127 UNK-B. 코드 비교 전에는 (1)로 단정하지 않는다 |
+원칙: (a) AI가 임의로 데이터 손실을 허용하지 않는다. 손실은 **기존 승인 계약이 그 정규화를 이미 정한 경우에만** (2)로 분류한다. (b) 근거가 없으면 기본값은 "원본 보존(결정 전까지 손실 불허)"이고, 현재 코드가 손실을 내면 허용 목록이 아니라 **결함 후보**로 둔다. (c) 왕복 시험(현재 39건)이 통과해도 가역성을 확정하지 않는다. 시험은 코드가 아래 기준을 지키는지만 확인하며, 기준 자체가 승인되었는지는 시험이 알려주지 않는다.
 
-이 표에 없는 필드·항목(휘발 항목, 제품 설정, 공유 가입 상태 등)은 왕복 범위를 따로 정하기 전까지 왕복 합격 기준이 없다. (2)가 "승인 대기"인 동안은 왕복 시험이 통과해도 "가역"이라고 보고하지 않고 "(1) 보존 + (2)(3) 정의된 손실"로 보고한다.
+근거 기준 코드: platform-services `feat/RPL-565-identity-reverse-converter` @ `043009b22c9c5c1045159b0362feba6f3c454c8e`(이하 "코드", 경로는 `platform-core/identity/src/main/` 아래), V-01 매핑 명세 = harness-foundation-docs PR #127 `docs/RPL-559-v01-mapping-spec` @ `7a2010f8746ef62616801af00baefa78116e4ebb`(**미병합 = 승인 아님**), 인증 계약 = `docs/contracts/backend-service-foundation/platform-v2-auth-contract.md` @ origin/dev `4e02e16b906b432ad9c9a69769069104d87d603b`.
+
+| 필드 | 최종 분류 | 왕복 합격 기준 | 근거(파일:줄) | 현재 코드 상태 |
+|---|---|---|---|---|
+| `accounts.id`, `status`, `version`, `dev_ai_access` | (1) 원본 보존 | 값 완전 일치 | 코드 `IdentityItemConverter.java:188-195`(그대로 기록) | 손실 없음 |
+| `password_credentials.password_hash`, `credential_revision`, `external_identities.provider`(`google`만), `provider_subject` | (1) 원본 보존 | 값 완전 일치 | 코드 `IdentityItemConverter.java:184-186`·`:203-209` | 손실 없음 |
+| `login_id` (대소문자 포함) | (1) 원본 보존. 기존 계정에 소문자화를 적용하는 것은 **결정 전까지 불허** | 값 완전 일치(대소문자 구분) | PostgreSQL은 `varchar(255) UNIQUE`, 대소문자 구분(`V1__identity_schema.sql:16`·`:21`). 런타임 Dynamo 로그인은 입력을 그대로 `LOGIN#`로 완전 일치 조회(`DynamoCredentialAdapter.java:105`). 신규 Dev AI 로그인 ID의 `[a-z0-9._-]` 4~32자는 DEC-166(`decision-log.md:6661`)·인증 계약 `:3093-3100`이 정했지만 **신규 가입 대상**이다. 소문자 저장 행은 작성자 제안이고, 기존 계정에 적용할지는 `[제안·미결]`(계약 `:3109`) | 코드는 원문 그대로 통과(`IdentityItemConverter.java:184`)라 근거와 일치. 단 대소문자만 다른 login_id 쌍이 Aurora에 있는지 미확인(V-01 #127 UNK-B). 이관 전 읽기 전용 충돌 점검이 필요하다 |
+| `primary_email` | (2) 승인된 정규화(trim + NFC + 소문자). 원래 표기는 복원되지 않는다 | 정규화된 값끼리 일치 | 런타임이 이미 정규화 값을 `PROFILE.primaryEmail`로 저장하고 잠금 키도 같은 규칙(`DynamoAccountRegistrationAdapter.java:105`·`:147-149`, Google 가입은 `DynamoGoogleAccountAdapter.java:112`). 인증 계약 `:3107`은 이메일 정규화를 기존 설계 규칙이 정한다고 쓴다. V-01 #127 §4.1·O-15는 같은 규칙을 이전 기준으로 추천(**승인 대기**) | 코드는 같은 정규화(`IdentityItemConverter.java:173`). 정규화 규칙 자체는 기존 런타임과 일치하므로 새 손실이 아니다. 단 Aurora의 원래 표기를 화면·메일에 쓰는 경로가 있는지는 미확인 |
+| `created_at`, `updated_at` (계정) — **시간 정밀도** | 승인 대기 — **허용 아님**. 기본값은 원본 보존 | 원천이 `timestamp(6)`(마이크로초)이므로 마이크로초까지 일치해야 한다. 초 단위 내림 일치는 V-01 #127 병합(승인) 전까지 합격 기준이 아니다 | 원천 `timestamp(6) with time zone`(`V1__identity_schema.sql:8-9`). 대상 저장 단위가 계약으로 정해진 적이 없다: 런타임은 신규 항목을 epoch **초** 숫자로(`DynamoAccountRegistrationAdapter.java:84`·`:106`), `DynamoAccountProfileMapper`는 ISO 문자열로(`:61`) 써서 둘이 다르다(V-01 O-14 미결) | **결함 후보(사실)**: 코드는 마이크로초를 버린다(`IdentityItemConverter.java:112`·`:174`·`:191`). 신규 항목이 초 단위라는 사실은 "이관 데이터의 마이크로초 손실 승인"이 아니다 |
+| `external_identities.created_at` → `EXT…/OWNER.createdAt`, 역참조 `linkedAt` | **제품·데이터 결정 필요**. 기본값은 원본 보존 | 결정 전까지 마이크로초까지 일치 | PostgreSQL에는 `linked_at`이 없다(`V1__identity_schema.sql:39`). 런타임 `linkedAt`은 연결 시각 epoch 초(`DynamoGoogleAccountAdapter.java:118`). 코드의 "created_at을 linkedAt으로 쓴다"는 매핑은 V-01 #127 §1.2의 추천이며 Owner 결정 전(`IdentityItemConverter.java:207-209` 주석) | **결함 후보**: (a) 마이크로초 손실(위와 동일), (b) 한 값을 `createdAt`과 `linkedAt` 두 속성으로 복제해 의미 구분이 근거 없이 정해짐 |
+| `password_credentials.created_at/updated_at`, `external_identities.updated_at`, `email_snapshot` | 근거 문서 없음 → 원본 보존이 기본값. **제품·데이터 결정 필요** | 결정 전까지 보존 필요 | 원천 열(`V1__identity_schema.sql:18-19`, `:38`, `:40`). 정방향 변환 항목에 대응 속성이 없다(`IdentityItemConverter.java:181-209`). 이 열들을 버려도 된다는 기존 계약은 이 문서와 V-01 #127 초안에서 찾지 못했다(미확인) | **결함 후보**: 정방향에서 버려지고 역방향이 복원하지 못한다 |
+| `refresh_token`, `carelog_registration_operation` | 왕복 대상 아님(폐기·미이전) | 해당 없음 | 이 문서 §7.2 표(재로그인 1회) | 의도된 비이전 |
+
+위 표에 없는 항목(휘발 항목, 제품 설정, 공유 가입 상태 등)은 왕복 범위를 정하기 전까지 합격 기준이 없다. (2)·시각 항목이 "승인 대기"인 동안은 왕복 시험이 통과해도 "가역"이라 보고하지 않고 "(1) 보존 + (2) 기존 계약이 정한 정규화 + 미승인 손실(결함 후보 목록)"으로 보고한다.
+
+**후속(RPL-565 범위 밖, 제안):** 결함 후보 3건(시간 정밀도, 외부 계정 시각 의미, 버려지는 열)은 (i) 대상 저장 속성을 추가해 원본을 보존하거나, (ii) Owner가 V-01 #127의 손실 목록을 승인하는 것 중 하나로 닫는다. 이 문서는 어느 쪽도 정하지 않는다.
 
 ### 7.3 실행 조건
 
