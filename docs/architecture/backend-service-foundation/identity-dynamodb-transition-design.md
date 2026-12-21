@@ -297,7 +297,7 @@ Upstash를 인증 정본으로 쓰지 않는다. **주의: 저장소 어디에�
 - 규칙: 초 속성은 그대로 두고 `floor(Micros / 10^6)`과 같아야 한다. 보조 속성은 PostgreSQL `timestamp(6)` 원천 값을 그대로 담는다.
 - 쓰기 주체: 일회성 Migration Converter(`IdentityItemConverter`)만 쓴다. 런타임 쓰기 경로(`DynamoAccountRegistrationAdapter`, `DynamoGoogleAccountAdapter`, `DynamoAccountStatus*Adapter`)는 이 브랜치에서 바뀌지 않으며 초만 쓴다.
 - 읽기 주체: (a) 역변환기(`IdentityReverseItemConverter`)는 `Micros`가 있으면 그 값을 쓰되 초 속성의 floor와 다르면 `TIME_MISMATCH`, 없으면 초 × 10^6으로 읽는다(구 형식 호환). (b) 검증기(`IdentityMigrationVerifier`)는 초 속성과 `Micros`가 모두 원천과 맞아야 하며 `Micros` 누락은 `MISSING_VALUE`다. (c) 런타임 판독기(`DynamoAccountProfileMapper` 등)는 초 속성만 읽고 `Micros`를 모른다.
-- 수명 규칙(RPL-565 검수 지적 반영): 보조 속성을 **쓰는** 주체는 Migration Converter뿐이다. 런타임이 초 속성(`updatedAt` 등)을 갱신할 때는 같은 `UpdateItem`에서 해당 `<속성>Micros`를 `REMOVE`한다. 초 속성만 바뀌고 `Micros`가 남으면 낡은 값이 되기 때문이다. 이 런타임 변경은 `fix/RPL-565-preserve-timestamp-precision`에서 수정 중이며 이 문서 작성 시점에는 확인하지 않았다(미병합·미확인).
+- 수명 규칙(RPL-565 검수 지적 반영): 보조 속성을 **쓰는** 주체는 Migration Converter뿐이다. 런타임이 초 속성(`updatedAt` 등)을 갱신할 때는 같은 `UpdateItem`에서 해당 `<속성>Micros`를 `REMOVE`한다. 초 속성만 바뀌고 `Micros`가 남으면 낡은 값이 되기 때문이다. 이 런타임 변경은 platform-services #120(`fix/RPL-565-preserve-timestamp-precision`, HEAD `bf18489`)으로 `epic/RPL-559-identity-dynamodb`에 병합됐다(병합 SHA `2b5e4a6`, 2026-12-21). dev 반영은 epic → dev 병합 후다.
 - 우선순위(읽기, fail-closed): (1) `Micros`가 있고 `floor(Micros / 10^6)`이 초 속성과 같으면 `Micros`를 쓴다. (2) 있지만 다르면 `TIME_MISMATCH`로 보고 값을 신뢰하지 않는다(복원하지 않음). (3) 없으면 초 × 10^6(구 형식)으로 읽는다.
 - 효과: 위 4개 시각 필드의 마이크로초 손실(§7.2 표의 결함 후보 1)이 이 브랜치 병합 후 해소된다. 외부 계정 한 값이 `createdAt`과 `linkedAt`으로 복제되는 문제(결함 후보 2)와 버려지는 열(결함 후보 3)은 해소되지 않으며 "제품·데이터 결정 필요"로 유지한다.
 
@@ -309,7 +309,7 @@ Upstash를 인증 정본으로 쓰지 않는다. **주의: 저장소 어디에�
 | 런타임이 쓰는 신규 항목 | 런타임은 계속 초만 쓴다. 따라서 Migration 산출물(마이크로초 보존)과 런타임 신규 항목(초 단위)의 정밀도가 다르다. 역방향(Aurora 복원)에서는 런타임 신규 항목이 초 × 10^6으로 복원되며, 원천에 없던 정밀도를 만들지는 않는다 |
 | 기존 DEV 데이터 재검증 | 이 브랜치 이전에 만든 이관 산출물이나 DEV 항목을 새 검증기로 재검증하면 `Micros` 누락이 `MISSING_VALUE`로 나온다. 데이터 오류가 아니라 구 형식이므로, 재검증 전에 재변환하거나 아래 결정 2를 정해야 한다 |
 | Aurora 역방향 왕복 | 이관 산출물은 마이크로초까지 왕복한다(시험 통과만으로 가역성을 선언하지 않는다는 원칙은 유지). 구 형식·런타임 신규 항목은 초 단위까지만 왕복한다 |
-| 런타임 갱신 후 낡은 `Micros` | 런타임이 초 속성만 갱신하고 `Micros`를 남기면 초와 `Micros`가 어긋난다. 위 수명 규칙의 `REMOVE`(같은 `UpdateItem`)로 새로 생기지 않게 하고, 그래도 어긋난 항목은 읽기 우선순위 (2)에서 `TIME_MISMATCH`로 걸러진다. 이 규칙은 수정 브랜치 반영 후에만 닫힌 것으로 본다 |
+| 런타임 갱신 후 낡은 `Micros` | 런타임이 초 속성만 갱신하고 `Micros`를 남기면 초와 `Micros`가 어긋난다. 위 수명 규칙의 `REMOVE`(같은 `UpdateItem`)로 새로 생기지 않게 하고, 그래도 어긋난 항목은 읽기 우선순위 (2)에서 `TIME_MISMATCH`로 걸러진다. 이 규칙은 #120 병합으로 epic 브랜치에서 닫혔고, dev·DEV 런타임에는 epic → dev 병합과 배포 후 반영된다 |
 | 롤백 | 보조 속성을 무시하면 기존 동작과 같다(런타임 판독기는 `Micros`를 읽지 않고 초 속성은 유지). 보조 속성이 붙은 항목을 되돌릴 때 삭제는 필수가 아니다 |
 | 추가 비용 | 항목당 Number 속성 1개(최대 4개 항목 유형). 읽기 경로 변경 없음 |
 
