@@ -21,9 +21,10 @@ constraints:
   - "업무 데이터와 Outbox를 서로 다른 저장소에 쓰는 Dual Write를 금지한다. Outbox는 Producer 자신의 저장소·트랜잭션에 둔다"
   - "Notification은 별도 MSA·별도 Database 제품을 만들지 않는다. DynamoDB는 DEC-093(V2 상태 저장소는 DynamoDB On-demand)의 방향을 따른다(해석 확인 필요, 상세 문서 Owner 결정 6)"
   - "계정 정본은 복제하지 않고 발송 직전 Identity 내부 조회로 참조한다(DEC-093 계정 정본 복제 금지)"
+  - "계정 상태 사본(DynamoDB account_status)은 현재 계약상 Identity 범위다. Notification의 읽기 주체 추가는 계약 개정과 IAM이 선행 의존이다(상세 설계 D25)"
   - "기존 SES는 재사용하며 인증 메일(OTP·가입 확인 등)은 이 경로로 이관하지 않는다"
   - "상시 서버, 신규 NAT Gateway, ElastiCache, Kafka, 카테고리별 Queue를 도입하지 않는다"
-  - "Aurora Scale-to-Zero(min 0, auto_pause 900s) 유지를 전제로 하며, Relay 폴링이 이를 깨지 않아야 한다"
+  - "Aurora는 주력 운영 저장소가 아니며 상시 운영하지 않는다. 전환기 호환 경로(PostgreSQL Outbox)에서만 Scale-to-Zero를 전제로 보정 정책(상세 설계 §3)을 쓴다. 이 정책은 주력 설계와 분리한다"
   - "Notification 전달은 at-least-once이며 exactly-once를 주장하지 않는다"
 affected_docs:
   - docs/adr/ADR-0015-platform-communication-messaging-scaling.md
@@ -106,7 +107,7 @@ Owner 결정은 이 ADR의 방향만 승인한다. 아래 항목은 승인되지
 
 - Architecture 검수 후 Owner가 Accepted 여부를 정한다.
 - 승인 기록은 `docs/decisions/decision-log.md`에 한 줄로 남긴다.
-- 상세 설계 문서의 Owner 결정 목록 가운데 Relay 지연 기준, 이메일 중복·누락 정책, 발송 보존 기간, 고정비 승인은 이 ADR 승인과 함께 확정해야 한다.
+- 상세 설계 문서 §16의 Owner 결정 10건(실제 제품·보안·비용). 정본 개정 필요 10건과 설계 기본값 3건, 문서 정합화 10건은 상세 설계 §14에서 처리한다.
 
 ## 3. Context
 
@@ -146,7 +147,7 @@ Owner 결정은 이 ADR의 방향만 승인한다. 아래 항목은 승인되지
 
 | Producer 저장소 | 원자 기록 | 발행 방식 | 근거 |
 |---|---|---|---|
-| PostgreSQL (Aurora) | 도메인 변경과 `outbox` 행을 같은 로컬 트랜잭션에 기록 | 커밋 직후 빠른 경로 발행 + 깨어 있을 때 보정(하트비트 600초 이내) + 3시간 강제 보정 | 짧은 주기 폴링은 auto_pause를 깨고, 30분 주기는 하루 약 12시간 최소 용량을 유지시킨다. 상세 근거는 상세 설계 §3 |
+| PostgreSQL (Aurora, 전환기 호환 경로) | 도메인 변경과 `outbox` 행을 같은 로컬 트랜잭션에 기록 | 커밋 직후 빠른 경로 발행 + 깨어 있을 때 보정(하트비트 600초 이내) + 3시간 강제 보정 | 짧은 주기 폴링은 auto_pause를 깨고, 30분 주기는 하루 약 12시간 최소 용량을 유지시킨다. 상세 근거는 상세 설계 §3 |
 | DynamoDB | TransactWriteItems로 도메인 항목과 `outbox` 항목을 같은 트랜잭션에 기록 | DynamoDB Streams → Lambda(빠른 경로) + GSI sweeper(24시간 초과 보정) | Streams 보존 기간(24시간)을 넘는 미발행 건을 GSI로 회수한다. 상세 설계 §4 |
 
 Outbox 행의 소유권은 Producer에 있다. Notification 저장소에는 Producer의 Outbox를 두지 않는다.
@@ -203,7 +204,7 @@ Producer 트랜잭션 + Outbox
 
 - 업무 변경과 알림 사건의 기록이 같은 저장소 트랜잭션 안에서 함께 일어난다.
 - 알림 전달의 단일 경로와 단일 DLQ를 공유한다.
-- 상시 서버와 NAT를 추가하지 않는다. Aurora가 쉬는 시간에는 Relay 보정이 DB를 깨우는 횟수만 늘어난다.
+- 상시 서버와 NAT를 추가하지 않는다. 주력 경로는 Aurora를 깨우지 않는다. 전환기 호환 경로의 보정이 DB를 깨우는 횟수는 하루 8회 이하로 제한한다(상세 설계 §3.4).
 
 ### 대가와 위험
 
@@ -236,23 +237,25 @@ Producer 트랜잭션 + Outbox
 
 ## 8. 미결정과 Owner 결정 필요
 
-상세 설계 문서 §16 목록(Owner 결정 1~14)을 따른다. 이 ADR의 승인 전 Owner가 결정해야 하는 항목은 다음과 같다.
+상세 설계 문서 §16의 Owner 결정(분류 1, 실제 제품·보안·비용) 10건을 따른다. 추천 1개씩이다.
 
-- Relay 최대 지연 기준(추천: 트래픽 없을 때 3시간 강제 보정 + 깨어 있을 때 보정. 30분 주기는 하루 약 12시간 최소 용량을 유지하므로 추천하지 않음)
-- 이메일 결과 불확실 시 재발송 금지 여부(추천: 금지하고 unknown_outcome으로 조정. 결정 1과 11의 완화를 전제)
-- Notification 저장소 해석(추천: 기존 DynamoDB 사용 범위 내 2개 테이블, 새 DB 제품 없음)
-- Relay의 VPC 접근 방식(보류: 방식 A 고정비, 방식 B Aurora Data API, 방식 C Producer 앱 안 보정 비교 후 결정)
-- Carelog 리마인더 원천 소유자(추천: Carelog가 업무 사실 발행, Notification은 발송 예약 소유)
-- 계정 상태·연락처 조회(추천: DEC-093에 따라 복제하지 않고 발송 직전 Identity 내부 조회. 실패 시 미발송)
-- ADR-0023 §8 실행 모델 해석(추천: 알림 Job은 Lambda + DynamoDB 실행 모델로 확장, ADR-0023 §8은 보존)
-- 코드 호스팅과 API 노출(추천: 공유 플랫폼 서비스 저장소의 모듈, 기존 Gateway 경유)
+- 방치 건 최악 지연: 3시간 강제 보정 추천
+- 이메일 결과 불명 건: 재발송 금지 추천(결정 11 전제)
+- Inbox 보존 기간: 90일 추천
+- 전환기 Relay VPC 방식: C(Producer 앱 안 보정, 전환기 한정) 추천
+- Carelog 리마인더 원천 소유자: Carelog가 업무 사실 발행, Notification은 발송 예약 소유 추천
+- 저장소 해석: 기존 DynamoDB 사용 범위 내 2 테이블 추천
+- SQS Gate 1 Dev 큐 생성: 승인 요청 제출 추천(이 ADR로 승인되지 않음)
+- VAPID 키 생성·보관: Secrets Manager 추천
+- SES 발신 분리와 평판 위험 수용: 알림 전용 하위 도메인과 킬 스위치 추천
+- 이메일 주소와 계정 조회 방식: (나) 서비스 인증 조회 경로 추천. (다) 연락처 사본은 DEC-093 때문에 추천하지 않는다
 
 ## 9. 검증 계획
 
 이 ADR은 설계 결정이며 실행 검증을 포함하지 않는다. 승인 후 다음을 검증한다.
 
 - Producer별 Outbox 원자성 테스트: 도메인 변경과 Outbox 기록의 부분 실패 시나리오
-- Aurora Scale-to-Zero 영향 측정: 30분 sweeper에서 auto_pause 동작 확인
+- 전환기 Aurora Scale-to-Zero 영향 측정: 보정 주기(깨어 있을 때 보정, 3시간 강제)에서 auto_pause 동작 확인
 - Consumer 중복 전달 테스트: 같은 `event_id` 2회 전달 시 효과 1회
 - DLQ 재처리 리허설: Dev 격리 환경에서만
 - 비용 실측: 상세 설계 §12의 가정 대비 실제 사용량
