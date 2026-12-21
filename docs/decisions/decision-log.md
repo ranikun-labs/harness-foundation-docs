@@ -9961,7 +9961,7 @@ affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-f
 
 관련: RPL-446 (DEC-164, DEC-170, DEC-174)
 
-## DEC-178 — 2026-12-21 이메일 정규화를 trim → NFC → lowercase(Locale.ROOT) 한 규칙으로 통일하고 NFKC≠NFC 입력은 거부한다 (RPL-562)
+## DEC-번호 미정(RPL-562) — 2026-12-21 이메일 정규화를 trim → NFC → lowercase(Locale.ROOT) 한 규칙으로 통일하고 NFKC≠NFC 입력은 거부한다 (RPL-562)
 
 **Status:** accepted (Owner 위임, Jira 코멘트 11866). 계약 정본 반영 완료. 구현·배포 아님.
 **Owner / scope:** Dev AI Identity 이메일 정규화(`owner_hmac` 계산, DynamoDB `EMAIL#` 중복 판정)
@@ -9980,3 +9980,4 @@ Jira: RPL-562 (에픽 RPL-559)
 
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §3.11.2, §3.11.7]
 관련: RPL-562 (RPL-559 에픽)
+번호: 다른 브랜치와 충돌을 피하려고 병합 시 부여한다.
