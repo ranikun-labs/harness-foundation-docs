@@ -19,7 +19,8 @@ constraints:
   - "Proposed 초안이며 Architecture 승인과 Owner 승인 전에는 효력이 없다. Accepted 전 구현·Provisioning 착수 근거로 쓸 수 없다"
   - "AWS SQS Dev/Production 생성은 gate.sqs-introduction의 Gate 1 별도 Owner 승인 대상이며 이 ADR로 승인되지 않는다"
   - "업무 데이터와 Outbox를 서로 다른 저장소에 쓰는 Dual Write를 금지한다. Outbox는 Producer 자신의 저장소·트랜잭션에 둔다"
-  - "Notification은 별도 MSA·별도 Database 제품을 만들지 않는다. DynamoDB는 이미 Identity 경계에서 사용하는 저장소 종류를 확장해 쓴다(해석 확인 필요, 상세 문서 Owner 결정 6)"
+  - "Notification은 별도 MSA·별도 Database 제품을 만들지 않는다. DynamoDB는 DEC-093(V2 상태 저장소는 DynamoDB On-demand)의 방향을 따른다(해석 확인 필요, 상세 문서 Owner 결정 6)"
+  - "계정 정본은 복제하지 않고 발송 직전 Identity 내부 조회로 참조한다(DEC-093 계정 정본 복제 금지)"
   - "기존 SES는 재사용하며 인증 메일(OTP·가입 확인 등)은 이 경로로 이관하지 않는다"
   - "상시 서버, 신규 NAT Gateway, ElastiCache, Kafka, 카테고리별 Queue를 도입하지 않는다"
   - "Aurora Scale-to-Zero(min 0, auto_pause 900s) 유지를 전제로 하며, Relay 폴링이 이를 깨지 않아야 한다"
@@ -32,6 +33,7 @@ affected_docs:
   - docs/adr/README.md
   - docs/architecture/backend-service-foundation/distributed-consistency-policy.md
   - docs/architecture/backend-service-foundation/shared-notification-detailed-design.md
+  - docs/architecture/backend-service-foundation/README.md
   - docs/contracts/backend-service-foundation/event-envelope-contract.md
 evidence_refs:
   - "Owner 제공 설계 입력 v0.1 (2026-12-21, 정본 아님)"
@@ -40,7 +42,8 @@ evidence_refs:
   - "docs/adr/ADR-0023 §4·§5 SQS Standard·멱등·DLQ 계약, catalog gate.sqs-introduction (deferred)"
   - "docs/contracts/backend-service-foundation/event-envelope-contract.md (canonical snake_case envelope)"
   - "ADR-0025(relational-first DynamoDB-first) 및 ADR-0026(Serverless 전환)은 main에 없고 origin/docs/RPL-566-adr-0026-serverless-strategy 브랜치(PR #129 미병합, 둘 다 status: proposed)에만 있다. 미병합 Proposed 근거로만 인용한다"
-  - "상세 설계: docs/architecture/backend-service-foundation/shared-notification-detailed-design.md"
+  - "DEC-093 (2026-12-08, RPL-422): V2 상태 저장소 DynamoDB On-demand, 계정 정본 복제 금지"
+  - "상세 설계 v2: docs/architecture/backend-service-foundation/shared-notification-detailed-design.md (독립 설계 검수 지적 반영)"
 supersedes: []
 superseded_by: []
 superseded_scope: []
@@ -143,7 +146,7 @@ Owner 결정은 이 ADR의 방향만 승인한다. 아래 항목은 승인되지
 
 | Producer 저장소 | 원자 기록 | 발행 방식 | 근거 |
 |---|---|---|---|
-| PostgreSQL (Aurora) | 도메인 변경과 `outbox` 행을 같은 로컬 트랜잭션에 기록 | 커밋 직후 즉시 발행 시도(빠른 경로) + 30분 주기 sweeper(보정 경로) | 폴링 주기가 짧으면 Aurora Scale-to-Zero의 auto_pause를 깬다. 상세 근거는 상세 설계 §3 |
+| PostgreSQL (Aurora) | 도메인 변경과 `outbox` 행을 같은 로컬 트랜잭션에 기록 | 커밋 직후 빠른 경로 발행 + 깨어 있을 때 보정(하트비트 600초 이내) + 3시간 강제 보정 | 짧은 주기 폴링은 auto_pause를 깨고, 30분 주기는 하루 약 12시간 최소 용량을 유지시킨다. 상세 근거는 상세 설계 §3 |
 | DynamoDB | TransactWriteItems로 도메인 항목과 `outbox` 항목을 같은 트랜잭션에 기록 | DynamoDB Streams → Lambda(빠른 경로) + GSI sweeper(24시간 초과 보정) | Streams 보존 기간(24시간)을 넘는 미발행 건을 GSI로 회수한다. 상세 설계 §4 |
 
 Outbox 행의 소유권은 Producer에 있다. Notification 저장소에는 Producer의 Outbox를 두지 않는다.
@@ -186,6 +189,7 @@ Producer 트랜잭션 + Outbox
 | 업무 DB와 Notification DB에 동시 쓰기 | 버림 | Dual Write 금지 정책 위반. 부분 실패 보정 책임이 생긴다 |
 | 모든 Producer 이벤트를 Notification 중앙 DB에 먼저 기록 | 버림 | 중앙 Outbox는 Producer 소유 원칙과 충돌하고 Dual Write를 만든다 |
 | Aurora 1초 주기 폴링 Relay | 버림 | 상시 깨어 있어 Scale-to-Zero 이점을 없앤다 |
+| 30분 고정 주기 보정 | 버림 | 호출마다 최소 900초 깨움 → 하루 약 12시간 최소 용량 유지. 3시간 강제 + 깨어 있을 때 보정으로 대체 (상세 설계 §3.4) |
 | pg_cron 또는 DB 내부 스케줄러 Relay | 버림 | DB 인스턴스를 계속 깨운다. 현재 정본도 `pg_cron`을 MVP 기본 의존성으로 두지 않는다 |
 | 상시 ECS Worker 또는 EC2 Relay | 버림 | 상시 서버 금지 |
 | SNS Fan-out | 보류 | 구독자 3개 이하에 독립 필터·재시도 요구가 확인되지 않는다. ADR-0023 §3 기준으로 후속 결정 |
@@ -205,9 +209,10 @@ Producer 트랜잭션 + Outbox
 
 - Producer마다 Outbox 테이블 또는 항목과 Relay 코드를 구현해야 한다. 제품 수만큼 구현이 늘어난다.
 - 빠른 경로와 sweeper가 같은 이벤트를 두 번 발행할 수 있다. Consumer 멱등성이 필수다.
-- Notification 발송은 최대 지연이 보정 주기에 묶인다. 최악의 지연 기준은 Owner 결정이다(상세 설계 Owner 결정 1).
+- 트래픽이 없을 때 방치된 Outbox 건의 최악 지연은 3시간(강제 보정 주기)이다. 트래픽이 있으면 빠른 경로와 깨어 있을 때 보정으로 수 분 안에 발행된다. 최악 지연 기준은 Owner 결정 1이다.
 - 이메일 발송 결과가 불확실할 때 중복 발송과 누락 중 하나를 고르게 된다(상세 설계 §7).
-- Aurora를 쓰는 제품은 VPC Lambda와 Interface VPC Endpoint 고정비가 생긴다(상세 설계 §12).
+- Aurora를 쓰는 Relay의 VPC 접근 경로 비용이 생긴다. 방식마다 다르다. 방식 A는 Interface Endpoint 고정비(약 20 USD 이상)이고 B·C는 다르다. Owner 결정 4는 보류다(상세 설계 §12.3)
+- 보정이 DB를 깨우는 횟수는 하루 8회 이하로 제한한다(상세 설계 §3.4).
 - ADR-0026 병합 후 Carelog·Finance가 DynamoDB로 전환되면 Aurora용 Relay는 해당 제품에서 불필요해진다. 그때 Relay 구현을 재평가해야 한다.
 
 ### 숨은 비용
@@ -222,7 +227,8 @@ Producer 트랜잭션 + Outbox
 | ADR-0015 §7.6 | 확장 | Outbox를 모든 Event에 강제하지 않는 원칙을 그대로 따른다. 알림 Producer는 Criticality 분류에 따라 Outbox를 쓴다 |
 | ADR-0020 | 확장 | Producer Outbox를 Producer Schema에 둔다는 원칙을 DynamoDB Producer에도 같은 소유권으로 확장한다. 대체하지 않는다 |
 | ADR-0021 §6.9 | 확장 | Producer-owned Outbox 원칙을 알림 Producer에 적용한다. Shared Audit 의미와 Ledger는 변경하지 않는다 |
-| ADR-0023 | 확장 | SQS 목표 Provider를 알림 전달에 적용한다. Gate 1 Dev Queue 생성은 별도 승인 대상이다 |
+| ADR-0023 | 확장, 단 §8 실행 모델은 Drift(D19) | SQS Provider와 DLQ 계약을 알림에 적용한다. §8의 "내부 Job = Spring Boot Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)과 다르다. Owner가 해석을 확인한다. Gate 1 Dev Queue 생성은 별도 승인 대상이다 |
+| DEC-093 (V2 상태 저장소 DynamoDB, 계정 정본 복제 금지) | 준수 | 계정 정본을 복제하지 않는다. 발송 직전 Identity 내부 조회(참조)로 확인한다 |
 | ADR-0025 (미병합 Proposed) | 전제 조건 | DynamoDB 중심 방향을 따른다. 상태가 Proposed이므로 발효 전에는 참고 근거다 |
 | ADR-0026 (미병합 Proposed) | 전제 조건, 재검토 트리거 | Carelog·Finance의 Aurora 유지 여부가 바뀌면 Producer Outbox 위치를 재검토한다 |
 
@@ -230,13 +236,16 @@ Producer 트랜잭션 + Outbox
 
 ## 8. 미결정과 Owner 결정 필요
 
-상세 설계 문서 §16 목록을 따른다. 이 ADR의 승인 전 Owner가 결정해야 하는 항목은 다음과 같다.
+상세 설계 문서 §16 목록(Owner 결정 1~14)을 따른다. 이 ADR의 승인 전 Owner가 결정해야 하는 항목은 다음과 같다.
 
-- Relay 최대 지연 기준(추천: 30분 보정 주기, 빠른 경로는 즉시)
-- 이메일 결과 불확실 시 재발송 금지 여부(추천: 금지하고 조정 경로로 확인)
+- Relay 최대 지연 기준(추천: 트래픽 없을 때 3시간 강제 보정 + 깨어 있을 때 보정. 30분 주기는 하루 약 12시간 최소 용량을 유지하므로 추천하지 않음)
+- 이메일 결과 불확실 시 재발송 금지 여부(추천: 금지하고 unknown_outcome으로 조정. 결정 1과 11의 완화를 전제)
 - Notification 저장소 해석(추천: 기존 DynamoDB 사용 범위 내 2개 테이블, 새 DB 제품 없음)
-- VPC Lambda와 Interface VPC Endpoint 고정비 승인
-- Carelog 리마인더 원천 소유자(추천: Carelog가 업무 사실을 소유하고 Notification은 발송 예약만 소유)
+- Relay의 VPC 접근 방식(보류: 방식 A 고정비, 방식 B Aurora Data API, 방식 C Producer 앱 안 보정 비교 후 결정)
+- Carelog 리마인더 원천 소유자(추천: Carelog가 업무 사실 발행, Notification은 발송 예약 소유)
+- 계정 상태·연락처 조회(추천: DEC-093에 따라 복제하지 않고 발송 직전 Identity 내부 조회. 실패 시 미발송)
+- ADR-0023 §8 실행 모델 해석(추천: 알림 Job은 Lambda + DynamoDB 실행 모델로 확장, ADR-0023 §8은 보존)
+- 코드 호스팅과 API 노출(추천: 공유 플랫폼 서비스 저장소의 모듈, 기존 Gateway 경유)
 
 ## 9. 검증 계획
 
