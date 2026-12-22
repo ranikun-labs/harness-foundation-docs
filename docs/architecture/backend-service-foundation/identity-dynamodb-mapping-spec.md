@@ -2,16 +2,21 @@
 
 - Status: Draft 후보 (RPL-559 V-01). 계약 개정·구현·Migration 승인 아님.
 - 상위 설계: [identity-dynamodb-full-migration.md](identity-dynamodb-full-migration.md) §8.1(데이터 모델)·§8.3(공통 userId)·§8.4(기존 계정·토큰)·§8.5(이전 계획)·§8.6 V-01.
-- 근거 기준: `ranikun-labs/platform-services` `origin/dev` **711993d**. Aurora 원천은 `platform-core/identity/src/main/resources/db/migration/V1~V6`, Dynamo 대상은 `platform-core/identity/src/main/java/com/ranikunlabs/platform/identity/adapter/dynamodb/`다. 아래 `adapter/dynamodb/`는 이 경로의 약칭이다.
+- 근거 기준: `ranikun-labs/platform-services` `epic/RPL-559-identity-dynamodb` 최신화본 **7b60c7156485c6c8e569a0ab4470e081d4853730**(이전 기준 `origin/dev` 711993d를 대체). 코드 줄 번호는 모두 이 커밋 기준이다.
+- 경로 약칭: Aurora 원천 `V1`~`V6`은 `platform-core/identity/src/main/resources/db/migration/`의 파일이다. `adapter/`·`application/`·`core/`·`migration/`은 `platform-core/identity/src/main/java/com/ranikunlabs/platform/identity/` 아래 경로다. 경로 없이 적은 `Dynamo*.java`는 `adapter/dynamodb/`에 있다.
+- 상태 표기: **코드** = 기준 커밋에 구현됨. **후보** = 설계 제안일 뿐 코드 근거 없음(확정 아님). "변환기"는 `migration/IdentityItemConverter.java`다. 이 작업에서는 실행하지 않았다.
 - 확인 방식: 읽기 전용 정적 분석. 실제 AWS·DB 조회, 데이터 실행, 테스트 실행 없음(NOT_RUN).
 
 ## 0. 결론 요약
 
-- Aurora 스키마 7개 테이블(V1~V6 누적)을 DynamoDB 아이템 약 12개 종류로 옮긴다. 계정 UUID 하나가 모든 항목의 중심이다.
+- Aurora 스키마 7개 테이블, 54개 열(V1~V6 누적)을 모두 이 문서에 적었다. 계정 UUID 하나가 모든 항목의 중심이다.
 - 세 제품(Finance, Carelog, Dev AI)은 같은 계정 UUID를 `sub`로 쓴다. 제품 구분은 키 접두와 제품 열로 한다. 계정 자체를 제품별로 나누지 않는다.
-- 이메일 잠금 키는 `<keyId>#HMAC` 형식만 쓴다. 정규화는 런타임 EMAIL# 키 생성과 같은 규칙(trim + NFC + 소문자, §4.1 규칙 C)을 쓴다. 평문 `EMAIL#` 키는 만들지 않는다.
-- 이전 계정의 미인증 이메일 잠금은 지금의 인수 조건으로는 기간과 무관하게 탈취될 수 있다(Google 경로). 그래서 잠금 표식 검사를 넣는 코드 변경을 이전 실행의 선행 조건으로 둔다(§1.3a, O-12).
-- 다음이 확정되기 전에는 이전 스크립트를 만들면 안 된다. 이메일 정규화 규칙(O-15), `createdAt` 타입(O-14), 이전 잠금 표식(O-12)이다. 모두 §6에 있다.
+- `external_identities`에는 소셜 로그인 연결만 있는 것이 아니다. Finance 이용 자격(`provider='finance-reference'`)도 이 테이블에 있다. provider별로 대상이 다르다(§1.2a).
+- 현재 변환기는 provider가 `google`인 행만 변환한다. Finance·Kakao 행과 비밀번호 없는 계정은 거부한다. 이런 행이 있으면 전체 이전을 끝낼 수 없다(O-19, O-20, UNK-K).
+- 시각은 epoch 초 숫자로 쓴다(RPL-561). 원본 마이크로초는 버리지 않고 `createdAtMicros`·`updatedAtMicros`·`linkedAtMicros`에 보존한다(RPL-565).
+- 이메일 정규화 규칙은 정해졌다(RPL-562). trim → NFC → 소문자이고, NFKC 결과가 다르면 거부한다. 거부 조건을 넣는 코드·계약 PR은 아직 병합 전이다(§4.1).
+- 이메일 잠금 키는 `<keyId>#HMAC` 형식만 쓴다. 평문 `EMAIL#` 키는 만들지 않는다.
+- 이전 계정의 이메일 잠금에는 `legacyUnverified` 표식을 쓴다. 런타임 조건은 아직 이 표식을 검사하지 않는다. 검사를 넣는 코드 변경이 이전 실행의 선행 조건이다(§1.3a, O-12).
 - refresh 세션은 원문을 옮기지 않는다. 추천은 재로그인 1회다(O-7, 기존 결정 후보 그대로).
 
 ## 1. Aurora → DynamoDB 매핑 표
@@ -20,28 +25,52 @@
 
 | Aurora 원천 (출처) | DynamoDB 대상 | 제품 | 변환 | 비고 |
 |---|---|---|---|---|
-| `platform_accounts.id` (V1:5) | `identity` 테이블 `pk=ACCT#<id>`, `sk=PROFILE` (`DynamoAccountProfileMapper.java:58-62`) | 공통 | UUID 소문자 정규 형식 유지. 다른 형식은 격리 | 계정 UUID는 `sub`와 같은 값(설계 §8.3 A) |
-| `platform_accounts.primary_email` (V1:7) | `PROFILE.primaryEmail` (`DynamoAccountRegistrationAdapter.java:105`) | 공통 | 정규화는 §4.1 규칙 C(런타임과 같은 규칙). NULL이면 격리 | 평문 PII. Aurora에 유일 제약 없음(UNK-1) |
-| `platform_accounts.created_at` (V1:8) | `PROFILE.createdAt` | 공통 | 타입은 O-14 확정 후 적용. Mapper는 ISO 문자열, 등록 어댑터는 숫자 사용 | 두 쓰기 경로가 충돌(§6 O-14) |
-| `platform_accounts.updated_at` (V1:9) | 상태 항목 `updatedAt` (`DynamoAccountStatusStoreAdapter.java:135`의 `now`와 같은 단위) | 공통 | timestamptz → epoch 초 숫자(상태 항목 기준) | 단위가 두 경로에서 다를 수 있음(UNK-G) |
-| `platform_accounts.status` `ACTIVE·INACTIVE·SUSPENDED·WITHDRAWN` (V1:6, V4:6-8) | 상태 테이블 `accountId`(키), `accountStatus` (`DynamoAccountRegistrationAdapter.java:119`, Google `:122`) | 공통 | 1:1. `INACTIVE`는 가입 직후 값(등록 경로). `SUSPENDED`는 활성화 조건에 쓰이므로 Dynamo 값 집합에 있다(`DynamoAccountStatusMirrorAdapter.java:144-155`). `WITHDRAWN` 대응은 코드 근거 없음 | WITHDRAWN 대응 미확인(UNK-E). WITHDRAWN 복원 금지(RPL-535) |
-| `platform_accounts.version` (V4:4, 기본 0) | 상태 항목 `version` (`DynamoAccountStatusStoreAdapter.java:36`) | 공통 | 정수 그대로. 기본 0 행도 그대로 이관 | 등록 경로는 1로 시작(`:120`). 0과 1 의미 차이 확인 필요(UNK-E) |
-| `platform_accounts.dev_ai_access` `GRANTED·REVOKED`·NULL (V5:6-9) | 상태 항목 `devAiAccess` (`DynamoRefreshTokenAdapter.java:385`, `DevAiAccessService.java:35`) | Dev AI | NULL은 속성 없음으로 둔다(= 미부여, 모든 검사에서 거부). 값은 그대로 | 제품 열은 Dev AI지만 계정 행에 붙는다 |
+| `platform_accounts.id` (V1:5) | `identity` 테이블 `pk=ACCT#<id>`, `sk=PROFILE` (`DynamoAccountProfileMapper.java:57-58`) | 공통 | UUID 소문자 정규 형식 유지. 다른 형식은 격리 | 계정 UUID는 `sub`와 같은 값(설계 §8.3 A) |
+| `platform_accounts.primary_email` (V1:7) | `PROFILE.primaryEmail` (`DynamoAccountRegistrationAdapter.java:105`) | 공통 | 정규화는 §4.1. NULL·빈 값·형식 위반이면 계정 거부(`migration/IdentityItemConverter.java:129-133`) | 평문 PII. Aurora에 유일 제약 없음(UNK-1). 정규화된 값만 남으므로 원문 표기는 되돌릴 수 없다 |
+| `platform_accounts.created_at` (V1:8) | `PROFILE.createdAt`(epoch 초)과 `PROFILE.createdAtMicros`(epoch 마이크로초) (`migration/IdentityItemConverter.java:179-180`) | 공통 | 초는 내림(floor), 마이크로초는 원본 그대로 | Mapper도 숫자를 읽고 쓴다(`DynamoAccountProfileMapper.java:60,74`, RPL-561) |
+| `platform_accounts.updated_at` (V1:9) | 상태 항목 `updatedAt`(epoch 초)과 `updatedAtMicros` (`migration/IdentityItemConverter.java:197-198`) | 공통 | 위와 같음 | 런타임이 `updatedAt`을 갱신하면 `updatedAtMicros`를 지운다(`DynamoAccountStatusStoreAdapter.java:41-42,111`) |
+| `platform_accounts.status` `ACTIVE·INACTIVE·SUSPENDED·WITHDRAWN` (V1:6, V4:6-8) | 상태 테이블 `accountId`(키), `accountStatus` (`DynamoAccountRegistrationAdapter.java:119`, `DynamoGoogleAccountAdapter.java:138`) | 공통 | `ACTIVE·INACTIVE·SUSPENDED`는 1:1. `WITHDRAWN`은 변환기가 거부한다(`migration/IdentityItemConverter.java:46-47`) | WITHDRAWN 대응 미확인(UNK-E). WITHDRAWN 복원 금지(RPL-535) |
+| `platform_accounts.version` (V4:4, 기본 0) | 상태 항목 `version` (`DynamoAccountStatusStoreAdapter.java:36`) | 공통 | 정수 그대로. 기본 0 행도 그대로 이관. 음수는 거부 | 등록 경로는 1로 시작(`DynamoAccountRegistrationAdapter.java:120`). 0과 1 의미 차이 확인 필요(UNK-E) |
+| `platform_accounts.dev_ai_access` `GRANTED·REVOKED`·NULL (V5:6-9) | 상태 항목 `devAiAccess` (`DynamoRefreshTokenAdapter.java:385`, `application/accountstatus/DevAiAccessService.java:34-35`) | Dev AI | NULL은 속성 없음으로 둔다(= 미부여, 모든 검사에서 거부). 값은 그대로 | 제품 열은 Dev AI지만 계정 행에 붙는다 |
 | 상태 마커 `revokedAfter`·`mcpRevokedAfter` | 상태 항목 `revokedAfter`, `mcpRevokedAfter` (`DynamoRefreshTokenAdapter.java:386`) | Dev AI | Aurora 원천 없음. 이관 시 값 없음 = 마커 없음 | 이관 후 새 값으로만 쓴다 |
 
-### 1.2 자격·로그인·외부 계정
+### 1.2 자격·로그인
 
 | Aurora 원천 (출처) | DynamoDB 대상 | 제품 | 변환 | 비고 |
 |---|---|---|---|---|
-| `password_credentials.account_id` (V1:15) | `pk=ACCT#<id>`, `sk=CRED#PASSWORD` (`DynamoAccountRegistrationAdapter.java:111`) | 공통 | 키 변환만 | 설계 §8.1 "비밀번호 자격" |
-| `password_credentials.login_id` (V1:16, UNIQUE V1:21) | `CRED#PASSWORD.loginId` 와 `pk=LOGIN#<loginId>`, `sk=OWNER`, `accountId` (`:99-100`) | 공통 | 원문 그대로. 정규화 규칙 없음(Dynamo는 완전 일치 비교, `DynamoCredentialAdapter.java:113`) | Aurora 정규화 규칙 확인 필요(UNK-B). 대소문자 차이가 있으면 이관 실패 |
-| `password_credentials.password_hash` (V1:17) | `CRED#PASSWORD.passwordHash` (`:113`) | 공통 | 해시 문자열 그대로 옮긴다(재해시 금지). 로그·리포트·샘플 출력 금지 | BCrypt 파라미터 일치는 UNK-3 |
-| `password_credentials.credential_revision` (V3:2, 기본 0, 트리거로 증가 V3:4-13) | `CRED#PASSWORD.credentialRevision` (`:114`, 등록 시 1) | 공통 | 정수 그대로 | 기본 0 행의 값 의미(등록 시 1과 다름) 확인 필요. 값 0을 그대로 옮긴다 |
-| `password_credentials.created_at`·`updated_at` (V1:18-19) | 대상 속성 없음 | 공통 | 옮기지 않음 | 감사 필요 시 `AUDIT#` 항목으로 대체 검토 |
-| `external_identities.account_id` (V1:35) | 역참조 `pk=ACCT#<id>`, `sk=EXT#<provider>#<subject>`, `linkedAt` (`DynamoGoogleAccountAdapter.java:117`) | 공통(Dev AI 구글 로그인 경로 포함) | 키 변환 | `linkedAt`에 옮길 값은 Aurora에 대응 컬럼이 없어 `created_at`을 쓸지 정한다(추천: `created_at`, 결정 전 NOT_RUN) |
-| `external_identities.provider`·`provider_subject` (V1:36-37, UNIQUE V1:42) | `pk=EXT#<provider>#<subject>`, `sk=OWNER`, `accountId`, `createdAt` (`:106`) | 공통 | 접두는 `EXT#<provider>#`. Google 코드는 `EXT#google#`로 고정(`:34`) | provider 값 범위(varchar 50)가 코드 고정값보다 넓음. 값 목록 확인 필요 |
-| `external_identities.email_snapshot` (V1:38) | Dynamo 대상 없음 | 공통 | 옮기지 않음(격리 목록 아님, 감사 값으로만 쓰였음) | 이 값으로 로그인 판정하지 않는다 |
-| `external_identities.id` (V1:27-34, 순번) | 대상 없음 | 공통 | 옮기지 않음. Dynamo는 키로 식별 | |
+| `password_credentials.account_id` (V1:15) | `pk=ACCT#<id>`, `sk=CRED#PASSWORD` (`DynamoAccountRegistrationAdapter.java:111`) | 공통 | 키 변환만 | 설계 §8.1 "비밀번호 자격". 이 행이 없는 계정은 변환기가 계정 전체를 거부한다(O-20) |
+| `password_credentials.login_id` (V1:16, UNIQUE V1:21) | `CRED#PASSWORD.loginId` 와 `pk=LOGIN#<loginId>`, `sk=OWNER`, `accountId` (`DynamoAccountRegistrationAdapter.java:99-100,112`) | 공통 | 원문 그대로(Dynamo는 완전 일치 비교, `DynamoCredentialAdapter.java:105,113`) | Finance 가입은 이메일을 trim·소문자로 바꿔 로그인 ID로 쓴다(`application/FinanceReferenceSignupService.java:43`). 다른 경로의 저장 값 분포는 UNK-B |
+| `password_credentials.password_hash` (V1:17) | `CRED#PASSWORD.passwordHash` (`DynamoAccountRegistrationAdapter.java:113`) | 공통 | 해시 문자열 그대로 옮긴다(재해시 금지). 로그·리포트·샘플 출력 금지 | BCrypt 파라미터 일치는 UNK-3 |
+| `password_credentials.credential_revision` (V3:2, 기본 0, 트리거 V3:4-17) | `CRED#PASSWORD.credentialRevision` (`DynamoAccountRegistrationAdapter.java:114`, 등록 시 1) | 공통 | 정수 그대로. 음수는 거부 | 기본 0 행의 값 의미(등록 시 1과 다름) 확인 필요. 값 0을 그대로 옮긴다 |
+| `password_credentials.created_at` (V1:18)·`password_credentials.updated_at` (V1:19) | 대상 속성 없음 | 공통 | 옮기지 않음(변환기 입력에도 없다, `migration/IdentityMigrationModel.java:35`) | 역변환으로 복원할 수 없다. 보존이 필요한지는 O-21 |
+
+### 1.2a 외부 연결 (`external_identities`)
+
+열별 매핑은 다음과 같다. "대상"은 provider가 `google`일 때의 코드 기준이다. 다른 provider의 대상은 아래 표를 따른다.
+
+| Aurora 원천 (출처) | DynamoDB 대상 | 변환 | 비고 |
+|---|---|---|---|
+| `external_identities.id` (V1:27-34, 순번) | 대상 없음 | 옮기지 않음 | Dynamo는 키로 식별 |
+| `external_identities.account_id` (V1:35) | 정방향 항목의 `accountId`, 역참조 `pk=ACCT#<id>`, `sk=EXT#google#<subject>` (`DynamoGoogleAccountAdapter.java:121-124,132-135`) | 키 변환 | 계정이 거부되면 이 행도 함께 거부된다 |
+| `external_identities.provider` (V1:36)·`external_identities.provider_subject` (V1:37, 둘을 묶은 UNIQUE V1:42) | `pk=EXT#google#<subject>`, `sk=OWNER` (`DynamoGoogleAccountAdapter.java:34,121-124`) | 접두는 `EXT#google#`로 고정 | `provider`는 varchar(50)이고 CHECK가 없어 다른 값도 저장될 수 있다 |
+| `external_identities.email_snapshot` (V1:38) | 대상 없음 | 옮기지 않음 | 평문 PII(§3). 이 값으로 로그인 판정하지 않는다 |
+| `external_identities.created_at` (V1:39) | 정방향 `createdAt`·`createdAtMicros`, 역참조 `linkedAt`·`linkedAtMicros` (`migration/IdentityItemConverter.java:209-219`) | epoch 초(내림)와 원본 마이크로초 | Aurora에 연결 시각 열이 없어 변환기는 `created_at`을 `linkedAt`으로 쓴다. 이 선택은 추천이며 O-21에서 함께 확인한다 |
+| `external_identities.updated_at` (V1:40) | 대상 없음 | 옮기지 않음(변환기 입력에도 없다, `migration/IdentityMigrationModel.java:43`) | 역변환으로 복원할 수 없다. 보존이 필요한지는 O-21 |
+
+provider 값에 따라 행의 뜻과 대상 키가 다르다.
+
+| `provider` 값 | 행의 뜻 (근거) | 대상 키 | 상태 | 현재 변환기 |
+|---|---|---|---|---|
+| `finance-reference` | **Finance 이용 자격**. `provider_subject`는 외부 식별자가 아니라 계정 UUID 문자열이다. 가입 때 계정·비밀번호와 한 트랜잭션으로 쓰고, `isFinanceEnrolled`가 이 행의 존재와 `account_id` 일치를 읽는다(`adapter/persistence/FinanceReferenceAccountJpaAdapter.java:28,55-60,72-77`) | `pk=ACCT#<id>`, `sk=ENT#<product>`. 설계 §8.1 "제품 자격 이력"의 후보이고, G-10은 `ENT#FINANCE`류를 제안한다 | **후보·Owner 결정 필요(O-19)**. 키의 제품 값과 속성(상태·부여 시각)은 미확정이고 코드가 없다 | 거부 |
+| `kakao` | Kakao 로그인 연결. 로그인 때 provider와 subject로 계정을 찾는다(`adapter/oauth/kakao/KakaoOAuthProviderAdapter.java:37`, `application/oauth/OAuthLoginService.java:68`). 기준 커밋의 main 코드에서 이 행을 새로 쓰는 곳은 찾지 못했다 | `pk=EXT#kakao#<subject>`, `sk=OWNER`와 역참조 `ACCT#<id>` / `EXT#kakao#<subject>`. 설계 §8.1의 `EXT#<provider>#<subject>` 형식 | **후보**. Dynamo 구현 없음(설계 G-6). 실제 행 존재 여부는 UNK-K | 거부 |
+| `google` | Google 로그인 연결 | `pk=EXT#google#<subject>`, `sk=OWNER`와 역참조 `ACCT#<id>` / `EXT#google#<subject>` (`DynamoGoogleAccountAdapter.java:34,121-124,132-135`) | **코드** | 변환 |
+| 그 밖의 값 | 근거 없음 | 정하지 않음 | 발견하면 이전 중단 | 거부 |
+
+현재 변환기의 거부 동작(사실)은 다음과 같다.
+
+- `google`이 아닌 provider는 `UNKNOWN_ENUM`으로 보고하고 그 행의 항목을 만들지 않는다(`migration/IdentityItemConverter.java:44-45,164-166`). 계정 자체의 항목은 만든다.
+- 비밀번호 행이 없는 계정은 `MISSING_VALUE`로 보고하고 계정 전체를 만들지 않는다. 그 계정의 외부 연결도 `REJECTED_PARENT`로 빠진다(`migration/IdentityItemConverter.java:145-146,96-98`).
+- 따라서 Finance 자격 행을 빼고 적재하면 계정은 있지만 Finance 이용 자격은 없는 상태가 된다. 거부 목록이 0건이 아니면 Cutover로 넘어가지 않는다(추천).
 
 ### 1.3 이메일 잠금 (공통, 가장 민감)
 
@@ -49,41 +78,92 @@
 |---|---|---|---|---|
 | `platform_accounts.primary_email` 전체 | `pk=EMAIL#<keyId>#<hex(HMAC-SHA256("email-index\0" + 정규화 이메일))>`, `sk=OWNER`, `accountId`, `verifiedAt`, `pendingExpiresAt`, `schemaVersion` (`adapter/devai/HmacEmailIndexKeyer.java:31`, `DynamoAccountRegistrationAdapter.java:90-93`) | 공통 | HMAC 생성자만 쓴다. 등록 어댑터의 기본 생성자는 평문 `PLAINTEXT_LEGACY`를 쓰므로(`DynamoAccountRegistrationAdapter.java:43,53`) 이전·런타임 모두 HMAC 생성자만 쓴다. 키 값은 명세에 적지 않는다 | 인증 근거 없는 이전 계정은 §1.3a의 표식 규칙을 따른다. `verifiedAt`을 임의로 채우지 않는다 |
 
-#### 1.3a 넘겨받을 수 없는 잠금 값 규칙 (선행 조건)
+#### 1.3a 이전 잠금의 소유자 유지 규칙 (선행 조건)
 
-- 등록 경로 인수 조건(`DynamoAccountRegistrationAdapter.java:94`): 항목이 없거나, `verifiedAt`이 없고 `pendingExpiresAt < now`일 때만 인수한다. `pendingExpiresAt`이 없으면 인수하지 않는다.
-- Google 경로(`DynamoGoogleAccountAdapter.java:67-73, 99`): 미인증 잠금이 있으면 기간을 보지 않고 소유자 조건(`accountId = :prev`, `verifiedAt` 없음)만으로 넘겨받는다.
-- 따라서 이전 잠금에 "일반 기간"(예: 인증 전 N일)을 넣으면 기간이 지난 뒤 다른 사람이 Google 경로로 기존 계정 이메일을 가져갈 수 있다. 이 규칙은 쓰지 않는다.
-- 규칙: 이전 잠금은 `verifiedAt`과 `pendingExpiresAt` 없이 `legacyUnverified=true` 표식으로만 쓴다. 등록 조건식과 Google 조건식 모두 `attribute_not_exists(legacyUnverified)`를 추가하는 코드 변경을 먼저 머지한다. 이 변경 전에는 이전 잠금을 쓰지 않는다(이전 실행 차단).
+- Aurora에는 이메일 인증 여부 열이 없다. 그래서 이전 잠금은 `verifiedAt`과 `pendingExpiresAt` 없이 `legacyUnverified=true` 표식으로만 쓴다. 변환기가 이렇게 쓴다(`migration/IdentityItemConverter.java:182-186`).
+- 등록 경로의 현재 조건(`DynamoAccountRegistrationAdapter.java:94`): 잠금이 없거나, 인증 전이고 `pendingExpiresAt`이 지난 경우에만 새 가입이 잠금을 갖는다. `pendingExpiresAt`이 없는 잠금은 대상이 아니다.
+- Google 경로의 현재 조건(`DynamoGoogleAccountAdapter.java:67-97,107-119`)은 다음과 같다.
+  - 이메일이 같다는 이유로 기존 계정에 연결하지 않는다. 이미 연결된 Google 계정만 그 계정으로 로그인한다.
+  - 이메일 권위가 확인된 요청에서 잠금이 인증 완료 상태면 "이미 사용 중"으로 끝낸다.
+  - 인증 전 잠금은 Google이 이메일 소유를 확인해 준 신규 가입에서만 새 계정의 잠금이 된다. 이메일 인증, 이메일 권위 확인, 가입 허용 스위치, 잠금 소유자 재확인을 모두 통과해야 한다(`application/devai/GoogleOidcLoginService.java:178-184,226-233`, `DynamoGoogleAccountAdapter.java:75-87,115`).
+- `legacyUnverified`는 이전 전용 표식이라 런타임 조건에는 아직 반영되지 않았다. 두 조건식에 `attribute_not_exists(legacyUnverified)`를 더하는 코드 변경을 먼저 병합한다. 그 전에는 이전 잠금을 쓰지 않는다(이전 실행 차단, O-12).
 - 표식 해제: 정상 소유자가 재인증을 마친 뒤에만 `verifiedAt`을 기록하고 표식을 지운다. 재인증 흐름은 이 명세 범위 밖이다(UNK-J).
 
 ### 1.4 refresh 세션 (재로그인 추천)
 
-속성 이름은 `DynamoRefreshTokenAdapter.java:57-72` 상수 값과 같다(UNK-I 닫힘).
+기준 커밋에는 refresh 저장 형식이 두 가지다. 두 형식 모두 원문 대신 SHA-256만 저장한다.
 
-| Aurora 원천 | DynamoDB 대상 | 제품 | 변환 | 비고 |
-|---|---|---|---|---|
-| `refresh_token.refresh_token` (V1:58, 평문 500자, UNIQUE V1:67) | `pk=RT#<sha256(원문)>`, `sk=TOKEN`, `familyId`, `accountId`, `issuedAt`, `expiresAt`, `familyCreatedAt` (`DynamoRefreshTokenAdapter.java:359-372`) | Dev AI(현행 코드). 일반 경로 적용은 T-03(U-3) 선행 | 추천: 옮기지 않는다(재로그인). 옮기면 원문을 읽어 SHA-256만 저장하고 family를 새로 만든다 | 원문 이관 자체가 노출 위험(설계 §8.4). 원문은 어떤 산출물에도 남기지 않는다. 현행 Dynamo refresh 경로(`:379-387`)는 Dev AI 계정 마커를 검사한다 |
-| `refresh_token.account_id` (V2:1, 계정당 1행 UNIQUE) | `pk=ACCT#<id>`, `sk=RFAM#<familyId>`, `createdAt`, `absoluteExpiresAt` (`:131-133`) | Dev AI(현행 코드). 일반 경로는 T-03 선행 | 옮긴다면 계정당 family 1개 | 설계 O-3은 family 모델 추천 |
-| `refresh_token.token_expires_at` (V1:61) | `expiresAt`(idle)·`absoluteExpiresAt` 두 값 | 공통 | Aurora는 단일 만료 값뿐이라 두 값을 확정할 수 없다 | 옮기지 않는 추천의 근거 중 하나 |
-| `refresh_token.user_id`·`created_by`·`updated_by` (V1:60,64-65) | 대상 없음 | 공통 | 옮기지 않음. 이관 시 격리 목록에 행 번호만 남긴다 | 값의 출처 미확인 |
+- **일반 경로(코드, RPL-563)**: `pk=GSESS#<accountId>`, `sk=SESSION`에 `tokenHash`·`expiresAt`·`updatedAt`을 두고, `pk=GSESS_TOKEN#<sha256(원문)>`, `sk=TOKEN`으로 계정을 찾는다(`DynamoTokenSessionAdapter.java:63-73,206-231`). 계정당 1세션이다. 설계 O-3의 추천(family)과 다르지만 코드는 기존 Aurora 동작을 따랐다.
+- **Dev AI 경로(코드)**: `pk=RT#<sha256(원문)>`, `sk=TOKEN`과 `pk=ACCT#<id>`, `sk=RFAM#<familyId>`를 쓴다(`DynamoRefreshTokenAdapter.java:57-78,131-133,359-373`). Aurora `refresh_token` 행의 이전 대상이 아니다.
+
+| Aurora 원천 | DynamoDB 대상(일반 경로) | 변환 | 비고 |
+|---|---|---|---|
+| `refresh_token.refresh_token_id` (V1:50-57, 순번 PK) | 대상 없음 | 옮기지 않음 | Dynamo는 계정 ID와 토큰 해시로 식별 |
+| `refresh_token.refresh_token` (V1:58, 원문 최대 500자, UNIQUE V1:67) | `GSESS#<accountId>`의 `tokenHash`, `GSESS_TOKEN#<sha256>` 키 | 추천: 옮기지 않는다(재로그인). 옮긴다면 SHA-256만 저장한다 | 원문 이관 자체가 노출 위험(설계 §8.4). 원문은 어떤 산출물에도 남기지 않는다 |
+| `refresh_token.account_id` (V1:59, UNIQUE V2:1-2) | `GSESS#<accountId>` 키와 `accountId` | 추천: 옮기지 않는다 | 계정당 1행 제약이 키로 표현된다 |
+| `refresh_token.user_id` (V1:60) | 대상 없음 | 옮기지 않음 | 값의 출처 미확인. 개인정보일 수 있어 이관 산출물에 값을 남기지 않는다 |
+| `refresh_token.token_expires_at` (V1:61) | `expiresAt` (`DynamoTokenSessionAdapter.java:211,298-300`) | 추천: 옮기지 않는다 | 이 속성은 ISO 문자열이다. §4.3의 epoch 초 규칙과 다른 현재 코드다 |
+| `refresh_token.created_at` (V1:62) | 대상 없음 | 옮기지 않음 | 일반 경로 항목에 생성 시각이 없다 |
+| `refresh_token.updated_at` (V1:63) | 이름이 같은 `updatedAt`이 있으나 런타임 쓰기 시각이다(`DynamoTokenSessionAdapter.java:212`) | 옮기지 않음 | 새 로그인이 새 값을 쓴다 |
+| `refresh_token.created_by` (V1:64)·`refresh_token.updated_by` (V1:65) | 대상 없음 | 옮기지 않음 | 값의 출처 미확인 |
 
 ### 1.5 제품 설정·가입 상태
 
-| Aurora 원천 | DynamoDB 대상 | 제품 | 변환 | 비고 |
-|---|---|---|---|---|
-| `product_clients` (V1:74-95, 시드 2행 `carelog-web`·`carelog-mobile`) | 설계 후보 `PRODUCT_CLIENT#<clientId>`, `sk=CONFIG` (설계 §8.1). 코드 근거 없음 | Carelog | 설정 항목으로 옮긴다(운영 설정 Owner Gate) | 코드에 해당 키 접두 없음 → 키 형식 확정 필요(UNK-H). 제품 열 CHECK는 `CARELOG·FINANCE_HARNESS·DEV_HARNESS` |
-| `carelog_registration_operation` (V3:20-30, 상태 `PENDING·COMPLETED·CONFLICT`) | 설계 후보 `REG#CARELOG#<operation_key>`, `sk=OP` (설계 §8.1). 코드 근거 없음 | Carelog | 진행 중(`PENDING`) 행이 있으면 이관 중단. 완료 또는 중단 후 이관 | UNK-H. 이관 중 쓰기 금지(설계 §8.4) |
-| `shared_signup` (V6:9-20, 상태 `NOT_STARTED·IN_PROGRESS·COMPLETED`) | 설계 후보 `SIGNUP#<application_id>`, `sk=APP` (설계 §8.1). 코드 근거 없음 | 공통(Private Beta 가입) | `IN_PROGRESS` 행이 있으면 이관 중단. `owner_hmac`·`ticket_hash`는 값만 옮기고 로그에 남기지 않음 | UNK-8·UNK-11 |
+세 테이블 모두 기준 커밋에 DynamoDB 키를 쓰는 코드가 없다. 아래 대상 키는 설계 §8.1의 **후보**이고, 속성 이름은 이 명세가 제안하는 **후보**다. 확정은 UNK-H에서 한다.
+
+#### 1.5a `product_clients` (Carelog 시드 2행 V1:91-95)
+
+후보 키는 `pk=PRODUCT_CLIENT#<clientId>`, `sk=CONFIG`다. 운영 설정이므로 적재는 Owner Gate다.
+
+| Aurora 원천 | 대상(후보) | 변환 | 비고 |
+|---|---|---|---|
+| `product_clients.id` (V1:75, 순번 PK) | 대상 없음 | 옮기지 않음 | 키로 식별 |
+| `product_clients.client_id` (V1:76, UNIQUE V1:82, 형식 CHECK V1:83-84) | 키 `PRODUCT_CLIENT#<clientId>` | 원문 그대로 | 형식 CHECK는 앱 검증으로 옮긴다 |
+| `product_clients.product` (V1:77, CHECK V1:85-86) | `product` | 원문 그대로 | `CARELOG·FINANCE_HARNESS·DEV_HARNESS` |
+| `product_clients.channel` (V1:78, CHECK V1:87-88) | `channel` | 원문 그대로 | `WEB·MOBILE·IOS·ANDROID` |
+| `product_clients.enabled` (V1:79) | `enabled` | `BOOL` 추천 | 타입 미확정(UNK-H) |
+| `product_clients.created_at` (V1:80)·`product_clients.updated_at` (V1:81) | `createdAt`·`updatedAt`과 마이크로초 보조 속성 | §4.3 규칙 | 후보 |
+
+#### 1.5b `carelog_registration_operation` (V3:20-30)
+
+후보 키는 `pk=REG#CARELOG#<operation_key>`, `sk=OP`다. `PENDING` 행이 있으면 이관을 중단한다. 이관 중 쓰기는 금지한다(설계 §8.4).
+
+| Aurora 원천 | 대상(후보) | 변환 | 비고 |
+|---|---|---|---|
+| `carelog_registration_operation.operation_key` (V3:21, PK) | 키 `REG#CARELOG#<operation_key>` | UUID 소문자 | 멱등 키 |
+| `carelog_registration_operation.account_id` (V3:22, UNIQUE·FK) | `accountId` | 그대로 | 계정당 1건 제약은 §4.2 |
+| `carelog_registration_operation.display_name` (V3:23) | `displayName` | 그대로 | 평문 PII(§3) |
+| `carelog_registration_operation.original_login_id` (V3:24) | `originalLoginId` | 그대로 | 평문 PII(§3). 재요청 일치 확인에 쓴다 |
+| `carelog_registration_operation.original_email` (V3:25) | `originalEmail` | 원문 그대로. 정규화하지 않는다 | 평문 PII(§3). 재요청 일치 확인이 저장 값과의 단순 비교다(`adapter/persistence/CarelogRegistrationStore.java:135`) |
+| `carelog_registration_operation.original_credential_revision` (V3:26) | `originalCredentialRevision` | 정수 그대로 | 가입 뒤 비밀번호가 바뀌었는지 보는 값 |
+| `carelog_registration_operation.state` (V3:27, CHECK) | `state` | 원문 그대로 | `PENDING·COMPLETED·CONFLICT` |
+| `carelog_registration_operation.created_at` (V3:28)·`carelog_registration_operation.updated_at` (V3:29) | `createdAt`·`updatedAt`과 마이크로초 보조 속성 | §4.3 규칙 | 후보 |
+
+완료·충돌 행의 이름·이메일·로그인 ID를 그대로 옮길지, 보존 기간을 둘지는 정해지지 않았다(O-22).
+
+#### 1.5c `shared_signup` (V6:9-20, Private Beta 공통 가입)
+
+후보 키는 `pk=SIGNUP#<application_id>`, `sk=APP`다. `IN_PROGRESS` 행이 있으면 이관을 중단한다. 운영 행 존재 여부는 설계 UNK-8, 호출 측은 UNK-11이다.
+
+| Aurora 원천 | 대상(후보) | 변환 | 비고 |
+|---|---|---|---|
+| `shared_signup.application_id` (V6:10, PK, 형식 CHECK) | 키 `SIGNUP#<application_id>` | 원문 그대로 | 트리거가 변경을 막는다 |
+| `shared_signup.account_id` (V6:11, UNIQUE, 지연 FK) | `accountId` | NULL이면 속성 없음 | `NOT_STARTED`일 때만 NULL(CHECK V6:19) |
+| `shared_signup.state` (V6:12, CHECK) | `state` | 원문 그대로 | `NOT_STARTED·IN_PROGRESS·COMPLETED` |
+| `shared_signup.generation` (V6:13, 1 이상) | `generation` | 정수 그대로 | 감소 금지 |
+| `shared_signup.ticket_hash` (V6:14, 형식 CHECK) | `ticketHash` | 값만 옮기고 로그에 남기지 않음 | 소문자 hex 64자 |
+| `shared_signup.ticket_expires_at` (V6:15) | `ticketExpiresAt`과 마이크로초 보조 속성 | §4.3 규칙 | 티켓 만료의 정본(계약 §3.11.2) |
+| `shared_signup.owner_hmac` (V6:16, 형식 CHECK) | `ownerHmac` | 값만 옮기고 로그에 남기지 않음. 재계산하지 않는다 | 이 테이블에는 이메일 원문이 없다. 정규화 변경의 영향은 §4.1 |
+| `shared_signup.created_at` (V6:17)·`shared_signup.updated_at` (V6:18) | `createdAt`·`updatedAt`과 마이크로초 보조 속성 | §4.3 규칙 | 후보 |
 
 ### 1.6 Dynamo에만 있는 휘발성 항목 (Aurora 원천 없음)
 
 | Dynamo 항목 | 출처 | 이관 여부(추천) | 이유 |
 |---|---|---|---|
 | `LOGINFAIL` 카운터, `LOGINFAIL-ANON#` | `DynamoCredentialAdapter.java:53-55` | 이관 안 함 | 실패 카운터는 이전 시점 값을 옮기면 잠금 상태가 엉킨다. 이관 전 잠금 해제 상태에서 시작 |
-| `REVOKE_PENDING#` 표식 | `DynamoRefreshTokenAdapter.java:63`, `DynamoAccountStatusStoreAdapter.java:41` | 이관 전 0건 확인 후 이관 안 함 | 남은 표식이 있으면 Cutover를 멈춘다(§4 중단 조건) |
-| `AUDIT#<시각>#<id>` | 여러 어댑터 | 이관 안 함(기록용). 이관 여부 Owner 결정 | Aurora에는 감사 테이블이 없다. 이관하면 새 원천이 생긴다 |
-| `ttl` 속성 | `DynamoCredentialAdapter.java:187`, `DynamoRefreshTokenAdapter.java:372` | 값은 옮기지 않는다 | 정리용. 판정에 쓰지 않는다(설계 §8.1) |
+| `REVOKE_PENDING#` 표식 | `DynamoRefreshTokenAdapter.java:63`, `DynamoAccountStatusStoreAdapter.java:43` | 이관 전 0건 확인 후 이관 안 함 | 남은 표식이 있으면 Cutover를 멈춘다(§4 중단 조건) |
+| `AUDIT#<10자리 epoch 초>#<uuid>` | `DynamoAuditKeys.java:15,24` | 이관 안 함(기록용). 이관 여부 Owner 결정 | Aurora에는 감사 테이블이 없다. 이관하면 새 원천이 생긴다 |
+| `ttl` 속성 | `DynamoCredentialAdapter.java:185-187`, `DynamoRefreshTokenAdapter.java:372`, `DynamoTokenSessionAdapter.java:214,229` | 값은 옮기지 않는다 | 정리용. 판정에 쓰지 않는다(설계 §8.1) |
 
 ## 2. 제품 구분과 격리 규칙
 
@@ -97,49 +177,81 @@
 | Dev AI 토큰 | Dev AI access 토큰에는 `organizationId`가 없다. 이전 후에도 Carelog 리소스 접근에 쓰지 않는다 | 설계 §8.2 |
 | Finance 토큰 | Finance 서명 키는 별도다. 이 명세는 키 이전을 포함하지 않는다 | 설계 §8.2 |
 
-## 3. 비밀 원문 취급
+## 3. 비밀·개인정보 취급
 
 | 대상 | 규칙 |
 |---|---|
 | 비밀번호 해시 (`password_hash`) | 값을 옮기되 출력·로그·리포트에 쓰지 않는다. 샘플 대조는 해시 값 대신 해시 SHA-256 또는 존재 여부로 한다 |
 | refresh 원문 (`refresh_token.refresh_token`) | 추천: 옮기지 않는다. 옮긴다면 SHA-256만 Dynamo에 두고 원문은 메모리에서만 쓴다. 덤프 파일은 비밀로 취급한다 |
 | 이메일 HMAC 키 | 키 값은 문서·덤프·Dynamo 어디에도 없다. `keyId`만 기록한다 |
-| 인증 코드·티켓 해시 (`shared_signup.ticket_hash`, `owner_hmac`) | 값을 옮기되 로그에 남기지 않는다 |
-| 평문 이메일 (`primary_email`, `primaryEmail`) | 개인정보다. 이전 산출물·검증 로그에는 해시 또는 마스킹 값만 둔다 |
+| 티켓 해시·소유자 HMAC (`shared_signup.ticket_hash`, `shared_signup.owner_hmac`) | 값을 옮기되 로그에 남기지 않는다 |
+| 평문 이메일 (`platform_accounts.primary_email` → `PROFILE.primaryEmail`) | 개인정보다. 이전 산출물·검증 로그에는 해시 또는 마스킹 값만 둔다 |
+| 외부 연결의 이메일 사본 (`external_identities.email_snapshot`) | 개인정보다. 옮기지 않는다. 추출 파일에도 넣지 않는다. Finance 행에는 가입 로그인 ID(이메일)가 들어 있다(`adapter/persistence/FinanceReferenceAccountJpaAdapter.java:59-60`) |
+| 가입 시 이메일 (`carelog_registration_operation.original_email`) | 개인정보다. 산출물·로그에 값을 남기지 않는다. 옮길지와 보존 기간은 O-22 |
+| 가입 시 이름 (`carelog_registration_operation.display_name`) | 위와 같음 |
+| 가입 시 로그인 ID (`carelog_registration_operation.original_login_id`) | 위와 같음. 로그인 ID가 이메일일 수 있다 |
+| 로그인 ID (`password_credentials.login_id`) | 개인정보로 다룬다. `LOGIN#<loginId>` 키에도 평문이 들어가므로 키 값을 로그·리포트에 출력하지 않는다 |
 | 계정 번호·AWS 계정 ID | 이 명세와 검증 산출물에 기록하지 않는다 |
 
 ## 4. 변환 규칙
 
 ### 4.1 이메일 정규화와 HMAC 키 버전
 
-| 항목 | 현재 코드 (근거) | 이전 규칙(추천) |
+규칙은 RPL-562에서 정해졌다: **trim → NFC → 소문자(`Locale.ROOT`)이고, NFKC 결과가 NFC 결과와 다르면 잘못된 이메일로 거부한다.** 이전 도구와 런타임은 같은 함수를 쓴다.
+
+| 항목 | 기준 커밋의 코드 (근거) | 정해진 규칙·남은 일 |
 |---|---|---|
-| 원칙 | 이전 규칙 = 런타임 EMAIL# 키 생성과 같은 규칙. 이전 도구와 런타임이 다른 규칙을 쓰면 같은 사람이 다른 키가 되어 중복 검사가 빠진다 | — |
-| 규칙 C (런타임 키 생성) | `trim + NFC + toLowerCase(ROOT)` (`DynamoAccountRegistrationAdapter.java:147-149`, `core/DevAiEmail.java:25`) | **추천**. 이전 기준으로 확정 |
-| 규칙 A | `trim + toLowerCase(ROOT)` (`FinanceReferenceSignupService.java:43`) | 채택하지 않는다. EMAIL# 키 생성 규칙이 아니고 런타임과 다르다 |
-| 규칙 B | `NFKC + strip + toLowerCase(ROOT)` (`OwnerBindingHasher.java:51`) | 채택하지 않는다. 공유 가입 소유자 해시용이고 이메일 인덱스 키가 아니다. 바꾸려면 O-15 참조 |
+| 런타임 키 생성 | trim + NFC + 소문자 (`DynamoAccountRegistrationAdapter.java:147-149`, `core/DevAiEmail.java:25`). NFKC 거부는 **아직 없다** | platform-services PR 115가 거부를 넣고 `DevAiEmail.normalize` 하나로 모은다. 2026-12-22 확인 시 **병합 전** |
+| 계약 문구 | 이 브랜치의 계약 문서에는 아직 없다 | harness-foundation-docs PR 132가 계약 §3.11.7에 규칙을 적는다. 2026-12-22 확인 시 **병합 전** |
+| 변환기 | `DevAiEmail.normalize`를 그대로 쓴다(`migration/IdentityItemConverter.java:85,131`) | PR 115가 병합되면 거부도 함께 적용된다. 거부된 이메일의 계정은 만들지 않고 목록으로 보고한다 |
+| 공유 가입 소유자 해시 | NFKC + strip + 소문자 (`application/signup/OwnerBindingHasher.java:51`) | PR 115가 같은 규칙으로 바꾼다. 기존 `owner_hmac` 값과의 일치 여부는 행 존재 확인(설계 UNK-8) 뒤에 판단한다 |
+| Finance 가입 | trim + 소문자. NFC 없음 (`application/FinanceReferenceSignupService.java:43`) | PR 115 범위에 없다. 이미 저장된 값은 이전할 때 위 규칙으로 정규화한다 |
 | HMAC 입력 | `"email-index\0" + 정규화 이메일` (`adapter/devai/HmacEmailIndexKeyer.java:31`) | 그대로 |
-| 키 형식 | `<keyId>#<hex>` | 그대로. `keyId`를 명세에 기록 |
+| 키 형식 | `<keyId>#<hex>` | 그대로. `keyId`를 이전 실행 기록에 남긴다 |
 | 키 버전 교체 | 교체 시 기존 `EMAIL#` 항목을 전부 재계산해야 한다. 혼합 상태에서는 중복 검사가 빠진다 | 교체는 이전과 분리된 별도 절차. 이전 중 교체 금지 |
+
+순서(추천): PR 115와 PR 132가 병합된 뒤에 이전 도구를 실행한다. 그 전에 만든 키에는 거부 조건이 빠져 있을 수 있다.
 
 ### 4.2 고유 제약의 Dynamo 표현
 
 | Aurora 제약 | Dynamo 표현 | 충돌 시 처리 |
 |---|---|---|
-| 이메일 유일성: Aurora에는 제약 없음 (V1:7) | `EMAIL#<HMAC>/OWNER` 조건부 쓰기 (`attribute_not_exists(pk) OR (attribute_not_exists(verifiedAt) AND pendingExpiresAt < now)`, `DynamoAccountRegistrationAdapter.java:94`). 이전 잠금의 인수 차단은 §1.3a 선행 변경 후에만 성립 | 같은 이메일 두 계정 → 중단(§4.4). 자동 병합 금지(설계 §8.3) |
-| 로그인 ID: `UNIQUE (login_id)` (V1:21) | `LOGIN#<loginId>/OWNER` `attribute_not_exists` (`:99-101`) | 충돌 → 중단 |
-| 외부 계정: `UNIQUE (provider, provider_subject)` (V1:42) | `EXT#<provider>#<subject>/OWNER` | 충돌 → 중단 |
-| 계정당 refresh 1행: `UNIQUE (account_id)` (V2:1-2) | `RFAM` family 1개로 표현 | 추천 재로그인이면 해당 없음 |
+| 이메일 유일성: Aurora에는 제약 없음 (V1:7) | `EMAIL#<HMAC>/OWNER` 조건부 쓰기 (`attribute_not_exists(pk) OR (attribute_not_exists(verifiedAt) AND pendingExpiresAt < now)`, `DynamoAccountRegistrationAdapter.java:94`). 이전 잠금의 소유자 유지는 §1.3a 선행 변경 후에만 성립 | 같은 이메일 두 계정 → 중단(§4.4). 자동 병합 금지(설계 §8.3) |
+| 로그인 ID: `UNIQUE (login_id)` (V1:21) | `LOGIN#<loginId>/OWNER` `attribute_not_exists` (`DynamoAccountRegistrationAdapter.java:98-101`) | 충돌 → 중단 |
+| 외부 연결: `UNIQUE (provider, provider_subject)` (V1:42) | `google`은 `EXT#google#<subject>/OWNER` `attribute_not_exists`(`DynamoGoogleAccountAdapter.java:121-124`). `kakao`는 같은 형식의 후보. `finance-reference`는 subject가 계정 UUID라서 `ACCT#<id>/ENT#<product>` 후보 키가 계정당 1건을 표현한다(O-19) | 충돌 → 중단 |
+| 계정당 refresh 1행: `UNIQUE (account_id)` (V2:1-2) | `GSESS#<accountId>/SESSION` 키 하나(`DynamoTokenSessionAdapter.java:43-44`) | 추천 재로그인이면 해당 없음 |
+| refresh 원문: `UNIQUE (refresh_token)` (V1:67) | `GSESS_TOKEN#<sha256>/TOKEN` 키 | 추천 재로그인이면 해당 없음 |
+| 제품 클라이언트: `UNIQUE (client_id)` (V1:82) | `PRODUCT_CLIENT#<clientId>/CONFIG` `attribute_not_exists` (후보) | 충돌 → 중단 |
+| Carelog 가입: `PRIMARY KEY (operation_key)` (V3:21) | `REG#CARELOG#<operation_key>/OP` `attribute_not_exists` (후보) | 충돌 → 중단 |
+| Carelog 가입: `UNIQUE (account_id)` (V3:22) | 위 키만으로는 표현되지 않는다. 계정 쪽 잠금 항목을 같은 트랜잭션으로 쓰는 방식이 후보다(키 미정, UNK-H) | 같은 계정 2건 → 중단 |
+| 공유 가입: `PRIMARY KEY (application_id)` (V6:10) | `SIGNUP#<application_id>/APP` `attribute_not_exists` (후보) | 충돌 → 중단 |
+| 공유 가입: `UNIQUE (account_id)` (V6:11) | Carelog 가입과 같다. 계정 쪽 잠금 항목이 후보다(키 미정, UNK-H) | 같은 계정 2건 → 중단 |
 | 계정 1:1 자격: `password_credentials` PK=`account_id` (V1:20) | `ACCT#<id>/CRED#PASSWORD` `attribute_not_exists` | 충돌 → 중단 |
 | 계정 상태 항목(이미 있는 mirror 행) | 같은 `version`이고 같은 값이면 건너뜀. `version`이 다르거나 값이 다르면 격리(덮어쓰기 금지) | 조용한 덮어쓰기는 Dynamo 쪽 최신 상태(예: 회수 마커)를 지운다 |
+
+#### 4.2a 트리거·CHECK의 Dynamo 표현
+
+DynamoDB에는 트리거와 CHECK가 없다. 같은 보장은 조건부 쓰기와 앱 검증으로 옮겨야 한다.
+
+| Aurora 규칙 | 보장하는 것 | Dynamo 표현 |
+|---|---|---|
+| `password_credential_revision_trigger` (V3:4-17) | 비밀번호 해시가 바뀌면 `credential_revision`이 1 오른다. 감소 금지 | 해시와 `credentialRevision`을 한 쓰기로 바꾸고 읽은 revision을 조건으로 건다(설계 §8.1). 구현 여부는 이 작업에서 확인하지 않았다 |
+| `shared_signup_guard_update_trigger` (V6:24-48) | ① `application_id`·`owner_hmac` 변경 금지 ② `generation` 감소 금지 ③ `COMPLETED`는 최종 상태 ④ `IN_PROGRESS`에서 `NOT_STARTED`로 되돌리기 금지 ⑤ 한 번 정한 `account_id` 변경 금지 | 후보: 모든 갱신에 읽은 `state`·`generation`·`accountId`를 조건으로 걸고, `ownerHmac`은 갱신식에 넣지 않는다. 코드 없음 |
+| `shared_signup_account_state_check` (V6:19) | `NOT_STARTED`일 때만 `account_id`가 없다 | 후보: 상태 전이와 `accountId` 쓰기를 한 갱신으로 묶는다 |
+| 지연 FK (V6:11) | 가입 행을 먼저 잡고 같은 트랜잭션에서 계정을 만든다 | 후보: 가입 항목 갱신과 계정 항목 생성을 한 `TransactWriteItems`로 묶는다 |
+| 형식·값 CHECK (V1:83-88, V3:27, V4:6-8, V5:8-9, V6:10,12-14,16) | 허용 값과 형식 | 쓰기 전 앱 검증. 이전 때는 §4.4에 따라 벗어난 값을 격리한다 |
 
 ### 4.3 시간·enum
 
 | 항목 | 규칙 |
 |---|---|
-| 시간 | Aurora `timestamp(6) with time zone`은 UTC 기준 ISO-8601 또는 epoch 초로 변환한다. 단위는 O-14로 정한다. 원문 정밀도(마이크로초)는 버린다. 비교는 UTC 정규화 후에만 한다 |
+| 시각 단위 | epoch 초, Number(RPL-561). 초는 내림한다(`migration/IdentityItemConverter.java:117-119`). 예외: 일반 경로 세션의 `expiresAt`은 현재 ISO 문자열이다(§1.4, 옮기지 않는 추천) |
+| 원본 정밀도 | 버리지 않는다. `<속성>Micros`(epoch 마이크로초, Number)에 원본 값을 함께 쓴다(RPL-565, `migration/IdentityItemConverter.java:39-43`). 현재 코드에 있는 속성은 `createdAtMicros`·`updatedAtMicros`·`linkedAtMicros`다. §1.5의 테이블도 같은 방식을 추천한다(후보) |
+| 역변환 | 보조 속성이 있으면 그 값을 쓰고, 초 값과 맞지 않으면 실패로 보고한다. 보조 속성이 없으면 초 × 1,000,000으로 읽는다. 이 값은 원본 정밀도가 아니다(`migration/IdentityReverseItemConverter.java:304-335`) |
+| 런타임 갱신 | 런타임이 `updatedAt`을 바꾸면 `updatedAtMicros`를 지운다. 낡은 마이크로초로 되돌리지 않기 위해서다(`DynamoAccountStatusStoreAdapter.java:41-42`) |
+| 비교 | UTC 기준으로 초와 마이크로초를 각각 비교한다 |
 | enum | 값 집합 밖의 값(CHECK 위반이 없어도 Dynamo 코드가 모르는 값)은 중단한다. 추정 매핑 금지 |
-| bool | `product_clients.enabled`는 `BOOL` 또는 0/1 중 하나로 고정(O-14와 함께 정한다) |
+| bool | `product_clients.enabled`는 `BOOL`을 추천한다. 확정은 UNK-H |
 
 ### 4.4 누락·충돌·변환 불능 시 처리
 
@@ -161,14 +273,15 @@
 | 키 집합 | 계정 UUID, 로그인 ID, 이메일 HMAC 집합의 차이 | 차이 0 |
 | 중복 | 이메일 HMAC·로그인 ID 중복 집계 | 0 |
 | 연결 | 자격·외부 계정·상태 항목이 계정 UUID에 연결됨 | 고아 0 |
-| 정규화 일치 | 같은 원문을 이전 도구와 런타임 `normalizeEmail`(§4.1 규칙 C)에 넣고 HMAC 키를 비교 | 불일치 0 |
-| 이메일 잠금 보호 | 이전된 미인증 잠금을 등록 경로와 Google 경로에서 인수 시도. §1.3a 선행 코드 변경이 머지된 뒤에만 실행 | 인수 0 |
-| 시간 | 모든 시각을 UTC로 정규화 후 비교 | 차이 0 |
+| 정규화 일치 | 같은 원문을 이전 도구와 런타임 `DevAiEmail.normalize`(§4.1)에 넣고 HMAC 키를 비교. NFKC 거부 대상도 양쪽이 같은지 확인 | 불일치 0 |
+| 이메일 잠금 소유자 유지 | 합성 데이터로 이전 잠금을 만든 뒤 등록 경로와 Google 경로에서 소유자가 유지되는지 확인. §1.3a 선행 코드 변경이 병합된 뒤에만 실행 | 소유자 변경 0 |
+| 시간 | 초 속성은 원본의 내림 값과, 마이크로초 속성은 원본 값과 비교 | 차이 0 |
+| 외부 연결 | `external_identities`를 provider별로 집계해 대상 항목 수와 비교. Finance 자격은 `isFinanceEnrolled` 결과를 이전 전후로 비교 | 차이 0, 거부 0 |
 | 비밀 | 해시 값은 SHA-256 요약으로만 비교 | 원문 출력 0 |
 | 체크섬 | 항목별 정규화 JSON의 SHA-256(휘발 필드 제외) | 원본과 일치 |
 | 재실행 | 같은 적재를 두 번 실행 | 두 번째 쓰기 0건 |
 | 중단 복구 | 중간 중단 후 체크포인트에서 재개 | 최종 결과 동일 |
-| 역변환 | Dynamo → Aurora 역 매핑 후 체크섬 비교 (설계 §8.5 M5) | 일치 |
+| 역변환 | Dynamo → Aurora 역 매핑 후 체크섬 비교 (설계 §8.5 M5). 옮기지 않는 열(§1.2·§1.2a·§1.4)은 비교에서 빼고 그 목록을 결과에 적는다 | 일치 |
 
 ## 6. UNKNOWN과 Owner 결정 필요 항목
 
@@ -176,32 +289,41 @@
 
 | # | 결정 | 추천 | 버리는 것 |
 |---|---|---|---|
-| O-12 | 인증 근거 없는 이전 계정의 이메일 잠금 (설계 §5.1, §1.3a) | `legacyUnverified` 표식으로 쓰고, 등록·Google 인수 조건에 표식 검사를 추가하는 코드 변경을 이전 실행 전 선행 조건으로 둔다. 그 전에는 이전 잠금을 쓰지 않는다. "인증 전 잠금 + 일반 기간"은 쓰지 않는다 | 선행 코드 변경 기간 동안 이전 실행 지연. 기간 방식은 Google 경로가 기간을 보지 않아 §5 "인수 0"과 상충하므로 버린다 |
-| O-14 (이 명세 신규) | `createdAt`·`updatedAt` 단위와 타입 (ISO 문자열 vs epoch 숫자). 등록·Google 경로는 숫자, Mapper는 문자열(§6.2 UNK-G) | epoch 초 숫자로 통일하고 Mapper 읽기 측을 맞춘다 | 사람이 읽는 문자열 형식 |
-| O-15 | 이메일 정규화 규칙 (규칙 C vs 규칙 B) | 규칙 C(런타임과 같은 trim+NFC+lower)를 이전 기준으로 확정. 규칙 B(NFKC)를 고르면 런타임 `normalizeEmail`(`DynamoAccountRegistrationAdapter.java:147-149`)과 `DevAiEmail.normalize`(`core/DevAiEmail.java:25`)를 같은 PR에서 바꾸고 기존 EMAIL# 키를 전부 재계산해야 한다 | 규칙 B의 NFKC 호환 문자 통일 이득(고르면 전각 입력이 다른 키가 되는 것을 막는 대신 재계산 비용과 런타임 변경 위험을 진다) |
+| O-12 | 인증 근거 없는 이전 계정의 이메일 잠금 (설계 §5.1, §1.3a) | `legacyUnverified` 표식으로 쓰고, 등록·Google 조건에 표식 검사를 추가하는 코드 변경을 이전 실행 전 선행 조건으로 둔다. 그 전에는 이전 잠금을 쓰지 않는다. 기간만 두는 방식은 쓰지 않는다 | 선행 코드 변경 기간 동안 이전 실행 지연 |
 | O-16 | refresh 세션 이전 (설계 O-7과 같은 항목) | 재로그인 1회. 원문은 이관하지 않음 | 무중단 세션 유지 |
 | O-17 | Dynamo 휘발 항목(LOGINFAIL, REVOKE_PENDING, AUDIT)의 이관 범위 (§1.6) | 휘발 항목은 이관 안 함, AUDIT은 감사 요건이 생기면 별도 결정 | 이전 시점의 잠금·감사 연속성 |
 | O-18 | Aurora `primary_email` 중복 계정 처리 (UNK-1 결과에 따라) | 중복 발견 시 이전 중단, Owner가 계정별로 정함. 자동 병합 금지 | 빠른 전환 |
+| O-19 (신규) | Finance 이용 자격(`provider='finance-reference'`)의 대상 (§1.2a) | 설계의 제품 자격 후보 `ACCT#<id>` / `ENT#<product>`로 옮긴다. 외부 로그인 연결이 아니라 제품 자격이기 때문이다. 제품 값과 속성은 함께 정한다 | `EXT#finance-reference#<id>`로 그대로 옮기는 방식(변환은 단순하지만 자격과 로그인 연결이 계속 섞인다) |
+| O-20 (신규) | 비밀번호 없는 계정의 이전 (§1.2a) | 존재 여부를 먼저 집계한다(UNK-K). 있으면 비밀번호 항목 없이 옮기도록 변환기를 바꾼다. 0건이면 지금의 거부를 유지한다 | 집계 전에 변환기를 바로 바꾸는 것 |
+| O-21 (신규) | 옮기지 않는 시각 열(`password_credentials`의 두 시각, `external_identities.updated_at`)의 보존과 `linkedAt` 출처 | 옮기지 않고 원본 스냅샷에만 보존한다. `linkedAt`은 `created_at`으로 채운다 | 역변환만으로 이 열을 복원하는 능력 |
+| O-22 (신규) | 완료·충돌 상태인 Carelog 가입 기록의 개인정보(이름·이메일·로그인 ID) 이전과 보존 기간 (§1.5b) | 재요청 확인에 필요한 기간을 먼저 정하고, 지난 행은 옮기지 않는다 | 전체 이력을 새 저장소에 남기는 것 |
+
+### 6.1a 이미 정해져 닫힌 항목
+
+| # | 정해진 내용 | 근거 | 상태 |
+|---|---|---|---|
+| O-14 | 시각은 epoch 초 숫자. 원본 마이크로초는 보조 속성에 보존 | RPL-561(`DynamoAccountProfileMapper.java:60,102-113`), RPL-565(`migration/IdentityItemConverter.java:39-43`) | 에픽 코드 반영 |
+| O-15 | 이메일은 trim → NFC → 소문자, NFKC 결과가 다르면 거부 | RPL-562, platform-services PR 115, harness-foundation-docs PR 132 | 규칙은 정해짐. 두 PR은 병합 전 |
 
 ### 6.2 UNKNOWN (추측하지 않음)
 
 | # | 항목 | 왜 중요한가 | 확인 방법 |
 |---|---|---|---|
 | UNK-1 | 운영·DEV Aurora에 같은 이메일을 가진 계정이 있는가 (설계 §5.2와 같음) | 이메일 충돌 | 읽기 전용 집계, Owner 승인 후 |
-| UNK-B | Aurora `login_id` 정규화 규칙(대소문자 등)과 Dynamo 완전 일치 비교 차이 | 로그인 실패 또는 중복 로그인 ID | Aurora 행과 Dynamo 조회 규칙 비교(코드 확인 가능, 데이터 조회는 승인 후) |
+| UNK-B | Aurora에 저장된 `login_id`의 대소문자·공백 분포와 Dynamo 완전 일치 비교의 차이. Dev AI 신규 가입은 ASCII 소문자로 바꾼다(`core/DevAiLoginId.java:21-43`) | 로그인 실패 또는 중복 로그인 ID | 데이터 집계(Owner 승인 후) |
 | UNK-3 | BCrypt 파라미터와 Dynamo 쪽 인코더 설정 일치 여부 (설계 §5.2와 같음) | 해시 그대로 이전 가능 여부 | 두 설정 코드 비교 |
 | UNK-E | 상태 값 `WITHDRAWN`의 Dynamo 대응과 `version` 0 대 1의 의미 (`SUSPENDED`는 §1.1 근거로 확인됨) | 상태 1:1 매핑 확정 | 상태 전이 코드·계약 §3.2 확인 |
 | UNK-J | 정상 소유자가 `legacyUnverified` 잠금을 재인증으로 푸는 흐름 | §1.3a 표식 해제 경로가 없으면 이전 계정이 영구 잠금될 수 있음 | 재인증 흐름 설계(이 명세 범위 밖) |
-| UNK-G | `PROFILE.createdAt` 타입과 런타임에서 읽는 쪽 | Mapper가 숫자 항목을 읽으면 실패할 수 있음 | 어느 경로가 운영 런타임인지 확인 |
-| UNK-H | `PRODUCT_CLIENT#`, `REG#CARELOG#`, `SIGNUP#` 키 형식 | 설계 §8.1 후보가 코드에 없다 | 구현 PR 또는 platform-infra 확인 |
+| UNK-H | `PRODUCT_CLIENT#`, `REG#CARELOG#`, `SIGNUP#` 키 형식과 속성 이름·타입, 계정당 1건 잠금 방식 | 설계 §8.1 후보가 코드에 없다 | 구현 PR 또는 platform-infra 확인 |
+| UNK-K | `external_identities`의 provider별 행 수(`kakao`·`finance-reference`·그 밖)와 비밀번호 없는 계정 수 | 현재 변환기가 거부하는 양과 O-19·O-20 결정에 필요 | 읽기 전용 집계(Owner 승인 후) |
 | UNK-7 | `identity-table`·`account-status-table` 실제 이름과 Terraform 정의 (설계 §5.2와 같음) | 키 구조 검증 | platform-infra 읽기 전용 확인(이번 범위 밖, NOT_RUN) |
 | UNK-10 | Carelog 측 `organizationId`·`publicId` 매핑 출처 (설계 §5.2와 같음) | 제품 연결 항목 | carelog-be 읽기 확인(이번 범위 밖, NOT_RUN) |
 | UNK-11 | 공유 가입 내부 API 호출 측 (설계 §5.2와 같음) | 가입 상태 이전 | 호출 측 저장소 확인(이번 범위 밖, NOT_RUN) |
 
 ## 7. 이번 작업의 검증 상태
 
-- 상대 링크 확인: 이 문서의 상대 링크 대상 파일 존재 여부를 확인했다(PASS).
-- 지식 문서 검사: `node <oh-my-ai>/scripts/oh-my-ai.mjs knowledge check .`를 1회 실행했다. 결과 PASS. 이 신규 파일은 `knowledge-manifest.json`에 등록되지 않았다(검사 목록 밖, 실패 아님). 등록은 Owner 확인 후 별도 처리한다.
-- 표 형식: 표 행 수와 열 수는 눈으로 확인했다. 자동 표 검사는 없다(NOT_RUN).
+- 열 누락 검사: V1~V6 SQL에서 `CREATE TABLE`과 `ADD COLUMN`의 열을 스크립트로 뽑아 이 문서 §1의 `테이블.열` 표기와 대조했다. 54개 중 누락 0, 원본에 없는 표기 0.
+- 줄 번호 확인: 인용한 코드 줄을 스크립트로 기준 커밋에서 뽑아 내용과 대조했다.
+- 지식 문서 검사: CI와 같은 고정 커밋(oh-my-ai f0713031)의 `knowledge check`를 1회 실행했다. 결과 PASS. 이 파일은 `knowledge-manifest.json`에 등록되지 않았다(검사 목록 밖, 실패 아님).
 - 데이터·AWS·DB 조회: NOT_RUN(승인 없음, 범위 밖).
 - 테스트 실행: NOT_RUN(문서 전용 작업).
