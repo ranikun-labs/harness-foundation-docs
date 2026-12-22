@@ -5878,13 +5878,26 @@ superseded_by: []
 
 ## DEC-128 — Public-first 저장소 운영(GitHub Free)으로 바꾸고 예외만 비공개로 둔다
 
-**Status:** proposed
+**Status:** accepted_with_constraints (2026-12-22 Owner 확정. 저장소별 실제 공개 전환은 별도 최종 Owner 승인 대상이다)
 **Owner / scope:** governance / Ranikun Labs 저장소 공개 범위 기본값·예외 목록·공개 전 선행 조건
-**Decision date:** 2026-12-11
-**Approval source:** Owner 결정 2026-12-11(요지 기록). 확정 전이라 status는 proposed다. 공개 범위의 실제 변경은 기존 Owner 승인 절차를 따른다. 기록 티켓: [Jira RPL-393](https://ranikunlabs.atlassian.net/browse/RPL-393).
+**Decision date:** 2026-12-11 (제안), 2026-12-22 (확정)
+**Approval source:** Owner 결정 2026-12-11(요지 기록, 당시 status는 proposed), Owner 확정 2026-12-22(Main 세션 직접 지시 "Public-first 전략 확정 및 공개 차단 요소 종결", 아래 확정 블록에 요지 인용). 공개 범위의 실제 변경은 기존 Owner 승인 절차를 따른다. 기록 티켓: [Jira RPL-393](https://ranikunlabs.atlassian.net/browse/RPL-393).
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
-결정:
+**확정(2026-12-22, RPL-393, Owner 지시. 2026-12-11 본문은 보존하고, 서로 다르면 이 블록을 우선한다):**
+- 방향: "CI/CD가 필요한 제품 저장소는 Public으로 운영한다는 기존 전략을 유지한다." Private 유지와 유료 전환을 기본 해결책으로 삼지 않는다.
+- 비공개 유지: "개인 정책 및 반드시 비공개로 보호해야 하는 정보는 Private으로 유지한다." ai-instructions는 공개 대상에서 제외한다.
+- 대상과 순서: 1) oh-my-ai-fe, 2) design-system, 3) carelog-fe, 4) finance-harness-fe. 위험이 해소된 저장소부터 차례로 준비 완료로 판정하며, 네 곳이 모두 준비될 때까지 먼저 준비된 저장소를 멈추지 않는다.
+- 공개를 막는 사유: 실제 민감정보, 회사 자산, Secret, 이미지 권리 문제가 확인된 경우다. 해결 전에는 공개하지 않는다.
+- 그 자체로는 막지 않는 사유: 일반적인 내부 개발 메모, 문서 정리 미완료, 기존 Private 상태.
+- Git 이력 재작성·삭제는 별도 Owner 승인 없이 하지 않는다.
+- 승인 범위: 공개 운영 방향 확정과 사전 준비 실행까지다. 실제 visibility 변경은 저장소별 최종 Owner 승인 후 한다.
+- design-system은 공개하더라도 All rights reserved 라이선스를 유지한다.
+- Owner 결정 대기: 패키지 `@ranikun-labs/react-ui`의 공개 여부. 저장소 공개 방향이 패키지 공개를 승인하지 않는다.
+
+관찰 사실(2026-12-22, REST 조회): 위 대상 4곳(oh-my-ai-fe, design-system, carelog-fe, finance-harness-fe)은 모두 private이다. 방향이 확정됐을 뿐 아직 공개되지 않았다.
+
+결정(2026-12-11):
 - 기존 Private 우선 전략을 Public-first로 바꾼다. 기본값은 공개이고, 예외만 비공개로 둔다.
 - Public-first + GitHub Free 전략을 유지한다.
 - 비공개 예외는 개인 정책, 비밀정보, 고객 데이터, 외부 공개 금지 정보로 한정한다.
@@ -5907,8 +5920,8 @@ superseded_by: []
 - 탐지된 값이 있으면 값을 확인하고 회전한다.
 - RPL-513 계정번호 가상화를 끝낸다.
 
-상충(Owner 재결정 대기):
-- design-system `PUBLISHING.md` §13(2026-11-26 Finance·Carelog 비공개 전환 방향)과 상충한다. Owner 재결정 대기.
+상충(2026-12-11 기록 3건. 2026-12-22 기준 oh-my-ai 2건이 Owner 재결정 대기로 남는다):
+- design-system `PUBLISHING.md` §13(2026-11-26 Finance·Carelog 비공개 전환 방향)과 상충한다. → 2026-12-22 저장소 공개 방향에 한해 이 결정으로 정리됨. 패키지 `@ranikun-labs/react-ui` 공개 여부는 Owner 결정 대기.
 - oh-my-ai `docs/architecture/remote-harness-server.md` D1·D2·D7(상품화 시 비공개 전환)과 상충한다. Owner 재결정 대기.
 - oh-my-ai `instructions/harness.md:221`(internal planning docs를 비공개로 두는 방침)과 상충한다. Owner 재결정 대기.
 
@@ -5919,14 +5932,15 @@ constraints:
 - visibility 변경을 Terraform으로 하지 않는다. 변경 뒤에는 REST 읽기로 실제 상태를 확인한다.
 - 비공개 예외 목록을 넓히거나 줄이는 변경은 새 DEC로 한다(제안).
 - DEC-085 예외는 저장소 visibility 변경에 한정한다. 다른 설정 변경으로 넓히지 않는다.
-- 상충 3건이 Owner 재결정으로 정리되기 전에는 해당 저장소의 기존 비공개 문서 방향을 바꾸지 않는다.
+- 남은 상충 2건(oh-my-ai)이 Owner 재결정으로 정리되기 전에는 해당 저장소의 기존 비공개 문서 방향을 바꾸지 않는다.
 
-consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 상충 3건이 남는 동안 저장소별 공개 방향이 문서마다 다를 수 있다.
+consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 남은 상충 2건과 design-system `PUBLISHING.md` §13 문구가 정리되기 전까지 저장소별 공개 방향이 문서마다 다를 수 있다.
 affected_docs:
 - docs/master/product-architecture-master.md (미결 14, visibility 정책 문장)
 - docs/governance/portfolio-work-management-governance.md (platform-services visibility 행)
 - docs/adr/ADR-0017-shared-platform-gateway-identity-physicalization.md (visibility 정책 참조 3곳)
-- catalog/system-catalog.yaml (visibility_policy 4곳, 주석만 추가)
+- catalog/system-catalog.yaml (platform-services visibility_policy 4곳, 2026-12-22 public_first 반영)
+- design-system `PUBLISHING.md` §13 (저장소 공개 방향 반영 필요, 이 변경에서는 미수정)
 - oh-my-ai `docs/architecture/remote-harness-server.md` (상충 표시)
 - oh-my-ai `docs/architecture/remote-harness-model-policy-contract.md` (상충 표시)
 supersedes: []
