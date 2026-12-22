@@ -6827,10 +6827,10 @@ Jira: https://ranikunlabs.atlassian.net/browse/RPL-499
 **Owner / scope:** governance / 문서 저장소 5곳(harness-foundation-docs, shared-ai-architecture, finance-harness-docs, finance-harness-architecture, carelog-architecture)의 브랜치 흐름과 병합 주체
 **Decision date:** 2026-12-22
 **Approval source:** Owner 원문 2026-12-22(Knowledge Main 대화): "문서 저장소 5곳을 docs/* → dev → main 흐름으로 통일한다.", "기존 RPL-499와 DEC-148 충돌을 해소하고 발효된 Governance에 맞춰 정본을 정리한다.", "dev 병합은 기존 검수 조건 충족 시 AI가 처리한다. 보호 경로 및 main 승격의 Owner Gate는 유지한다.", "브랜치 보호 설정 변경은 운영 Main에 별도 요청한다." 기록: [Jira RPL-499](https://ranikunlabs.atlassian.net/browse/RPL-499)
-**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+**Document review:** 1차 독립 검수(rv-hfd144-r1, HEAD 309661f2c2869eece03fb013209ea246b4838a8d) MERGE_READY, MINOR 4건. MINOR 4건을 보정한 뒤 같은 PR의 새 HEAD에서 Delta 검수로 확인한다.
 
 결정:
-- 5곳의 작업 브랜치는 `docs/*` 이름으로 만들고 `dev`로 PR을 보낸다.
+- 작업 브랜치(기존 `<type>/RPL-<n>-<slug>` 규칙, 문서 작업은 보통 `docs/`)는 `dev`로 PR을 보낸다. DEC-178처럼 별도 승인된 에픽 브랜치는 그 결정을 따른다.
 - `dev`는 통합 브랜치, `main`은 발효 정본이다. 기본 브랜치는 `main`을 유지한다.
 - `dev` 병합은 발효가 아니다. 발효 여부는 `main` 병합으로 판단한다.
 - 이 흐름은 DEC-148(harness-foundation-docs)의 확장이다. 나머지 4곳도 같은 흐름을 쓴다.
@@ -6841,11 +6841,12 @@ Jira: https://ranikunlabs.atlassian.net/browse/RPL-499
 - `main` → `dev` 동기화: 순수 동기화 PR만 merge commit을 쓴다. 그 밖의 PR은 rebase merge다.
 
 병합 주체:
-- `dev` 병합은 기존 검수 조건(같은 HEAD의 검수 기록, 필수 체크 성공, 저장소 규칙 충족)이 맞으면 AI가 처리한다. DEC-080 보고만 하는 병합 조건을 그대로 따른다.
-- 보호 경로(보호 규칙 파일, 신뢰 루트, `owner_confirm_paths`, 보안·권한·인증 키워드)와 `main` 승격은 Owner 확인을 유지한다.
+- `dev` 병합은 필수 체크 성공과 저장소 규칙 충족이 맞으면 AI가 처리한다. DEC-080 보고만 하는 병합 조건을 그대로 따른다.
+- `review.mode=required`인 저장소는 같은 HEAD의 MERGE_READY 검수 기록도 필요하다. 검수 모드 기본값은 ADVISORY이며, 근거는 "DEC 번호 미정(RPL-401) — 2026-12-21 독립 검수를 ADVISORY 기본·REQUIRED 선택으로 바꾸고 검수 증명 체계를 제거한다"이다.
+- Owner 확인 대상은 DEC-080의 Owner 확인 대상과 oh-my-ai `isOwnerConfirmPath` 보호 경로 전체, `main` 승격이다.
 
 기존 PR과 병합 이력:
-- 이미 `main`을 향해 열린 PR은 닫지 않는다. 담당 세션이 base만 `dev`로 바꾼다.
+- 이행 방침(Owner 원문 아님): 이미 `main`을 향해 열린 PR은 닫지 않는다. 담당 세션이 base만 `dev`로 바꾼다. 충돌하면 dev 위로 갱신하고 새 HEAD로 다시 검수한다.
 - 이미 `main`에 병합된 변경은 되돌리지 않는다.
 
 보호 규칙 상태:
@@ -6863,8 +6864,16 @@ constraints:
 - 보호 규칙 약화와 필수 체크 변경은 Owner 확인 대상이다.
 
 consequences:
-- `dev` 병합이 AI 처리되므로 검수 기록의 정확성에 의존한다.
-- 운영 세션이 보호 규칙을 추가하기 전까지 `dev`에는 보호가 없다. 이 공백은 검수 기록 조건과 Owner 확인 경로로만 메운다.
+- `dev` 병합이 AI 처리되므로 필수 체크와, required 저장소의 같은 HEAD 검수 기록의 정확성에 의존한다.
+- advisory에서는 검수 기록이 강제되지 않으므로 보호 규칙을 추가하기 전까지 이 공백이 남는다.
+
+partial_supersedes:
+  - DEC-087
+supersedes: []
+superseded_by: []
+affected_docs:
+  - harness-foundation-docs `docs/decisions/decision-log.md` (DEC-179 자체, DEC-087 partial_superseded_by 표기)
+  - shared-ai-architecture, finance-harness-docs, finance-harness-architecture, carelog-architecture (후속 적용 대상, 이 결정으로 변경하지 않음)
 
 Jira: https://ranikunlabs.atlassian.net/browse/RPL-499
 
