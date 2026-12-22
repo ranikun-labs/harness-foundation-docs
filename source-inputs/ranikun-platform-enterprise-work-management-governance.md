@@ -781,6 +781,9 @@ AI는 모든 문서를 무작정 읽지 않는다. 다음 순서로 읽는다.
 | Merge Gate | 자기 Issue | PR Ready·Merge만 | 검수된 Head와 Base 고정 |
 | PM·Architecture | 관련 Research/Docs Issue | 문서 Branch만 | 코드·Runtime 수정 금지 |
 
+- 승인된 jira-ticket Preview로 만든 하위 티켓은, 그 티켓을 Primary로 배정받은 Writer 세션의 "자기 Issue"가 된다.
+- 하위 티켓을 parent에 연결하는 세션은 parent Primary를 유지한다(Primary를 바꾸지 않는다). 한 Writer 세션은 Primary를 바꾸지 않으며, 하위 티켓 독립 실행은 새 Writer 배정이다(communication-spec §6.2.1, skills/jira-ticket F.1).
+
 ## 9.3 세션 종료 조건
 
 모든 세션은 다음을 보고한다.

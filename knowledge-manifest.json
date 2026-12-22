@@ -398,6 +398,16 @@
       "superseded_by": [],
       "path": "docs/decisions/decision-log.md",
       "id_source": "filename"
+    },
+    {
+      "id": "HIST-REVIEW-LESSONS",
+      "type": "history",
+      "status": "accepted",
+      "owner": "harness",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/history/review-lessons.md",
+      "id_source": "frontmatter"
     }
   ]
 }
