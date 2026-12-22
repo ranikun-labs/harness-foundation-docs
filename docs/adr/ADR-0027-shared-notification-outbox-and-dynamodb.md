@@ -63,7 +63,7 @@ Ranikun Labs는 Dev AI, Finance, Carelog가 공유하는 알림 기능을 다음
 We will:
 - 이벤트 발행 원자성은 Producer 저장소별 Outbox로 확보한다.
   - PostgreSQL Producer: 자기 DB 트랜잭션 안에 Outbox 행을 기록하고 Relay가 발행한다.
-  - DynamoDB Producer: TransactWriteItems로 도메인 항목과 Outbox 항목을 함께 기록하고 Streams 또는 sweeper가 발행한다.
+  - DynamoDB Producer: TransactWriteItems로 도메인 항목과 Outbox 항목을 함께 기록하고 Streams가 발행한다. 놓친 건은 GSI 보정이 발행한다.
 - Notification 저장소는 DynamoDB로 한다(Intent, Inbox, Dispatch, Preference, Subscription, Schedule).
 - 공통 전달은 SQS Standard 구독 큐 1개와 DLQ 1개(환경별)로 한다. Consumer와 Dispatch는 Lambda를 우선한다.
 - 발송 채널은 Email(기존 SES 재사용), In-App Inbox, Web/PWA Push로 한다. 네이티브 앱 푸시는 제외한다.
@@ -148,7 +148,7 @@ product_release_status: not_released
 | Producer 저장소 | 원자 기록 | 발행 방식 | 근거 |
 |---|---|---|---|
 | PostgreSQL (Aurora, 전환기 호환 경로) | 도메인 변경과 `outbox` 행을 같은 로컬 트랜잭션에 기록 | 커밋 직후 빠른 경로 발행 + 깨어 있을 때 보정(하트비트 600초 이내) + 3시간 강제 보정 | 짧은 주기 폴링은 auto_pause를 깨고, 30분 주기는 하루 약 12시간 최소 용량을 유지시킨다. 상세 근거는 상세 설계 §3 |
-| DynamoDB | TransactWriteItems로 도메인 항목과 `outbox` 항목을 같은 트랜잭션에 기록 | DynamoDB Streams → Lambda(빠른 경로) + GSI 보정(독립 10분 주기, Streams 보존 24시간 초과분 회수) | Streams 보존 기간(24시간)을 넘는 미발행 건을 GSI로 회수한다. 상세 설계 §4 |
+| DynamoDB | TransactWriteItems로 도메인 항목과 `outbox` 항목을 같은 트랜잭션에 기록 | DynamoDB Streams → Lambda(빠른 경로) + GSI 보정(독립 10분 주기, 기록 후 5분이 지난 미발행 건 회수) | Streams 보존 기간(24시간)을 넘긴 건도 GSI에 남아 있어 회수한다. 상세 설계 §4 |
 
 Outbox 행의 소유권은 Producer에 있다. Notification 저장소에는 Producer의 Outbox를 두지 않는다.
 
@@ -165,7 +165,7 @@ Notification 소비 측 데이터(Intent, Inbox, Dispatch, Preference, Push Subs
 
 ```text
 Producer 트랜잭션 + Outbox
-→ Relay(빠른 경로 또는 sweeper)
+→ Relay(빠른 경로 + 보정 경로)
 → SQS Standard 수신 큐(환경별 1개) + DLQ(환경별 1개)
 → Notification Consumer(Lambda)
 → Intent / Inbox / Dispatch 원자 기록 후 ACK
@@ -180,7 +180,8 @@ Producer 트랜잭션 + Outbox
 
 - Consumer와 Dispatch는 Lambda를 우선한다.
 - 상시 서버, 상시 Worker, ECS 상시 Task는 도입하지 않는다.
-- Aurora에 접근하는 Lambda는 VPC 안에 있어야 한다. 이 경우 NAT 없이 필요한 VPC Endpoint 비용이 생긴다(Drift D6).
+- 주력 경로(DynamoDB)의 Lambda는 VPC 밖에서 돌며 VPC 고정비가 없다.
+- 전환기 Aurora Relay의 접근 방식은 A·B·C 중 C(Producer 앱 안 보정)가 제안 기본값이다. SQS Interface Endpoint 고정비는 방식 A에서 생긴다(상세 설계 §3.9, Drift D6).
 
 ## 5. 대안과 버리는 것
 
@@ -195,7 +196,7 @@ Producer 트랜잭션 + Outbox
 | 상시 ECS Worker 또는 EC2 Relay | 버림 | 상시 서버 금지 |
 | SNS Fan-out | 보류 | 구독자 3개 이하에 독립 필터·재시도 요구가 확인되지 않는다. ADR-0023 §3 기준으로 후속 결정 |
 | 카테고리별 SQS Queue(Dev AI, Finance, Carelog 또는 채널별) | 버림 | 큐 증가와 운영 복잡도. 분류는 메시지 `event_type` allowlist와 Dispatch 테이블에서 한다 |
-| Notification을 PostgreSQL에 둠 | 버림(현재) | Owner 결정이 DynamoDB 우선이다. 단 ADR-0026 확정 시 재검토 가능 |
+| Notification을 PostgreSQL에 둠 | 버림(현재) | Owner 설계 입력(출처 확인 중)이 DynamoDB 우선이다. 단 ADR-0026 확정 시 재검토 가능 |
 | 채널별 Dispatch Queue 분리 | 보류 | SES 발송 한도는 Lambda reserved concurrency로 제한한다. 측정 후 필요하면 재검토 |
 
 ## 6. 결과
@@ -208,13 +209,13 @@ Producer 트랜잭션 + Outbox
 
 ### 대가와 위험
 
-- Producer마다 Outbox 테이블 또는 항목과 Relay 코드를 구현해야 한다. 제품 수만큼 구현이 늘어난다.
-- 빠른 경로와 sweeper가 같은 이벤트를 두 번 발행할 수 있다. Consumer 멱등성이 필수다.
-- 트래픽이 없을 때 방치된 Outbox 건의 최악 지연은 3시간(강제 보정 주기)이다. 트래픽이 있으면 빠른 경로와 깨어 있을 때 보정으로 수 분 안에 발행된다. 최악 지연 기준은 결정 1의 제안 기본값이다(Owner 확인 대상).
+- Producer마다 Outbox 기록과 Relay 연결이 필요하다. DynamoDB 쪽 기록·임대·실행기는 공통 모듈(`foundation-outbox`, RPL-599)이 platform-services dev에 있다. PostgreSQL Adapter, SQS 발행, Consumer, 앱 연결은 없다(상세 설계 §4.7).
+- 빠른 경로와 보정 경로가 같은 이벤트를 두 번 발행할 수 있다. Consumer 멱등성이 필수다.
+- 주력 경로(DynamoDB)에서 Streams가 놓친 건은 10분 주기 보정이 회수한다. 전환기 PostgreSQL 경로는 트래픽이 없을 때 방치된 Outbox 건의 최악 지연이 3시간(강제 보정 주기)이다. 트래픽이 있으면 빠른 경로와 깨어 있을 때 보정으로 수 분 안에 발행된다. 최악 지연 기준은 결정 1의 제안 기본값이다(Owner 확인 대상).
 - 이메일 발송 결과가 불확실할 때 중복 발송과 누락 중 하나를 고르게 된다(상세 설계 §7).
-- Aurora를 쓰는 Relay의 VPC 접근 경로 비용이 생긴다. 방식마다 다르다. 방식 A는 Interface Endpoint 고정비(약 20 USD 이상)이고 B·C는 다르다. 결정 4는 보류다(상세 설계 §12.3)
+- 전환기 Aurora Relay의 접근 비용은 방식마다 다르다. 방식 A는 Interface Endpoint 고정비(약 20 USD 이상)가 있고, B는 사용량 과금이며, C는 추가 고정비가 없다. 결정 4의 제안 기본값은 C다(상세 설계 §3.9).
 - 보정이 DB를 깨우는 횟수는 하루 8회 이하로 제한한다(상세 설계 §3.4).
-- ADR-0026 병합 후 Carelog·Finance가 DynamoDB로 전환되면 Aurora용 Relay는 해당 제품에서 불필요해진다. 그때 Relay 구현을 재평가해야 한다.
+- ADR-0026 확정 후 Carelog·Finance가 DynamoDB로 전환되면 Aurora용 Relay는 해당 제품에서 불필요해진다. 그때 Relay 구현을 재평가해야 한다.
 
 ### 숨은 비용
 
