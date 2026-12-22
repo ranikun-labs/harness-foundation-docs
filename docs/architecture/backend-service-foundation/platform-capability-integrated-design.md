@@ -441,9 +441,9 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 | `NOT_REQUIRED` | 예약을 부르기 직전 기록 | `RESERVING` | §9.1 |
 | `RESERVING` | 예약 허용 응답 | `RESERVED` | §14.8 |
 | `RESERVING` | 예약 응답을 모름 | `PENDING_RELEASE`(실행 `FAILED`) | §9.1, §14.8 |
-| `RESERVED` | 확정(실행 `SUCCEEDED`)과 같은 쓰기 | `PENDING_SETTLE` | §14.8 |
+| `RESERVED` | 확정(실행 `SUCCEEDED`)과 같은 쓰기 | `PENDING_SETTLE` | §9.3, §14.8 |
 | `RESERVED` | 해제 대상 종료(`FAILED`·`CANCELLED`·`INDETERMINATE`) | `PENDING_RELEASE` | §9.4, §14.8 |
-| `PENDING_SETTLE` | 정산 완료 표시(거부 표시가 없을 때만) | `DONE` | §9.1, §9.5 |
+| `PENDING_SETTLE` | 정산 호출이 `Done`·`AlreadyDone`(거부 표시가 없을 때만) | `DONE` | §9.1, §9.5, §14.8 |
 | `PENDING_SETTLE` | Commerce가 먼저 만료 처리, 정산 호출이 `AlreadyClosed`(거부 표시가 없을 때만) | `DONE` | §14.8 |
 | `PENDING_RELEASE` | 해제 호출이 `Done`·`AlreadyDone`·`AlreadyClosed` | `DONE` | §14.8 |
 | `NOT_REQUIRED` | 예약 호출 전 종료(`FAILED`·`CANCELLED`)와 같은 쓰기 | `DONE` | §14.3, §14.8 |
@@ -452,8 +452,8 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 | `DONE`(실행 `SUCCEEDED`, 거부 표시 없음) | 제품 거부 첫 접수, 같은 쓰기에서 삭제 기한 제거 | `PENDING_REVERSE` | §9.5, §14.3, ADR-0029 §2.3 |
 | `PENDING_REVERSE` | 되돌림 호출이 `Done`·`AlreadyDone`·`AlreadyClosed` | `DONE` | §14.7, §14.8, ADR-0029 §2.3 |
 
-- 이미 접수된 거부의 재전송은 200으로 답하고 첫 접수를 유지한다(§8). 되돌림 응답을 모르거나 `Unavailable`·`Mismatch`를 받으면 `PENDING_REVERSE`로 두고 회수기가 다시 부른다(ADR-0029 §2.3). `Mismatch`는 경보도 남긴다.
-- `settlement`가 `RESERVED`인 동안에는 제품 거부를 접수하지 않는다. 거부는 실행이 `SUCCEEDED`일 때만 받고, `SUCCEEDED`는 `PENDING_SETTLE`과 같은 쓰기로 남기기 때문이다(§8, §14.8). §14.7의 `RESERVED`는 Commerce 예약 상태다. 이때 실행은 `PENDING_REVERSE`를 거치고 예약은 `RELEASED`(사유 `PRODUCT_REJECTED`)가 된다.
+- 이미 접수된 거부의 재전송은 200으로 답하고 첫 접수를 유지한다(§8). 되돌림 응답을 모르거나 `Unavailable`·`Mismatch`를 받으면 `PENDING_REVERSE`로 두고 회수기가 다시 부른다(ADR-0029 §2.3). `Mismatch`는 경보도 남긴다. 정산·해제도 응답을 모르거나 `Unavailable`·`Mismatch`를 받으면 대기 상태를 유지한다.
+- `settlement`가 `RESERVED`인 동안에는 제품 거부를 접수하지 않는다. 거부는 실행이 `SUCCEEDED`일 때만 받고, `SUCCEEDED`는 `PENDING_SETTLE`과 같은 쓰기로 남기기 때문이다(§8, §9.3, §14.8). §14.7의 `RESERVED`는 Commerce 예약 상태다. 이때 실행은 `PENDING_REVERSE`를 거치고 예약은 `RELEASED`(사유 `PRODUCT_REJECTED`)가 된다.
 
 ### 9.2 예약 상태
 
@@ -802,7 +802,9 @@ ADR 후보:
 - Provider마다 포함 관계가 다르다. OpenAI는 캐시 입력이 입력 합계에, 추론 토큰이 출력 합계에 포함된다. Anthropic은 캐시 읽기·쓰기가 입력과 따로 온다.
 - 과금 칸은 서로 겹치지 않는 넷이다: `inputUncached`, `inputCacheRead`, `inputCacheWrite`, `output`.
 - `reasoningIncluded`와 Provider 원본 합계는 참고값이다. 단가를 곱하지 않는다.
-- OpenAI 변환: `inputUncached = prompt − cached`, `inputCacheRead = cached`, `output = completion`(추론 포함).
+- OpenAI 변환: `inputUncached = prompt − cached − cacheWrite`, `inputCacheRead = cached`, `inputCacheWrite = cacheWrite`, `output = completion`(추론 포함).
+- Provider가 캐시 쓰기 수를 주지 않으면 `inputCacheWrite`와 `inputUncached`는 비워 두고 측정 상태는 미확정이다. 합계 검산으로는 이 누락을 찾을 수 없다. Provider가 0을 명시한 경우만 0으로 확정한다.
+- 근거: https://developers.openai.com/api/docs/guides/prompt-caching (2026-12-22 확인, 확인자는 독립 검수자).
 - 검산: 과금 칸의 합이 Provider 합계와 다르거나 음수이면 추정하지 않고 `UNSETTLED_UNKNOWN`과 경보로 남긴다. 모르는 토큰 종류가 오면 같다.
 - 변환은 Shared AI, 단가 적용은 Commerce가 한다.
 
