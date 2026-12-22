@@ -13,8 +13,8 @@
 
 | 효력 조건 | 절 |
 |---|---|
-| ADR-0028 발효 | §5의 Commerce 포트와 `CloseOutcome`(그 입출력인 `GateRef`·`GateRequest`·`GateOutcome`·`NormalizedUsage`의 값 형식 포함), §5.1의 L3·L4, §6의 Commerce 표, §7.1, §9.2, §9.4의 예약 행(사용자 몫·원가 기록·Commerce 회수 규칙), §9.5의 예약·되돌림 행, §14.1, §14.2, §14.3의 예약·사용량·원가 행, §14.10의 단가 적용 |
-| ADR-0029 발효 때까지 제안 | §5.1의 나머지, §6의 `ai_*` 표, §7.2, §8의 Shared AI v2, §9.1, §9.5의 접수·재조회 행, §9.6, §14.3의 실행 행, §14.10의 토큰 변환 |
+| ADR-0028 발효 | §5 전체(`UsageGatePort` 선언과 Runtime이 이 포트를 부르는 순서는 제외, §5.1은 L3·L4만), §6의 Commerce 표와 그 아래 Commerce 규칙, §7.1, §9.2, §9.4의 예약 행(사용자 몫·원가 기록·Commerce 회수 규칙), §9.5의 예약·되돌림 행, §14.1, §14.2, §14.3의 예약·사용량·원가 행, §14.10 전체(변환 코드는 Shared AI가 소유한다) |
+| ADR-0029 발효 때까지 제안 | §5의 `UsageGatePort` 선언과 Runtime이 이 포트를 부르는 순서, §5.1의 나머지, §6의 `ai_*` 표와 그 아래 실행 규칙, §7.2, §8의 Shared AI v2, §9.1, §9.5의 접수·재조회 행, §9.6, §14.3의 실행 행 |
 | 두 ADR로도 효력이 생기지 않음 | §8의 Commerce 내부 HTTP(첫 범위에서 열지 않는다), Credit·구독·Webhook 항목, §14.9, §14.11 |
 
 표에 없는 절은 배경과 설명이다. 표에 있는 절과 다르면 표에 있는 절을 따른다.
@@ -202,7 +202,7 @@ interface UsageGatePort {
     fun release(ref: GateRef, executionId: String, reason: ReleaseReason, usage: List<NormalizedUsage>): CloseOutcome
     fun reverse(ref: GateRef, executionId: String, reasonCode: String, usage: List<NormalizedUsage>): CloseOutcome
 }
-// GateRef(accountId, productId, featureKey)  -- 실행 식별자와 함께 예약을 찾는다. 예약이 있으면 기능 키는 저장된 값을 쓴다. featureKey는 예약이 없을 때 닫힘 표식을 만드는 데 쓴다
+// GateRef(accountId, productId, featureKey?)  -- 실행 식별자와 함께 예약을 찾는다. 예약이 있으면 기능 키는 저장된 값을 쓴다. featureKey는 예약이 없을 때 닫힘 표식을 만드는 데 쓴다
 // GateRequest(executionId, accountId, productId, featureKey, tenantRef, modelRef, provider, worstCaseInputTokens, worstCaseOutputTokens, expiresAt)
 // GateOutcome : Reserved | NotEntitled | Exhausted(reason?: PERIOD | CONCURRENCY | ABUSE, resetAt?) | ModelNotPriced | AlreadyClosed | Unavailable
 // NormalizedUsage : callSeq, modelRef, provider, billingScopeRef, disposition(NOT_SENT·RESPONDED·UNKNOWN), 측정 상태(확인됨·미확정), 과금 칸 4개(inputUncached, inputCacheRead, inputCacheWrite, output), 참고 합계. 금액 필드 없음. 호출 항목이 있으면 토큰 수를 몰라도 원소 1개다. 첫 기능은 0~1개
@@ -239,6 +239,7 @@ interface ExecutionOutcomePort    { ExecutionOutcome find(String executionId); }
 - 닫힘 표식처럼 저장된 `price_version`이 없으면 금액을 추정하지 않고 `UNSETTLED_UNKNOWN`으로 남긴다. `NOT_SENT`의 0원 확정은 그대로다.
 - `Mismatch`는 호출한 내용과 저장된 예약이 맞지 않아 자동으로 고칠 수 없다는 뜻이다. 예약이 없는데 정산을 부른 경우와 `SETTLED`인데 해제를 부른 경우다. 차감과 횟수는 바꾸지 않고 경보를 남긴다. 넘겨받은 원가 항목은 같은 규칙으로 기록한다. 재시도 상한(`<설정>`)까지 풀리지 않으면 자동 호출을 멈추고 운영자가 처리한다.
 - 기능 키는 `ai_execution`에 따로 저장하지 않는다. `reservationId`가 결제 주체·제품·실행 식별자로 만들어져(§7.1) 기능 키 없이 예약을 찾을 수 있고, 기능 키는 이미 예약에 저장돼 있기 때문이다. 넘겨받은 `featureKey`가 저장값과 다르면 저장값을 쓰고 경보를 남긴다.
+- 정산·해제·되돌림에서 `skillId`로 기능 키를 찾지 못하면 `featureKey`를 비운다. 대응을 못 찾아도 닫기 호출은 한다. 이때 만드는 닫힘 표식의 기능 키도 비울 수 있다. 예약할 때는 기능 키가 필수다.
 
 ### 5.1 제한 시간의 순서 (값은 설정, 초 단위 수치는 측정 뒤 정한다)
 
@@ -274,7 +275,7 @@ billing_subject(billing_subject_id PK, account_id UNIQUE, type)   -- 첫 범위�
 
 usage_reservation(reservation_id PK, billing_subject_id, product_id, feature_key, window_id, unit, amount, price_version, origin,
                   execution_id, request_hash, state, close_reason NULL, tombstone, entitlement_revision, expires_at, unknown_since NULL, closed_at)
--- 닫힘 표식(tombstone)은 window_id·price_version이 비어 있다
+-- 닫힘 표식(tombstone)은 window_id·price_version이 비어 있고, feature_key도 비어 있을 수 있다
 quota_window(billing_subject_id, product_id, feature_key, window_id, used, held, occupied, starts, indeterminate, reversals)  PK(앞 4개)
 -- occupied = used + held (§7.1·§9.2와 같다)
 concurrency_slot(billing_subject_id, product_id, feature_key, in_flight)  PK(앞 3개)   -- 기간 없음. 물리 키 INFLIGHT#<featureKey>, 논리 이름 concurrency_slot
@@ -501,8 +502,8 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 | `RESERVED`·`UNKNOWN` | 제품 거부 되돌림 | `RELEASED`(사유 `PRODUCT_REJECTED`) | held-1, occupied-1, reversals+1 |
 | `SETTLED` | 제품 거부 되돌림 | `REVERSED` | used-1, occupied-1, reversals+1 |
 | `RESERVED`·`UNKNOWN` | 회수기: 기한 지남, 실행 `SUCCEEDED` | `SETTLED` | 확정과 같음 |
-| `RESERVED` | 회수기: 실행이 진행 중이거나 조회 실패 | `UNKNOWN` | 없음(계속 점유) |
-| `UNKNOWN` | 회수기: 확인 기한(L4) 지남. 실행이 진행 중으로 확인돼도 같다 | `EXPIRED` | held-1, occupied-1. 차감 없음, 원가 미확정 |
+| `RESERVED` | 회수기: 실행이 진행 중이거나 조회 실패 | `UNKNOWN`. `RESERVED`일 때만 바꾸며 `unknown_since`를 한 번 쓰고 이후 고치지 않는다 | 없음(계속 점유) |
+| `UNKNOWN` | 회수기: 확인 기한(L4) 지남. 실행이 진행 중으로 확인돼도 같다 | `EXPIRED` | held-1, occupied-1. 차감 없음. 원가 항목은 여기서 만들지 않는다. 뒤에 온 정산·해제 호출이 만든다 |
 | (없음) | 해제 또는 되돌림 | 닫힘 표식 | 없음 |
 | (없음) | 확정 | (없음). `Mismatch`와 경보 | 없음. 차감하지 않는다 |
 | `SETTLED` | 해제 | `SETTLED` 유지. `Mismatch`와 경보 | 없음 |
@@ -533,7 +534,7 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 - 한도와 상한은 설정에서 읽는다. 하나라도 없으면 거부한다.
 - 거부 여부는 트랜잭션이 확정한다. 거부 사유는 거부 뒤 강한 일관성 읽기로 표시용만 정한다. 읽은 값으로 거부를 허용으로 바꾸지 않는다.
 - 사유를 정하지 못하면 `Exhausted`의 `reason`을 비운다. `PERIOD`로 단정하지 않는다.
-- HEAD 조건이 실패하면 자격을 다시 읽어 1회만 재시도한다. 다시 읽은 자격이 무효면 `NotEntitled`, 재시도도 HEAD 조건으로 실패하면 `Unavailable`이다.
+- HEAD 조건이 실패하면 자격을 다시 읽어 1회만 재시도한다. 재시도는 새 `ClientRequestToken`을 쓴다. 다시 읽은 자격이 무효면 `NotEntitled`, 재시도도 HEAD 조건으로 실패하면 `Unavailable`이다.
 - `starts`는 차감 여부와 무관한 시작 횟수다. `indeterminate`는 결과 불명으로 끝난 횟수이고 해제 트랜잭션에서 올린다. 비차감 실패를 반복해 플랫폼 비용만 쓰게 하는 일을 막는다.
 
 - 자격은 HEAD를 먼저 읽고 Grant를 읽는다. 반대 순서면 회수된 자격으로 조건을 통과할 수 있다.
@@ -580,7 +581,7 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
   - 예약은 출처 필드 `origin`(`RUNTIME` 또는 `DIRECT`)을 가진다. 서버가 진입 경로로 정한다.
   - `origin=RUNTIME`인데 실행 기록이 확실히 없으면(접수 전 실패) 해제한다.
   - `origin=DIRECT`(Runtime을 거치지 않은 예약)은 물어볼 실행 기록이 없다. 호출자가 정산·해제를 밀어야 하고, 회수 작업은 첫 만료에 `UNKNOWN`으로 둔 뒤 확인 기한에만 푼다.
-  - 확인 기한(L4)은 `UNKNOWN`에 들어간 시각부터 센다. 기한이 지나면 실행이 진행 중으로 확인돼도 `EXPIRED`로 푼다. 차감하지 않고 원가는 미확정이다. 작업자는 예약 만료(L3)보다 짧은 제한 시간(T3)에 스스로 멈추므로(§5.1), 이때 남은 것은 살아 있는 실행이 아니라 끝맺지 못한 기록이어야 한다.
+  - 확인 기한(L4)은 `UNKNOWN`에 들어간 시각부터 센다. 기한이 지나면 실행이 진행 중으로 확인돼도 `EXPIRED`로 푼다. 차감하지 않고, 원가 항목은 여기서 만들지 않는다. 작업자는 예약 만료(L3)보다 짧은 제한 시간(T3)에 스스로 멈추므로(§5.1), 이때 남은 것은 살아 있는 실행이 아니라 끝맺지 못한 기록이어야 한다.
   - `EXPIRED` 뒤 늦게 온 정산은 다시 차감하지 않고 플랫폼 부담으로 기록한다. Runtime은 이 응답(`AlreadyClosed`)을 정산 완료로 처리한다. 원가 항목이 기록된 뒤에만 이 응답이 온다(§5).
   - Commerce 회수 작업이 예약을 먼저 닫을 때는 `usage`가 없다. 원가는 Runtime이나 실행 회수기가 `usage`를 넘겨 부를 때 기록한다.
 - 예약 만료 시각은 위 임대 길이 기준보다 길게 잡는다. 확인 기한은 회수기의 재시도 구간보다 길게 잡는다. 두 값은 설정이고, 실제 수치는 지연 측정 뒤 정한다.
@@ -774,6 +775,7 @@ ADR 후보:
 - 정산이 밀려도 `result_expires_at`이 지나면 결과 항목(`RESULT`)을 지운다. 실행 상태와 정산 정보는 남긴다.
 - 실행 항목과 요청 키의 삭제 기한은 정산 완료(`DONE`) 기준이다. 요청 키는 재전송 허용 기간을 더해 실행 항목보다 먼저 지우지 않는다. 예약과 원가 기록은 대사 완료 기준이다. 정산 전 항목에는 삭제 기한이 없다.
 - 청구 기간의 대사를 마치면 원가 항목을 `reconciled_at`으로 마감한다. 금액을 정하지 못한 항목도 `UNSETTLED_UNKNOWN`을 유지한 채 마감하고, 그때부터 `<설정>` 기간 보존한다. 0으로 바꾸지 않는다. 대사 도구는 후속이다.
+- 예약은 `closed_at`이 속한 청구 기간의 대사를 마감한 때부터 같은 기간 보존한다. 원가 항목이 없는 예약과 닫힘 표식도 같다. 대사 도구가 생기기 전에는 운영자가 청구 기간 단위로 마감한다. 마감 방법이 정해지기 전에는 운영 접수를 켜지 않는다.
 - 정산이 필요 없는 종료(`REJECTED` 등)도 같은 쓰기로 `DONE`으로 끝내 TTL을 붙인다.
 - 결과가 지워진 뒤 같은 요청 번호가 오면 상태만 돌려주고 "결과 만료"로 답한다. 다시 실행하지 않는다.
 - 질문 원문은 저장하지 않는다. 요청 지문(해시)만 둔다.

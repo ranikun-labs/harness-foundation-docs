@@ -17,7 +17,7 @@ runtime_support_status: not_supported
 product_release_status: not_released
 constraints:
   - "Proposed 초안이며 Architecture 승인과 Owner 승인 전에는 효력이 없다. Accepted 전 구현·Provisioning 착수 근거로 쓸 수 없다"
-  - "ADR-0012 §6, ADR-0017, ADR-0018, ADR-0020(remaining_valid_scope와 §12)에 적힌 Commerce 구현 유예·미승인 상태는 이 ADR이 발효될 때(§6) §2의 구현 대상 범위에 한해서만 풀린다. 그 밖의 Commerce 범위는 유예를 유지한다"
+  - "ADR-0012 §6, ADR-0013(remaining_valid_scope와 §4), ADR-0017, ADR-0018, ADR-0020(remaining_valid_scope와 §12)에 적힌 Commerce 구현 유예·미승인 상태는 이 ADR이 발효될 때(§6) §2의 구현 대상 범위에 한해서만 풀린다. 그 밖의 Commerce 범위는 유예를 유지한다"
   - "ADR-0017의 해제 조건은 실제 유료화와 공통 소비자 발생이다. 이 ADR은 유료화 전에 일부를 푸는 제안이며 그 점을 승인 대상에 포함한다"
   - "결과 불명, 실행 실패, 결과 검증 실패는 사용자에게 차감하지 않는다(Owner 결정 2026-12-22)"
   - "결제 Provider 연동, 구독, 유료 Credit 원장의 구현과 활성화는 이 ADR의 범위 밖이다"
@@ -29,6 +29,7 @@ constraints:
   - "가입·이메일 인증·로그인만으로 어떤 자격도 자동 부여하지 않는다"
 affected_docs:
   - docs/adr/ADR-0012-shared-identity-commerce-boundary.md
+  - docs/adr/ADR-0013-target-deployment-and-data-boundaries.md
   - docs/adr/ADR-0017-shared-platform-gateway-identity-physicalization.md
   - docs/adr/ADR-0018-shared-ai-platform-core-placement.md
   - docs/adr/ADR-0020-shared-platform-postgresql-schema-ownership.md
@@ -45,6 +46,7 @@ evidence_refs:
   - "Owner 결정 (2026-12-22): ADR-0017 부분 해제 후보 작성 승인. 첫 구현 후보는 Entitlement, 횟수 기반 Quota, 사용량 예약·확정·해제, 내부 원가 기록, Shared AI 실행 상태 연동. Proposed 작성과 계약 발효는 구분한다"
   - "ADR-0012: Commerce 책임(Subscription·Billing·Payment·Entitlement·Quota). 물리 구현과 배포 시점은 보류"
   - "ADR-0017: Commerce 구현 유예"
+  - "ADR-0013: accepted. remaining_valid_scope가 PostgreSQL 목표 배치 원칙과 Commerce 미승인 상태를 유효로 적는다"
   - "ADR-0020: accepted. remaining_valid_scope와 §12가 Commerce 미승인 상태를 유효로 적는다"
   - "ADR-0024: document_status in_review, effective_from null. 정책 방향에 한정된 Owner 승인"
   - "ADR-0025·ADR-0026: proposed. Relational-first 설계, DynamoDB-first Runtime. 배경 참고이며 이 ADR의 저장소 결정(§3.1)은 두 문서의 상태에 기대지 않는다"
@@ -52,10 +54,12 @@ evidence_refs:
 supersedes: []
 superseded_by: []
 superseded_scope:
-  - "ADR-0012 §6, ADR-0017, ADR-0018의 Commerce 구현 유예와 ADR-0020 remaining_valid_scope·§12의 Commerce 미승인 상태 중 이 ADR §2의 구현 대상 범위 (Accepted 시)"
+  - "ADR-0012 §6, ADR-0017, ADR-0018의 Commerce 구현 유예와 ADR-0013 remaining_valid_scope·§4, ADR-0020 remaining_valid_scope·§12의 Commerce 유예·미승인 상태 중 이 ADR §2의 구현 대상 범위 (Accepted 시)"
+  - "ADR-0013의 PostgreSQL 목표 배치 원칙과 ADR-0020 §1·§6.1의 'future product/shared schemas'를 Commerce 1단계(§2 구현 대상) 데이터에 적용하는 부분. 이 범위의 저장소는 DynamoDB다 (Accepted 시)"
 remaining_valid_scope:
   - "ADR-0012의 Identity와 Commerce 논리 경계, ADR-0017의 서비스 경계와 데이터 소유권은 그대로 유지한다"
-  - "ADR-0012·0017·0018의 Commerce 구현 유예와 ADR-0020의 Commerce 미승인 상태는 §2 범위 밖에서 그대로 유지한다. ADR-0020의 Audit 상태와 데이터 소유권 규칙은 바꾸지 않는다"
+  - "ADR-0012·0017·0018의 Commerce 구현 유예와 ADR-0013·0020의 Commerce 미승인 상태는 §2 범위 밖에서 그대로 유지한다. ADR-0013·0020의 Audit 상태는 바꾸지 않는다"
+  - "ADR-0013·0020의 데이터 소유권 분리, 서비스 간 직접 접근·FK·JOIN 금지와 다른 서비스의 PostgreSQL 스키마 배치는 그대로 유지한다. 구독·결제 등 §2 밖 Commerce 데이터의 저장소는 이 ADR이 정하지 않는다"
 replacement_decision_refs: []
 ---
 
@@ -130,7 +134,7 @@ Commerce 전체를 한 번에 구현하지 않는다. 결제 없이도 필요한
 - 예약·확정·해제는 모두 멱등이다. 업무 멱등은 항목 존재 조건으로 보장한다.
 - 결과가 저장된 실행만 확정(차감)한다. 실패·취소·결과 불명·결과 검증 실패는 사용자에게 차감하지 않는다(Owner 결정 2026-12-22). 결과 불명은 세 사실을 따로 확정한다. 사용자 차감 0, 예약 해제와 `indeterminate` 횟수 +1, 원가 미확정(`UNSETTLED_UNKNOWN`)이다. 원가는 대사 때 한 번만 보정할 수 있다. 세 기록은 원가 금액의 확정을 기다리지 않는다.
 - 정산·해제·되돌림의 완료 응답(`Done`·`AlreadyDone`·`AlreadyClosed`)은 두 가지를 확인한 뒤에만 돌려준다. 예약이 닫혔고, 넘겨받은 사용량(`usage`)의 모든 호출 항목이 원가 기록에 있다. 금액은 미확정이어도 된다. 원가 쓰기가 실패하면 예약이 닫혔어도 `Unavailable`을 돌려주고, 회수기가 같은 `usage`로 다시 부른다.
-- 예약 확인 기한이 지나면 실행이 아직 진행 중으로 보여도 예약을 `EXPIRED`로 푼다. 차감하지 않고 원가는 미확정으로 남긴다. 뒤늦게 성공이 확인돼도 다시 차감하지 않는다(통합 설계 §9.4).
+- 예약 확인 기한이 지나면 실행이 아직 진행 중으로 보여도 예약을 `EXPIRED`로 푼다. 차감하지 않는다. 원가 항목은 여기서 만들지 않고 뒤에 온 정산·해제 호출이 만든다. 뒤늦게 성공이 확인돼도 다시 차감하지 않는다(통합 설계 §9.4).
 - 제품이 결과를 거부하면 실행 식별자로 통보하고, Commerce가 차감을 한 번만 되돌린다. 거부 되돌림 횟수도 계정별로 센다. 되돌림 횟수가 상한에 이르면 새 예약을 거절한다. 상한은 설정값이고, 없으면 거절한다.
 - 남용은 계정별 시작 횟수, 결과 불명 횟수, 되돌림 횟수, 실행당 토큰과 시간 제한으로 막는다. 장애 때문에 쌓인 시작·결과 불명·되돌림 횟수는 감사 기록이 남는 운영자 초기화를 제안한다. Owner 결정 대기다.
 - 제품 거부와 정산·삭제 기한이 겹치는 순서별 규칙 중 예약·되돌림은 통합 설계 §9.5의 예약·되돌림 행을 따른다. 접수·재조회 행은 ADR-0029가 발효될 때까지 제안이다. 어느 순서로 도착해도 순 차감은 0이다.
@@ -152,6 +156,7 @@ Commerce 전체를 한 번에 구현하지 않는다. 결제 없이도 필요한
 - Provider 인증·권한 거부(401·403)로 받은 호출의 원가는 과금 근거를 확인하기 전까지 `UNSETTLED_UNKNOWN`이다. 0으로 확정하지 않는다(Owner 결정 2026-12-22).
 - 원가 항목과 예약 기록은 대사에 필요한 기간만 보존한다. 무기한으로 두지 않는다. 기간은 `<설정>`이다.
 - 청구 기간의 대사를 마치면 금액을 정하지 못한 항목도 `UNSETTLED_UNKNOWN`을 유지한 채 `reconciled_at`으로 마감한다. 그때부터 `<설정>` 기간 보존한다. 0으로 바꾸지 않는다. 대사 도구는 후속이다.
+- 예약은 `closed_at`이 속한 청구 기간의 대사를 마감한 때부터 같은 기간 보존한다. 원가 항목이 없는 예약과 닫힘 표식도 같다. 대사 도구가 생기기 전에는 운영자가 청구 기간 단위로 마감한다. 마감 방법이 정해지기 전에는 운영 접수를 켜지 않는다.
 
 ## 4. 결과
 
