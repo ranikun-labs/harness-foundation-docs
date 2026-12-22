@@ -1573,8 +1573,8 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 이 요약은 활성화 가능 여부를 판정하지 않는다. 한 조건만 충족돼도 나머지가 미증명이면 연결 해제와 ④a 는 켜지 않는다. 시간 검증(P2 (3))만으로 모든 활성화 조건이 충족되지 않는다.
 
-> **[제안(Proposed) RPL-447 · DEC-181 · 병합 때 발효] 격리된 연결 해제 시험 예외.** 위 활성화 차단 전제의 좁은 예외다. 병합 전에는 위 전제가 그대로 적용된다. 근거: Owner 조건부 승인 2026-12-22.
-> - **조건(MUST, 모두 충족).** (1) DEV 환경에서만 한다. (2) 서버 허용 목록에 든 시험 계정만 해제할 수 있다(§10.2.b 5단계 허용 목록 확인). (3) 한 번의 시험 동안만 켜고, 완료를 확인하면 끈다. 실패하거나 결과가 불명확해도 끈다. (4) 켜기 전에 시험 계정 격리가 서버에서 보장되고 일반 사용자에게 영향이 없다는 증거를 남긴다. 격리가 불가능하면 실행하지 않는다.
+> **[제안(Proposed) RPL-447 · DEC-181 · 병합 때 발효] 격리된 연결 해제 시험 예외.** 위 활성화 차단 전제의 좁은 예외다. 병합 전에는 위 전제가 그대로 적용된다. 근거: Owner 조건부 승인 2026-12-22, [RPL-447 코멘트 12352](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=12352).
+> - **조건(MUST, 모두 충족).** (1) DEV 환경에서만 한다. (2) 서버 허용 목록에 든 시험 계정만 해제할 수 있다(§10.2.b 5단계 허용 목록 확인). (3) 한 번의 시험 동안만 켜고, 완료를 확인하면 끈다. 실패하거나 결과가 불명확해도 끈다(작성자가 제안한 안전 조건, Owner 원문 아님). (4) 켜기 전에 시험 계정 격리가 서버에서 보장되고 일반 사용자에게 영향이 없다는 증거를 남긴다. 격리가 불가능하면 실행하지 않는다.
 > - **시험 결과.** 서로 다른 배포 버전의 결과를 합쳐 PASS 로 처리하지 않는다(MUST NOT).
 > - **바뀌지 않는 것.** P1–P4 가 닫혔다는 뜻이 아니며 위 표의 상태는 그대로다. 일반 공개와 ④a 는 여전히 금지다. 해제 활성화의 다른 선행 조건과 별도 Owner Gate 도 그대로다.
 
@@ -1594,7 +1594,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 5. Lambda 가 Interaction 레코드의 `bindSecret`·쿠키 값 일치를 확인하고 `bindingHash` 를 다시 계산해 consume 조건(`bindingHash = :binding`)에 쓴다. 다른 브라우저(쿠키 없음·불일치)는 조건 실패다. consume 이 성공하면 **consume 응답(`ALL_NEW`)의 `accountId`·`clientId`·`disconnectKey` 만** 써서 해제(§10.2 (h), §10.2.a S4)를 처리한다. 요청 본문의 `accountId`·`clientId` 는 받지 않는다(MUST NOT). 성공하면 해제 interaction 을 폐기하고 쿠키를 삭제한다(로그인 interaction 이 쿠키를 쓰는 중이면 삭제하지 않는다. 구현 PR 이 확정, UNKNOWN). consume 응답 필드는 `{status: "completed"|"incomplete", disconnectId: string|null}` 이다. `completed` 는 Family 논리 폐기를 확인했을 때만 쓴다(아래 6단계 기존 완료 규칙 유지).
    > **[제안(Proposed) RPL-447 · DEC-181 · 병합 때 발효] 허용 목록 확인.** 격리 시험 예외(§10.2.a)의 서버 강제 수단이다. 아래 consume 조건식은 바꾸지 않는다.
    > - consume 성공 뒤 해제를 처리하기 전에, consume 응답(`ALL_NEW`)의 `accountId` 가 허용 목록에 있는지 먼저 확인한다(MUST). 없으면 해제 기록·동의·Grant 를 쓰지 않고 503 을 반환한다.
-   > - 설정 이름은 `OAUTH_DISCONNECT_ALLOWED_ACCOUNT_HASHES` 다. 값은 `sha256("devai-disconnect-allow-v1:" + accountId)` 의 쉼표 목록이거나 단독 `all` 이다. 설정이 없거나 비었거나 형식이 틀리면(목록에 `all` 을 섞은 경우 포함) 모두 거부한다(fail-closed, MUST).
+   > - 설정 이름은 `OAUTH_DISCONNECT_ALLOWED_ACCOUNT_HASHES` 다. 값은 `sha256("devai-disconnect-allow-v1:" + accountId)` 의 쉼표 목록이거나 단독 `all` 이다. 설정이 없거나 비었거나 형식이 틀리면모두 거부한다(fail-closed, MUST). 목록에 `all` 을 섞은 경우도 형식 오류로 본다(작성자가 제안한 안전 조건, Owner 원문 아님).
    > - `all` 은 P1–P4 종결과 별도 Owner 승인 뒤에만 쓴다(MUST). 이 예외로는 쓸 수 없다.
    > - 알려진 한계: 확인이 consume 뒤에 있으므로 목록 밖 사람도 해제 시작과 화면은 열린다. 이때 시작 기록 한 줄이 남고 본인의 60초 일회용 전달(Handoff)이 소모된다. 연결·동의·토큰은 바뀌지 않는다.
 6. **화면 표시 규칙(MUST, Owner 결정).** 결과 표시는 OAuth 호스트의 consume 페이지가 직접 한다. FE 로 결과를 넘기지 않는다. consume 페이지는 세 상태를 구분한다. **진행 중**: 요청을 보냈고 결과가 아직 없음(Core Wake 대기 포함). **완료**: 응답이 §10.2.a 의 Family **논리적 폐기 완료**(마커 기록 + 해제 범위 Grant 전부 `revoked`)를 확인했을 때만 표시한다. **미완료**: 실패, 타임아웃, 응답 유실, 결과 미확정, 논리적 폐기 미완료는 모두 미완료로 표시하고 같은 `disconnectKey` 로 다시 시도할 수 있게 한다. 마커만 기록된 상태, 요청 전송 성공, HTTP 200 만으로 "완료"를 표시하면 MUST NOT 안 된다(S5, 성공 미반환 규칙과 같다). 미완료일 때 consume 페이지에 "다시 시도" 링크를 두고 FE 고정 복귀 URL 에 `#retry` 표식을 붙여(`/oauth/disconnect#retry`) 보낸다. 재시도는 1단계부터 같은 `disconnectKey` 로 다시 시작한다. 만료되거나 삭제된 Grant 도 TTL 이나 기록된 만료시각만으로 "완료"를 판정하면 MUST NOT 이다. "완료"는 §10.2.a "Family 논리적 폐기 완료"의 조건(마커 기록, 열거 완전성, 강한 일관성 읽기로 폐기 또는 부재 확인, 조회 실패와 부재의 구분, `disconnectKey` 범위 유지, 새 Family 보존)을 모두 충족하고, 부재 Grant 를 참조하는 토큰·코드로 접근하거나 발급받을 수 없음을 확인했을 때만 쓴다(§4.7 검증 3단계, §17.2.c).
