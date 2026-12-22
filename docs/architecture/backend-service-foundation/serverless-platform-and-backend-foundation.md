@@ -1,11 +1,11 @@
 # 차세대 서버리스 플랫폼 전환 로드맵 · Backend Foundation · 저장소 전환 · Migration Toolkit 설계 (RPL-566)
 
-- 문서 상태: proposed (설계 제안. Owner 승인 전 결정 문서 아님)
+- 문서 상태: proposed (설계 제안. 설계 PR #129가 Owner 승인에 따라 dev에 병합됐다(merge `a67fece`). 결정 문서 아님. 구현 완료를 뜻하지 않는다)
 - 범위: 장기 방향(Lambda + DynamoDB 중심 전환)의 판정 기준, Backend Foundation 구조, 저장소 전환 가능성 조건, Migration Toolkit 설계
 - Canonical owner: `harness-foundation-docs`
 - 이 문서는 신규 저장소 생성, 패키지 게시, 라이선스 변경, 인프라 전환, Migration·Cutover 실행을 허가하지 않는다. 이 문서는 실행 허가가 아니다.
 - 계약 변경 없음. 이 문서는 기존 계약·ADR을 바꾸지 않고, 바꿀 때 필요한 조건과 목록만 적는다.
-- 사실 기준: 2026-12-21, `origin/dev` `fbe0c8f`. 코드 근거는 2026-12-21 읽기 전용 인벤토리로 확인했다. 코드 근거는 **dev 기준**과 **EPIC `epic/RPL-559-identity-dynamodb` `0024b34`(dev 미병합) 기준**을 구분해 표기한다. 확인하지 못한 항목은 UNKNOWN으로 표시한다.
+- 사실 기준: 2026-12-21, 문서 저장소 `origin/dev` `fbe0c8f`. 코드 기준: platform-services `dev` `7bb05e355bfd54e8ff816ce3f2fb8bca540fc8d0`, EPIC `epic/RPL-559-identity-dynamodb` `0024b344563227502e7c21dd8ac708ccc4dfc0e5`(dev 미병합). 이후 dev가 진행됐으므로(2026-12-22 확인 시 `a90c5d5`) 이 문서의 근거는 위 고정 SHA 기준이다. 코드 근거는 2026-12-21 읽기 전용 인벤토리로 확인했다. 코드 근거는 **dev 기준**과 **EPIC 기준**을 구분해 표기한다. 확인하지 못한 항목은 UNKNOWN으로 표시한다.
 - Owner 방향(2026-12-21): Relational-first Design / DynamoDB-first Runtime / Migration-ready 전략을 유지하고 공통 모듈 구현 우선순위를 올렸다(§1.1).
 - 단가·비용: 모든 금액은 **가정값**이다. 서울 리전 공식 단가는 확인하지 않았다.
 - 측정 수치: 이 문서의 실측 수치는 RPL-536의 Health Check 기동 실측뿐이다. 로그인 성능 수치로 쓰지 않는다.
@@ -49,7 +49,7 @@ Owner가 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 �
   2. Backend Foundation·Migration Toolkit 최소 구현
   3. Notification 적용으로 재사용성 검증 (두 번째 적용 후보)
   4. Finance·Carelog에 점진 적용
-- 기존 Owner Gate 유지: 신규 저장소, 패키지 공개, 실제 데이터 이관, DB Cutover, Aurora 제거.
+- 기존 Owner Gate 유지: 신규 저장소, 패키지 공개, 실제 데이터 이관, DB Cutover, Aurora 제거. 실제 데이터 이관과 DB Cutover는 각각 별도 Owner 승인이 필요하며, 이 문서는 어느 것도 승인하지 않는다.
 - 이 방향으로 §4.9(추출 시점)와 §6.5(공통 층 추출 시점)의 이전 기준("두 번째 도메인 때")을 갱신했다.
 
 ## §2. 이미 정해진 전제 (재론하지 않음)
@@ -224,7 +224,7 @@ Owner가 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 �
 
 - platform-core는 모듈러 모놀리스로 유지한다. 독립 서비스는 이미 정해진 OAuth·MCP·Snapshot Lambda만이다.
 - Identity 안의 Dev AI 전용 코드는 하위 모듈(`identity-devai`, `identity-devai-web`)로 **패키지 분리만** 하는 후보다(동작 불변, 실제 분리는 승인 후).
-- 라이브러리 추출은 실제 재사용 근거가 있을 때만 한다. 근거의 형태(같은 제품 안의 여러 호출처, 또는 다른 제품)는 §4.10 표에 항목별로 적는다. 제품 간 추출은 여전히 두 곳 이상의 소비자를 요구한다(rule of three).
+- 라이브러리 추출은 실제 재사용 근거가 있을 때만 한다. 근거의 형태(같은 제품 안의 여러 호출처, 또는 다른 제품)는 §4.10 표에 항목별로 적는다. 제품 간 추출은 여전히 두 곳 이상의 소비자를 요구한다(rule of three). Migration Toolkit은 현재 소비자가 Identity 1개뿐이므로, 명명된 두 번째 소비자 매핑이 확인되기 전까지 추출을 보류한다(RPL-600 시작 조건, §6.5).
 
 ### 4.2 영역 배치
 
@@ -249,7 +249,7 @@ Owner가 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 �
 | Persistence Adapter | DynamoAuditKeys.sk | 어댑터 5개 (에픽·PR #112 계열, 재확인 UNKNOWN) | 병합 후 |
 | Persistence Adapter | HmacEmailIndexKeyer | 런타임 + 이관 변환기 2곳 | 추출 |
 | Data Mapper | floorSeconds 시간 정밀도 규칙 | EPIC `IdentityItemConverter.java :117` 확인. dev에는 없음(EPIC 병합 PR #120, `2b5e4a6`). 변환기·검증기 4곳 + 발급기 | 규칙만 추출, 필드 매핑은 Adapter 내부 |
-| Migration Toolkit | IdentityMigrationVerifier, Issue 모델 | EPIC에만 있음. Identity 1회 사용 | 최소 구현으로 추출 (RPL-600·601, 2026-12-21 Owner 우선순위). 제품 매핑 정의는 제품 세션 몫 |
+| Migration Toolkit | IdentityMigrationVerifier, Issue 모델 | EPIC에만 있음. 소비자 1개(Identity), 확인된 두 번째 소비자 없음 | RPL-600·601 우선순위는 2026-12-21 Owner 결정. 추출은 RPL-600 시작 조건(명명된 두 번째 소비자 매핑, §6.5) 충족 시에만. 미충족이면 보류. 제품 매핑 정의는 제품 세션 몫 |
 | Lambda Runtime | StreamLambdaHandler, fail-closed 설정 | 1곳 | 보류. 체크리스트·시험으로 먼저 |
 | 이벤트·멱등·트랜잭션 | 트랜잭션 실행기, ClientRequestToken 멱등 | 위와 같음. Outbox Java 코드 0건(shared-audit DURABLE_OUTBOX는 enum뿐) | 트랜잭션·멱등 추출(RPL-596·598). Outbox 계약·relay 원형은 RPL-599에서 만든다. 범용 이벤트 발행 추상화는 금지(§4.9 금지 추상화) |
 | 공통 테스트 (TCK) | IdentityPortContractTest (dev 빈 뼈대), AccountStatusLedgerPortContractTest (EPIC) | dev: 하위 구현 0개. EPIC 0024b34: JPA(postgres:16-alpine)·DynamoDB Local 2.5.2 구현 2개, CI 필수(RPL-561 병합) | testFixtures 추출 + L2 동시성 시험 (RPL-597). 빈 뼈대는 실제 계약으로 채운다 |
@@ -290,7 +290,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 | (2) 독립 저장소 + GitHub Packages | 버전 경계 명확 | 저장소 생성은 Owner 승인 필요, 유지 비용 | 보류 |
 | (3) 모노레포 안 publish 모듈 | 게시와 개발 분리, 신규 저장소 불필요 | 모듈 경계 규율 필요 | **추천** |
 
-- 게시 시점: 첫 외부 소비자(Finance·Carelog DynamoDB Adapter 착수, 또는 Notification 적용 RPL-579) 때 (O-D). 구현 우선순위 상향은 게시 시점을 바꾸지 않는다.
+- 게시 시점: 첫 외부 소비자(Finance·Carelog DynamoDB Adapter 착수, 또는 Notification 적용 RPL-579) 때 (O-D). RPL-579는 Shared Notification Epic RPL-577의 하위 작업이다. 구현 우선순위 상향은 게시 시점을 바꾸지 않는다.
 - 버전: SemVer. foundation-bom으로 버전 묶음. 0.x는 호환성 미보장을 명시. japicmp로 CI 호환 검사. 계약 테스트 testFixtures 동봉.
 - 소비자 설정: `maven.pkg.github.com`, BOM, 정확한 버전 고정, dependency locking.
 
@@ -319,7 +319,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 
 | 후보 | 현재 사용처(사실) | 추출 시점 | 언어 독립 필요 |
 |---|---|---|---|
-| DynamoTransactions | identity adapter/dynamodb/DynamoTransactions.java :35-227 (dev에도 있음). 어댑터 7개(Registration, StatusStore, ConsentConfirmToken, EmailVerification, GoogleAccount, TokenSession, RefreshToken). GrantPending은 EPIC에서 삭제됐다. AccountStatusStoreException 결합 7곳(인벤토리 집계, 줄 목록 :3, :163, :184, :208, :213, :224 재확인) | RPL-596 (F1). 예외 결합 해제 후 | 의미 규칙(자리표시자 검사, 취소 원인 인덱스 판정, Conflict만 3회 재시도) |
+| DynamoTransactions | identity adapter/dynamodb/DynamoTransactions.java :35-227 (dev에도 있음). 어댑터 7개(Registration, StatusStore, ConsentConfirmToken, EmailVerification, GoogleAccount, TokenSession, RefreshToken). GrantPending은 EPIC에서 삭제됐다. AccountStatusStoreException 결합 7곳(EPIC `0024b34` `DynamoTransactions.java` 재확인: import :3, Javadoc :32, throw 5곳 :163, :184, :208, :213, :224) | RPL-596 (F1). 예외 결합 해제 후 | 의미 규칙(자리표시자 검사, 취소 원인 인덱스 판정, Conflict만 3회 재시도) |
 | HMAC 파생 | 4방식 상이: 이메일 인덱스 keyId#hex(HmacEmailIndexKeyer.java :31), 인증 코드 해시, loginfail-anon 접두(DynamoCredentialAdapter.java :223-231, keyId 없음), Owner 바인딩(OwnerBindingHasher.java :21, :34-44) | 코드 보류, 규칙·벡터만 | 필요 |
 | 시간 변환 | floorSeconds는 EPIC `IdentityItemConverter.java :117`에 있고 dev에는 없다(EPIC 병합 PR #120). ceil 함수는 코드에 없음 | 규칙·벡터 (F3 계약 범위) | 필요 |
 | Mapper | DynamoAccountProfileMapper 1곳 | 추출 안 함 | 아니오 |
@@ -353,7 +353,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 | EXTRACTABLE | 계약 테스트 기반 | EPIC `src/test/.../contract/AccountStatusLedgerPortContractTest.java:23`, 구현 2개(postgres:16-alpine, dynamodb-local 2.5.2), CI 필수 `rpl51-identity-failclosed-hosted.yml:67-68` | RPL-597 (F2) |
 | EXTRACTABLE | 테스트 Dynamo 대역 | I 테스트 InMemoryDynamoDb.java:40 | testFixtures 후보 |
 | EXTRACTABLE | 토큰·이메일 인덱스 | SecureTokenGenerator.uuidV4, HmacEmailIndexKeyer.java:31 | HMAC 파생 4방식은 규칙·벡터만(§4.9) |
-| EXTRACTABLE | Migration 모델·변환·검증 | EPIC `I/migration/`: IdentityMigrationModel, IdentityItemConverter.java:34(floorSeconds :117), IdentityReverseItemConverter.java:39, IdentityMigrationVerifier.java:37, IdentityMigrationGuards.java:26 | EPIC에만 있음. RPL-600 (M1) |
+| EXTRACTABLE (조건부: 두 번째 소비자 매핑 필요) | Migration 모델·변환·검증 | EPIC `I/migration/`: IdentityMigrationModel, IdentityItemConverter.java:34(floorSeconds :117), IdentityReverseItemConverter.java:39, IdentityMigrationVerifier.java:37, IdentityMigrationGuards.java:26 | EPIC에만 있음. 소비자 1개(Identity). RPL-600 (M1) 시작 조건 미충족 시 추출 보류(§6.5) |
 | REFERENCE_ONLY | 등록 유일성 guard 항목 | I/adapter/dynamodb/DynamoAccountRegistrationAdapter.java:23, :90-136 | 패턴 참조 |
 | REFERENCE_ONLY | 원장 잠금 포트 | AccountStatusLedgerPort.withLockedAccount (JPA·Dynamo 구현 2개). Javadoc에 "Aurora-side source of truth" 문구가 남아 있음 | 저장소 중립 문구로 고쳐 추출 |
 | REFERENCE_ONLY | 등록 포트 불일치 | AccountRegistrationPort(Dynamo만) vs IdentityAccountRegistrationPort(JPA) | 이름·계약 통일 필요 |
@@ -363,7 +363,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 | REFERENCE_ONLY | Finance 멱등 저장소 | Finance `JournalIdempotencyRepository`, `JournalIdempotencyRepositoryContractTests.kt:71` (Spring 예외 단언) | 계약 수정 필요 |
 | ABSENT | Outbox Java | shared-audit `DURABLE_OUTBOX`는 enum만 있음 | RPL-599 (F4) 신규 |
 | ABSENT | Dynamo 공통 오류 계층 | 없음 (PG 쪽은 `IdentityConstraintViolationTranslator`의 23505 변환만) | RPL-597·598에서 정의 |
-| ABSENT | L2 동시성 TCK | 없음 | RPL-597 (F2) 신규 |
+| ABSENT (일부 구현) | L2 동시성 TCK | foundation-dynamo에 DynamoDB Local 실제 엔진 동시 쓰기·원자성 시험 병합(`c5e5e14`, PR #125). Identity 계약 시험 이전은 RPL-559 Epic 대기 | RPL-597 (F2) 잔여 |
 | ABSENT | Migration 실행 틀 | Export/Import, dry-run CLI(C1), keyset checkpoint·resume(C2), 멱등 적재(C3), cutover helper | RPL-601 (M2) 신규 작성. 공통화 범위는 재사용 근거로 확정 |
 | ABSENT | 인프라 모듈 | platform-infra 재사용 DynamoDB Terraform 모듈 | 필요 시 별도 Epic 판단 |
 | ABSENT | 공개 패키지 | publishing 없음, 0.1.0-SNAPSHOT | 게시는 Owner Gate |
@@ -373,7 +373,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 
 ### 4.11 구현 작업 구성 (Epic RPL-595)
 
-이 PR은 새 Jira를 만들지 않았다. 아래 키는 이미 존재하는 Epic·하위 작업 키이며, 이 문서는 책임 경계만 정한다.
+설계 PR #129는 새 Jira를 만들지 않았다. 아래 키는 2026-12-22 Jira 조회 기준으로 존재가 확인된 Epic·하위 작업 키다(RPL-595 Epic, RPL-596~601 하위 작업, 모두 할 일(To Do)). 이 문서는 책임 경계만 정한다.
 
 | 키 | 항목 | 책임 경계 |
 |---|---|---|
@@ -385,14 +385,21 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 | [RPL-600](https://ranikunlabs.atlassian.net/browse/RPL-600) (M1) | Migration 공통 층 | C1~C6 중 재사용 근거가 있는 항목 |
 | [RPL-601](https://ranikunlabs.atlassian.net/browse/RPL-601) (M2) | Migration 실행 틀 (신규) | dry-run·checkpoint·멱등 적재 |
 
+구현 상태 (2026-12-22 확인, platform-services `dev` 기준):
+
+- RPL-596: 공통 모듈 `platform-core/foundation-dynamo`(DynamoTransactions 추출)는 `dev`에 있다(추출 커밋 `292b812`, 최신 `a90c5d5`, 2026-12-21).
+- RPL-596: Identity 호출처는 아직 전환되지 않았다. `dev`의 `platform-core/identity`는 `foundation.dynamo`를 import하지 않고 자체 `DynamoTransactions`를 계속 쓴다.
+- RPL-597 (부분 완료): foundation-dynamo에 DynamoDB Local 실제 엔진 동시 쓰기·원자성 시험이 `dev`에 병합됐다(`c5e5e1410b3a554f8c03d0ac7bb9c704c750561f`, PR #125). Identity 계약 시험 이전은 RPL-559 Epic을 기다린다. 나머지 범위는 RPL-597에 남아 있다.
+- 따라서 제품 전환은 완료되지 않았다. 이 상태는 공통 모듈과 시험의 존재일 뿐이며, 나머지 F2~F4·M1~M2 구현 완료나 Owner 승인을 뜻하지 않는다.
+
 책임 경계(중복 금지):
 
 - RPL-566: 이 설계 문서와 결정 기록. 구현하지 않는다.
 - RPL-559·RPL-565: Identity DynamoDB 전환과 데이터 이관 검증기. 이 Epic의 추출 원천이지만 전환 자체의 책임은 그쪽이다.
-- RPL-579: Notification Outbox 적용. Notification은 F4 결과의 첫 적용 후보다.
+- RPL-579: Notification Outbox 적용 (Shared Notification Epic RPL-577의 하위 작업). Notification은 F4 결과의 첫 적용 후보다.
 - RPL-552·RPL-564: 이 Epic과 별개. 책임을 나누어 다룬다.
 - 제품 적용(Finance·Carelog 점진 적용)은 이 Epic 완료 뒤 제품 세션이 맡는다.
-- 실제 데이터 이관·Cutover·Aurora 제거·신규 저장소·패키지 공개는 기존 Owner Gate다.
+- 실제 데이터 이관·Cutover·Aurora 제거·신규 저장소·패키지 공개는 기존 Owner Gate다. 실제 데이터 이관과 Cutover는 각각 별도 Owner 승인을 받아야 하며, 이 Epic(RPL-595)의 구현 완료가 승인을 대신하지 않는다.
 
 ## §5. 저장소 전환 가능성 (Track E)
 
@@ -493,8 +500,10 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 
 - 2026-12-21 Owner 결정으로 공통 층(C1~C6)의 구현 우선순위를 올렸다. M1(RPL-600)·M2(RPL-601)에서 최소 구현한다.
 - 최소 구현의 범위는 재사용 근거가 확인되는 항목으로 한정한다. C1~C3은 현재 코드가 없어 신규 작성이다.
-- 실제 데이터 이관, 제품 매핑 정의(도메인 층 D1~D4), Cutover는 제품 세션과 Owner Gate 밖의 일이다.
-- 이전 기준 "두 번째 도메인(Finance 저널) 때 추출"은 이 결정으로 대체한다. 두 번째 적용 후보는 Notification이다.
+- 이 Epic 범위 밖이며 제품 세션이 맡는다(제품 매핑 정의 D1~D4 포함). 실제 데이터 이관·Cutover는 기존 Owner Gate 대상이다. 각각 별도 Owner 승인이 필요하며 이 문서는 승인하지 않는다.
+- M1(RPL-600) 시작 조건: 추출 대상마다 명명된 두 번째 소비자와 매핑(어느 제품의 어느 파일·포트가 쓰는지)을 문서로 확인해야 한다. 없으면 해당 항목의 추출을 보류한다. RPL-600 수용 기준("소비자 1개뿐이면 추출 보류")과 같은 기준이다.
+- 현재 Migration Toolkit의 확인된 소비자는 Identity 1개다. 확인된 두 번째 소비자는 없다. Notification은 두 번째 적용 후보이며 확정된 소비자가 아니다.
+- 이전 기준 "두 번째 도메인(Finance 저널) 때 추출"은 2026-12-21 결정으로 대체했다. 이 대체는 구현 우선순위만 바꾼다. 추출 자체의 재사용 근거 요구는 그대로다.
 
 ### 6.6 PostgreSQL Adapter 가능성
 
@@ -512,6 +521,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 | P4 | 불가역: PostgreSQL 쓰기 차단, Aurora 축소 | 스냅샷 복원만 | **필수** (별도 승인) |
 
 - 운영 데이터 Migration은 이 문서의 승인 대상이 아니다. 실행은 별도 Owner 승인 후 별도 계획으로 한다.
+- 미결(Owner 확인 필요): P2 "이관 리허설(DEV 데이터)"의 Owner 승인 "불필요 (DEV만)"은 §1.1의 "실제 데이터 이관" Owner Gate와 충돌할 수 있다. 리허설이 실제 데이터 이관에 해당하는지 Owner가 판정하기 전까지 이 표의 "불필요"는 확정이 아니다. 이 문서는 판정하지 않는다.
 - 대상 데이터 규모는 UNKNOWN(U-10).
 
 ## §8. 문서 drift 목록 (수정은 각 문서 PR에서, 이 PR은 목록화만)
@@ -579,7 +589,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 - 비용 계산: 가정값만 사용. 실제 청구 데이터 조회 NOT_RUN.
 - 측정 M1~M5: NOT_RUN (설계만).
 - 2026-12-21 갱신: Java 빌드·시험(verifyModuleBoundaries, 계약 시험) NOT_RUN. 코드 저장소를 수정하지 않았고 인벤토리는 읽기 전용이다.
-- Jira 키(RPL-595~601) 존재 여부: NOT_RUN(이 세션에서 Jira 조회 도구를 쓰지 않았다. Owner 제공 키 기준).
+- Jira 키(RPL-595~601) 존재 여부: 확인됨(2026-12-22 Main의 Jira 조회. RPL-595 Epic, RPL-596~601 할 일(To Do)). 키 상태 변경은 이 문서 범위 밖이다.
 
 ### 10.3 다음 행동
 
