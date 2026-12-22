@@ -25,8 +25,8 @@ constraints:
   - "원가·예약 기록의 보관 기간(`<설정>`)이 정해지기 전에는 운영 접수 스위치를 켜지 않는다"
   - "AWS 리소스(DynamoDB 테이블, 일정 실행) 생성은 별도 Owner Gate다. 이 ADR로 승인되지 않는다"
   - "발효는 문서 상태가 accepted로 바뀌고 그 내용이 main에 병합된 때다(DEC-179). 발효는 구현 위임, AWS 리소스 생성, 유료 호출의 승인이 아니다"
-  - "Quota 기간의 월 기준은 Owner 결정 대기이며 발효 전에 확정해야 한다(§3.4)"
-  - "가입·이메일 인증·로그인만으로 어떤 자격도 자동 부여하지 않는다"
+  - "Quota 기간은 한국 시간(KST) 달력월이고, 어느 달에 셀지는 예약 시각으로 정한다(Owner 결정 2026-12-22, §3.4)"
+  - "가입·이메일 인증·로그인만으로 Commerce의 기능 이용 자격(Entitlement)을 자동 부여하지 않는다. Dev AI 제품 이용 자격(devAiAccess)은 이 문장의 대상이 아니다(§3.2)"
 affected_docs:
   - docs/adr/ADR-0012-shared-identity-commerce-boundary.md
   - docs/adr/ADR-0013-target-deployment-and-data-boundaries.md
@@ -44,6 +44,8 @@ affected_docs:
 evidence_refs:
   - "Owner 결정 (2026-12-22): 첫 구현 범위 승인. ADR-0012·0017·0018의 유예 중 필요한 부분만 명시적으로 해제. 결과 불명·실패·검증 실패는 차감하지 않음. 실제 제공 횟수는 비공개 제품 정책"
   - "Owner 결정 (2026-12-22): ADR-0017 부분 해제 후보 작성 승인. 첫 구현 후보는 Entitlement, 횟수 기반 Quota, 사용량 예약·확정·해제, 내부 원가 기록, Shared AI 실행 상태 연동. Proposed 작성과 계약 발효는 구분한다"
+  - "Owner 결정 (2026-12-22): 무료 사용량의 주기는 한국 시간 달력월, 귀속은 예약 시각 기준"
+  - "DEC-182 (RPL-446): Dev AI 제품 이용 자격은 이메일 인증 뒤 자동 부여. 정본은 Identity(§3.2)"
   - "ADR-0012: Commerce 책임(Subscription·Billing·Payment·Entitlement·Quota). 물리 구현과 배포 시점은 보류"
   - "ADR-0017: Commerce 구현 유예"
   - "ADR-0013: accepted. remaining_valid_scope가 PostgreSQL 목표 배치 원칙과 Commerce 미승인 상태를 유효로 적는다"
@@ -57,7 +59,7 @@ superseded_scope:
   - "ADR-0012 §6, ADR-0017, ADR-0018의 Commerce 구현 유예와 ADR-0013 remaining_valid_scope·§4, ADR-0020 remaining_valid_scope·§12의 Commerce 유예·미승인 상태 중 이 ADR §2의 구현 대상 범위 (Accepted 시)"
   - "ADR-0013의 PostgreSQL 목표 배치 원칙과 ADR-0020 §1·§6.1의 'future product/shared schemas'를 Commerce 1단계(§2 구현 대상) 데이터에 적용하는 부분. 이 범위의 저장소는 DynamoDB다 (Accepted 시)"
 remaining_valid_scope:
-  - "ADR-0012의 Identity와 Commerce 논리 경계, ADR-0017의 서비스 경계와 데이터 소유권은 그대로 유지한다"
+  - "ADR-0012의 Identity와 Commerce 논리 경계(Product Membership 항목과의 관계는 §3.2), ADR-0017의 서비스 경계와 데이터 소유권은 그대로 유지한다"
   - "ADR-0012·0017·0018의 Commerce 구현 유예와 ADR-0013·0020의 Commerce 미승인 상태는 §2 범위 밖에서 그대로 유지한다. ADR-0013·0020의 Audit 상태는 바꾸지 않는다"
   - "ADR-0013·0020의 데이터 소유권 분리, 서비스 간 직접 접근·FK·JOIN 금지와 다른 서비스의 PostgreSQL 스키마 배치는 그대로 유지한다. 구독·결제 등 §2 밖 Commerce 데이터의 저장소는 이 ADR이 정하지 않는다"
 replacement_decision_refs: []
@@ -112,21 +114,35 @@ Commerce 전체를 한 번에 구현하지 않는다. 결제 없이도 필요한
 | Credit | 소비할 잔액이 있는가 | Commerce (나중) |
 | Subscription | 약정이 살아 있는가 | Commerce (나중) |
 
-- Dev AI 접근 자격은 기존 정본을 그대로 쓴다. Commerce로 복사하거나 옮기지 않는다. Commerce에는 제품 접근을 뜻하는 기능 키를 만들지 않는다.
-- ADR-0012 본문은 Product Membership을 Commerce 책임으로 적는다. DEC-073은 그 부분만 제품 소유로 정렬하는 Owner 정책 방향을 기록했고, 공식 대체나 발효 선언은 아니다. 이 ADR은 그 방향을 따르며 Commerce에 Membership을 만들지 않는다.
+- 이름이 비슷한 두 자격은 서로 다른 정본이다.
+
+| | Dev AI 제품 이용 자격(`devAiAccess`) | Commerce 기능 이용 자격(Entitlement) |
+|---|---|---|
+| 답하는 질문 | Dev AI 제품에 들어올 수 있는가 | 플랫폼이 비용을 내는 이 기능을 쓸 수 있는가 |
+| 정본과 소유 | Identity의 `account_status` | Commerce의 Grant |
+| 부여 | 이메일 인증을 마치면 자동 부여(DEC-182, RPL-446) | 가입·이메일 인증·로그인만으로는 부여하지 않는다. Grant로만 부여한다 |
+
+- 한쪽을 부여하거나 회수해도 다른 쪽은 바뀌지 않는다. `devAiAccess`를 Commerce로 복사하거나 옮기지 않고, Commerce에는 제품 접근을 뜻하는 기능 키를 만들지 않는다.
+- ADR-0012와의 관계: ADR-0012 §1·§4.3은 Product Membership을 Commerce 책임으로 적는다. DEC-073·ADR-0024는 그 항목만 제품 소유로 정렬하는 Owner 정책 방향이고, 공식 대체나 발효 선언은 아니다.
+  - 이 ADR은 그 방향을 따른다. §2의 구현 대상에 Membership이 없고, Commerce에 Membership을 만들지 않는다. Entitlement는 Membership을 만들거나 대신하지 않는다.
+  - 이 ADR은 ADR-0012의 Membership 항목을 공식으로 대체하지 않는다. 공식 대체는 ADR-0024를 발효할 때 다룬다. 이 ADR이 ADR-0012에서 푸는 것은 §6의 Commerce 구현 유예 중 §2 범위뿐이다.
 - 유료 여부로 Role을 부여하지 않는다. 구독 상태를 요청 경로에서 직접 읽지 않는다. 구독은 Grant를 만들고 회수할 뿐이다.
 
 ### 3.3 자격 키와 결제 주체
 
 - 자격의 키는 계정과 제품이다. 사용량과 잔액의 키는 결제 주체와 제품이다.
 - 첫 범위는 개인 결제 주체뿐이고 계정과 1:1이다. 매핑은 계정 유일 조건으로 한 번만 만든다.
-- ADR-0024는 상업적 Entitlement를 "개인 BillingSubject 기반"으로 적는다. 이 ADR은 자격 키를 계정으로 두는 차이를 제안한다. 이유는 운영자·베타 부여에는 결제 계약이 없기 때문이다. ADR-0024가 발효 전이므로 이 ADR의 기준을 쓴다. ADR-0024가 발효될 때 이 차이를 함께 정리한다.
+- ADR-0024와의 관계: ADR-0024 §2는 Commerce 책임을 "개인 BillingSubject 기반 Subscription, Billing, Payment, Refund와 상업적 Entitlement"로 적는다. `service-boundaries.md` §3.1은 "개인 BillingSubject 기반 구독"으로 적는다. 이 ADR은 두 문장을 다음처럼 잇는다.
+  - 구독·청구·결제·환불과 사용량·잔액의 주체는 BillingSubject다. 두 문서와 같다.
+  - Entitlement를 저장하고 판정하는 키만 계정이다. 운영자·베타 부여에는 결제 계약이 없기 때문이다. ADR-0024 문구를 "Entitlement의 키도 BillingSubject"로 읽는 해석은 쓰지 않는다.
+  - 나중에 구독이 자격을 줄 때는 BillingSubject에 연결된 계정에 Grant를 만든다. 첫 범위에서는 계정과 1:1이라 대상 계정이 하나로 정해진다.
+  - ADR-0024는 발효 전이고 이 ADR은 그 본문을 고치지 않는다. 이 ADR이 발효되면 Entitlement 키는 이 절을 따른다. ADR-0024를 발효할 때 문구를 이 절에 맞춘다.
 
 ### 3.4 판정과 예약
 
 - 허용 판정은 서버에서만 한다. 강한 일관성 읽기와 조건부 쓰기로 하고 캐시를 두지 않는다.
 - 자격 확인과 Quota 예약은 하나의 DynamoDB 트랜잭션이다. 동작 5개(예약, 자격 HEAD, Grant, Quota, 동시 실행)와 모든 조건, 거부 사유를 정하는 방법은 통합 설계 §9.2 한 곳에만 정의한다.
-- 월간 횟수의 "월"은 KST 달력월을 제안한다. Owner 결정 대기다. 발효 전에 확정해야 하며, 저장 키라 나중에 바꾸기 어렵다. 어느 달에 셀지는 예약 시각으로 정한다.
+- 월간 횟수의 "월"은 한국 시간(KST) 달력월이다. 어느 달에 셀지는 예약 시각으로 정한다(Owner 결정 2026-12-22). 저장 키라 나중에 바꾸기 어렵다.
 - 예약에는 `window_id`, `feature_key`, `amount`, `price_version`을 저장한다. 모든 닫기·되돌림은 예약에 저장된 `window_id`·`feature_key`·`amount`만 쓴다. 원가 계산은 예약에 고정한 `price_version`을 쓴다.
 - 겹치는 Grant는 더하지 않는다. 무효한 Grant를 뺀 뒤 한도 정책의 명시적 순위가 높은 것을 쓰고, 순위가 같으면 `grantId` 순으로 앞선 것을 쓴다.
 - 단가표에 없는 모델은 `ModelNotPriced`로 거부한다. 예약·차감·원가를 만들지 않는다. 기동 때 설정된 모델과 단가표를 대조한다(통합 설계 §5).
@@ -134,7 +150,7 @@ Commerce 전체를 한 번에 구현하지 않는다. 결제 없이도 필요한
 - 예약·확정·해제는 모두 멱등이다. 업무 멱등은 항목 존재 조건으로 보장한다.
 - 결과가 저장된 실행만 확정(차감)한다. 실패·취소·결과 불명·결과 검증 실패는 사용자에게 차감하지 않는다(Owner 결정 2026-12-22). 결과 불명은 세 사실을 따로 확정한다. 사용자 차감 0, 예약 해제와 `indeterminate` 횟수 +1, 원가 미확정(`UNSETTLED_UNKNOWN`)이다. 원가는 대사 때 한 번만 보정할 수 있다. 세 기록은 원가 금액의 확정을 기다리지 않는다.
 - 정산·해제·되돌림의 완료 응답(`Done`·`AlreadyDone`·`AlreadyClosed`)은 두 가지를 확인한 뒤에만 돌려준다. 예약이 닫혔고, 넘겨받은 사용량(`usage`)의 모든 호출 항목이 원가 기록에 있다. 금액은 미확정이어도 된다. 원가 쓰기가 실패하면 예약이 닫혔어도 `Unavailable`을 돌려주고, 회수기가 같은 `usage`로 다시 부른다.
-- 예약 확인 기한이 지나면 실행이 아직 진행 중으로 보여도 예약을 `EXPIRED`로 푼다. 차감하지 않는다. 원가 항목은 여기서 만들지 않고 뒤에 온 정산·해제 호출이 만든다. 뒤늦게 성공이 확인돼도 다시 차감하지 않는다(통합 설계 §9.4).
+- 예약 확인 기한이 지나면 실행이 아직 진행 중으로 보여도 예약을 `EXPIRED`로 푼다. 차감하지 않는다. 원가 항목은 여기서 만들지 않고 뒤에 온 정산·해제·되돌림 호출이 `usage`로 만든다. 이 호출은 예약을 `EXPIRED`로 둔 채 원가를 기록한 뒤 `AlreadyClosed`를 받는다. 뒤늦게 성공이 확인돼도 다시 차감하지 않는다(통합 설계 §9.4).
 - 제품이 결과를 거부하면 실행 식별자로 통보하고, Commerce가 차감을 한 번만 되돌린다. 거부 되돌림 횟수도 계정별로 센다. 되돌림 횟수가 상한에 이르면 새 예약을 거절한다. 상한은 설정값이고, 없으면 거절한다.
 - 남용은 계정별 시작 횟수, 결과 불명 횟수, 되돌림 횟수, 실행당 토큰과 시간 제한으로 막는다. 장애 때문에 쌓인 시작·결과 불명·되돌림 횟수는 감사 기록이 남는 운영자 초기화를 제안한다. Owner 결정 대기다.
 - 제품 거부와 정산·삭제 기한이 겹치는 순서별 규칙 중 예약·되돌림은 통합 설계 §9.5의 예약·되돌림 행을 따른다. 접수·재조회 행은 ADR-0029가 발효될 때까지 제안이다. 어느 순서로 도착해도 순 차감은 0이다.
@@ -185,7 +201,7 @@ Commerce 전체를 한 번에 구현하지 않는다. 결제 없이도 필요한
 ## 6. 발효 조건
 
 - Architecture 검토와 Owner 승인.
-- Quota 기간의 월 기준(§3.4)을 Owner가 확정한다.
+- Quota 기간의 월 기준은 확정됐다(Owner 결정 2026-12-22, §3.4). 남은 조건이 아니다.
 - 발효는 문서 상태가 accepted로 바뀌고 그 내용이 `main`에 병합된 때다. `dev` 병합은 발효가 아니다(DEC-179). `proposed`인 문서는 `main`에 있어도 효력이 없다.
 - 발효는 구현 위임, AWS 리소스 생성, 유료 호출의 승인이 아니다. 결제 활성화와 가격 정책도 각각 별도 승인이 필요하다.
 - 통합 설계에서 이 ADR과 함께 효력을 갖는 절은 그 문서 머리말의 "절별 효력" 표를 따른다. 나머지 절은 제안으로 남는다.
