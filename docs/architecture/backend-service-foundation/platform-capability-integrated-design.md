@@ -433,7 +433,7 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 - 임대 길이는 "Runtime이 강제하는 실행 전체 제한 시간 + 종료 유예 + 시계 오차"보다 길게 잡는다. 작업자는 그 제한 시간을 넘기면 스스로 멈춘다. 회수 시점에 원래 작업자가 이미 끝나 있어야 한다.
 - SDK·HTTP 계층 재시도는 0회다(연결 재전송 포함). 실행당 모델 호출 최대 1회는 별도 약속이며 시험 기준은 ADR-0029 §2.10이다. 둘 중 하나라도 깨지면 호출 수가 곱해진다.
 
-정산 상태(`settlement`) 전이. 아래 표는 §9.1·§9.4·§9.5·§14.3·§14.7·§14.8과 ADR-0029 §2.3에 적힌 사건만 옮긴 것이다.
+정산 상태(`settlement`) 전이. 아래 표는 §9.1·§9.3·§9.4·§9.5·§14.3·§14.7·§14.8과 ADR-0029 §2.3에 적힌 사건만 옮긴 것이다.
 
 | 현재 | 사건 | 다음 | 출처 |
 |---|---|---|---|
@@ -443,7 +443,7 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 | `RESERVING` | 예약 응답을 모름 | `PENDING_RELEASE`(실행 `FAILED`) | §9.1, §14.8 |
 | `RESERVED` | 확정(실행 `SUCCEEDED`)과 같은 쓰기 | `PENDING_SETTLE` | §9.3, §14.8 |
 | `RESERVED` | 해제 대상 종료(`FAILED`·`CANCELLED`·`INDETERMINATE`) | `PENDING_RELEASE` | §9.4, §14.8 |
-| `PENDING_SETTLE` | 정산 호출이 `Done`·`AlreadyDone`(거부 표시가 없을 때만) | `DONE` | §9.1, §9.5, §14.8 |
+| `PENDING_SETTLE` | 정산 호출이 `Done`·`AlreadyDone`(거부 표시가 없을 때만) | `DONE` | §9.1, §9.3, §9.5, §14.8 |
 | `PENDING_SETTLE` | Commerce가 먼저 만료 처리, 정산 호출이 `AlreadyClosed`(거부 표시가 없을 때만) | `DONE` | §14.8 |
 | `PENDING_RELEASE` | 해제 호출이 `Done`·`AlreadyDone`·`AlreadyClosed` | `DONE` | §14.8 |
 | `NOT_REQUIRED` | 예약 호출 전 종료(`FAILED`·`CANCELLED`)와 같은 쓰기 | `DONE` | §14.3, §14.8 |
@@ -452,7 +452,7 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 | `DONE`(실행 `SUCCEEDED`, 거부 표시 없음) | 제품 거부 첫 접수, 같은 쓰기에서 삭제 기한 제거 | `PENDING_REVERSE` | §9.5, §14.3, ADR-0029 §2.3 |
 | `PENDING_REVERSE` | 되돌림 호출이 `Done`·`AlreadyDone`·`AlreadyClosed` | `DONE` | §14.7, §14.8, ADR-0029 §2.3 |
 
-- 이미 접수된 거부의 재전송은 200으로 답하고 첫 접수를 유지한다(§8). 되돌림 응답을 모르거나 `Unavailable`·`Mismatch`를 받으면 `PENDING_REVERSE`로 두고 회수기가 다시 부른다(ADR-0029 §2.3). `Mismatch`는 경보도 남긴다. 정산·해제도 응답을 모르거나 `Unavailable`·`Mismatch`를 받으면 대기 상태를 유지한다.
+- 이미 접수된 거부의 재전송은 200으로 답하고 첫 접수를 유지한다(§8). 되돌림 응답을 모르거나 `Unavailable`·`Mismatch`를 받으면 `PENDING_REVERSE`로 두고 회수기가 다시 부른다(ADR-0029 §2.3). `Mismatch`는 경보도 남긴다. 정산·해제도 같다. 대기 상태로 두고 회수기가 다시 부르며, `Mismatch`는 경보를 남긴다.
 - `settlement`가 `RESERVED`인 동안에는 제품 거부를 접수하지 않는다. 거부는 실행이 `SUCCEEDED`일 때만 받고, `SUCCEEDED`는 `PENDING_SETTLE`과 같은 쓰기로 남기기 때문이다(§8, §9.3, §14.8). §14.7의 `RESERVED`는 Commerce 예약 상태다. 이때 실행은 `PENDING_REVERSE`를 거치고 예약은 `RELEASED`(사유 `PRODUCT_REJECTED`)가 된다.
 
 ### 9.2 예약 상태
@@ -802,8 +802,9 @@ ADR 후보:
 - Provider마다 포함 관계가 다르다. OpenAI는 캐시 입력이 입력 합계에, 추론 토큰이 출력 합계에 포함된다. Anthropic은 캐시 읽기·쓰기가 입력과 따로 온다.
 - 과금 칸은 서로 겹치지 않는 넷이다: `inputUncached`, `inputCacheRead`, `inputCacheWrite`, `output`.
 - `reasoningIncluded`와 Provider 원본 합계는 참고값이다. 단가를 곱하지 않는다.
-- OpenAI 변환: `inputUncached = prompt − cached − cacheWrite`, `inputCacheRead = cached`, `inputCacheWrite = cacheWrite`, `output = completion`(추론 포함).
-- Provider가 캐시 쓰기 수를 주지 않으면 `inputCacheWrite`와 `inputUncached`는 비워 두고 측정 상태는 미확정이다. 합계 검산으로는 이 누락을 찾을 수 없다. Provider가 0을 명시한 경우만 0으로 확정한다.
+- OpenAI 변환(Responses API 공식 예제 기준): `inputUncached = prompt − cached − cacheWrite`, `inputCacheRead = cached`, `inputCacheWrite = cacheWrite`, `output = completion`(추론 포함). `prompt`는 `input_tokens`, `completion`은 `output_tokens`에 대응한다.
+- 미확인: 지금 쓰는 Chat Completions에서도 캐시 쓰기가 `prompt_tokens`에 포함되는지는 공식 문장으로 확인하지 못했다. 확인 전에는 이 식을 Chat Completions에 확정 규칙으로 적용하지 않는다.
+- 확인 전 Chat Completions 처리: 캐시 쓰기 수가 없거나 0보다 크면 `inputUncached`를 비우고 미확정으로 둔다. 받은 캐시 쓰기 수는 보존한다. Provider가 0을 명시하고 검산이 맞을 때만 확정한다. 이 경우는 포함 여부와 무관하게 `prompt − cached`가 같기 때문이다.
 - 근거: https://developers.openai.com/api/docs/guides/prompt-caching (2026-12-22 확인, 확인자는 독립 검수자).
 - 검산: 과금 칸의 합이 Provider 합계와 다르거나 음수이면 추정하지 않고 `UNSETTLED_UNKNOWN`과 경보로 남긴다. 모르는 토큰 종류가 오면 같다.
 - 변환은 Shared AI, 단가 적용은 Commerce가 한다.

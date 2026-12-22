@@ -120,7 +120,7 @@ Commerce 전체를 한 번에 구현하지 않는다. 결제 없이도 필요한
 - 원가 단위는 정수 pico-USD(1조분의 1 USD)와 단가 버전이다. 단가는 "토큰 100만 개당 USD"를 토큰 1개당 pico-USD 정수로 바꿔 저장한다. 곱셈은 넘침 검사를 하고, 기간 합계는 64비트 정수가 아닌 임의 정밀도 수로 계산한다.
 - 원가 기록은 계산값이다. 확정액은 Provider 청구서다.
 - 토큰 수와 호출 수는 Shared AI Runtime이 측정해 넘긴다. 단가 버전 적용, 통화 환산, 원가 기록의 보관은 Commerce가 한다. 원가 산정 로직과 기록은 Commerce 한 곳에만 둔다.
-- Provider마다 토큰 포함 관계가 다르므로 과금 칸은 서로 겹치지 않는 넷으로 둔다: `inputUncached`, `inputCacheRead`, `inputCacheWrite`, `output`. 추론 토큰과 Provider 원본 합계는 참고값이며 단가를 곱하지 않는다. OpenAI 변환은 `inputUncached = prompt − cached − cacheWrite`, `inputCacheRead = cached`, `inputCacheWrite = cacheWrite`, `output = completion`(추론 포함)이다. Provider가 캐시 쓰기 수를 주지 않으면 `inputCacheWrite`와 `inputUncached`는 비우고 미확정으로 둔다. 과금 칸의 합이 Provider 합계와 다르거나 음수이면 추정하지 않고 `UNSETTLED_UNKNOWN`과 경보로 남긴다.
+- Provider마다 토큰 포함 관계가 다르므로 과금 칸은 서로 겹치지 않는 넷으로 둔다: `inputUncached`, `inputCacheRead`, `inputCacheWrite`, `output`. 추론 토큰과 Provider 원본 합계는 참고값이며 단가를 곱하지 않는다. OpenAI 변환(Responses API 공식 예제 기준)은 `inputUncached = prompt − cached − cacheWrite`, `inputCacheRead = cached`, `inputCacheWrite = cacheWrite`, `output = completion`(추론 포함)이다. `prompt`는 `input_tokens`, `completion`은 `output_tokens`에 대응한다. Chat Completions에서 캐시 쓰기가 `prompt_tokens`에 포함되는지는 공식 문장으로 확인하지 못했다. 확인 전에는 이 식을 Chat Completions에 확정 규칙으로 적용하지 않는다. 확인 전 Chat Completions에서 캐시 쓰기 수가 없거나 0보다 크면 `inputUncached`를 비우고 미확정으로 두며, 받은 캐시 쓰기 수는 보존한다. Provider가 0을 명시하고 검산이 맞을 때만 확정한다. 과금 칸의 합이 Provider 합계와 다르거나 음수이면 추정하지 않고 `UNSETTLED_UNKNOWN`과 경보로 남긴다.
 - Provider 인증·권한 거부(401·403)로 받은 호출의 원가는 과금 근거를 확인하기 전까지 `UNSETTLED_UNKNOWN`이다. 0으로 확정하지 않는다(Owner 결정 2026-12-22).
 - 원가 항목과 예약 기록은 대사에 필요한 기간만 보존한다. 무기한으로 두지 않는다. 기간은 `<설정>`이다.
 
