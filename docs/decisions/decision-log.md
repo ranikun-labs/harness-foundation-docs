@@ -5896,7 +5896,7 @@ superseded_by: []
 - Owner 결정 대기: 패키지 `@ranikun-labs/react-ui`의 공개 여부. 저장소 공개 방향이 패키지 공개를 승인하지 않는다.
 - 아래 "공개 전 선행 조건"은 여전히 제안이며 이번 확정에 포함되지 않는다. 그 자체로 공개를 막지 않지만, 저장소별 최종 승인을 요청할 때 항목별 결과(확인·미확인·공개 전에는 불가)를 Owner에게 함께 낸다. 비밀값이 발견되면 차단 사유로 처리한다.
 
-관찰 사실(2026-12-22, REST 조회): 위 대상 4곳(oh-my-ai-fe, design-system, carelog-fe, finance-harness-fe)은 모두 private이다. 방향이 확정됐을 뿐 아직 공개되지 않았다.
+관찰 사실(2026-12-22, REST 조회): 위 대상 4곳(oh-my-ai-fe, design-system, carelog-fe, finance-harness-fe)은 결정 당시 모두 private이었다. 같은 날 이후 design-system이 public으로 전환됐다. 나머지 3곳은 private이다. design-system 저장소 공개는 패키지 `@ranikun-labs/react-ui`의 공개를 뜻하지 않으며, 패키지의 공개와 읽기 권한은 Owner 결정 대기다.
 
 결정(2026-12-11):
 - 기존 Private 우선 전략을 Public-first로 바꾼다. 기본값은 공개이고, 예외만 비공개로 둔다.
@@ -5912,6 +5912,7 @@ superseded_by: []
 - public 11개: oh-my-ai, harness-foundation-docs, carelog-be, finance-harness-be, platform-services, platform-infra, finance-harness-architecture, shared-ai-architecture, carelog-architecture, react-product-foundation, finance-harness-docs
 - private 3개: finance-harness-fe, carelog-fe, design-system
 - 관찰 사실이며 공개 범위 정책의 확정이 아니다.
+- 갱신(2026-12-22, REST 조회, 위 14개와 이후 생성된 oh-my-ai-fe 기준): public 12개(위 11개와 design-system), private 3개(oh-my-ai-fe, carelog-fe, finance-harness-fe). 위 목록은 2026-12-11 당시 기록으로 보존한다.
 
 공개 전 선행 조건(제안, Owner 원문에 없는 운영안이다. 저장소를 public으로 바꾸기 전에 모두 확인한다):
 - secret scanning과 push protection을 활성화한다.
