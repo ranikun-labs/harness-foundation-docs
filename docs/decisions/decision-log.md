@@ -5884,7 +5884,7 @@ superseded_by: []
 **Approval source:** Owner 결정 2026-12-11(요지 기록, 당시 status는 proposed), Owner 확정 2026-12-22(Main 세션 직접 지시 "Public-first 전략 확정 및 공개 차단 요소 종결", 아래 확정 블록에 요지 인용). 공개 범위의 실제 변경은 기존 Owner 승인 절차를 따른다. 기록 티켓: [Jira RPL-393](https://ranikunlabs.atlassian.net/browse/RPL-393).
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
-**확정(2026-12-22, RPL-393, Owner 지시. 2026-12-11 본문은 보존하고, 서로 다르면 이 블록을 우선한다):**
+**확정(2026-12-22, RPL-393, Owner 지시. 2026-12-11의 결정·관찰 사실·선행 조건 목록은 보존하고, 상충·constraints·consequences·affected_docs는 현재 상태로 갱신했다. 서로 다르면 이 블록을 우선한다):**
 - 방향: "CI/CD가 필요한 제품 저장소는 Public으로 운영한다는 기존 전략을 유지한다." Private 유지와 유료 전환을 기본 해결책으로 삼지 않는다.
 - 비공개 유지: "개인 정책 및 반드시 비공개로 보호해야 하는 정보는 Private으로 유지한다." ai-instructions는 공개 대상에서 제외한다.
 - 대상과 순서: 1) oh-my-ai-fe, 2) design-system, 3) carelog-fe, 4) finance-harness-fe. 위험이 해소된 저장소부터 차례로 준비 완료로 판정하며, 네 곳이 모두 준비될 때까지 먼저 준비된 저장소를 멈추지 않는다.
@@ -5894,6 +5894,7 @@ superseded_by: []
 - 승인 범위: 공개 운영 방향 확정과 사전 준비 실행까지다. 실제 visibility 변경은 저장소별 최종 Owner 승인 후 한다.
 - design-system은 공개하더라도 All rights reserved 라이선스를 유지한다.
 - Owner 결정 대기: 패키지 `@ranikun-labs/react-ui`의 공개 여부. 저장소 공개 방향이 패키지 공개를 승인하지 않는다.
+- 아래 "공개 전 선행 조건"은 여전히 제안이며 이번 확정에 포함되지 않는다. 그 자체로 공개를 막지 않지만, 저장소별 최종 승인을 요청할 때 항목별 결과(확인·미확인·공개 전에는 불가)를 Owner에게 함께 낸다. 비밀값이 발견되면 차단 사유로 처리한다.
 
 관찰 사실(2026-12-22, REST 조회): 위 대상 4곳(oh-my-ai-fe, design-system, carelog-fe, finance-harness-fe)은 모두 private이다. 방향이 확정됐을 뿐 아직 공개되지 않았다.
 
@@ -5925,16 +5926,16 @@ superseded_by: []
 - oh-my-ai `docs/architecture/remote-harness-server.md` D1·D2·D7(상품화 시 비공개 전환)과 상충한다. Owner 재결정 대기.
 - oh-my-ai `instructions/harness.md:221`(internal planning docs를 비공개로 두는 방침)과 상충한다. Owner 재결정 대기.
 
-관련 DEC(본문 미수정): DEC-085(GitHub·OIDC·IAM 정본은 platform-infra Terraform), DEC-067(Shared Gateway·Identity 물리화, platform-services visibility 미결 근거).
+관련 DEC(본문 미수정): DEC-085(GitHub·OIDC·IAM 정본은 platform-infra Terraform), DEC-067(Shared Gateway·Identity 물리화, platform-services visibility는 당시 미결로 기록. 이 DEC로 방향 확정).
 
 constraints:
-- 공개 전 선행 조건을 모두 확인하기 전에는 해당 저장소를 public으로 바꾸지 않는다(제안).
+- 공개 전 선행 조건을 모두 확인하기 전에는 해당 저장소를 public으로 바꾸지 않는다(제안, 확정 블록 참조).
 - visibility 변경을 Terraform으로 하지 않는다. 변경 뒤에는 REST 읽기로 실제 상태를 확인한다.
 - 비공개 예외 목록을 넓히거나 줄이는 변경은 새 DEC로 한다(제안).
 - DEC-085 예외는 저장소 visibility 변경에 한정한다. 다른 설정 변경으로 넓히지 않는다.
 - 남은 상충 2건(oh-my-ai)이 Owner 재결정으로 정리되기 전에는 해당 저장소의 기존 비공개 문서 방향을 바꾸지 않는다.
 
-consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 남은 상충 2건과 design-system `PUBLISHING.md` §13 문구가 정리되기 전까지 저장소별 공개 방향이 문서마다 다를 수 있다.
+consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 남은 상충 2건과 design-system `PUBLISHING.md` §13 문구가 정리되기 전까지 저장소별 공개 방향이 문서마다 다를 수 있다. 패키지 `@ranikun-labs/react-ui`가 비공개로 남으면, 공개된 소비 저장소(carelog-fe, finance-harness-fe)의 CI 설치 경로를 다시 정해야 한다(design-system `PUBLISHING.md`의 비공개 전환 전제가 사라짐). 두 저장소의 공개 승인 전에 정한다.
 affected_docs:
 - docs/master/product-architecture-master.md (미결 14, visibility 정책 문장)
 - docs/governance/portfolio-work-management-governance.md (platform-services visibility 행)
