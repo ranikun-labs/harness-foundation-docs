@@ -188,6 +188,7 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 ### 3.10 PostgreSQL Outbox 호환 계약
 
 - 호환 계약: Outbox 행의 필드, `event_id` 생성 시점, `published_at` 규칙, 재생 절차는 DynamoDB Outbox 항목과 같은 의미를 가진다(§4.6).
+- 현황: 공통 모듈에 PostgreSQL Adapter가 없다(§4.7). 공통 모듈로 이 경로를 쓰려면 Adapter를 먼저 만들고 공통 계약 시험을 통과해야 한다.
 - Producer는 두 저장소 중 하나의 Outbox만 쓴다. Dual Write는 금지다(ADR-0027).
 
 ## 4. (b) DynamoDB Streams 실패 복구와 오래된 미발행 재처리 (주력 경로)
@@ -239,6 +240,27 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 - 재생(replay): 같은 `event_id`로 다시 발행한다. Consumer가 ProcessedEvent로 걸러낸다. 재생 절차는 Runbook으로 둔다(§11.2).
 - 결정적 event ID: Outbox 행을 만들 때 `event_id`를 생성하고, 재발행 때 바꾸지 않는다(정본 envelope §6).
 - TTL 삭제는 지연될 수 있으므로 TTL로 발행 여부를 판단하지 않는다.
+
+### 4.7 공통 Outbox 모듈 현황 (2026-12-22, platform-services dev `5db629b` 확인)
+
+`platform-core/foundation-outbox`(RPL-599, PR #128·#129·#131·#133·#135·#140·#142)가 dev에 병합돼 있다. 라이브러리이며 아직 어떤 앱도 쓰지 않는다.
+
+| 구분 | 항목 |
+|---|---|
+| 있음 | 기록·Relay Port, DynamoDB Adapter, 기준 구현용 InMemory Adapter(운영용 아님), 모든 Adapter가 통과해야 하는 공통 계약 시험 |
+| 있음 | Relay 실행기 `OutboxRelayRunner.runOnce(limit, relayId)`. 호출할 때만 한 번 돈다. 스스로 주기 실행하지 않는다 |
+| 있음 | DEAD 조회(`listDead`)와 명시 재처리(`requeueDead`). 자동 재처리는 없다 |
+| 있음 | 손상 항목 격리와 복구(DynamoDB Adapter). §6.3의 Consumer Quarantine과 다른 기능이다 |
+| 없음 | PostgreSQL Adapter, SQS 발행 구현, Consumer, 앱 연결, Streams 연결, 주기 실행, 테이블·색인 생성, 발행 완료 항목 TTL |
+
+이 모듈과 §4 설계는 다음이 다르다. RPL-579가 시작하기 전에 어느 쪽으로 맞출지 정한다(O-11).
+
+| 항목 | §4 설계 | 모듈 구현 |
+|---|---|---|
+| 보정 색인 | `pending_shard` + `created_at`, 미발행 항목만 | `gsi_pk = DUE#<shard>` + `gsi_sk = <due_at>#<event_id>`. PENDING·RETRY_WAIT·LEASED가 들어가고, 같은 색인에 DEAD·QUARANTINE 파티션이 있다 |
+| 상태 | PENDING과 발행 완료만 기술 | PENDING, LEASED, RETRY_WAIT, PUBLISHED, DEAD. 임대와 fence 사용 |
+| 빠른 경로와 보정의 구분 | 5분 유예(§4.3) | 유예 없음. `due_at`이 지난 항목은 바로 임대한다 |
+| 샤드 수·시도 한도·임대 시간 | 샤드 10. 한도와 임대 시간은 없음 | 기본값 없음. 호출자가 정한다. §7의 5회·60초는 발송(Dispatch) 값이며 Relay 값이 아니다 |
 
 ## 5. (c) DynamoDB 접근 패턴, 테이블, GSI, 조건부 쓰기 (주력 경로)
 
@@ -298,9 +320,10 @@ GSI1 `unread-by-user` (sparse, core):
 | 시각 변경(fire_at 변경) | META 조건(status = ACTIVE, version = n) 갱신(version n+1, fire_at 변경) + 옛 포인터 삭제 + 새 포인터 생성. 한 트랜잭션 |
 | 내용 변경(시각 불변) | META 조건(status = ACTIVE, version = n) 갱신(version n+1) + 포인터 Update(version = n+1). 한 트랜잭션. 포인터 키에는 Update만 쓰고 Delete를 같이 넣지 않는다. TransactWriteItems는 같은 키의 중복 작업을 거부한다 |
 | 취소(발화 전) | META 조건(status = ACTIVE, version = n) → CANCELLED(version n+1) + 포인터 삭제. 한 트랜잭션 |
-| 취소(발화 후) | META 조건 없이 `cancelled_after_fire = true`만 설정(상태는 FIRED 유지). 대기 중 Dispatch는 §9.1에서 suppressed |
+| 취소(발화 후) | META 조건(status = FIRED, source_version < :v) → `cancelled_after_fire = true`, `source_version = :v`. status(FIRED)·version·fire_at·fired_version은 바꾸지 않고 포인터도 만들지 않는다. 대기 중 Dispatch는 §9.1에서 suppressed |
 | 발화 | §8.2. 강한 일관성 읽기 후 한 트랜잭션: 포인터 Delete(조건 version = v) + META Update(조건 status = ACTIVE, version = v, fire_at 일치 → FIRED) + Intent·Inbox·Dispatch Put |
 
+- 이벤트로 들어온 생성·변경·취소에는 위 조건에 더해 §6.5의 `source_version` 조건이 항상 붙는다. 발화 뒤의 시각·내용 변경은 `status = ACTIVE` 조건에서 거부되며 META와 포인터를 바꾸지 않는다.
 - 한 트랜잭션 안에서 같은 키에 두 작업을 넣지 않는다. 발화 트랜잭션은 포인터 키와 META 키를 각각 한 번씩만 쓴다.
 
 ### 5.5 TransactWriteItems 경계
@@ -369,7 +392,7 @@ GSI1 `unread-by-user` (sparse, core):
 - 예약 관련 이벤트 type(예: `*.scheduled`, `*.rescheduled`, `*.cancelled`)은 `aggregate_version`을 필수로 한다(정본 envelope §9). Producer가 빠뜨리면 검증 실패다.
 - 적용 조건:
   - 생성·변경: 조건 `attribute_not_exists(pk) OR (source_version < :v AND status = ACTIVE)`. 성공 시 `source_version = :v`. FIRED와 CANCELLED 항목은 되살리지 않는다.
-  - 취소: 항목이 없으면 tombstone(`status = CANCELLED`, `source_version = :v`)을 만든다. 상태가 ACTIVE이면 `CANCELLED`로 바꾸고 `source_version = :v`로 한다(조건 `source_version < :v`). 상태가 FIRED이면 상태를 바꾸지 않고 `cancelled_after_fire = true`만 둔다. 저장된 `source_version`이 v 이상이면 낡은 취소이므로 아무것도 쓰지 않고 ProcessedEvent만 남기고 ACK한다. 취소는 최종이다. CANCELLED 항목은 ACTIVE로 돌아가지 않으며 재예약은 새 `schedule_id`로 한다.
+  - 취소: 항목이 없으면 tombstone(`status = CANCELLED`, `source_version = :v`)을 만든다. 상태가 ACTIVE이면 `CANCELLED`로 바꾸고 `source_version = :v`로 한다(조건 `source_version < :v`). 상태가 FIRED이면 같은 조건(`source_version < :v`)으로 `cancelled_after_fire = true`와 `source_version = :v`만 쓰고 상태는 FIRED로 둔다(§5.4 취소(발화 후)와 같은 규칙). `cancelled_after_fire`는 한 번 true가 되면 되돌리지 않는다. 저장된 `source_version`이 v 이상이면 낡은 취소이므로 아무것도 쓰지 않고 ProcessedEvent만 남기고 ACK한다. 취소는 최종이다. CANCELLED 항목은 ACTIVE로 돌아가지 않으며 재예약은 새 `schedule_id`로 한다.
     - 취소 쓰기의 조건이 실패하면 항목을 강한 일관성으로 다시 읽고, 읽은 상태에 맞는 분기로 다시 적용한다. 상태가 FIRED이면 `cancelled_after_fire` 분기로 간다. 상태를 추측해 덮어쓰지 않는다.
 - 결과:
   - 생성 v1 → 취소 v2: 취소가 적용돼 CANCELLED.
@@ -401,27 +424,29 @@ sending -- 응답 성공 --> provider_accepted
 sending -- 4xx 확정 실패 --> permanent_failure
 sending -- 일시 실패(응답 확인) --> retry_wait
 sending -- 응답 없음·시간 초과(이메일) --> unknown_outcome   (재발송 없음, 결정 2 추천안 기준·미확정)
-sending -- 응답 없음(Web Push) --> lease 만료 뒤 §7.2 보정
+sending -- 응답 없음(Web Push) --> lease 만료 뒤 §7.2 보정 (attempt < 5: retry_wait, attempt >= 5: dead)
+leased  -- lease 만료, attempt >= 5 --> dead   (외부 호출 없이 종료, §7.2)
 suppressed: 발송 직전 재검증 실패(계정 비활성, 수신 설정 꺼짐, 억제 목록, 예약 상태 불일치 등)
 dead: 최대 시도 또는 재시도 기간 초과
 ```
 
 - 상태 `sending`과 `unknown_outcome`은 입력 명세에 없던 상태다(Drift D17).
 - 모든 채널의 시도 횟수 한도는 5회다. claim마다 `attempt`를 올린다.
+- `dead`는 종료 상태다. due 인덱스에서 빠지고 claim 대상이 아니며, 자동으로 다시 처리하지 않는다. 운영자가 `dead`를 되돌리는 절차는 v1에 없다. 필요하면 이 문서를 먼저 고친다.
 - `retry_wait`는 대기 상태다. `next_at`이 지나면 §7.2 claim이 바로 `leased`로 바꾼다. `pending`은 Dispatch 생성 직후의 첫 상태뿐이다.
 - 백오프는 실패 뒤에만 기다린다. 1회차 실패 뒤 1분, 2회차 뒤 5분, 3회차 뒤 15분, 4회차 뒤 1시간을 쓰고, 5회차 실패는 dead다. 4시간 단계는 이 5회 한도에서 쓰지 않는다. 조회 실패 백오프(1분~최대 4시간)는 `attempt`에 세지 않는 별도 경로다.
 
 ### 7.2 Lease, fencing, 만료 인수
 
-- claim 조건: `status ∈ {pending, retry_wait} AND next_at <= now`, 또는 `status = leased AND lease_until < now`. 성공 시 `fence = fence + 1`, `attempt = attempt + 1`, `lease_until = now + 60초`.
+- claim 조건: `attempt < 5`이면서, `status ∈ {pending, retry_wait} AND next_at <= now` 또는 `status = leased AND lease_until < now`. 성공 시 `fence = fence + 1`, `attempt = attempt + 1`, `lease_until = now + 60초`.
 - 주소·계정 조회는 `sending` 기록 전에 한다. 조회가 실패하면 `retry_wait`로 바꾼다. 외부 호출이 없었으므로 안전하다.
 - 조회 실패는 `attempt`에 세지 않는다. claim이 올린 `attempt`를 조건 `fence = :my_fence`로 되돌려 저장한다. 이 실패는 별도 기한 72시간(최초 실패 시각 기준)만 적용한다.
 - `sending` 기록: 조건 `status = leased AND fence = :my_fence`. 이 기록이 성공한 뒤에만 외부 호출을 한다.
 - `leased`와 `sending` 동안 `next_at = lease_until`로 둔다. 만료 보정은 due 인덱스에서 이 같은 값으로 찾는다.
-- 만료된 `leased`: 외부 호출 전이므로 다시 claim해도 중복 발송이 없다.
+- 만료된 `leased`: 외부 호출 전이므로 `attempt < 5`이면 다시 claim해도 중복 발송이 없다. `attempt >= 5`이면 보정 루틴이 `dead`로 바꾼다(조건 `status = leased AND fence = :old_fence AND lease_until < :now`). 이 규칙이 없으면 5회차 실행이 죽었을 때 6회차가 생긴다.
 - 만료된 `sending`은 claim 조건에 없다. 보정 루틴이 due 인덱스의 `sending` 항목을 조건부로 바꾼다.
   - 이메일: `unknown_outcome`(조건 `status = sending AND fence = :old_fence`). 재발송하지 않는다(결정 2 추천안 기준, 미확정).
-  - Web Push: `attempt < 5`이면 `retry_wait`, `attempt = 5`이면 `dead`. `Topic` 헤더로 제공자가 중복을 흡수한다.
+  - Web Push: `attempt < 5`이면 `retry_wait`, `attempt >= 5`이면 `dead`(쓰기 조건은 이메일과 같다). 정상 경로에서는 5를 넘지 않지만, 결함이나 수동 수정으로 넘은 값도 `dead`로 끝내 `sending`에 남지 않게 한다. `Topic` 헤더로 제공자가 중복을 흡수한다.
 - 완료 기록: 조건 `fence = :my_fence`. 실패하면 다른 실행이 인수했으므로 결과를 버린다.
 - fencing은 우리 DB 상태만 보호한다. 제공자 쪽 중복은 막지 못한다. 그래서 `sending`을 외부 호출 직전에 기록하는 순서가 핵심이다.
 - lease 60초는 발송 제한 시간 10초와 함수 제한 시간 30초보다 길다.
@@ -436,8 +461,8 @@ dead: 최대 시도 또는 재시도 기간 초과
 | Web Push 429 | 일시 | Retry-After 준수. 5회 한도 |
 | Web Push 404, 410 | 구독 소멸 | permanent_failure + 구독 inactive |
 | Web Push 5xx | 일시 | 백오프 재시도. 5회 한도 |
-| 응답 없음(이메일) | 불확실 | unknown_outcome, 재발송 없음(§7.4) |
-| 응답 없음(Web Push) | 불확실 | §7.2 만료 인수: attempt < 5면 retry_wait, 5면 dead |
+| 응답 없음(이메일) | 불확실 | unknown_outcome, 재발송 없음(§7.4, 결정 2 추천안 기준, 미확정) |
+| 응답 없음(Web Push) | 불확실 | §7.2 만료 인수: attempt < 5면 retry_wait, 5 이상이면 dead. 자동 재처리 없음 |
 
 - 조회 실패를 suppressed로 바꾸지 않는다. 서버가 꺼져 있을 때 알림이 영구히 사라지는 것을 막기 위함이다. 72시간 뒤 dead는 알람으로 확인한다(§11.3).
 
@@ -515,7 +540,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 보장하지 않는다(누락 가능 시나리오):
 - 발화 트랜잭션이 계속 실패하면(조절 오류 등) 발화가 지연된다. 재시도 기간 동안 알람한다(§11.3).
 - 재검증 뒤 외부 호출 전 수 초 사이에 취소가 들어오면 발송된다.
-- 외부 호출 뒤 응답이 불명이면 이메일은 누락으로 보일 수 있다(§7.4 선택 A).
+- 외부 호출 뒤 응답이 불명이면 이메일은 누락으로 보일 수 있다(§7.4 선택 A, 결정 2 추천안 기준, 미확정).
 - 예약 시각부터 발송까지 지연은 발화 1분 + 발송 1분 + SES 지연이다.
 - exactly-once를 주장하지 않는다.
 
@@ -828,7 +853,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | 레인 | 티켓 | 범위 | 계약 경계(소비하는 절) |
 |---|---|---|---|
 | A | RPL-578 (이 문서) | ADR, 상세 설계, 스키마 동결본 | 계약 원본 |
-| B | RPL-579 | (선행 입력: RPL-599 F4의 공통 Outbox 계약·relay 원형, 플랫폼 설계 §4.10) Outbox 기록 규격 구현, 주력 Streams Relay, 전환기 Relay(결정 4 방식 따름), 수신 큐·DLQ, Consumer 검증·원자 기록 | §3, §4, §6 |
+| B | RPL-579 | (선행 입력: RPL-599 공통 Outbox 모듈, dev 병합됨. 현황과 차이는 §4.7) Producer Outbox 연결, SQS 발행 구현, 주력 Streams Relay, 전환기 Relay(결정 4 방식 따름), 수신 큐·DLQ, Consumer 검증·원자 기록 | §3, §4, §6 |
 | C | RPL-580 | Intent, Inbox, 읽음·전체 읽음, 조회 API, 수신 설정 API, 구독 등록 API | §5.2, §9.4 |
 | D | RPL-581 | Dispatch 상태 기계, SES 어댑터, Web Push 어댑터, 발송 직전 재검증, 계정 상태 읽기, SES 결과 수신 | §5.3, §7, §9, §11.5 |
 | E | RPL-585 | Schedule 정본과 포인터, 발화, 변경·취소 | §5.4, §6.5, §8 |
@@ -866,7 +891,7 @@ A(RPL-578 계약 승인, 스키마 동결)
 | 큐·테이블·IAM 생성 요청 | 운영 세션 소유 | platform-infra | Gate 1 승인 뒤 |
 | Producer Outbox 구현(제품별 1건)과 published-events 계약 | 이 설계를 쓰는 Producer가 없으면 알림이 생기지 않는다 | 제품 저장소별 | 각 제품 계획 |
 | SES 결과 수신 경로와 configuration set | §11.5 | RPL-581 또는 운영 세션 | RPL-581 |
-| RPL-599 공통 Outbox 모듈(F4) | B(RPL-579)의 입력. 플랫폼 설계 §4.10·§4.11 | 플랫폼 구현 레인(RPL-595) | RPL-579 시작 전 |
+| RPL-599 공통 Outbox 모듈(F4) | B(RPL-579)의 입력. DynamoDB Adapter와 Relay 실행기는 dev 병합됨. PostgreSQL Adapter·SQS 발행·앱 연결은 없음(§4.7) | 플랫폼 구현 레인(RPL-595) | §4.7 차이 정리는 RPL-579 시작 전 |
 
 ### 15.5 숨은 비용
 
@@ -953,3 +978,35 @@ Owner에게 올리는 결정은 5건이다(실제 제품·보안·비용). 각 �
 - O-7 §5의 "100항목" 한도가 채널별인지 대상(target)별인지 불명확하다.
 - O-8 DEC-093의 연락처 사본 금지 해석(§9.1, D23)은 해석이다. Owner 또는 Identity 정본 확인 전까지 확정으로 쓰지 않는다.
 - O-9 SES 송신 API의 호출자 지정 멱등 토큰 지원 여부(§7.4)는 NOT_RUN이다.
+- O-10 예약 정본은 종결 400일 뒤 TTL로 지워진다(§5.3). 그 뒤 같은 `schedule_id`의 변경이 오면 §6.5의 `attribute_not_exists` 조건이 새 예약으로 받아들인다. 정본이 남아 있는 동안에는 되살아나지 않는다. 삭제 뒤까지 막는 방법(예: 정본이 없으면 변경 이벤트를 거부)은 정하지 않았다.
+- O-11 §4 설계와 공통 Outbox 모듈의 차이(§4.7)를 어느 쪽으로 맞출지 정하지 않았다. RPL-579 시작 조건이다.
+
+## 부록 A. 알림 Outbox와 감사 Producer가 같이 쓰는 것과 따로 두는 것
+
+알림과 감사는 합치지 않는다. 같이 쓰는 것은 이벤트 필드의 뜻과 Outbox 라이브러리 코드뿐이다. 큐, DLQ, Consumer, 저장소는 각각 둔다. 알림 이벤트를 감사 기록으로 쓰거나 감사 이벤트로 알림을 만들지 않는다.
+
+이 부록은 비교표이며 감사 계약을 바꾸지 않는다. 감사의 정본은 [ADR-0021](../../adr/ADR-0021-shared-audit-foundation-architecture.md), [ADR-0023](../../adr/ADR-0023-sqs-messaging-and-environment-isolation.md) §6, [Shared Audit Producer 계약](../../contracts/backend-service-foundation/shared-audit-event-contract.md)이다. 감사 필드는 platform-services dev `5db629b`의 `platform-core/shared-audit` `AuditEvent`에서 확인했다. 이 모듈에는 감사 Outbox나 큐 발행 구현이 없다. 유일한 수집 구현은 항상 "사용 불가"를 돌려주는 `UnavailableAuditEventCapture`다.
+
+### A.1 이벤트 필드
+
+| 필드 | 알림(§10) | 감사(`AuditEvent`) | 같이 쓸 수 있나 |
+|---|---|---|---|
+| `event_id`, `event_type`, `schema_version`, `occurred_at`, `producer` | 필수 | 필수 | 예. 재발행 때 `event_id`를 바꾸지 않는 규칙도 같다 |
+| `correlation_id`, `causation_id`, `trace_id` | 조건부 | 선택 | 예 |
+| `payload` | 템플릿별 허용 키와 타입 | 문자열 키·값. 이벤트별 허용 키 | 이름만 같다. 허용 목록은 따로 둔다 |
+| 제품, 테넌트 | payload의 `product`, `tenant_id` | 최상위 `product`, `tenant`(유형 + ID), 선택 | 아니오. 위치와 구조가 다르다 |
+| 대상 | `aggregate_type`, `aggregate_id` 필수. 예약은 `aggregate_version`도 필수 | `resource`(유형 + ID), 선택. 익명 사건에 대상 ID를 만들어 넣지 않는다 | 아니오 |
+| 업무 전용 | `recipient_id`, `business_key`, `template_key`, `template_version`, `params`, `expires_at` | `actor`, `originating_actor`, `action`, `outcome` | 아니오 |
+
+공통 모듈의 `OutboxEvent`에는 `eventId`, `eventType`, `partitionKey`, `payload`(문자열), `createdAt`만 있다. 나머지 Envelope 필드는 `payload` 문자열 안에 직렬화해야 한다. `eventId`는 `[A-Za-z0-9._-]{1,128}`만 받는다. `createdAt`은 Outbox 기록 시각이며 `occurred_at`을 대신하지 않는다.
+
+### A.2 따로 둘 것
+
+| 항목 | 알림 | 감사 |
+|---|---|---|
+| 큐 | `notification-intake-<env>` | 감사 전용 큐. 이름과 설정은 미정(AU-G3) |
+| DLQ | `notification-intake-dlq-<env>` | 감사 전용 DLQ. 조회·재처리 권한도 따로 둔다 |
+| 보존 | 큐 4일, DLQ 14일. Inbox 보존은 결정 3 대기 | 큐 보존은 미정. Ledger 보존은 `retention_class`로 분류하며 기간은 미정(AU-G4). 큐는 감사 보관소가 아니다 |
+| 완료의 뜻 | Consumer가 Intent·Inbox·Dispatch를 기록한 뒤 ACK. 발송 성공이 아니다 | Append-only Ledger에 Commit한 뒤 메시지 삭제. SQS 전송 성공은 완료가 아니다 |
+| 실패의 뜻 | 알림이 늦거나 빠진다. 만료·수신 거부는 `suppressed`, 한도 초과는 `dead`로 끝낼 수 있다 | 기록 누락이다. `SECURITY_CRITICAL`은 업무 Commit 뒤 유실을 허용하지 않으므로 알림의 `dead` 종료 규칙을 가져다 쓰지 않는다. 복구 방식은 AU-G8에서 정한다 |
+| Outbox 위치 | 알림 Producer 자신의 저장소 | 감사 Producer 자신의 저장소. 현재 계약은 PostgreSQL `identity.audit_outbox`를 예정하며, 공통 모듈에 PostgreSQL Adapter가 없어 지금은 쓸 수 없다 |
