@@ -325,9 +325,9 @@ ai_result(execution_id PK, payload, expires_at)
 
 | API | 용도 | 비고 |
 |---|---|---|
-| `POST /internal/commerce/v1/entitlement-decisions` | 화면 표시·사전 안내 | 조회. 실행 허가가 아니다 |
-| `POST /internal/commerce/v1/usage-reservations` | Runtime을 거치지 않는 고비용 기능의 예약 | 자격 판정 포함. 아래 중복 응답 표를 따른다 |
-| `POST /internal/commerce/v1/usage-reservations/{id}/settle` · `/release` | 정산·해제 | 멱등 |
+| `POST /internal/commerce/v1/entitlement-decisions` | 화면 표시·사전 안내 | 조회. 실행 허가가 아니다. 첫 범위에서는 열지 않음(§14.4) |
+| `POST /internal/commerce/v1/usage-reservations` | Runtime을 거치지 않는 고비용 기능의 예약 | 자격 판정 포함. 아래 중복 응답 표를 따른다. 첫 범위에서는 열지 않음(§14.4) |
+| `POST /internal/commerce/v1/usage-reservations/{id}/settle` · `/release` | 정산·해제 | 멱등. 첫 범위에서는 열지 않음(§14.4) |
 | Shared AI 실행 HTTP v2 | 접수·실행·재조회·제품 거부 통보 | v1은 그대로 유지. 새 필드는 v2에만. 거부 통보는 실행이 `SUCCEEDED`이고 결과 보관 기간 안일 때만 접수한다(§9.5) |
 
 예약 API의 중복 응답(Runtime을 거치지 않는 호출자 계약):
@@ -655,7 +655,7 @@ Owner가 정한 것(2026-12-22, 발효는 ADR 승인 절차를 따른다):
 | Q7 | 운영자 부여·회수 명령 | Owner 위임 필요 | Q4 |
 | Q8 | HTTP v2, 서비스 인증, Finance 연결 | AI 작성 | 인증 방식 결정, RPL-126과 조율 |
 | Q9 | DEV 테이블·회수 일정·배치 | 운영 세션 | AWS 리소스 승인 |
-| Q10 | Dev AI MCP 호출 수 집계 | Dev AI 담당 세션 | 티켓 |
+| Q10 | 제품별 MCP 호출 수 집계 | Dev AI 담당 세션(Dev AI), Finance MCP 구현 담당(Finance) | 각 제품의 MCP 티켓 |
 | 나중 | Credit 원장, 구독, Webhook, Tool 승인, 비동기 실행 | — | 제품 결정 |
 
 ADR 후보:
@@ -775,3 +775,18 @@ ADR 후보:
 - OpenAI 변환: `inputUncached = prompt − cached`, `inputCacheRead = cached`, `output = completion`(추론 포함).
 - 검산: 과금 칸의 합이 Provider 합계와 다르거나 음수이면 추정하지 않고 `UNSETTLED_UNKNOWN`과 경보로 남긴다. 모르는 토큰 종류가 오면 같다.
 - 변환은 Shared AI, 단가 적용은 Commerce가 한다.
+
+### 14.11 제품 MCP의 호출자 확인과 호출 수 집계
+
+> 제안(발효 전). 이 절은 인증 계약을 바꾸지 않는다. 근거는 인증 계약의 §4.7(Owner 승인 2026-12-09)과 §3.10이다.
+
+- 확인은 세 가지로 나눈다.
+  - (가) 사용자: MCP access 토큰. MCP 리소스 서버가 요청마다 토큰 레코드·grant·`account_status`를 읽고, `resource`가 자기 식별자인지 본다(§4.7 검증 1~4단계). 계정 값은 토큰 레코드와 grant에서 읽는다. 본문·헤더의 계정 값은 근거로 쓰지 않는다.
+  - (나) 제품 접근과 자료 접근: Finance가 확인한다. 제품 경로는 `devAiAccess`를 읽거나 쓰지 않는다(§3.10 조건 f).
+  - (다) 서비스: Finance MCP가 다른 플랫폼 API를 부를 때의 서비스 신원이다. 사용자 토큰으로 대신하지 않는다. 서비스 인증의 근거는 §3.11.9 D-2(승인됨, 2026-12-14, 계약 초안 §3.11)와 ADR-0019(accepted_with_constraints)다. 두 근거 모두 승인된 호출자 하나와 승인된 엔드포인트 하나에 한정된다.
+- Dev AI용 토큰은 `resource`가 달라 Finance MCP의 검증 2단계에서 거부된다(§4.7 2단계를 Finance 리소스에 적용). `devAiAccess`는 Dev AI 전용이므로 Finance 자격으로 쓰지 않는다(§3.10 조건 f).
+- 남은 공백: §4.7 검증 4단계는 `devAiAccess = "GRANTED"`를 요구한다. Finance 리소스의 계정·자격 판정 조건은 발효된 계약에 없다. 두 번째 제품의 MCP 자격은 인증 계약 개정으로 정한다(§3.10 대안 비교 표: "두 번째 제품 자격이 생기면 계약 개정으로 전환한다"). 그 개정 전에는 실제 사용자에게 Finance MCP를 열지 않는다. 합성 자료 시험은 막지 않는다.
+- Finance MCP → Commerce 직접 호출은 §14.4대로 닫아 둔다. 예약·상업적 자격이 필요 없는 읽기 도구는 Commerce를 부르지 않는다. 호출 횟수를 실제로 제한하려면 집계가 아니라 Quota 예약이 필요하고, 그때 서비스 호출 결정이 선행 조건이 된다.
+- 호출 수 집계는 도구 호출을 처리한 제품의 MCP 리소스 서버가 센다. 공통 필드의 정의는 이 문서가 갖는다: 제품, 도구 이름, 결과 구분, 시각, 버전. 계정 원문·질문·토큰은 넣지 않는다. 근사 집계이며 과금·차감·제한의 근거가 아니다. 토큰 사용량이나 원가로 환산하지 않는다.
+- 토큰과 비용의 정본은 ADR-0028 결정과 같다. Shared AI는 토큰·호출 수를 재서 넘기고, 단가 적용·환산·원가 기록은 Commerce가 한다. 외부 AI가 쓴 토큰은 우리가 알 수 없으므로 기록하지 않는다.
+- 미결: Finance 리소스 식별자와 scope 이름, 서비스 인증 방식, 횟수 제한 여부. 가격·무료 횟수 후보는 공개 문서에 쓰지 않는다.
