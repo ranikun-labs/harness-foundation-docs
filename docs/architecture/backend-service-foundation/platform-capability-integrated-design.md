@@ -190,7 +190,7 @@ interface UsageGatePort {
     fun reverse(ref: GateRef, executionId: String, reasonCode: String, usage: List<NormalizedUsage>): CloseOutcome
 }
 // GateRef(accountId, productId, featureKey)  -- settle·release·reverse가 예약을 찾는 키. 예약이 없을 때 닫힘 표식을 만드는 데도 쓴다
-// GateRequest(executionId, accountId, productId, featureKey, tenantRef, worstCaseInputTokens, worstCaseOutputTokens, expiresAt)
+// GateRequest(executionId, accountId, productId, featureKey, tenantRef, modelRef, provider, worstCaseInputTokens, worstCaseOutputTokens, expiresAt)
 // GateOutcome : Reserved | NotEntitled | Exhausted(reason: PERIOD | CONCURRENCY | ABUSE, resetAt?) | AlreadyClosed | Unavailable
 // NormalizedUsage : callSeq, modelRef, provider, billingScopeRef, disposition(NOT_SENT·RESPONDED·UNKNOWN), 측정 상태(확인됨·미확정), 과금 칸 4개(inputUncached, inputCacheRead, inputCacheWrite, output), 참고 합계. 금액 필드 없음. 호출 항목이 있으면 토큰 수를 몰라도 원소 1개다. 첫 기능은 0~1개
 // CloseOutcome: Done | AlreadyDone | AlreadyClosed | Mismatch | Unavailable
@@ -202,7 +202,7 @@ interface UsageGatePort {
 ```java
 interface EntitlementDecisionPort { Decision decide(AccountId a, ProductId p, FeatureKey f); }   // Allowed | Denied | Unavailable
 interface EntitlementCommandPort  { GrantResult grant(GrantCommand c); RevokeResult revoke(...); }
-interface UsageReservationPort    { reserve / settle / release / extend }
+interface UsageReservationPort    { reserve / settle / release / reverse / extend }
 interface ModelCostRecorder       { void record(ModelCallCost cost); }
 interface ExecutionOutcomePort    { ExecutionOutcome find(String executionId); }   // Commerce → 실행 상태 조회, :app이 연결
 ```
@@ -211,11 +211,13 @@ interface ExecutionOutcomePort    { ExecutionOutcome find(String executionId); }
 
 - `featureKey`는 서버가 `skillId`에서 찾는다. 호출자가 보낸 값을 쓰지 않는다.
 - 예약 수량은 Commerce의 정책이 정한다. Runtime은 최악 토큰 수(입력 상한·출력 상한)만 넘기고, 그 토큰 수로 최악 원가를 추정하는 일은 Commerce가 한다.
+- Commerce는 `modelRef`·`provider`로 단가 버전을 찾는다. 단가표에 없는 모델은 예약 단계에서 거부한다(§10). 이 거부를 나타내는 `GateOutcome` 값은 아직 정하지 않았다.
 - Runtime은 토큰 수만 넘긴다. 단가 버전 적용과 통화 환산은 Commerce가 한다.
 - `Unavailable`은 `NotEntitled`와 다른 값이다. 둘 다 실행을 거부하지만 사용자 안내와 경보가 다르다.
 - 호출 항목이 있으면 토큰 수를 몰라도 `NormalizedUsage` 원소 1개를 넘긴다. 측정 상태가 미확정이면 원가 항목은 `UNSETTLED_UNKNOWN`이다. 빈 목록은 모델 호출이 없었다는 뜻이고 원가 항목을 만들지 않는다. 0을 추정하지 않는다.
 - `settle`은 사용자 몫을 차감으로 확정한다. `SUCCEEDED`일 때만 부른다. 그 밖의 종료는 `release`를 부르고, 발생한 토큰은 `release`의 `usage`로 넘겨 원가만 기록한다(§9.4 표).
 - `reverse`도 `usage`를 받는다. 원가는 `(execution_id, call_seq)` 기준으로 한 번만 기록한다. 정산 전에 온 되돌림은 원가를 빠뜨리지 않고, 정산 뒤에 온 되돌림은 이미 기록된 같은 항목을 다시 쓰지 않는다(§14.7).
+- 원가 기록은 예약 상태 변경과 별개로 멱등이다. 응답이 `AlreadyDone`·`AlreadyClosed`여도 없는 호출 항목은 기록한다. 이미 있는 항목 때문에 정산·해제·되돌림이 실패하지 않는다(§9.6).
 
 ### 5.1 제한 시간의 순서 (값은 설정, 초 단위 수치는 측정 뒤 정한다)
 
@@ -268,10 +270,12 @@ ai_execution(execution_id PK, product_id, tenant_ref, principal_ref, account_id,
              request_salt, request_hash,
              state, call_phase, settlement, product_rejected, fence, lease_until, usage_status,
              result_expires_at, created_at, closed_at)
-ai_model_call(execution_id, call_seq, model_ref, input_tokens NULL, output_tokens NULL, disposition)
+ai_model_call(execution_id, call_seq, model_ref, provider, billing_scope_ref, input_uncached, input_cache_read, input_cache_write, output,
+              reference_total NULL, measure_status, disposition)
 ai_result(execution_id PK, payload, expires_at)
 ```
 
+- `ai_model_call`은 `NormalizedUsage`를 다시 만들 수 있는 열을 가진다(`measure_status`는 확인됨·미확정). 회수기는 이 기록으로 정산·해제·되돌림 호출의 usage를 만든다(§5).
 - 자격 키는 `account_id`다. 운영자·베타 부여에는 결제 주체가 없다.
 - 사용량·잔액 키는 `billing_subject_id`다. 첫 범위는 개인 결제 주체뿐이고 계정과 1:1로 둔다. 1:1은 이 설계의 제안이다(ADR-0024는 논리 참조라고만 적는다). 조직 결제는 범위 밖이다.
 - 계정과 결제 주체의 연결은 `billing_subject` 매핑이 정본이다. `account_id` 유일 조건으로 한 번만 만들고, 예약 전에 강한 일관성으로 읽는다. 운영자·베타 부여로 시작한 계정도 첫 예약 전에 같은 방식으로 만든다. 동시에 두 요청이 와도 조건부 생성에서 하나만 이기므로 한도 항목이 둘로 갈라지지 않는다.
@@ -429,7 +433,7 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 - 임대 길이는 "Runtime이 강제하는 실행 전체 제한 시간 + 종료 유예 + 시계 오차"보다 길게 잡는다. 작업자는 그 제한 시간을 넘기면 스스로 멈춘다. 회수 시점에 원래 작업자가 이미 끝나 있어야 한다.
 - SDK·HTTP 계층 재시도는 0회다(연결 재전송 포함). 실행당 모델 호출 최대 1회는 별도 약속이며 시험 기준은 ADR-0029 §2.10이다. 둘 중 하나라도 깨지면 호출 수가 곱해진다.
 
-정산 상태(`settlement`) 전이. 아래 표는 §9.1·§9.4·§9.5·§14.8에 적힌 사건만 옮긴 것이다.
+정산 상태(`settlement`) 전이. 아래 표는 §9.1·§9.4·§9.5·§14.3·§14.7·§14.8과 ADR-0029 §2.3에 적힌 사건만 옮긴 것이다.
 
 | 현재 | 사건 | 다음 | 출처 |
 |---|---|---|---|
@@ -442,8 +446,14 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 | `PENDING_SETTLE` | 정산 완료 표시(거부 표시가 없을 때만) | `DONE` | §9.1, §9.5 |
 | `PENDING_SETTLE` | Commerce가 먼저 만료 처리, 정산 호출이 "이미 닫힘" | `DONE` | §14.8 |
 | `PENDING_RELEASE` | 해제 호출이 "이미 닫힘" 또는 해제 확인 | `DONE` | §14.8 |
+| `NOT_REQUIRED` | 예약 호출 전 종료(`FAILED`·`CANCELLED`)와 같은 쓰기 | `DONE` | §14.3, §14.8 |
+| `RESERVING` | 예약 거절(`REJECTED`)과 같은 쓰기 | `DONE` | §14.3 |
+| `PENDING_SETTLE` | 제품 거부 첫 접수, 거부 표시와 같은 쓰기 | `PENDING_REVERSE` | §9.5, ADR-0029 §2.3 |
+| `DONE`(실행 `SUCCEEDED`, 거부 표시 없음) | 제품 거부 첫 접수, 같은 쓰기에서 삭제 기한 제거 | `PENDING_REVERSE` | §9.5, §14.3, ADR-0029 §2.3 |
+| `PENDING_REVERSE` | 되돌림 응답 수신(이미 반영된 응답 포함) | `DONE` | §14.7, §14.8, ADR-0029 §2.3 |
 
-- 근거 문장이 없어 표에 넣지 않은 것: `PENDING_REVERSE`로 들어가거나 나오는 전이, 제품 거부 뒤의 `settlement` 값. 되돌림 경로를 정할 때 함께 적는다.
+- 이미 접수된 거부의 재전송은 200으로 답하고 첫 접수를 유지한다(§8). 되돌림 응답을 모르면 `PENDING_REVERSE`로 두고 회수기가 다시 부른다(ADR-0029 §2.3).
+- 이 표에 없는 것: `RESERVED` 상태에서 거부가 오는 경우의 `settlement` 값. §14.7은 이 경우를 해제로 처리한다고만 적는다.
 
 ### 9.2 예약 상태
 
@@ -692,8 +702,8 @@ ADR 후보:
 
 - 예약 트랜잭션은 자격 HEAD의 `revision`만 확인하면 부족하다. 만료는 쓰기 없이 시간이 지나 생기기 때문이다.
 - HEAD에는 `revision`만 둔다. 만료 시각을 HEAD에 모으지 않는다. 자격은 기능별로 여러 개가 겹칠 수 있어, 하나의 만료가 다른 유효한 자격을 막으면 안 된다.
-- 예약 트랜잭션에 판정에 쓴 Grant 항목의 확인을 더한다. 조건은 "상태가 `ACTIVE`이고, `valid_from`이 `:now`보다 늦지 않고, 만료 시각이 없거나 `:now`보다 뒤"다. HEAD 확인(`revision = :읽은값`)은 그대로 둔다.
-- `:now`는 서버 시각이다. 시계 오차는 거절 쪽으로 둔다. 만료는 오차만큼 일찍 닫고, 유효 시작은 오차만큼 늦게 연다.
+- 예약 트랜잭션에 판정에 쓴 Grant 항목의 확인을 더한다. 조건은 "상태가 `ACTIVE`이고, `valid_from <= :now - 오차`이고, `valid_until`이 없거나 `valid_until > :now + 오차`"다. HEAD 확인(`revision = :읽은값`)은 그대로 둔다.
+- `:now`는 서버 시각이다. 오차는 설정값이고 거절 쪽으로 둔다. 시작은 `valid_from <= :now - 오차`로, 만료는 `valid_until > :now + 오차`로 각각 본다.
 - 예약 만료 시각은 자격 만료 시각을 넘길 수 있다. 이미 시작한 호출 1건은 끝까지 허용한다는 결정과 같다. 다음 유료 단계는 14.5에 따라 다시 확인한다.
 
 ### 14.2 Quota와 동시 실행 제한의 원자성
@@ -743,6 +753,7 @@ ADR 후보:
 | 자체 Tool 실행 | 호출 수, 실행 시간 | 같은 기록, 종류 `TOOL` |
 
 - 종류가 달라도 실행 식별자와 호출 순번으로 묶인다. `call_seq`는 `cost_kind`와 무관하게 실행 안에서 유일하다. 기본 키 `(execution_id, call_seq)`는 그대로다. 사용자 차감(건수)과는 계속 분리한다.
+- 첫 범위는 모델 호출(`LLM`)뿐이다. `KNOWLEDGE`·`TOOL`의 단위 열은 그 기능을 열 때 정한다.
 - 인프라 고정비(Lambda, DynamoDB)는 실행별로 나누지 않는다. 청구서 단위로 본다.
 
 ### 14.7 결과 불명과 검증 실패의 사용자 차감
