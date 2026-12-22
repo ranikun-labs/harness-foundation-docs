@@ -6920,7 +6920,7 @@ Owner 원문 (Main 세션 전달분):
 
 | 병합 | 조건과 주체 |
 |---|---|
-| feat/fix/refactor → epic | AI 자율 병합 |
+| feat/fix/refactor → epic | AI 자율 병합. 독립 검수, CI, 고정 HEAD 계약은 그대로 적용한다(아래 '그대로 유지') |
 | feat/fix/refactor → dev | 기존 검수·CI 충족 시 AI 병합 |
 | epic → dev | 기존 검수·CI 충족 시 AI 병합. 누적된 전체 변경으로 위험도와 보호 대상 여부를 다시 판정한다 |
 | dev의 보호 대상 변경 | Owner 승인 후 AI 병합 |
@@ -6934,6 +6934,7 @@ Owner 원문 (Main 세션 전달분):
 적용 시점:
 
 - 확정된 것은 정책 방향이다. 실제 적용은 병합 가드 변경이 Owner 승인으로 병합된 뒤다.
+- 가드 병합 뒤에 새로 적용되는 것은 에픽 관련 병합과 dev 보호 대상의 Owner 승인 후 AI 병합이다. 일반 작업 브랜치 → dev의 AI 병합은 지금 유효한 계약(DEC-179 등)을 그대로 따른다.
 - 그 전에는 가드가 에픽 병합을 거부하는 것이 정상이다. 우회하지 않는다.
 
 DEC-178과의 관계:
@@ -6945,7 +6946,7 @@ DEC-178과의 관계:
 그대로 유지 (이 DEC로 바꾸지 않는다):
 
 - YOU-CORE 구현 위임, 독립 검수, CI, 고정 HEAD, 권한 계약.
-- 저장소 보호 설정, 배포, AWS Apply, DB 전환, 운영 활성화. 각각의 별도 승인 계약을 따른다.
+- 저장소 보호 설정, 배포, AWS Apply, 데이터 이전·변경(DB Migration 적용 포함), DB 전환, 운영 활성화. 각각의 별도 승인 계약을 따른다.
 - dev → main 승격의 실제 병합 주체. 현재 계약을 유지한다.
 
 affected_docs: [docs/decisions/decision-log.md]
