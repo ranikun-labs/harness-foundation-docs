@@ -6895,6 +6895,65 @@ Jira: https://ranikunlabs.atlassian.net/browse/RPL-499
 
 ---
 
+## DEC-186 — 2026-12-22 에픽 브랜치 안의 병합은 AI가 하고, 병합에 대한 Owner 확인은 dev·main 통합 경계에서 판단한다 (RPL-629)
+
+**Status:** accepted (정책 방향, Owner 2026-12-22 확정). 아직 적용 전이다. 병합 가드 변경이 Owner 승인으로 병합된 뒤에 적용한다. 가드 구현 완료, 배포, 운영 반영이 아니다.
+**Owner / scope:** governance / 작업 브랜치·에픽 브랜치·dev·main 사이의 병합 주체와 Owner 승인 경계
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 지시(Dev AI Main 세션). 기록: [Jira RPL-629](https://ranikunlabs.atlassian.net/browse/RPL-629). 작성자는 Main 세션이 전달한 원문을 옮겼고 Jira 원문은 직접 확인하지 않았다.
+Jira: RPL-629
+관련: DEC-178, DEC-179, RPL-499, RPL-533, RPL-559
+
+Owner 원문 (Main 세션 전달분):
+
+> * feat/fix/refactor → epic: AI 자율 병합 * feat/fix/refactor → dev: 기존 검수·CI 충족 시 AI 병합 * epic → dev: 기존 검수·CI 충족 시 AI 병합 * dev의 보호 대상 변경: Owner 승인 후 AI 병합 * dev → main: Owner 승인 필수
+
+> 브랜치 병합에 대한 Owner Gate는 dev/main 통합 경계에서 판단한다. 에픽 브랜치라는 이유만으로 Owner 승인을 요구하지 않는다.
+
+> 단, YOU-CORE 구현 위임, 독립 검수, CI, 고정 HEAD, 권한 및 실제 배포·데이터 변경에 대한 별도 승인 계약은 유지한다. Owner 승인과 Owner 직접 병합을 동일한 개념으로 취급하지 않는다.
+
+> 에픽 내부 병합을 허용하더라도 epic → dev 병합 시 누적된 전체 변경 범위를 기준으로 위험도와 보호 대상 여부를 재판정한다. 개별 하위 PR의 PASS만으로 통합 PR의 검수 및 CI를 대체하지 않는다.
+
+> 승인은 Repository, PR, 고정 HEAD, 대상 브랜치, 허용된 병합 작업에 결합한다. HEAD 변경이나 승인 범위 변경 시 기존 승인을 재사용하지 않는다.
+
+결정:
+
+| 병합 | 조건과 주체 |
+|---|---|
+| feat/fix/refactor → epic | AI 자율 병합 |
+| feat/fix/refactor → dev | 기존 검수·CI 충족 시 AI 병합 |
+| epic → dev | 기존 검수·CI 충족 시 AI 병합. 누적된 전체 변경으로 위험도와 보호 대상 여부를 다시 판정한다 |
+| dev의 보호 대상 변경 | Owner 승인 후 AI 병합 |
+| dev → main | Owner 승인 필수 |
+
+- 에픽 브랜치라는 이유만으로 Owner 승인을 요구하지 않는다.
+- Owner 승인과 Owner 직접 병합은 다른 개념이다.
+- 하위 PR의 PASS는 epic → dev 통합 PR의 검수와 CI를 대신하지 않는다.
+- 승인은 저장소, PR, 고정 HEAD, 대상 브랜치, 허용된 병합 작업에 묶인다. HEAD나 승인 범위가 바뀌면 이전 승인을 다시 쓰지 않는다.
+
+적용 시점:
+
+- 확정된 것은 정책 방향이다. 실제 적용은 병합 가드 변경이 Owner 승인으로 병합된 뒤다.
+- 그 전에는 가드가 에픽 병합을 거부하는 것이 정상이다. 우회하지 않는다.
+
+DEC-178과의 관계:
+
+- 에픽 안쪽 병합(하위 작업 브랜치 → 에픽)은 이 결정에 따라 AI가 한다. 적용 시점은 위와 같다.
+- DEC-178의 "에픽 → dev 병합은 V0.1 출시 이후 별도 승인으로 한다"는 `epic/RPL-559-identity-dynamodb`에 그대로 유효하다. 위 표의 epic → dev 행은 이 조건을 없애지 않는다.
+- DEC-178 본문은 고치지 않는다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- YOU-CORE 구현 위임, 독립 검수, CI, 고정 HEAD, 권한 계약.
+- 저장소 보호 설정, 배포, AWS Apply, DB 전환, 운영 활성화. 각각의 별도 승인 계약을 따른다.
+- dev → main 승격의 실제 병합 주체. 현재 계약을 유지한다.
+
+affected_docs: [docs/decisions/decision-log.md]
+supersedes: []
+superseded_by: []
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
