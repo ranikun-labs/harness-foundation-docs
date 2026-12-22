@@ -2,7 +2,9 @@
 title: Ranikun Labs Jira Field Taxonomy and AI CRUD Gate
 version: "1.0"
 document_status: accepted
-extension_revision_status: "RPL-225 확장분(버그·하위 작업): proposed_not_effective, 발효일 없음. Task 경로의 §8.3 v1.4 발효(2026-12-14)는 그대로 유지"
+extension_status: proposed
+extension_effective_from: null
+extension_types: [Bug, Sub-task]
 decision_status: accepted
 owner_approval_status: approved
 owner_approval_ref: docs/governance/jira-governance-owner-approval-2026-10-15.md
@@ -304,9 +306,11 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 
 ### 8.3-X 확장 개정 (RPL-225): 버그·하위 작업 — 제안, 미발효, 발효일 없음
 
-**상태:** 제안. 발효일 없음. Owner 승인·`main` 병합·발효 기록 전에는 효력이 없다. DEC 번호는 병합 시 부여한다. 이 확장 개정은 위 §8.3의 Task 발효 기록(DEC-147, v1.4)을 바꾸지 않는다. 확장 발효 전에는 버그·하위 작업도 기존 승인 절차를 따른다. 확장 개정 발효 후에도 대상은 아래 허용 유형 목록에 한정한다.
+**상태:** 제안. 발효일 없음. Owner 승인·`main` 병합·발효 기록 전에는 효력이 없다. DEC 번호는 병합 시 부여한다. 이 확장 개정은 위 §8.3의 Task 발효 기록(DEC-147, v1.4)을 바꾸지 않는다. 하네스는 frontmatter의 `effective_from`이 아니라 `extension_status`(`effective`일 때만 확장 발효)와 `extension_effective_from`으로 확장 발효를 판정한다. 두 값이 `proposed`·`null`인 동안 버그·하위 작업 확장은 발효되지 않는다. 확장 발효 전에는 버그·하위 작업도 기존 승인 절차를 따른다. 확장 개정 발효 후에도 대상은 아래 허용 유형 목록에 한정한다.
 
-**허용 유형(발효 후):** 작업(Task, TypeId 10010), 버그(Bug). 하위 작업(Subtask, TypeId 10008 — Portfolio Governance §7.2 인용, 생성 전 재확인)은 **미결**이다. 하위 작업의 분류 필드 처리는 Owner 결정이 필요하다(§5.1에서 Subtask는 Product·Component·Concern이 Create에 노출되지 않는다). **결정 전 하위 작업의 standing scope는 실효 없음**이며 기존 승인 절차를 따른다. 에픽·기능·리서치는 대상이 아니다.
+**허용 유형(발효 후):** 작업(Task, TypeId 10010), 버그(Bug). 버그는 유형만 바꿔 §8.3의 나머지 규칙(생성 차단 경계, 요청 ID 중복 차단, 신규 분류 판정)을 준용한다. 하위 작업(Sub-task, TypeId 10008 — Portfolio Governance §7.2 인용, 생성 전 재확인)은 아래 스키마 제안(미발효)을 따르며, 발효 전에는 실효 없음이고 기존 승인 절차를 따른다. 에픽·기능·리서치는 대상이 아니다.
+
+**하위 작업 스키마 제안(미발효):** 하위 작업 Create에는 분류 필드(Product·Component·Concern)를 보내지 않는다. 대신 (a) Parent 키가 필수이고, 재조회로 존재·RPL 프로젝트·열린 상태·하위 작업을 가질 수 있는 유형인지 확인한다. (b) 부모가 Owner가 지시한 업무 범위(제품) 안인지 확인한다. (c) 분류 권위는 부모의 것을 따르며, 하위 작업 자체는 분류 권위를 주장하지 않는다. (d) 생성 후 재조회에서 Parent 일치를 확인한다. 부모 분류를 필드로 상속 저장할 수 있는지는 실제 Create 메타데이터 확인 전까지 **UNKNOWN**이다. §5.1의 Subtask 분류 필드 미노출과 모순되지 않도록 이 제안은 필드 상속을 가정하지 않는다.
 
 **확장 조건 (a)~(h)**(모두 충족 시에만 건별 승인 왕복 생략):
 - (a) 재조회 가능한 Owner 지시 기록(Jira 코멘트 ID·결정 로그 등)을 근거로 인용한다.
@@ -321,7 +325,7 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 **권한 비확대:** 신규 Create만 허용한다. Jira 임의 수정·삭제·전환·Done 처리, 병합·배포·Governance 승인, Jira Admin 변경, 코드 작업권을 부여하지 않는다.
 
 **미결(Owner 확인):**
-1. 하위 작업의 분류 필드 처리(Owner 결정 필요). 결정 전 하위 작업은 실효 없음.
+1. 하위 작업의 부모 분류 상속 가능 여부: **메타데이터 확인 필요**(실제 Subtask Create 메타데이터와 정본 계약으로 확인 전 UNKNOWN). 확인 전 하위 작업은 실효 없음. Owner 방향(분류 필드를 강제로 넣지 않고 부모 검증)은 확정됐다.
 2. 에픽 포함 여부(이번 확장에서 제외).
 3. 발효 시 함께 개정해야 하는 상위 문서(이번 커밋에서 본문 미변경, 발효 PR에서 개정):
    - `docs/governance/portfolio-work-management-governance.md` 566·574·599·606·608행(검수 지정 행 번호, 발효 시 재확인)
