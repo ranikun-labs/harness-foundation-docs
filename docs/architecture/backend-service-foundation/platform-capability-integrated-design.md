@@ -147,7 +147,7 @@
 - 실행이 제한 시간·종료·크래시로 끊기면 `CALL_PERMITTED` 전은 `FAILED`(전송 지점에서 `NOT_SENT`가 확인된 경우), `CALL_PERMITTED` 뒤는 결과 불명으로 회수기가 끝내고 예약을 해제한다. ECS에서는 진행 중 실행을 유휴 판정에 반영하고 ADR-0018 §10의 격리 조건(AI 전용 제한 executor, 동시성 한도, Identity readiness 분리)을 지킨다. 전용 Lambda에서는 함수 제한 시간과 예약 동시성이 그 역할을 한다.
 - Provider 제한 시간은 앞단 통합 제한 시간보다 짧게 잡는다. 지금은 둘 다 30초 근처라 결과 불명이 가장 자주 생기는 구성이다.
 - 호출은 AWS SDK 직접 Invoke(제품별 Lambda alias)로 한다. Function URL은 쓰지 않는다(Owner 결정 2026-12-22, ADR-0029 §2.8). 서명은 AWS SDK Invoke가 쓰는 SigV4다. 기존 서비스 간 비밀값은 재사용하지 않는다(ADR-0019). Invoke 권한의 IAM 정책 변경은 운영 세션이 하며 별도 승인 대상이다.
-- 서비스 인증은 "어느 서비스가 불렀는가"만 증명한다. 사용자·테넌트·제품 권한은 호출한 제품이 확인한 뒤 실행 맥락(`ExecutionContext`)으로 넘기고, Runtime은 호출 서비스가 그 제품 범위를 대리할 수 있는지 다시 확인한다. 서비스 인증이 통과했다는 사실로 사용자 권한을 추정하지 않는다.
+- 서비스 인증은 "어느 서비스가 불렀는가"만 증명한다. 사용자·테넌트·제품 권한은 호출한 제품이 확인한 뒤 실행 맥락(`ExecutionContext`)으로 넘기고, 함수는 alias 고정표로 제품 입구와 `context.product`를 대조하고, 호출자 인증과 허가는 IAM이 한다. 서비스 인증이 통과했다는 사실로 사용자 권한을 추정하지 않는다.
 
 ### 4.1 호출 순서와 Provider 토큰 (소스 확인, 실행 확인 전)
 
@@ -351,17 +351,17 @@ ai_result(execution_id PK, payload, expires_at)
 
 Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/test 회귀 기준으로 그대로 둔다):
 
-- 호출은 AWS SDK 직접 Invoke(제품별 alias)이며 Function URL은 쓰지 않는다(Owner 결정 2026-12-22). 호출 인증·제품 식별·검증 책임은 ADR-0029 §2.8이 정본이다. 아래는 본문 계약만 정한다. Lambda Invoke 응답에는 HTTP 상태가 없으므로, 숫자 상태 코드는 응답 봉투의 `statusCode` 값으로 읽는다.
+- 호출은 AWS SDK 직접 Invoke(제품별 alias)이며 Function URL은 쓰지 않는다(Owner 결정 2026-12-22). 호출 인증·제품 식별·검증 책임은 ADR-0029 §2.8이 정본이다. 아래는 본문 계약만 정한다. Invoke의 `StatusCode` 200은 함수 성공이 아니다. 판정 순서는 SDK 예외 → `FunctionError` → 응답 봉투 해석 → 봉투의 `statusCode`다. 봉투가 없거나 해석할 수 없으면 확인 중이다. 숫자 상태 코드는 봉투의 `statusCode` 값이다.
 - 실행 요청 `POST /executions`
   - 본문: `requestId`, `skillId`, `input`, `context{product, accountId, tenantRef, principalRef, authorityRef?, resourceRefs?}`, `resultRetentionSeconds?`(기본보다 짧게만).
   - 본문에 넣지 않는 것: 기능 키, 한도, 플랜, 비용 주체, 모델 이름, 사용자 토큰.
-  - `context.product`와 `context.accountId`는 필수다. 서버가 호출 서비스의 대응표와 대조한다. `principalRef`는 불투명 참조로 둔다.
+  - `context.product`와 `context.accountId`는 필수다. 함수가 alias 고정표로 정한 제품과 `context.product`를 대조한다. `principalRef`는 불투명 참조로 둔다.
   - 응답 200: `executionId`, `requestId`, `status`, `result?`, `resultState`(`SUCCEEDED`일 때만), `resultExpiresAt?`, `errorCode?`, `replayed`.
   - 같은 요청 번호의 실행 요청이 다시 와도 새로 실행하지 않는다. 기존 기록을 `replayed=true`로 답한다.
 - 조회 전용 `POST /executions/lookup`
   - 본문: `requestId`, `context{product, tenantRef, principalRef}`. 실행 입력은 보내지 않는다. 이 API가 복구의 유일한 수단이다. `GET /executions/{id}`는 만들지 않는다.
   - 어떤 경우에도 실행·예약을 만들지 않는다. 응답 모양은 실행 요청과 같다.
-  - 판정 순서: 대응표 → 저장된 제품·테넌트·주체 일치(다르거나 없으면 404) → 거부 표시(`WITHHELD`) → 기한(`EXPIRED`) → 결과.
+  - 판정 순서: alias 고정표 → 저장된 제품·테넌트·주체 일치(다르거나 없으면 404) → 거부 표시(`WITHHELD`) → 기한(`EXPIRED`) → 결과.
   - 제품은 조회 전에 계정 상태·워크스페이스 소속·자료 접근권·보관 기간을 매번 확인한다. 이용 자격은 다시 보지 않는다(§12).
 - 제품 거부 통보 `POST /executions/{executionId}/rejection`
   - 본문: `reasonCode`(코드 열거형만), `context{product, tenantRef, principalRef}`.
@@ -369,7 +369,7 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
   - 409 `EXECUTION_NOT_FINAL`·`REJECTION_NOT_APPLICABLE`·`REJECTION_WINDOW_CLOSED`, 404(없음·주체 불일치).
   - 접수는 한 번의 트랜잭션이다. 실행 상태가 `SUCCEEDED`이고 결과 보관 기간 안일 때만 접수하며, 결과 항목(`RESULT`)을 같은 트랜잭션에서 지운다. 대조는 제품·테넌트·주체 셋이다.
 - 결과 가용성 `resultState`: `AVAILABLE | EXPIRED | WITHHELD`. 실행 상태(`status`)와 따로 둔다. `resultState`는 실행이 `SUCCEEDED`일 때만 준다.
-- 제품에 주는 `errorCode`: `FEATURE_NOT_ENTITLED`, `QUOTA_EXHAUSTED`(`resetAt` 가능), `CONCURRENCY_LIMITED`, `ABUSE_LIMITED`, `EXECUTION_FAILED`, `EXECUTION_INDETERMINATE`. Provider 인증·모델 실패의 세부 코드는 저장과 경보에만 쓰고 제품 응답에는 `EXECUTION_FAILED` 하나만 준다.
+- 제품에 주는 `errorCode`: `FEATURE_NOT_ENTITLED`, `QUOTA_EXHAUSTED`(`resetAt` 가능), `CONCURRENCY_LIMITED`, `ABUSE_LIMITED`, `EXECUTION_FAILED`, `EXECUTION_INDETERMINATE`, `RESULT_UNCONFIRMED`(상태 `RUNNING`과 함께, 확정 쓰기 응답을 잃고 다시 읽기도 실패한 경우, §9.6). 봉투의 `statusCode`는 `RUNNING` 답의 기존 값과 같은 200이다. Provider 인증·모델 실패의 세부 코드는 저장과 경보에만 쓰고 제품 응답에는 `EXECUTION_FAILED` 하나만 준다.
 - Shared AI가 실행 기록을 근거로 답하면 봉투의 `statusCode`는 항상 200이고 `status`와 `errorCode`로 판정을 말한다. 200 밖의 `statusCode`는 접수 전 거절에만 쓴다(아래 표).
 
 접수 전 거절(응답 봉투의 `statusCode`; AWS SDK 오류는 별도 표기):
@@ -378,15 +378,15 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 |---|---|---|---|
 | 403 (AWS SDK 오류) | AWS | 호출 권한 없음(IAM) | 실행 전 거절. 시도 1회일 때만 실행 안 됨으로 단정. 재시도 안 함. 설정 장애 경보 |
 | 429 (AWS SDK 오류) | AWS | 함수 동시성 제한 | 실행 전 거절. 시도 1회일 때만 단정. 재시도 안 함. "잠시 후 다시" |
-| 403 `SERVICE_PRODUCT_NOT_ALLOWED` | Shared AI | 이 서비스는 이 제품을 대리할 수 없다 | 경보 |
+| 403 `SERVICE_PRODUCT_NOT_ALLOWED` | Shared AI | 이 입구(alias)는 이 제품의 입구가 아니다(고정표 불일치) | 경보 |
 | 404 `FEATURE_DISABLED` 또는 대상 없음 | Shared AI | 기능 꺼짐 / 조회 대상 없음·주체 불일치(구분 안 함) | 조회 중이면 §9.6의 조회 규칙 |
 | 409 `IDEMPOTENCY_CONFLICT` | Shared AI | 같은 번호, 다른 지문·주체 | 버그로 취급. 기존 결과를 주지 않는다 |
 | 503 `NOT_ACCEPTED` | Shared AI | 저장소가 쓰지 않았음을 명시 거절 | 실패 처리. 실행 기록 없음 |
 | 503 `ACCEPTANCE_UNKNOWN` | Shared AI | 접수 여부를 확인하지 못함 | "확인 중". 조회로 넘긴다 |
-| 응답 없음·시간 초과·본문 없는 5xx | — | 접수 여부를 모른다 | 조회. 실행 요청을 다시 보내지 않는다 |
+| 응답 없음·시간 초과·AWS SDK 오류의 5xx | — | 접수 여부를 모른다 | 확인 중. 조회. 실행 요청을 다시 보내지 않는다 |
 
 - 접수 뒤의 저장소 장애(예: 예약 `Unavailable`)는 503이 아니라 200 `FAILED` + `EXECUTION_FAILED`다. 실행 기록이 있기 때문이다.
-- Invoke 결과 해석: `FunctionError`·시간 초과·연결 끊김·5xx는 결과 불명이다. 같은 요청 번호로 조회한다. 성공이나 차감 없음으로 단정하지 않는다(ADR-0029 §2.8).
+- Invoke 결과 해석: `FunctionError`·시간 초과·연결 끊김·AWS SDK 오류의 5xx는 호출자 쪽에서 "확인 중"이다(종료 상태 `INDETERMINATE`와 구분). 표에 없는 AWS 오류의 기본값도 "확인 중"이다. 같은 요청 번호로 조회한다. 성공이나 차감 없음으로 단정하지 않는다(ADR-0029 §2.8). `InvocationType`은 `RequestResponse`만 쓴다. 비동기(`Event`) 호출은 함수 오류 때 Lambda가 다시 실행하므로 쓰지 않는다.
 - 제품은 본문이 `NOT_ACCEPTED`일 때만 "접수되지 않음"으로 닫는다.
 
 이벤트(Outbox, 소비자가 생기면):
@@ -536,7 +536,7 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 | 응답 유실·시간 초과·조건 실패·트랜잭션 충돌 | 요청 키를 강한 일관성으로 다시 읽는다. 내 실행 식별자면 이어서 진행한다. 다른 실행 식별자면 기존 기록으로 답한다. 없으면 같은 쓰기를 1회만 다시 한다(항목 존재 조건으로 중복을 막는다) | 확인된 결과 |
 | 다시 읽기도 실패, 또는 결과를 모르는 쓰기가 한 번이라도 있었고 재시도가 거절됨 | 모델을 부르지 않는다 | 503 `ACCEPTANCE_UNKNOWN` |
 
-- 제품은 본문이 `NOT_ACCEPTED`일 때만 "접수되지 않음"으로 닫는다. `ACCEPTANCE_UNKNOWN`, 본문 없는 5xx, 연결 끊김은 "확인 중"이고 조회로 넘어간다.
+- 제품은 본문이 `NOT_ACCEPTED`일 때만 "접수되지 않음"으로 닫는다. `ACCEPTANCE_UNKNOWN`, AWS SDK 오류의 5xx, 연결 끊김은 "확인 중"이고 조회로 넘어간다.
 - 접수만 되고 멈춘 실행은 호출 허가 표시가 없으므로 회수기가 `FAILED`와 해제로 닫는다. 원가 0.
 
 결과 불명의 세 사실은 따로 확정한다:
@@ -703,7 +703,7 @@ ADR 후보:
 ### 14.4 서비스 인증과 사용자 권한 전파
 
 - §4에 적은 대로 둘을 분리한다. 제품이 넘기는 실행 맥락에는 계정, 테넌트, 제품, `skillId`, 요청 번호가 들어간다. 기능 키는 넘기지 않는다. Runtime이 `skillId`에서 찾고 호출자가 보낸 값은 쓰지 않는다.
-- Runtime과 Commerce는 "이 호출 서비스가 이 제품을 대리할 수 있는가"를 서비스 신원과 제품의 고정 대응표로 확인한다. 대응표 밖 제품을 실은 요청은 거부한다.
+- Runtime과 Commerce는 "이 입구(alias)가 이 제품의 입구인가"를 alias 고정표로 확인하고 `context.product`와 대조한다. 고정표 밖이거나 서로 다르면 거부한다. 호출자 인증과 허가는 IAM이 한다.
 - 계정 상태와 제품 접근은 호출한 제품이 확인한다. 확인 결과를 믿는 범위는 그 서비스가 대리할 수 있는 제품까지다.
 
 ### 14.5 회수 이후 새 유료 단계 차단
@@ -732,7 +732,7 @@ ADR 후보:
   - Runtime의 기계적 검증(형식, 스키마)에 실패하면 실행을 `FAILED`로 끝내고 해제한다. 지금 설계 그대로다.
   - 결과의 의미 검증은 제품 책임이다. `SUCCEEDED`는 기술적 성공일 뿐 제품 검증 통과를 뜻하지 않는다. 그래서 아래 "제품 거부 통보" 계약을 §8에 추가한다.
 - 제품 거부 통보
-  - 제품이 실행 식별자와 거부 사유 코드로 알린다. 호출 서비스가 그 실행의 제품을 대리할 수 있어야 한다(14.4).
+  - 제품이 실행 식별자와 거부 사유 코드로 알린다. 그 실행의 제품 입구(alias 고정표)와 `context.product`가 일치해야 한다(14.4).
   - Commerce는 예약이 `SETTLED`이면 `REVERSED`로 바꾸고 차감한 횟수를 한 번만 되돌린다. 예약 상태 조건과 한 트랜잭션이라 여러 번 불러도 한 번만 반영된다. 아직 `RESERVED`이면 해제로 처리한다.
   - 통보할 수 있는 기간은 결과 보관 기간(`result_expires_at`)까지다. 지난 통보는 거부한다.
   - 실행 상태는 바꾸지 않는다. 실행 항목에 "제품 거부" 표시만 더하고 이후 그 결과를 돌려주지 않는다.
