@@ -187,10 +187,10 @@ interface UsageGatePort {
     fun reserve(request: GateRequest): GateOutcome
     fun settle(ref: GateRef, executionId: String, usage: List<NormalizedUsage>): CloseOutcome
     fun release(ref: GateRef, executionId: String, reason: ReleaseReason, usage: List<NormalizedUsage>): CloseOutcome
-    fun reverse(ref: GateRef, executionId: String, reasonCode: String): CloseOutcome
+    fun reverse(ref: GateRef, executionId: String, reasonCode: String, usage: List<NormalizedUsage>): CloseOutcome
 }
 // GateRef(accountId, productId, featureKey)  -- settle·release·reverse가 예약을 찾는 키. 예약이 없을 때 닫힘 표식을 만드는 데도 쓴다
-// GateRequest(executionId, accountId, productId, featureKey, tenantRef, worstCaseCostPico, expiresAt)
+// GateRequest(executionId, accountId, productId, featureKey, tenantRef, worstCaseInputTokens, worstCaseOutputTokens, expiresAt)
 // GateOutcome : Reserved | NotEntitled | Exhausted(reason: PERIOD | CONCURRENCY | ABUSE, resetAt?) | AlreadyClosed | Unavailable
 // NormalizedUsage : callSeq, modelRef, provider, billingScopeRef, disposition(NOT_SENT·RESPONDED·UNKNOWN), 측정 상태(확인됨·미확정), 과금 칸 4개(inputUncached, inputCacheRead, inputCacheWrite, output), 참고 합계. 금액 필드 없음. 호출 항목이 있으면 토큰 수를 몰라도 원소 1개다. 첫 기능은 0~1개
 // CloseOutcome: Done | AlreadyDone | AlreadyClosed | Mismatch | Unavailable
@@ -210,11 +210,12 @@ interface ExecutionOutcomePort    { ExecutionOutcome find(String executionId); }
 통합에서 정한 규칙:
 
 - `featureKey`는 서버가 `skillId`에서 찾는다. 호출자가 보낸 값을 쓰지 않는다.
-- 예약 수량은 Commerce의 정책이 정한다. Runtime은 최악 원가 추정만 넘긴다.
+- 예약 수량은 Commerce의 정책이 정한다. Runtime은 최악 토큰 수(입력 상한·출력 상한)만 넘기고, 그 토큰 수로 최악 원가를 추정하는 일은 Commerce가 한다.
 - Runtime은 토큰 수만 넘긴다. 단가 버전 적용과 통화 환산은 Commerce가 한다.
 - `Unavailable`은 `NotEntitled`와 다른 값이다. 둘 다 실행을 거부하지만 사용자 안내와 경보가 다르다.
 - 호출 항목이 있으면 토큰 수를 몰라도 `NormalizedUsage` 원소 1개를 넘긴다. 측정 상태가 미확정이면 원가 항목은 `UNSETTLED_UNKNOWN`이다. 빈 목록은 모델 호출이 없었다는 뜻이고 원가 항목을 만들지 않는다. 0을 추정하지 않는다.
 - `settle`은 사용자 몫을 차감으로 확정한다. `SUCCEEDED`일 때만 부른다. 그 밖의 종료는 `release`를 부르고, 발생한 토큰은 `release`의 `usage`로 넘겨 원가만 기록한다(§9.4 표).
+- `reverse`도 `usage`를 받는다. 원가는 `(execution_id, call_seq)` 기준으로 한 번만 기록한다. 정산 전에 온 되돌림은 원가를 빠뜨리지 않고, 정산 뒤에 온 되돌림은 이미 기록된 같은 항목을 다시 쓰지 않는다(§14.7).
 
 ### 5.1 제한 시간의 순서 (값은 설정, 초 단위 수치는 측정 뒤 정한다)
 
@@ -250,10 +251,12 @@ billing_subject(billing_subject_id PK, account_id UNIQUE, type)   -- 첫 범위�
 
 usage_reservation(reservation_id PK, billing_subject_id, product_id, feature_key, unit, amount, origin,
                   execution_id, request_hash, state, close_reason NULL, tombstone, entitlement_revision, expires_at, closed_at)
-quota_window(billing_subject_id, product_id, feature_key, window_id, used, held, starts, indeterminate, reversals)  PK(앞 4개)
+quota_window(billing_subject_id, product_id, feature_key, window_id, used, held, occupied, starts, indeterminate, reversals)  PK(앞 4개)
+-- occupied = used + held (§7.1·§9.2와 같다)
 concurrency_slot(billing_subject_id, product_id, feature_key, in_flight)  PK(앞 3개)   -- 기간 없음. 물리 키 INFLIGHT#<featureKey>, 논리 이름 concurrency_slot
-model_call_cost(execution_id, call_seq, model_ref, provider, billing_scope_ref, input_uncached, input_cache_read, input_cache_write, output,
+model_call_cost(execution_id, call_seq, cost_kind, model_ref, provider, billing_scope_ref, input_uncached, input_cache_read, input_cache_write, output,
                 reference_total NULL, price_version, cost_pico NULL, cost_status, disposition, cost_bearer, channel)  PK(execution_id, call_seq)
+-- cost_kind: LLM | KNOWLEDGE | TOOL. call_seq는 cost_kind와 무관하게 실행 안에서 유일하다(§14.6)
 -- 과금 칸 넷은 서로 겹치지 않는다(§14.10). billing_scope_ref는 비밀이 아닌 프로젝트 식별 코드다
 -- cost_status: KNOWN | UNSETTLED_UNKNOWN | ADJUSTED_KNOWN | ADJUSTED_ZERO. UNSETTLED_UNKNOWN에서만 한 방향으로 보정한다. ZERO_REJECTED는 과금 근거를 확인하기 전까지 쓰지 않는다
 
@@ -302,7 +305,7 @@ ai_result(execution_id PK, payload, expires_at)
 - TTL로 자격 만료를 처리하지 않는다. TTL 삭제는 시각을 보장하지 않는다.
 - 백업 시점 복원을 하면 그 뒤의 회수가 사라진다. 복원 절차는 트래픽 차단 → 복원 → 감사 기록 기준으로 회수 재적용 → 재개 순서다. 회수 기록의 사본을 테이블 밖에도 둔다.
 - `ClientRequestToken`은 10분만 유효하므로 업무 멱등에 쓰지 않는다. 항목 존재 조건으로 보장한다.
-- 자격 확인과 예약을 한 트랜잭션으로 묶을 수 있는 조건: 같은 AWS 계정·리전의 테이블, 동작 100개 이하, 요청 4MB 이하, 한 항목에 동작 1개(자격 HEAD는 확인만 하고 같은 트랜잭션에서 고치지 않는다), 인덱스가 아닌 기본 키로 지정. 전역 테이블 간에는 묶을 수 없다.
+- 자격 확인과 예약을 한 트랜잭션으로 묶을 수 있는 조건: 같은 AWS 계정·리전의 테이블, 동작 100개 이하, 요청 4MB 이하, 한 항목에 동작 1개, 인덱스가 아닌 기본 키로 지정. 예약 트랜잭션에서 자격 HEAD는 확인만 하고 고치지 않는다. 부여·회수 트랜잭션은 HEAD의 `revision`을 올린다(§9.3 회수 경합 방어의 근거). 전역 테이블 간에는 묶을 수 없다.
 - 원가 단위 pico-USD의 근거: 단가는 "토큰 100만 개당 USD"로 공시되므로 토큰 1개 단가는 `USD × 1,000,000` pico-USD 정수가 된다. 공시 단가가 소수 6자리 이하이면 손실이 없다. 호출 1건(토큰 1천만 개 가정)의 원가는 부호 있는 64비트 정수 한도에 3자릿수 이상 여유가 있다. 기간 합계는 약 920만 USD에서 넘치므로 합계는 임의 정밀도(DynamoDB Number 38자리, 코드는 BigInteger)로 계산하고 곱셈은 넘침 검사를 한다. JavaScript에서는 문자열이나 BigInt로 다룬다. 실제 단가표는 구현 때 Provider 공시와 대조해 단가 버전으로 고정한다.
 
 ### 7.2 `<env>-platform-ai-execution` (On-demand, 삭제 방지)
@@ -426,6 +429,22 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 - 임대 길이는 "Runtime이 강제하는 실행 전체 제한 시간 + 종료 유예 + 시계 오차"보다 길게 잡는다. 작업자는 그 제한 시간을 넘기면 스스로 멈춘다. 회수 시점에 원래 작업자가 이미 끝나 있어야 한다.
 - SDK·HTTP 계층 재시도는 0회다(연결 재전송 포함). 실행당 모델 호출 최대 1회는 별도 약속이며 시험 기준은 ADR-0029 §2.10이다. 둘 중 하나라도 깨지면 호출 수가 곱해진다.
 
+정산 상태(`settlement`) 전이. 아래 표는 §9.1·§9.4·§9.5·§14.8에 적힌 사건만 옮긴 것이다.
+
+| 현재 | 사건 | 다음 | 출처 |
+|---|---|---|---|
+| (없음) | 접수 | `NOT_REQUIRED` | §14.8 |
+| `NOT_REQUIRED` | 예약을 부르기 직전 기록 | `RESERVING` | §9.1 |
+| `RESERVING` | 예약 허용 응답 | `RESERVED` | §14.8 |
+| `RESERVING` | 예약 응답을 모름 | `PENDING_RELEASE`(실행 `FAILED`) | §9.1, §14.8 |
+| `RESERVED` | 확정(실행 `SUCCEEDED`)과 같은 쓰기 | `PENDING_SETTLE` | §14.8 |
+| `RESERVED` | 해제 대상 종료(`FAILED`·`CANCELLED`·`INDETERMINATE`) | `PENDING_RELEASE` | §9.4, §14.8 |
+| `PENDING_SETTLE` | 정산 완료 표시(거부 표시가 없을 때만) | `DONE` | §9.1, §9.5 |
+| `PENDING_SETTLE` | Commerce가 먼저 만료 처리, 정산 호출이 "이미 닫힘" | `DONE` | §14.8 |
+| `PENDING_RELEASE` | 해제 호출이 "이미 닫힘" 또는 해제 확인 | `DONE` | §14.8 |
+
+- 근거 문장이 없어 표에 넣지 않은 것: `PENDING_REVERSE`로 들어가거나 나오는 전이, 제품 거부 뒤의 `settlement` 값. 되돌림 경로를 정할 때 함께 적는다.
+
 ### 9.2 예약 상태
 
 ```text
@@ -470,7 +489,7 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 - `starts`는 차감 여부와 무관한 시작 횟수다. `indeterminate`는 결과 불명으로 끝난 횟수이고 해제 트랜잭션에서 올린다. 비차감 실패를 반복해 플랫폼 비용만 쓰게 하는 일을 막는다.
 
 - 자격은 HEAD를 먼저 읽고 Grant를 읽는다. 반대 순서면 회수된 자격으로 조건을 통과할 수 있다.
-- 만료는 `revision`을 올리지 않는다. 코드에서 현재 시각과 유효 기한을 따로 비교한다.
+- 만료는 `revision`을 올리지 않는다. 코드에서 현재 시각과 유효 구간(`valid_from`, `valid_until`)을 따로 비교한다(§14.1).
 
 ### 9.3 위험별 방어
 
@@ -519,7 +538,7 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 
 | 경계 | 규칙 |
 |---|---|
-| 거부 접수 ↔ 정산 완료 표시 | 완료 표시는 정산 상태가 `PENDING_SETTLE`이고 거부 표시가 없을 때만 쓴다. 거부가 먼저면 완료 표시가 실패하고 되돌림 쪽이 닫는다 |
+| 거부 접수 ↔ 정산 완료 표시 | 완료 표시는 정산 상태가 `PENDING_SETTLE`이고 거부 표시가 없을 때만 쓴다. 거부가 먼저면 완료 표시가 실패하고 되돌림 쪽이 닫는다. 되돌림은 사용량(`usage`)을 함께 받아 원가가 빠지지 않는다(§5) |
 | 거부 접수 ↔ 실행 기록 삭제 | 접수와 삭제 기한 제거는 한 트랜잭션이다. 실행 기록의 삭제 기한은 `result_expires_at`보다 늦어야 한다. 앞서면 유효한 거부가 404가 된다. 설정 검증으로 막는다 |
 | 거부 접수 ↔ 결과 본문 TTL | 결과 본문이 이미 없어도 접수는 성공한다. 본문 삭제에 "있을 때만" 조건을 걸지 않는다 |
 | 거부 접수 ↔ 재조회 | 본문을 읽은 뒤 실행 기록을 강한 일관성으로 다시 확인한다(또는 두 항목을 한 트랜잭션으로 읽는다). 거부 표시가 보이면 `WITHHELD`. 이미 나간 응답은 되돌릴 수 없다 |
@@ -673,8 +692,8 @@ ADR 후보:
 
 - 예약 트랜잭션은 자격 HEAD의 `revision`만 확인하면 부족하다. 만료는 쓰기 없이 시간이 지나 생기기 때문이다.
 - HEAD에는 `revision`만 둔다. 만료 시각을 HEAD에 모으지 않는다. 자격은 기능별로 여러 개가 겹칠 수 있어, 하나의 만료가 다른 유효한 자격을 막으면 안 된다.
-- 예약 트랜잭션에 판정에 쓴 Grant 항목의 확인을 더한다. 조건은 "상태가 `ACTIVE`이고, 만료 시각이 없거나 `:now`보다 뒤"다. HEAD 확인(`revision = :읽은값`)은 그대로 둔다.
-- `:now`는 서버 시각이다. 시계 오차만큼 일찍 닫는다(만료 직전 요청은 거절 쪽).
+- 예약 트랜잭션에 판정에 쓴 Grant 항목의 확인을 더한다. 조건은 "상태가 `ACTIVE`이고, `valid_from`이 `:now`보다 늦지 않고, 만료 시각이 없거나 `:now`보다 뒤"다. HEAD 확인(`revision = :읽은값`)은 그대로 둔다.
+- `:now`는 서버 시각이다. 시계 오차는 거절 쪽으로 둔다. 만료는 오차만큼 일찍 닫고, 유효 시작은 오차만큼 늦게 연다.
 - 예약 만료 시각은 자격 만료 시각을 넘길 수 있다. 이미 시작한 호출 1건은 끝까지 허용한다는 결정과 같다. 다음 유료 단계는 14.5에 따라 다시 확인한다.
 
 ### 14.2 Quota와 동시 실행 제한의 원자성
@@ -723,7 +742,7 @@ ADR 후보:
 | 임베딩·벡터 검색 등 자체 Knowledge | 호출 수, 조회 단위 | 같은 기록, 종류 `KNOWLEDGE` |
 | 자체 Tool 실행 | 호출 수, 실행 시간 | 같은 기록, 종류 `TOOL` |
 
-- 종류가 달라도 실행 식별자와 호출 순번으로 묶인다. 사용자 차감(건수)과는 계속 분리한다.
+- 종류가 달라도 실행 식별자와 호출 순번으로 묶인다. `call_seq`는 `cost_kind`와 무관하게 실행 안에서 유일하다. 기본 키 `(execution_id, call_seq)`는 그대로다. 사용자 차감(건수)과는 계속 분리한다.
 - 인프라 고정비(Lambda, DynamoDB)는 실행별로 나누지 않는다. 청구서 단위로 본다.
 
 ### 14.7 결과 불명과 검증 실패의 사용자 차감
