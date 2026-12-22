@@ -247,9 +247,11 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 
 | 집계 결과 | 다음 행동 |
 |---|---|
-| 모두 0건 | 적재 도구(Export·변환·Import)가 필요 없다. M1~M4를 건너뛰고 빈 테이블로 시작한다. 쓰기 정지 뒤 다시 세어 여전히 0건인지 확인하고 M6으로 간다 |
+| 모두 0건 | 그 환경에는 추가로 적재하지 않는다. 기존 DynamoDB 항목은 지우지 않는다. M1~M4를 건너뛴다. 순서는 M5 확인(합성 데이터) → 쓰기 정지 뒤 다시 세어 0건 확인 → M6이다. 다시 센 결과가 0건이 아니면 M0부터 따른다 |
 | 1건 이상 | 아래 M0~M7을 따른다 |
 | 집계하지 못함 | UNKNOWN이다. 0건으로 보지 않고 멈춘다 |
+
+적재 도구(Export·변환·Import)를 만들지 않아도 되는 것은 이전 대상인 모든 환경이 0건일 때뿐이다. 하나라도 1건 이상이거나 UNKNOWN이면 생략하지 않는다.
 
 0건이어도 전환 뒤에는 DynamoDB에 새 데이터가 생긴다. 롤백을 보장하려면 역변환 검증(M5)과 아래 Rollback 조건은 그대로 필요하다.
 
@@ -259,7 +261,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 3. M2 Mapping: 버전 붙은 매핑 명세를 둔다. 항목은 source 테이블·컬럼, target 키, 타입·정밀도(`timestamp(6) with time zone` → epoch 초 Number(내림)와 `<속성>Micros` Number, 매핑 명세 §4.3), null·기본값, tenant, 관계·카디널리티, 삭제·tombstone(WITHDRAWN 등), 충돌 규칙, 알 수 없는 필드, 재시도 키다. **이메일 잠금 항목의 `verifiedAt`·`pendingExpiresAt` 처리 규칙은 필수 항목이다.** 이전 계정에 인증 근거(검증 시각)가 없으면 `verifiedAt`을 임의로 채우지 않는다. 이 경우 `legacyUnverified` 표식을 쓴다(O-12 확정, 계약 부록 M.1). 변환 불능·중복·고아 레코드는 **격리 목록**에 둔다. 조용히 버리지 않는다.
 4. M3 Staging 적재: 운영 테이블과 분리된 staging 테이블에 idempotent 조건부 쓰기(`attribute_not_exists` 또는 버전 조건). 테이블별 키셋 체크포인트로 재시작한다.
 5. M4 검증(아래 체크리스트). 실패하면 M3부터 재실행한다.
-6. M5 역변환 round-trip: DynamoDB → 역 Export → 역 Mapping → Aurora staging → 같은 체크섬인지 확인한다. Cutover 후 새로 생긴 쓰기도 역변환할 수 있어야 한다(03 요구).
+6. M5 역변환 round-trip: DynamoDB → 역 Export → 역 Mapping → Aurora staging → 같은 체크섬인지 확인한다. Cutover 후 새로 생긴 쓰기도 역변환할 수 있어야 한다(03 요구). 빈 Aurora에 넣는 경우와 기존 행을 갱신하는 경우를 모두 확인하고, 두 경우 모두 비밀번호 `credential_revision`이 일치해야 한다.
 7. M6 Cutover(별도 Owner Gate, 이 에픽 범위 밖): 쓰기 정지(아래 전체 목록), 최종 변경분 처리, Identity writer를 DynamoDB로 전환, Aurora identity 쓰기 권한 회수, Aurora는 읽기 전용 보관.
 8. M7 보관·제거: Aurora identity 스키마를 보관 기간 동안 읽기 전용으로 둔다. 제거는 별도 Gate다(통합 설계 §12 S6).
 
@@ -272,8 +274,8 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | 세션 | 일반 로그인, Kakao 로그인, Finance 로그인, Dev AI 로그인, Google 로그인, refresh, 로그아웃 |
 | 가입 | 일반 가입, Dev AI 가입, Google 가입, Finance 가입, Carelog 가입(예약·완료·충돌 기록), 공유 가입(예약·재발급·시작·완료) |
 | 자격증명·이메일 | 비밀번호 변경, 이메일 인증 코드 요청, 이메일 인증 확인 |
-| 계정 상태·자격 | 차단·해제, Dev AI 부여·회수, Finance 자격 부여·회수 |
-| 운영 도구·작업 | Dev AI 부여·회수 CLI, 계정 상태 재조정 작업, DB에 직접 실행하는 변경 SQL |
+| 계정 상태·자격 | 차단·해제, Dev AI 부여·회수, Dev AI 연결 해제, Finance 자격 부여·회수 |
+| 운영 도구·작업 | Dev AI 부여·회수 CLI, 계정 상태 재조정 작업, DB에 직접 실행하는 변경 SQL(예: Flyway 마이그레이션 적용) |
 | 짧은 수명 항목 | OAuth state, 동의 확인 토큰, 일회용 핸드오프, 로그인 실패·요청 제한 카운터 |
 
 - 짧은 수명 항목은 옮기지 않는다. 위 요청이 멈추면 새로 생기지 않는다.
@@ -300,20 +302,26 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 - M6 이후 DynamoDB에 쓰인 데이터: 역 Mapping(M5로 검증된 경로)으로 Aurora에 되돌린 뒤 writer를 되돌린다. 역 경로가 검증되지 않았다면 Rollback은 불가능하다. 이 조건을 Cutover Gate의 필수 항목으로 둔다.
 - 되돌릴 때 반드시 하는 단계(순서대로):
   1. 쓰기를 멈춘다. 범위는 위 "쓰기 정지 전체 목록"과 같다.
-  2. DynamoDB를 역변환해 Aurora에 반영한다.
-  3. 전환 이전의 Aurora 세션을 전부 무효화한다. 전환 뒤 DynamoDB 세션도 Aurora로 옮기지 않는다. 사용자는 다시 로그인한다(계약 부록 M.3과 같은 원칙).
-  4. 차단·회수 상태를 대조한다. DynamoDB에서 차단·비활성이거나 자격이 회수됐는데 Aurora에서 통과하는 계정이 0건이어야 한다. 대상은 계정 상태, Dev AI 자격, Finance 자격이다.
-  5. 3과 4를 확인한 뒤에만 writer를 Aurora로 되돌리고 쓰기를 연다. 하나라도 확인하지 못하면 열지 않는다.
+  2. 미완료 회수(`REVOKE_PENDING#` 항목이 있고 `resolvedAt`이 없음)가 0건인지 확인한다. 남아 있으면 회수를 끝낸다. 끝내지 못하면 되돌리지 않는다.
+  3. DynamoDB를 역변환해 Aurora에 반영한다. 역변환 뒤에 미완료 회수가 발견되면 회수를 끝낸 뒤 다시 역변환한다. 이미 Aurora에 있던 비밀번호 행을 갱신한 경우에도 `credential_revision`이 DynamoDB 값과 같은지 확인한다. V3 트리거가 해시 변경 때 이 값을 스스로 올리기 때문이다.
+  4. 전환 이전의 Aurora 세션을 전부 무효화한다. 전환 뒤 DynamoDB 세션도 Aurora로 옮기지 않는다. 사용자는 다시 로그인한다(계약 부록 M.3과 같은 원칙).
+  5. 판정을 대조한다. DynamoDB 판정이 거부하는 모든 계정 중 되돌린 뒤 Aurora에서 통과하는 계정이 0건이어야 한다.
+     - 대상 판정은 계정 상태, Dev AI 자격, Finance 자격이다.
+     - 거부에는 차단·비활성·회수뿐 아니라 상태 행 없음, 자격 항목 없음, 알 수 없는 값, 미완료 회수도 포함한다.
+  6. 2~5를 모두 확인한 뒤에만 writer를 Aurora로 되돌리고 쓰기를 연다. 하나라도 확인하지 못하면 열지 않는다.
 - 되돌릴 수 있는 마지막 시점: 아래 조건이 모두 참인 동안만 되돌릴 수 있다. 하나라도 깨지면 되돌리지 않고 앞으로 고친다.
   - 역변환이 검증됐다(M5).
   - Aurora identity 스키마와 데이터가 보관 중이다(M7 제거 전). 보관 기간은 미정이다(O-10).
   - Aurora에 V4·V5가 적용돼 있다(통합 설계 §7.4).
+  - 미완료 회수(`REVOKE_PENDING#`)가 0건이다.
   - 테이블 밖 회수 목록이 있고 완전함이 확인됐다(계약 부록 M.2).
   - Aurora에 담을 곳이 없는 데이터를 어떻게 할지 정해져 있다. 비밀번호 없는 계정(O-20)과 V6이 없을 때의 공유 가입 항목이 해당한다.
 - 되돌릴 때 유실되는 값:
   - 모든 로그인 세션과 refresh.
   - 이메일 원문 표기. 정규화한 값만 남는다.
-  - 회수 마커 `revokedAfter`·`mcpRevokedAfter`. Aurora에 대응 열이 없다.
+  - 회수 마커 `revokedAfter`·`mcpRevokedAfter`는 Aurora로 옮길 수 없다. 대응 열이 없다.
+    - 그래서 되돌린 뒤에도 `account_status` 테이블과 두 마커를 지우거나 낮추지 않는다.
+    - 테이블을 새로 만들었다면 모든 계정의 두 마커를 현재 시각 + O-2로 올린다. 기존 값이 더 크면 기존 값을 둔다. 마커를 올리려고 상태 행이 없는 계정의 행을 만들지는 않는다. 끝나기 전에는 트래픽을 열지 않는다(계약 §3.6 복원 절차와 같은 원칙).
   - 이메일 인증 시각 `verifiedAt`과 `legacyUnverified` 표식. Aurora에 대응 열이 없다.
   - Finance 자격의 `revokedAt`·`source`. 회수 사실은 회수 목록으로 지킨다.
   - 로그인 실패 카운터, 인증 코드, 감사 항목 등 옮기지 않는 항목(O-17).
@@ -347,7 +355,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | T-10 (U-10) | Identity Lambda 호스트 | platform-services | 핸들러, SnapStart 초기화 | 콜드 기동이 DB 없이 완료 | O-1 | 구현 가능(DEV 리소스는 Owner Gate) |
 | T-11 (U-11) | 죽은 코드 정리 | platform-services | `DynamoGrantPendingAdapter` 등 | 미배선 확인 후 삭제 | T-09, O-9 | 구현 가능 |
 | V-01 | 매핑 명세 문서 | harness-foundation-docs | §8.5 항목 구체화 ([매핑 명세 초안](identity-dynamodb-mapping-spec.md)) | 리뷰 가능한 명세, 격리 규칙 포함 | O-2 | 문서 구현 가능 |
-| V-02 | Export·검증 도구(읽기 전용) | platform-services | 스냅샷 읽기와 체크섬 비교 | V3 원본과 V6 원본을 모두 로컬 합성 데이터로 PASS. 실제 데이터 실행 없음. 0단계 집계가 0건이면 적재 도구는 만들지 않는다 | V-01 | 구현 가능(실행은 Owner Gate) |
+| V-02 | Export·검증 도구(읽기 전용) | platform-services | 스냅샷 읽기와 체크섬 비교 | V3 원본과 V6 원본을 모두 로컬 합성 데이터로 PASS. 실제 데이터 실행 없음. 이전 대상 모든 환경의 0단계 집계가 0건일 때만 적재 도구를 생략한다(UNKNOWN이 있으면 생략하지 않음). 역변환 검증은 생략하지 않는다 | V-01 | 구현 가능(실행은 Owner Gate) |
 | V-03 | staging 테이블·IAM | platform-infra | 테이블 생성 정의만 | 계획만. 생성은 운영 세션 한 곳만(DEC-085, RPL-400) | O-1 | Owner Gate |
 | V-04 | PITR·백업 계획 | platform-infra | 보관 기간·비용 | 계획 문서. 실제 활성화는 Owner Gate | O-10 | Owner Gate |
 | V-05 | 계약 개정 | harness-foundation-docs | 계약 §3.2, §3.10 등 | 독립 검수 MAJOR 0, 병합 후에만 코드가 의존 | O-2 | Owner 확인 |
@@ -380,13 +388,13 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 - [ ] 계약 개정 PR이 병합되었다(DEC-151 예정 대체 항목 기록 포함).
 - [ ] Owner 결정 O-1~O-11이 DEC 기록으로 확정되었다(후보 상태 해제).
 - [ ] dev 병합 직전 통합 검증 기준을 같은 HEAD에서 다시 실행했다(옛 증거 재사용 금지).
-- [ ] 0단계 집계 결과(환경별)가 기록되었다. 0건이면 M1~M4는 해당 없음으로 적는다.
+- [ ] 0단계 집계 결과(환경별)가 기록되었다. 0건인 환경은 M1~M4를 해당 없음으로 적고, 쓰기 정지 뒤 다시 센 0건도 기록한다. UNKNOWN인 환경은 0건으로 적지 않는다.
 - [ ] 쓰기 정지 전체 목록을 전환 직전 코드와 대조했다.
 - [ ] M1~M5 리허설을 합성 데이터의 staging에서 수행했다(운영 데이터 없음).
 - [ ] PITR 활성화와 복구 리허설을 마쳤다. RPO·RTO를 Owner가 확정했다.
 - [ ] Gateway 블랙리스트 호환을 확인했다(T-06).
 - [ ] RPL-535 복구 가드가 절차에 들어갔다.
-- [ ] Cutover Owner Gate 문서와 Rollback 런북이 있다. Rollback 역경로가 M5에서 검증되었다. 세션 무효화와 차단·회수 대조 0건이 런북의 필수 단계다.
+- [ ] Cutover Owner Gate 문서와 Rollback 런북이 있다. Rollback 역경로가 M5에서 검증되었다. 미완료 회수 0건, 세션 무효화, 판정 대조 0건이 런북의 필수 단계다.
 - [ ] 이 체크리스트 단계에서 삭제는 하지 않았다(제거는 별도 Gate).
 
 ### 8.9 보강 근거 요약
