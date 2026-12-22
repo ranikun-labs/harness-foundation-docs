@@ -149,6 +149,24 @@
 - 서비스 간 인증은 AWS IAM 서명(SigV4)을 우선 채택한다(Owner 결정 2026-12-22). 기존 서비스 간 비밀값은 재사용하지 않는다(ADR-0019). 실제 진입점이 IAM 인증을 지원하는지는 구현 전에 확인하고, IAM 권한 변경은 운영 세션에 요청한다. 진입점 방식(IAM 인증 주소 호출 또는 SDK 직접 호출)은 Owner 결정 대기다. 이 문서는 어느 쪽도 확정하지 않는다.
 - 서비스 인증은 "어느 서비스가 불렀는가"만 증명한다. 사용자·테넌트·제품 권한은 호출한 제품이 확인한 뒤 실행 맥락(`ExecutionContext`)으로 넘기고, Runtime은 호출 서비스가 그 제품 범위를 대리할 수 있는지 다시 확인한다. 서비스 인증이 통과했다는 사실로 사용자 권한을 추정하지 않는다.
 
+### 4.1 호출 순서와 Provider 토큰 (소스 확인, 실행 확인 전)
+
+순서: **접수 → 예약 → 호출 허가(`CALL_PERMITTED`) → SDK 호출(토큰 확보 → 모델 요청) → 기계 검증 → 확정 → 정산.**
+
+- 토큰 준비 단계는 SDK의 공개 API가 아니다. 토큰은 모델 호출 안에서 확보된다. 그래서 `CALL_PERMITTED`는 "이제 나갈 수 있다"는 표시다.
+- 전송 여부는 어댑터가 주입하는 공개 `HttpClient` 인터페이스의 감싸개에서 판정한다. 토큰 교환 요청과 모델 요청이 모두 이 객체를 지난다. 모델 요청을 넘기기 직전에 "나감"을 메모리에 표시한다.
+  - 표시 전에 실패가 확정되면 호출 항목을 `disposition=NOT_SENT`, 원가 0으로 적는다.
+  - 표시 뒤 응답이 없으면 `disposition=UNKNOWN`, 결과 불명이다.
+  - 토큰 확보 중 프로세스가 죽어 표시를 잃으면 결과 불명으로 본다. 0을 추정하지 않는다.
+- 401·403 판정은 예외 형식이 아니라 감싸개가 본 요청 종류와 상태 코드로 한다.
+  - 모델 요청의 401은 SDK가 상태 코드 없는 예외로 바꾼다. 현재 매퍼로는 토큰 교환 실패와 모델 거부를 가를 수 없다.
+  - 토큰 교환의 401은 상태 코드가 있는 예외다.
+- SDK 재시도 기본값은 클라이언트를 직접 조립할 때 2회다. 동기·비동기 클라이언트 모두 재시도 0회를 명시하고 시험으로 고정한다(§9.1, ADR-0029 §2.10).
+- 토큰 갱신 여유(`refreshBufferSeconds`)는 반드시 명시한다. 기본값은 1200초다. 토큰 수명이 그보다 짧으면 매 호출마다 다시 교환한다.
+- 불변식: **실행 전체 제한 시간 < 토큰 갱신 여유 < 교환된 토큰의 실제 수명.** 실제 수명은 미확인이고 DEV에서 한 번 확인한다. 값은 `<설정>`이다.
+- 캐시는 실행 환경의 메모리뿐이다. 파일·테이블·실행 상태에 저장하지 않는다.
+- 호출 방식 결정 전에는 신원 토큰 발급의 세부 경로를 확정하지 않는다(Owner 결정 대기).
+
 ## 5. 모듈과 포트
 
 ```text
@@ -167,13 +185,16 @@ platform-core/
 ```kotlin
 interface UsageGatePort {
     fun reserve(request: GateRequest): GateOutcome
-    fun settle(executionId: String, usage: CallUsage): CloseOutcome
-    fun release(executionId: String, reason: ReleaseReason, usage: CallUsage?): CloseOutcome
+    fun settle(ref: GateRef, executionId: String, usage: List<NormalizedUsage>): CloseOutcome
+    fun release(ref: GateRef, executionId: String, reason: ReleaseReason, usage: List<NormalizedUsage>): CloseOutcome
+    fun reverse(ref: GateRef, executionId: String, reasonCode: String): CloseOutcome
 }
+// GateRef(accountId, productId, featureKey)  -- settle·release·reverse가 예약을 찾는 키. 예약이 없을 때 닫힘 표식을 만드는 데도 쓴다
 // GateRequest(executionId, accountId, productId, featureKey, tenantRef, worstCaseCostPico, expiresAt)
-// GateOutcome : Reserved | NotEntitled | Exhausted(resetAt?) | AlreadyClosed | Unavailable
-// CallUsage   : Known(inputTokens, outputTokens, modelRef) | Unknown(modelRef)
+// GateOutcome : Reserved | NotEntitled | Exhausted(reason: PERIOD | CONCURRENCY | ABUSE, resetAt?) | AlreadyClosed | Unavailable
+// NormalizedUsage : 과금 칸 4개(inputUncached, inputCacheRead, inputCacheWrite, output)와 참고 합계. 금액 필드 없음. 첫 기능은 0~1개
 // CloseOutcome: Done | AlreadyDone | AlreadyClosed | Mismatch | Unavailable
+// reasonCode는 코드 열거형만 받는다(자유 문장 금지)
 ```
 
 `:commerce`가 제공하는 포트:
@@ -192,8 +213,30 @@ interface ExecutionOutcomePort    { ExecutionOutcome find(String executionId); }
 - 예약 수량은 Commerce의 정책이 정한다. Runtime은 최악 원가 추정만 넘긴다.
 - Runtime은 토큰 수만 넘긴다. 단가 버전 적용과 통화 환산은 Commerce가 한다.
 - `Unavailable`은 `NotEntitled`와 다른 값이다. 둘 다 실행을 거부하지만 사용자 안내와 경보가 다르다.
-- 실패한 실행에는 사용량이 없을 수 있다. 0이 아니라 `Unknown`으로 넘긴다.
+- 실패한 실행에는 사용량이 없을 수 있다. 0이 아니라 빈 목록으로 넘기고, 원가 항목은 `UNSETTLED_UNKNOWN`으로 남긴다.
 - `settle`은 사용자 몫을 차감으로 확정한다. `SUCCEEDED`일 때만 부른다. 그 밖의 종료는 `release`를 부르고, 발생한 토큰은 `release`의 `usage`로 넘겨 원가만 기록한다(§9.4 표).
+
+### 5.1 제한 시간의 순서 (값은 설정, 초 단위 수치는 측정 뒤 정한다)
+
+| 구간 | 의미 | 값 |
+|---|---|---|
+| T1 | 토큰 준비(신원 토큰 발급 + 교환) | `<설정>`. 넘으면 호출 전 실패. T3 안에서 쓴다 |
+| T2 | 모델 호출 1회 | `<설정>`. 실제 값은 T3의 남은 시간에서 확정 쓰기 여유를 뺀 값 이하. 넘으면 결과 불명 |
+| T3 | 실행 전체(접수·예약·T1·T2·확정 포함). 넘으면 작업자가 스스로 멈춘다 | `<설정>` |
+| T4 | 함수 제한 시간 | `<설정>`. T3 + 종료 유예 |
+| T5 | 제품 서버 → Shared AI 호출 전체 | `<설정>`. 호출 방식 결정 뒤 정한다 |
+| T6 | 제품 서버의 사용자 요청 처리 | `<설정>`. 앞단 제한 시간 안 |
+| T7 | 사용자 화면 | `<설정>`. 끊기 전에 "확인 중"으로 넘어간다 |
+| L1 | 실행 임대 | `<설정>`. T3 + 종료 유예 + 시계 오차보다 길게 |
+| L2 | 회수 주기 | `<설정>`. 회수 실행 단위 1개가 실행 회수 → 예약 회수 순서로 돈다 |
+| L3 | 예약 만료 | `<설정>`. L1보다 길게 |
+| L4 | 예약 확인 기한(`UNKNOWN → EXPIRED`) | `<설정>`. 회수 재시도 구간보다 길게 |
+| L5 | 제품의 조회 폴링 상한 | `<설정>`. L1 + L2보다 길게 |
+| L6 | 결과 재조회·거부 통보 기한(`result_expires_at`) | `<설정>`. 민감정보 제품은 더 짧게 |
+
+- 설정 검증으로 고정할 순서: `T1 < T2 < T3 < T4 < T5 < T6 < T7`, `T3 < L1 < L3`, `L1 + L2 < L5 < L6`, `T3 < 토큰 갱신 여유`. 이 순서를 어기는 설정은 기동을 거부한다.
+- 결과 불명 뒤 새 요청이 막히는 기간은 L1 + L2 정도다. 화면은 "확인 중"에서 새 요청 버튼을 막는다.
+- 확정 뒤 T3에 시간이 남으면 응답 전에 정산을 한 번 시도한다. 실패하거나 시간이 없으면 정산 대기로 두고 응답한다. 응답 뒤에 일을 남기지 않는다.
 
 ## 6. 논리 데이터 모델 (관계형 기준)
 
@@ -206,11 +249,13 @@ entitlement_audit(audit_id PK, account_id, product_id, grant_id, action, operato
 billing_subject(billing_subject_id PK, account_id UNIQUE, type)   -- 첫 범위는 개인뿐
 
 usage_reservation(reservation_id PK, billing_subject_id, product_id, feature_key, unit, amount, origin,
-                  execution_id, request_hash, state, entitlement_revision, expires_at, closed_at)
-quota_window(billing_subject_id, product_id, feature_key, window_id, used, held, starts, indeterminate)  PK(앞 4개)
-model_call_cost(execution_id, call_seq, model_ref, input_uncached, input_cache_read, input_cache_write, output,
-                reference_total NULL, price_version, cost_pico NULL, cost_status, cost_bearer, channel)  PK(execution_id, call_seq)
--- 과금 칸 넷은 서로 겹치지 않는다(§14.10). cost_status: KNOWN | UNSETTLED_UNKNOWN | ADJUSTED_KNOWN
+                  execution_id, request_hash, state, close_reason NULL, tombstone, entitlement_revision, expires_at, closed_at)
+quota_window(billing_subject_id, product_id, feature_key, window_id, used, held, starts, indeterminate, reversals)  PK(앞 4개)
+concurrency_slot(billing_subject_id, product_id, feature_key, in_flight)  PK(앞 3개)   -- 기간 없음. 물리 키 INFLIGHT#<featureKey>, 논리 이름 concurrency_slot
+model_call_cost(execution_id, call_seq, model_ref, provider, billing_scope_ref, input_uncached, input_cache_read, input_cache_write, output,
+                reference_total NULL, price_version, cost_pico NULL, cost_status, disposition, cost_bearer, channel)  PK(execution_id, call_seq)
+-- 과금 칸 넷은 서로 겹치지 않는다(§14.10). billing_scope_ref는 비밀이 아닌 프로젝트 식별 코드다(§7.4)
+-- cost_status: KNOWN | UNSETTLED_UNKNOWN | ADJUSTED_KNOWN | ADJUSTED_ZERO. UNSETTLED_UNKNOWN에서만 한 방향으로 보정한다. ZERO_REJECTED는 Owner 결정 O5 전까지 쓰지 않는다
 
 credit_account(billing_subject_id, product_id, available, reserved, ledger_seq, version)      -- 나중
 credit_ledger(billing_subject_id, product_id, seq, type, delta, balance_after, ref, actor, reason)  -- 추가 전용
@@ -218,7 +263,8 @@ subscription(provider, provider_subscription_id PK, billing_subject_id, product_
 
 ai_execution(execution_id PK, product_id, tenant_ref, principal_ref, account_id, skill_id, request_key_hash UNIQUE,
              request_salt, request_hash,
-             state, call_phase, settlement, fence, lease_until, usage_status, created_at, closed_at)
+             state, call_phase, settlement, product_rejected, fence, lease_until, usage_status,
+             result_expires_at, created_at, closed_at)
 ai_model_call(execution_id, call_seq, model_ref, input_tokens NULL, output_tokens NULL, disposition)
 ai_result(execution_id PK, payload, expires_at)
 ```
@@ -243,7 +289,8 @@ ai_result(execution_id PK, payload, expires_at)
 | 출처 유일성 | 위와 같음 | `SRC#<sourceType>#<sourceRef>#<featureKey>` |
 | 자격 감사 | 위와 같음 | `AUDIT#<시각>#<auditId>` |
 | 결제 주체 매핑 | `ACCT#<accountId>` | `BS` (`billingSubjectId`, 생성 조건 `attribute_not_exists(pk)`) |
-| Quota | `BS#<billingSubjectId>#P#<productId>` | `QUOTA#<featureKey>#<windowId>` (`used`, `held`, `occupied`, `starts`, `indeterminate`) |
+| Quota | `BS#<billingSubjectId>#P#<productId>` | `QUOTA#<featureKey>#<windowId>` (`used`, `held`, `occupied`, `starts`, `indeterminate`, `reversals`) |
+| 동시 실행 | 위와 같음 | `INFLIGHT#<featureKey>` (`in_flight`). 기간 없음 |
 | 예약 | 위와 같음 | `RSV#<reservationId>` |
 | Credit 계정·원장·업무 키 (나중) | 위와 같음 | `CREDIT` / `LED#<seq>` / `OP#<operationId>` |
 | 원가 | `COST#<executionId>` | `CALL#<callSeq>` |
@@ -302,6 +349,45 @@ ai_result(execution_id PK, payload, expires_at)
 - MCP에서는 자격 거부에 HTTP 401을 쓰지 않는다. 401은 재인증 신호다. 도구 결과의 오류로 돌려준다.
 - 호출자가 다른 제품의 기능을 물으면 거부한다. 호출자 신원에서 제품을 정하고 요청 본문을 믿지 않는다.
 
+Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/test 회귀 기준으로 그대로 둔다):
+
+- 호출 방식과 호출자 신원을 읽는 방법은 Owner 결정 대기다. 아래는 본문 계약만 정한다. 신원은 §7.3의 대응표로 대조한다.
+- 실행 요청 `POST /executions`
+  - 본문: `requestId`, `skillId`, `input`, `context{product, accountId, tenantRef, principalRef, authorityRef?, resourceRefs?}`, `resultRetentionSeconds?`(기본보다 짧게만).
+  - 본문에 넣지 않는 것: 기능 키, 한도, 플랜, 비용 주체, 모델 이름, 사용자 토큰.
+  - `context.product`와 `context.accountId`는 필수다. 서버가 호출 서비스의 대응표와 대조한다. `principalRef`는 불투명 참조로 둔다.
+  - 응답 200: `executionId`, `requestId`, `status`, `result?`, `resultState`, `resultExpiresAt?`, `errorCode?`, `replayed`.
+  - 같은 요청 번호의 실행 요청이 다시 와도 새로 실행하지 않는다. 기존 기록을 `replayed=true`로 답한다.
+- 조회 전용 `POST /executions/lookup`
+  - 본문: `requestId`, `context{product, tenantRef, principalRef}`. 실행 입력은 보내지 않는다. 이 API가 복구의 유일한 수단이다. `GET /executions/{id}`는 만들지 않는다.
+  - 어떤 경우에도 실행·예약을 만들지 않는다. 응답 모양은 실행 요청과 같다.
+  - 판정 순서: 대응표 → 저장된 제품·테넌트·주체 일치(다르거나 없으면 404) → 거부 표시(`WITHHELD`) → 기한(`EXPIRED`) → 결과.
+  - 제품은 조회 전에 계정 상태·워크스페이스 소속·자료 접근권·보관 기간을 매번 확인한다. 이용 자격은 다시 보지 않는다(§12).
+- 제품 거부 통보 `POST /executions/{executionId}/rejection`
+  - 본문: `reasonCode`(코드 열거형만), `context{product, tenantRef, principalRef}`.
+  - 응답 200 `REJECTION_ACCEPTED`(처음이든 재전송이든). 사유가 다른 재전송도 첫 사유를 유지하고 200으로 답한다.
+  - 409 `EXECUTION_NOT_FINAL`·`REJECTION_NOT_APPLICABLE`·`REJECTION_WINDOW_CLOSED`, 404(없음·주체 불일치).
+  - 접수는 한 번의 트랜잭션이다. 실행 상태가 `SUCCEEDED`이고 결과 보관 기간 안일 때만 접수하며, 결과 본문 항목을 같은 트랜잭션에서 삭제한다. 대조는 제품·테넌트·주체 셋이다.
+- 결과 가용성 `resultState`: `AVAILABLE | EXPIRED | WITHHELD`. 실행 상태(`status`)와 따로 둔다.
+- 제품에 주는 `errorCode`: `FEATURE_NOT_ENTITLED`, `QUOTA_EXHAUSTED`(`resetAt` 가능), `CONCURRENCY_LIMITED`, `ABUSE_LIMITED`, `EXECUTION_FAILED`, `EXECUTION_INDETERMINATE`. Provider 인증·모델 실패의 세부 코드는 저장과 경보에만 쓰고 제품 응답에는 `EXECUTION_FAILED` 하나만 준다.
+- Shared AI가 실행 기록을 근거로 답하면 항상 200 + `status` + `errorCode`다. 비-200은 접수 전 거절에만 쓴다(아래 표).
+
+접수 전 거절(비-200):
+
+| 응답 | 만든 쪽 | 뜻 | 호출 서비스 행동 |
+|---|---|---|---|
+| 403 (AWS 형식) | AWS | 서명 불일치·호출 권한 없음 | 재시도·조회 안 함. 설정 장애 경보 |
+| 429 (AWS) | AWS | 예약 동시성 초과 | 재시도 안 함. "잠시 후 다시" |
+| 403 `SERVICE_PRODUCT_NOT_ALLOWED` | Shared AI | 이 서비스는 이 제품을 대리할 수 없다 | 경보 |
+| 404 `FEATURE_DISABLED` 또는 대상 없음 | Shared AI | 기능 꺼짐 / 조회 대상 없음·주체 불일치(구분 안 함) | 조회면 §8.3 |
+| 409 `IDEMPOTENCY_CONFLICT` | Shared AI | 같은 번호, 다른 지문·주체 | 버그로 취급. 기존 결과를 주지 않는다 |
+| 503 `NOT_ACCEPTED` | Shared AI | 저장소가 쓰지 않았음을 명시 거절 | 실패 처리. 실행 기록 없음 |
+| 503 `ACCEPTANCE_UNKNOWN` | Shared AI | 접수 여부를 확인하지 못함 | "확인 중". 조회로 넘긴다 |
+| 응답 없음·시간 초과·본문 없는 5xx | — | 접수 여부를 모른다 | 조회. 실행 요청을 다시 보내지 않는다 |
+
+- 접수 뒤의 저장소 장애(예: 예약 `Unavailable`)는 503이 아니라 200 `FAILED` + `EXECUTION_FAILED`다. 실행 기록이 있기 때문이다.
+- 제품은 본문이 `NOT_ACCEPTED`일 때만 "접수되지 않음"으로 닫는다.
+
 이벤트(Outbox, 소비자가 생기면):
 
 | 이벤트 | 발행 시점 | 용도 |
@@ -344,8 +430,11 @@ ai_result(execution_id PK, payload, expires_at)
 (없음) → RESERVED → SETTLED | RELEASED | EXPIRED
                   → UNKNOWN → SETTLED | RELEASED | EXPIRED
 SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 되돌린다)
-(없음) → RELEASED                 (예약보다 해제가 먼저 온 경우의 닫힘 표식. 몫 변화 없음)
+(없음) → RELEASED(tombstone=true) (예약보다 해제가 먼저 온 경우의 닫힘 표식. 몫 변화 없음)
 ```
+
+- 확정 전 거부로 풀린 예약은 새 상태가 아니라 `RELEASED` + `close_reason=PRODUCT_REJECTED`다.
+- 닫힘 표식은 `state=RELEASED` + `tombstone=true`다. 수치(`used`·`held`·`occupied`·`starts`·`indeterminate`·`reversals`·`in_flight`)는 바꾸지 않는다. 진짜 해제와 표식을 대사에서 구분한다.
 
 | 현재 | 사건 | 다음 | 횟수 변화 |
 |---|---|---|---|
