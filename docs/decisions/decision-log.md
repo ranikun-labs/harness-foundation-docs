@@ -6046,7 +6046,7 @@ superseded_by: []
 
 ## DEC-133 — ④a/④b 외부 노출 조건: 내부 GRANTED 계정과 CIMD 클라이언트만 허용하고, 목록 대조 뒤에만 열며, RPL-464 부여는 ④b 전까지 보류한다 (RPL-464, RPL-447)
 
-**Status:** accepted
+**Status:** accepted. DEC-182(2026-12-22)와의 관계: 이 결정은 일반 공개(④b) 전 순서 규칙으로 읽는다. 공개 뒤 일반 가입자의 기본 이용 자격은 DEC-182를 따른다.
 **Owner / scope:** core·OAuth / Identity Bridge 활성화 단계 분할(§17.7.b A·E절, §3.10, §10.2)
 **Decision date:** 2026-12-11
 **Approval source:** Owner 결정 2026-12-11(Order 전달, 5항 "내부 GRANTED 계정 및 CIMD 클라이언트만 허용한다. 활성화 직전과 L-3 직전에 Aurora·사본의 GRANTED 목록을 대조한다. ④b 전 외부 계정에 대한 RPL-464 부여를 보류한다."). 근거: [harness-foundation-docs PR #94](https://github.com/ranikun-labs/harness-foundation-docs/pull/94) (merge 253f79a). 기록: [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464), [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
@@ -10167,11 +10167,18 @@ affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contr
 
 ## DEC-182 — 2026-12-22 Dev AI Open Beta 가입자는 이메일 인증을 마치면 운영자 승인 없이 이용할 수 있다 (RPL-446)
 
-**Status:** accepted (Owner 2026-12-22 결정). 계약 발효는 main 병합 때다(DEC-179). 구현 완료, 배포, 공개 승인이 아니다.
+**Status:** accepted (Owner 2026-12-22 결정). 계약 발효는 main 병합 때다(DEC-179). DEV 출시 시험의 예외는 아래 Owner 확인 항목이다. 구현 완료, 배포, 공개 승인이 아니다.
 **Owner / scope:** Dev AI 기본 이용 자격(`devAiAccess`)의 부여 시점과 조건 (인증 계약 §3.10, 부록 J·L)
 **Decision date:** 2026-12-22
 **Approval source:** 2026-12-22 Owner 결정(Main 세션 전달). 원문: [RPL-446 코멘트 12389](https://ranikunlabs.atlassian.net/browse/RPL-446?focusedCommentId=12389). 작성자는 코멘트 원문을 직접 확인하지 않았다.
 Jira: RPL-446
+
+Owner 원문 (코멘트 12389, Main 세션 전달분):
+
+> Dev AI는 Private Beta가 아니라 Open Beta라고 이미 결정했다.
+
+> 운영자의 수동 이용 승인, 초대, 승인 대기는 일반 사용자 이용의 필수 조건이 아니다.
+
 관련: DEC-133, DEC-160, DEC-166, DEC-176, DEC-179, DEC-181
 
 해결할 문제: 12-18 기록(DEC-176)은 Private Beta를 전제로 했고 Open Beta 방향과 맞추지 않은 채 남았다. 그대로면 일반 가입자가 운영자 승인 없이 MCP를 쓸 수 없다.
@@ -10184,6 +10191,20 @@ Jira: RPL-446
 - Google은 검증된 신규 계정을 만들 때 같은 규칙을 쓴다.
 - 계정 정지·해제가 자격을 바꾸지 않는다는 조건 f는 유지한다. 최초 인증 전이만 좁은 예외다.
 - 운영자 부여는 예외 복구와 재부여에만 쓴다.
+- Dev AI 가입 확인 경로에서만 부여한다. 다른 제품 계정을 이 경로나 테이블로 옮기려면 출처를 구분하는 기준을 먼저 정한다.
+
+적용 단계 (DEC-133과의 관계):
+
+- DEC-133은 일반 공개(④b) 전 순서 규칙으로 읽는다. 공개 뒤에도 내부 계정만 허용한다는 뜻이 아니다.
+- 공개 전: 기존 신규 가입 스위치(`PLATFORM_IDENTITY_DEVAIAUTH_SIGNUPENABLED`, RPL-450)를 꺼 두고 DEV 시험 동안만 켠다. 시험 직후 끄고, 이미 보낸 인증 코드의 수명이 지난 뒤 `GRANTED` 계정을 시험 계정과 대조해 모르는 계정은 회수한다.
+- 공개 뒤: 인증을 마친 모든 일반 가입자에게 적용한다. 개별 사용자 승인은 없다. 공개 조건(L-3, RPL-450, RPL-619, Owner의 공개 승인)은 그대로다.
+- 남은 위험: 시험 창 동안 외부 가입이 섞일 수 있고, 회수 전까지 이용할 수 있다.
+- 새 허용 목록과 기본 부여 전용 스위치는 두지 않는다. 일반 가입에 승인제를 다시 만들게 되기 때문이다.
+
+Owner 병합 때 확인할 항목 (아직 받은 승인이 아니다):
+
+- DEV의 출시 시험에 한해 dev 병합부터 인정, 외부 공개·PROD 제외. Owner가 이 PR을 직접 병합하며 확인한다. 확인 전에는 DEC-179의 일반 규칙(main 병합부터 발효)이 적용된다.
+- DEC-133을 위와 같이 공개 전 순서 규칙으로 읽고, 시험 창의 남은 위험을 수용하는 것.
 
 DEC-176과의 관계 (부분 대체):
 
@@ -10196,10 +10217,11 @@ DEC-176과의 관계 (부분 대체):
 - DEC-181의 연결 해제 시험 계정 제한. 이용 자격과 별개다.
 - 공개 전 RPL-450 속도 제한과 RPL-619 조건.
 - Carelog·Finance 가입은 대상이 아니다.
+- ADR-0028의 "가입·이메일 인증·로그인만으로 어떤 자격도 자동 부여하지 않는다"는 Commerce 자격 문장이며 Dev AI `devAiAccess`는 DEC-182를 따른다.
 
 결정하지 않은 것:
 
-- DEC-133은 제한 활성화(④a) 동안 `GRANTED`를 내부 시험 계정에만 두고 목록을 대조하게 한다. 기본 부여를 켠 채 외부 가입을 받으면 이 조건을 만족할 수 없다. 이 DEC는 DEC-133을 바꾸지 않으며, 적용 순서는 Owner 확인이 필요하다.
+- 일반 공개(④b) 시점과 공개 승인. DEC-133의 순서대로 별도로 정한다.
 - 이 규칙 전에 인증을 마쳐 자격 값이 없는 기존 계정의 일괄 처리. 정해지기 전에는 운영자 부여로 연다.
 
 affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md, docs/architecture/backend-service-foundation/platform-capability-integrated-design.md]
