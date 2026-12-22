@@ -5,7 +5,7 @@
 - Canonical owner: `harness-foundation-docs`
 - 이 문서는 신규 저장소 생성, 패키지 게시, 라이선스 변경, 인프라 전환, Migration·Cutover 실행을 허가하지 않는다. 이 문서는 실행 허가가 아니다.
 - 계약 변경 없음. 이 문서는 기존 계약·ADR을 바꾸지 않고, 바꿀 때 필요한 조건과 목록만 적는다.
-- 사실 기준: 2026-12-21, 문서 저장소 `origin/dev` `fbe0c8f`. 코드 기준: platform-services `dev` `7bb05e355bfd54e8ff816ce3f2fb8bca540fc8d0`, EPIC `epic/RPL-559-identity-dynamodb` `0024b344563227502e7c21dd8ac708ccc4dfc0e5`(dev 미병합). 이후 dev가 진행됐으므로(2026-12-22 확인 시 `a90c5d5`) 이 문서의 근거는 위 고정 SHA 기준이다. 코드 근거는 2026-12-21 읽기 전용 인벤토리로 확인했다. 코드 근거는 **dev 기준**과 **EPIC 기준**을 구분해 표기한다. 확인하지 못한 항목은 UNKNOWN으로 표시한다.
+- 사실 기준: 2026-12-21, 문서 저장소 `origin/dev` `fbe0c8f`. 코드 기준: platform-services `dev` `7bb05e355bfd54e8ff816ce3f2fb8bca540fc8d0`, EPIC `epic/RPL-559-identity-dynamodb` `0024b344563227502e7c21dd8ac708ccc4dfc0e5`(dev 미병합). 이후 dev가 진행됐다(2026-12-22 확인 시 dev 최신 `c5e5e14`). 단, §4.10의 L2 행과 §4.11 구현 상태는 `c5e5e14` 기준이다. 이 문서의 나머지 근거는 위 고정 SHA 기준이다. 코드 근거는 2026-12-21 읽기 전용 인벤토리로 확인했다. 코드 근거는 **dev 기준**과 **EPIC 기준**을 구분해 표기한다. 확인하지 못한 항목은 UNKNOWN으로 표시한다.
 - Owner 방향(2026-12-21): Relational-first Design / DynamoDB-first Runtime / Migration-ready 전략을 유지하고 공통 모듈 구현 우선순위를 올렸다(§1.1).
 - 단가·비용: 모든 금액은 **가정값**이다. 서울 리전 공식 단가는 확인하지 않았다.
 - 측정 수치: 이 문서의 실측 수치는 RPL-536의 Health Check 기동 실측뿐이다. 로그인 성능 수치로 쓰지 않는다.
@@ -31,7 +31,7 @@
 2. 고정비 전제("주범은 NAT")는 정정한다. 라이브 DEV NAT는 이미 꺼졌을 가능성이 높다(정황, U-3). ECS·ALB 상시비 전제도 재산정(M5)이 필요하다. 전환 근거는 고정비가 아니라 기동 의존 제거다.
 3. S2와 S3의 월 비용 차는 몇 달러 수준(가정값)이다. S3 근거는 비용이 아니라 ECS·Aurora 기동 지연과 Scale-to-Zero 의존 제거다. Carelog의 FK·JSONB·비관적 잠금·테넌트 필터는 PostgreSQL 영구 유지 근거가 아니라 전환 난도와 설계 조건으로 분석한다(§3.9).
 4. Backend Foundation은 Epic RPL-595 하위 작업(F1~F4, M1~M2)으로 실제 재사용 모듈을 구현한다. 1순위는 DynamoTransactions 추출(RPL-596)과 계약 테스트(TCK) 공용화(RPL-597)다. 패키지 게시는 여전히 Owner Gate이며, 두 번째 소비자 근거가 생기면 판단한다(§4.9, §4.11).
-5. 제품 데이터 Migration은 P0~P4 단계로 나누고, Cutover(P3)와 불가역 단계(P4)는 각각 Owner 승인을 받는다. 실제 검증 전 ECS·Aurora 제거는 금지한다.
+5. 제품 데이터 Migration은 P0~P4 단계로 나누고, 실제 데이터 이관, Cutover(P3), 불가역 단계(P4)는 각각 Owner 승인을 받는다. 실제 검증 전 ECS·Aurora 제거는 금지한다.
 
 ## §1.1 Owner 방향 (2026-12-21)
 
@@ -325,9 +325,9 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 | Mapper | DynamoAccountProfileMapper 1곳 | 추출 안 함 | 아니오 |
 | 저장소 계약 | 포트 30여 개, identity 전용. dev의 IdentityPortContractTest.java :13-21은 빈 뼈대. EPIC에는 구현 2개(§4.3) | RPL-597 (F2) testFixtures·L2 | 명세로 |
 | Lambda Runtime | StreamLambdaHandler.java :35-54, aws-serverless-java-container-springboot4 3.0.6(Boot 4 전용) | 보류, 체크리스트·시험 먼저 | 아니오 |
-| Migration Toolkit | RPL-565 1회 사용(EPIC) | M1·M2 (RPL-600·601). 공통 층은 C1~C6 중 재사용 근거가 있는 것부터. 제품 매핑 정의는 제품 세션 몫 | 보고 JSON 형식만 |
+| Migration Toolkit | RPL-565 1회 사용(EPIC) | M1·M2 (RPL-600·601). 공통 층은 C1~C6 중 재사용 근거가 있는 것부터. RPL-600 시작 조건(§6.5) 충족 시에만, 현재는 보류. 제품 매핑 정의는 제품 세션 몫 | 보고 JSON 형식만 |
 
-- 패키지 구조(추천, 승인 전): platform-core 안 foundation-dynamo(Spring 비의존, AWS SDK v2만, `--release 17`) + foundation-spec-vectors. verifyModuleBoundaries(platform-core/build.gradle.kts :53-55, :74-76)에 라이브러리 분류 추가가 필요하다. 이는 빌드 게이트 변경이므로 독립 검수 대상이다.
+- 패키지 구조(추천, 승인 전): platform-core 안 foundation-dynamo(Spring 비의존, AWS SDK v2만, `--release 17`) + foundation-spec-vectors(미착수, dev에 디렉터리 없음). foundation-dynamo는 dev에 이미 있고 `verifyModuleBoundaries`의 `foundationModulePaths`(platform-core/build.gradle.kts :40)에 등록돼 있다. foundation-spec-vectors를 추가하려면 같은 목록에 등록하는 게이트 변경이 필요하다. 이는 빌드 게이트 변경이므로 독립 검수 대상이다.
 - 게시 방식: GitHub Packages Maven, SemVer 0.x, 1.0 이후 japicmp 검사, BOM. Starter는 만들지 않는다(Boot 3·4 Jackson 분기).
 - 언어 비강제: Carelog는 Boot 3.4.5·Java 17, Finance는 Boot 4.1.0·Java 21. 두 저장소 모두 DynamoDB·HMAC 코드가 0건이다. 모든 Lambda를 Java로 강제하지 않는다.
 - 언어 독립 계층: spec/<rule>.md + vectors/<rule>.v<N>.json(불변, 시험 전용 키만). 정본 위치는 hfd를 추천하고(O-E), 각 저장소는 SHA 고정 복사 + CI 해시 비교.
@@ -368,7 +368,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 | ABSENT | 인프라 모듈 | platform-infra 재사용 DynamoDB Terraform 모듈 | 필요 시 별도 Epic 판단 |
 | ABSENT | 공개 패키지 | publishing 없음, 0.1.0-SNAPSHOT | 게시는 Owner Gate |
 
-- 빌드 관점: composite build의 `verifyModuleBoundaries`가 feature 모듈 간 의존을 금지한다. 공통 모듈 추가 시 게이트 갱신이 필요하다(§4.9). 이 변경은 빌드 게이트 변경이라 독립 검수 대상이다.
+- 빌드 관점: composite build의 `verifyModuleBoundaries`가 feature 모듈 간 의존을 금지한다. 공통 모듈 추가 시 `foundationModulePaths`(build.gradle.kts :40)에 등록해야 한다. foundation-dynamo는 등록돼 있고, foundation-spec-vectors는 미등록(미착수)이다(§4.9). 이 변경은 빌드 게이트 변경이라 독립 검수 대상이다.
 - Java 버전: platform-core는 Java 21 / Boot 4.1.1, Carelog는 Java 17 / Boot 3.4.5, Finance는 Java 21 / Boot 4.1.0. 공통 모듈은 Java 17 바이트코드(§4.5).
 
 ### 4.11 구현 작업 구성 (Epic RPL-595)
@@ -382,12 +382,12 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 | [RPL-597](https://ranikunlabs.atlassian.net/browse/RPL-597) (F2) | TCK testFixtures·L2 동시성 시험 | 계약 테스트 공용화 |
 | [RPL-598](https://ranikunlabs.atlassian.net/browse/RPL-598) (F3) | 멱등성 계약 | PG 정본 + Dynamo 구현 계약 |
 | [RPL-599](https://ranikunlabs.atlassian.net/browse/RPL-599) (F4) | Outbox 계약·relay 원형 | Notification 첫 적용 입력 |
-| [RPL-600](https://ranikunlabs.atlassian.net/browse/RPL-600) (M1) | Migration 공통 층 | C1~C6 중 재사용 근거가 있는 항목 |
+| [RPL-600](https://ranikunlabs.atlassian.net/browse/RPL-600) (M1) | Migration 공통 층 | C1~C6 중 재사용 근거가 있는 항목. RPL-600 시작 조건(§6.5) 충족 시에만, 현재는 보류 |
 | [RPL-601](https://ranikunlabs.atlassian.net/browse/RPL-601) (M2) | Migration 실행 틀 (신규) | dry-run·checkpoint·멱등 적재 |
 
 구현 상태 (2026-12-22 확인, platform-services `dev` 기준):
 
-- RPL-596: 공통 모듈 `platform-core/foundation-dynamo`(DynamoTransactions 추출)는 `dev`에 있다(추출 커밋 `292b812`, 최신 `a90c5d5`, 2026-12-21).
+- RPL-596: 공통 모듈 `platform-core/foundation-dynamo`(DynamoTransactions 추출)는 `dev`에 있다(추출 커밋 `292b812`, RPL-596 마지막 커밋 `a90c5d5`, 2026-12-21).
 - RPL-596: Identity 호출처는 아직 전환되지 않았다. `dev`의 `platform-core/identity`는 `foundation.dynamo`를 import하지 않고 자체 `DynamoTransactions`를 계속 쓴다.
 - RPL-597 (부분 완료): foundation-dynamo에 DynamoDB Local 실제 엔진 동시 쓰기·원자성 시험이 `dev`에 병합됐다(`c5e5e1410b3a554f8c03d0ac7bb9c704c750561f`, PR #125). Identity 계약 시험 이전은 RPL-559 Epic을 기다린다. 나머지 범위는 RPL-597에 남아 있다.
 - 따라서 제품 전환은 완료되지 않았다. 이 상태는 공통 모듈과 시험의 존재일 뿐이며, 나머지 F2~F4·M1~M2 구현 완료나 Owner 승인을 뜻하지 않는다.
@@ -500,7 +500,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 
 - 2026-12-21 Owner 결정으로 공통 층(C1~C6)의 구현 우선순위를 올렸다. M1(RPL-600)·M2(RPL-601)에서 최소 구현한다.
 - 최소 구현의 범위는 재사용 근거가 확인되는 항목으로 한정한다. C1~C3은 현재 코드가 없어 신규 작성이다.
-- 이 Epic 범위 밖이며 제품 세션이 맡는다(제품 매핑 정의 D1~D4 포함). 실제 데이터 이관·Cutover는 기존 Owner Gate 대상이다. 각각 별도 Owner 승인이 필요하며 이 문서는 승인하지 않는다.
+- 제품 매핑 정의(D1~D4)는 이 Epic 범위 밖이며 제품 세션이 맡는다. 실제 데이터 이관·Cutover는 기존 Owner Gate 대상이다. 각각 별도 Owner 승인이 필요하며 이 문서는 승인하지 않는다.
 - M1(RPL-600) 시작 조건: 추출 대상마다 명명된 두 번째 소비자와 매핑(어느 제품의 어느 파일·포트가 쓰는지)을 문서로 확인해야 한다. 없으면 해당 항목의 추출을 보류한다. RPL-600 수용 기준("소비자 1개뿐이면 추출 보류")과 같은 기준이다.
 - 현재 Migration Toolkit의 확인된 소비자는 Identity 1개다. 확인된 두 번째 소비자는 없다. Notification은 두 번째 적용 후보이며 확정된 소비자가 아니다.
 - 이전 기준 "두 번째 도메인(Finance 저널) 때 추출"은 2026-12-21 결정으로 대체했다. 이 대체는 구현 우선순위만 바꾼다. 추출 자체의 재사용 근거 요구는 그대로다.
@@ -517,7 +517,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 | P0 | 기존 Lambda 안정화 | 배포 롤백 | 불필요 |
 | P1 | Finance 어댑터 + 계약·동등성 시험. 쓰기는 PostgreSQL | 어댑터 제거 | 불필요 (시험 전용) |
 | P2 | 이관 리허설 (DEV 데이터) | 리허설 데이터 삭제 | 불필요 (DEV만) |
-| P3 | Cutover: 쓰기 중단 → 최종 델타 → 라우팅 전환 | 라우팅 되돌림 + 역이관 | **필수** |
+| P3 | Cutover: 쓰기 중단 → 최종 델타 → 라우팅 전환 | 라우팅 되돌림 + 역이관 | **필수** (데이터 이관과 Cutover 각각 별도) |
 | P4 | 불가역: PostgreSQL 쓰기 차단, Aurora 축소 | 스냅샷 복원만 | **필수** (별도 승인) |
 
 - 운영 데이터 Migration은 이 문서의 승인 대상이 아니다. 실행은 별도 Owner 승인 후 별도 계획으로 한다.
@@ -597,5 +597,5 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 2. 계약 §3.2 발효 항목 중 `[제안]`·`[미결]` 표기 목록을 Owner와 확인한다 (U-1 잔여).
 3. drift X1~X9은 각 문서 PR에서 고친다.
 4. PR #127, #112는 base 브랜치 병합 후 이 문서 링크를 갱신한다.
-5. Epic RPL-595 하위 작업(RPL-596~601) 착수 전에 각 작업의 승인 범위와 Owner Gate 해당 여부를 확인한다.
+5. Epic RPL-595 하위 작업(RPL-596~601)의 남은 범위 착수 전에 각 작업의 승인 범위와 Owner Gate 해당 여부를 확인한다.
 6. EPIC `0024b34`의 dev 병합 후 §4.3·§4.10 근거 줄 번호를 dev 기준으로 다시 확인한다.
