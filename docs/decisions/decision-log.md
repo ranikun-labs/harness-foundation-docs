@@ -10304,7 +10304,7 @@ Jira: RPL-619
 
 Owner 승인된 DEV 시험 예외:
 
-승인 근거: 2026-12-22 Owner 승인(Main 세션 전달). 기록: [RPL-627](https://ranikunlabs.atlassian.net/browse/RPL-627) 2026-12-22 "DEC-183·DEC-184 DEV 시험 예외 Owner 승인" 코멘트(코멘트 번호 미확보). 앞선 조건부 승인: [RPL-619 코멘트 12487](https://ranikunlabs.atlassian.net/browse/RPL-619?focusedCommentId=12487). 작성자는 Jira 원문을 직접 확인하지 않았다.
+승인 근거: 2026-12-22 Owner 승인(Main 세션 전달). 기록: [RPL-627 코멘트 12488](https://ranikunlabs.atlassian.net/browse/RPL-627?focusedCommentId=12488) 2026-12-22 "DEC-183·DEC-184 DEV 시험 예외 Owner 승인". 앞선 조건부 승인: [RPL-619 코멘트 12487](https://ranikunlabs.atlassian.net/browse/RPL-619?focusedCommentId=12487). 작성자는 Jira 원문을 직접 확인하지 않았다.
 
 Owner 원문:
 
@@ -10373,7 +10373,7 @@ Jira: RPL-627
 
 Owner 승인된 DEV 시험 예외:
 
-승인 근거: 2026-12-22 Owner 승인(Main 세션 전달). 기록: [RPL-627](https://ranikunlabs.atlassian.net/browse/RPL-627) 2026-12-22 "DEC-183·DEC-184 DEV 시험 예외 Owner 승인" 코멘트(코멘트 번호 미확보). 작성자는 Jira 원문을 직접 확인하지 않았다.
+승인 근거: 2026-12-22 Owner 승인(Main 세션 전달). 기록: [RPL-627 코멘트 12488](https://ranikunlabs.atlassian.net/browse/RPL-627?focusedCommentId=12488) 2026-12-22 "DEC-183·DEC-184 DEV 시험 예외 Owner 승인". 작성자는 Jira 원문을 직접 확인하지 않았다.
 
 Owner 원문:
 
