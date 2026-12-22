@@ -381,10 +381,10 @@
       "supersedes": [],
       "superseded_by": [],
       "superseded_scope": [
-        "ADR-0018 constraints·§1·§7·§10과 ADR-0017의 단일 프로세스 전제 중 Shared AI와 Identity의 동일 JVM 실행 부분 (Accepted 시, Shared AI 실행 단위와 회수 작업에 한정)"
+        "ADR-0018 constraints·§1·§7·§10·§12, remaining_valid_scope 둘째 줄, ADR-0017의 단일 프로세스 전제 중 Shared AI와 Identity의 동일 프로세스 실행 부분 (Accepted 시, Shared AI 실행 단위와 회수 실행 단위에 한정). §12는 같은 프로세스 전제 부분만 고치고 추출 조건은 유지한다"
       ],
       "remaining_valid_scope": [
-        "ADR-0018의 논리 모듈 배치, Gateway 경계, 데이터 소유, 추출 조건은 그대로 유지한다"
+        "ADR-0018의 논리 모듈 배치, Gateway 경계, 데이터 소유, 독립 산출물·저장소 추출 조건(§12의 추출 기준)은 그대로 유지한다"
       ],
       "path": "docs/adr/ADR-0029-shared-ai-durable-execution-state.md",
       "id_source": "frontmatter"
