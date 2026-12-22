@@ -10863,7 +10863,7 @@ superseded_by: []
 
 ## DEC-번호 미정(키 미확인) — 2026-12-09 소통 규격에 "산출물 충실도" 절을 추가하고 게시 검사 규칙을 공통화하는 최소안으로 문서 요약본 축소 문제를 해결한다
 
-**Status:** accepted_with_constraints (최소안 진행. 게시 검사 공통화 여부는 미확인)
+**Status:** accepted
 **Owner / scope:** governance / 문서 게시 때 내용이 요약본으로 줄어드는 문제(Fx 계약)
 **Decision date:** 2026-12-09
 **Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "최소안 진행 (추천)". 기록: 결정 큐 항목 "Fx 계약" (recorded_at 2026-12-09).
@@ -10872,9 +10872,9 @@ Jira: 키 미확인 (결정 큐 항목에 키가 없어 확정하지 않는다).
 
 결정: 소통 규격(oh-my-ai `docs/harness/communication-spec.md`)에 "산출물 충실도" 절을 추가하고, tech-hive의 게시 검사 규칙을 공통으로 올리는 최소안으로 해결한다.
 
-확인 필요: oh-my-ai `communication-spec.md`에는 "산출물 충실도" 절(§8)이 이미 있다. 추가 범위가 기존 §8과 겹치는지는 구현 전에 확인한다.
+구현 상태: 소통 규격 §8 "산출물 충실도" 절은 이미 반영되어 있다. 게시 검사 규칙 공통화의 구현 완료 여부는 확인하지 않았다(UNKNOWN).
 
-constraints: 게시 검사 규칙의 공통화 여부는 미확인(UNKNOWN)이다. 이 결정으로 공통화를 승인하지 않는다.
+constraints: 승인 범위는 이 최소안까지다. 소통 규격 §8 절은 이미 반영됨. 게시 검사 규칙 공통화의 구현 완료 여부는 확인하지 않음(UNKNOWN).
 consequences: 공통화 여부가 확인되기 전까지 게시 검사는 기존 위치의 규칙만 따른다.
 affected_docs:
 - oh-my-ai `docs/harness/communication-spec.md` §8 (산출물 충실도)
