@@ -309,14 +309,19 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 > 이 절은 2026-12-10 Owner 결정(O-18)으로 **결정됨**이다. 구현은 구현 PR 에서 한다. 이 계약 PR 은 코드에 자격 필드·API 를 추가하지 않는다. Identity Bridge(§10)는 구현·U-10 Gate·별도 Owner 활성화 승인 전까지 켜지 않는다(§10.2 활성화 조건).
 
-> **[개정 RPL-446 · DEC-182 · 2026-12-22 Owner 결정 · 발효는 main 병합 때(DEC-179)] Open Beta 기본 이용 자격 (이 절의 현재 규칙).** Dev AI 는 Open Beta 다. 일반 사용자는 회원가입 → 이메일 인증 → 로그인 → MCP 이용을 운영자 승인 없이 할 수 있어야 한다. 이 절에서 이 블록과 충돌하는 문장(DEC-176 대체 메모와 Private Beta 전제 포함)은 이력으로 읽는다.
+> **[개정 RPL-446 · DEC-182 · 2026-12-22 Owner 결정 · 발효는 main 병합 때(DEC-179)] Open Beta 기본 이용 자격 (이 절의 현재 규칙).** Dev AI 는 Open Beta 다. 일반 사용자는 회원가입 → 이메일 인증 → 로그인 → MCP 이용을 운영자 승인 없이 할 수 있어야 한다. 이 절에서 이 블록과 충돌하는 문장(DEC-176 대체 메모와 Private Beta 전제 포함)은 이력으로 읽는다. 발효 시점의 DEV 시험 예외는 DEC-182 의 "Owner 병합 때 확인할 항목"이며, 확인 전에는 main 병합부터다.
+> - **적용 단계(MUST).** 단계는 이미 있는 Dev AI 가입 전용 스위치(`PLATFORM_IDENTITY_DEVAIAUTH_SIGNUPENABLED`, RPL-450)로 나눈다. 새 허용 목록이나 기본 부여 전용 스위치는 두지 않는다.
+>   - **일반 공개(④b) 전.** 신규 가입 스위치를 꺼 두고 DEV 시험을 하는 동안만 켠다. 값이 없으면 켜짐이 기본이므로 `false` 를 명시하고 실제 적용을 확인한다. 시험 직후 다시 끈다.
+>   - **시험 뒤 대조.** 스위치를 꺼도 이미 보낸 인증 코드는 수명 안에서 확인할 수 있고, 그때도 `GRANTED` 가 된다. 그래서 끈 뒤 코드 수명이 지난 다음 `GRANTED` 계정 목록을 시험 계정과 대조하고, 모르는 계정은 회수한다. ④a 활성화 직전과 L-3 직전의 목록 대조(DEC-133)도 그대로 한다.
+>   - **남은 위험.** 시험 창 동안 외부 가입이 섞일 수 있다. 섞인 계정은 회수 전까지 이용할 수 있다. 대조와 회수는 사후 조치이며 이를 미리 막지 못한다.
+>   - **일반 공개(④b) 뒤.** 인증을 마친 모든 Dev AI 일반 가입자에게 적용한다. 개별 사용자 승인은 없다. 공개 조건(L-3, RPL-450, RPL-619, Owner 의 공개 승인)은 그대로다.
 > - **이메일 가입(MUST).** Dev AI 가입의 이메일 인증 확인(`INACTIVE → ACTIVE`)과 같은 `TransactWriteItems` 에서 `devAiAccess = GRANTED` 를 쓴다. 조건은 `version = :readV AND accountStatus = INACTIVE AND attribute_not_exists(devAiAccess)` 와 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`)다. `version` 은 전이 1회분만 올린다(`version + 1`).
 > - **주지 않는 경우(MUST).** `devAiAccess` 값이 이미 있으면(`REVOKED` 포함) 덮어쓰지 않는다. 미완료 `REVOKE_PENDING#` 이 있으면 주지 않는다. 두 경우 모두 이메일 인증과 `ACTIVE` 전이는 할 수 있으나(작성자 제안) `devAiAccess` 는 쓰지 않는다.
-> - **경합(작성자 제안).** 먼저 두 항목을 ConsistentRead 로 읽어 부여 여부를 정하고 위 조건을 건다. 그 사이 회수가 끼어들면 트랜잭션 전체가 취소되고 인증 항목도 소비되지 않는다. 다시 확인할 때 최신 값으로 판정한다. 조건을 빼고 다시 쓰지 않는다(MUST NOT).
-> - **Google 가입(MUST).** 검증된 신규 계정을 만드는 트랜잭션(부록 L.4a)에서 같은 규칙으로 `GRANTED` 를 쓴다. 기존 계정의 Google 로그인은 자격을 쓰지 않는다.
+> - **경합(MUST).** 먼저 두 항목을 ConsistentRead 로 읽어 부여 여부를 정하고 위 조건을 건다. 그 사이 회수나 상태 변경이 끼어들면 트랜잭션 전체가 취소되고 인증 항목도 소비되지 않는다. 이때 같은 요청에서 최신 값을 다시 읽어 1회만 재판정한다. 조건을 빼고 다시 쓰지 않는다(MUST NOT). 재판정도 겹쳐서 실패하면 코드 오류(400)와 구분해 일시 오류(503 `temporarily_unavailable`, 코드 값은 작성자 제안)로 답한다.
+> - **Google 가입(MUST).** 검증된 신규 계정을 만드는 트랜잭션(부록 L.4a)에서 `GRANTED` 를 쓴다. 새 행이라 비교할 이전 값이 없으므로 조건은 `attribute_not_exists(accountId)` 와 위 `REVOKE_PENDING#<accountId>` `ConditionCheck` 두 가지만 쓴다. 기존 계정의 Google 로그인은 자격을 쓰지 않는다.
 > - **로그인 때 복구 없음(MUST NOT).** `GRANT_PENDING#` 표식과 로그인·refresh 때 자동 복구는 되살리지 않는다.
 > - **조건 f 의 좁은 예외.** 계정 차단·정지·해제는 `devAiAccess` 를 바꾸지 않는다는 조건 f 는 그대로다. 예외는 위 최초 인증 전이(와 Google 신규 생성) 하나뿐이다. 정지 해제(`SUSPENDED → ACTIVE`)는 자격을 주지 않는다.
-> - **대상 제한(MUST).** Carelog·Finance 가입은 대상이 아니다. `shared_signup` 완료(§3.11)에도 적용하지 않는다(작성자 해석). 제품 경로는 여전히 `devAiAccess` 를 읽거나 쓰지 않는다.
+> - **대상 제한(MUST).** Dev AI 가입 확인 경로(위 이메일 인증 확인과 Google 신규 가입)에서만 부여한다. 다른 제품 계정을 이 경로나 테이블로 옮기려면 출처를 구분하는 기준을 먼저 정한다. Carelog·Finance 가입은 대상이 아니다. `shared_signup` 완료(§3.11)에도 적용하지 않는다(작성자 해석). 제품 경로는 여전히 `devAiAccess` 를 읽거나 쓰지 않는다.
 > - **운영자 부여(RPL-537).** 정상 가입의 필수 단계가 아니다. 예외 복구와 재부여에만 쓴다. 조건과 미완료 회수 때의 거부는 그대로다.
 > - **바뀌지 않는 것.** `ACTIVE` AND `GRANTED` 판정, 정지, 회수와 회수 우선, 동의, OAuth 검증. 연결 해제 시험 계정 제한(§10.2.a, DEC-181)은 이용 자격과 별개다. 공개 전 RPL-450 속도 제한과 RPL-619 조건도 그대로 필요하다.
 > - **알려진 한계.** 이 규칙 전에 인증을 마쳐 `ACTIVE` 이지만 `devAiAccess` 가 없는 계정은 자동으로 열리지 않는다. 운영자 부여가 필요하다.
@@ -2629,9 +2634,9 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | ① 구현 착수 | DEC-099 독립 설계 검수와 기존 구현 위임 조건을 충족한 뒤, 담당 Lane 이 기능 OFF 상태로 코드를 작성한다. 기능 OFF가 기본이다 | 없음(준비) | DEC-129 는 기능 OFF 구현만 허용한다. DEC-099 독립 설계 검수 조건은 바꾸지 않는다(활성화는 ④) |
 | ② Source Merge | 해당 Lane 이 단독으로 실행할 수 있는 시험(의존 없음, 로컬·Testcontainers·로컬 DynamoDB)만 PASS하고, 기존 Foundation Governance 의 Review 조건과 Source Merge 승인 조건을 모두 충족하면 병합한다. 기능 OFF 유지. DEC-129 는 개별 Source Merge 승인이 아니다 | 순수 ② 36행 + 분할 5행의 코드 부분 | 기능 활성화가 아니므로 활성화 MUST 를 건드리지 않는다 |
 | ③ 격리된 DEV 통합 시험 | 다른 Lane 구현이나 실제 AWS·IAM·인프라가 필요한 시험만 한다. 외부 클라이언트는 활성화하지 않는다 | 순수 ③ 32행 + 분할 5행의 데이터·IAM 부분 | 실연결·권한 증거 |
-| ④a 제한 활성화 | 전부 PASS여야 한다. T1–T68 전부 PASS, D-D 확정, createHandoff GRANTED 확인 구현(MUST), G-1–G-5 종결, Owner 별도 승인. 필수 검증 조건 L-1·L-2·L-4·L-5·L-6 PASS(DEC-135). GRANTED 는 내부 테스트 계정에만 부여하고, CIMD 클라이언트도 내부 클라이언트로 한정한다(DEC-133). 활성화 직전 Aurora 와 사본의 GRANTED 계정 목록이 승인된 내부 계정 목록과 같음을 증거로 기록한다(DEC-133). 동의 유효성 필수 검증(T8 확장, DEC-138–141): 재사용 상한 8시간, 만료 동의 인가 거부, 연결 해제 후 재사용 불가, 기록 보관 TTL 을 판정에 쓰지 않음, 기존 refresh 수명 유지, Consent 쓰기는 조건부 UpdateItem 만(PutItem 거부)과 애플리케이션 경로 삭제 금지, Core oauth-state 권한 0 유지(§10.2 동의 유효성 계약). Consent 전이 검증표(§10.2.a) 반례 표 15행 전부 PASS, 실제 Core·OAuth 시계 차이 δ ≤ O-2 측정과 쓰기 지연 W 측정 기록(T8 (바), 측정 전 NOT_RUN), 활성화 차단 전제 P1–P4 근거 확보(§10.2.a, Owner 결정 2026-12-14) | 통과 조건 목록(L-3 제외) | §3.10·§10.2 활성화 조건 그대로. 외부 사용자 노출 없음은 위 목록 대조가 PASS이고 RPL-464 부여 호출이 ④b 승인 전까지 보류된 경우에만 성립한다 |
+| ④a 제한 활성화 | 전부 PASS여야 한다. T1–T68 전부 PASS, D-D 확정, createHandoff GRANTED 확인 구현(MUST), G-1–G-5 종결, Owner 별도 승인. 필수 검증 조건 L-1·L-2·L-4·L-5·L-6 PASS(DEC-135). GRANTED 는 내부 테스트 계정에만 부여하고, CIMD 클라이언트도 내부 클라이언트로 한정한다(DEC-133). 활성화 직전 Aurora 와 사본의 GRANTED 계정 목록이 승인된 내부 계정 목록과 같음을 증거로 기록한다(DEC-133). [DEC-182: 기본 이용 자격이 있어도 이 조건은 공개 전 순서 규칙으로 유지한다. 신규 가입 스위치를 끄고 코드 수명이 지난 뒤 대조하며, 모르는 계정은 회수한다(§3.10 적용 단계)] 동의 유효성 필수 검증(T8 확장, DEC-138–141): 재사용 상한 8시간, 만료 동의 인가 거부, 연결 해제 후 재사용 불가, 기록 보관 TTL 을 판정에 쓰지 않음, 기존 refresh 수명 유지, Consent 쓰기는 조건부 UpdateItem 만(PutItem 거부)과 애플리케이션 경로 삭제 금지, Core oauth-state 권한 0 유지(§10.2 동의 유효성 계약). Consent 전이 검증표(§10.2.a) 반례 표 15행 전부 PASS, 실제 Core·OAuth 시계 차이 δ ≤ O-2 측정과 쓰기 지연 W 측정 기록(T8 (바), 측정 전 NOT_RUN), 활성화 차단 전제 P1–P4 근거 확보(§10.2.a, Owner 결정 2026-12-14) | 통과 조건 목록(L-3 제외) | §3.10·§10.2 활성화 조건 그대로. 외부 사용자 노출 없음은 위 목록 대조가 PASS이고 RPL-464 부여 호출이 ④b 승인 전까지 보류된 경우에만 성립한다 |
 | L-3 사후 확인 | ④a 직후 실행. L-3 직전 GRANTED 목록 재대조. 실패 시 즉시 기능 OFF(롤백), ④b 미진행(DEC-132, DEC-137) | L-3 PASS | 채택(DEC-132) |
-| ④b 외부 개방 | L-3 PASS 이후에만. 별도 Owner 승인 | L-3 PASS + Owner 승인 | 외부 사용자 노출 시작 |
+| ④b 외부 개방 | L-3 PASS 이후에만. 별도 Owner 승인. 이때부터 신규 가입 스위치를 계속 켜 두며, 개별 사용자 승인은 없다(DEC-182). RPL-450·RPL-619 조건도 충족해야 한다 | L-3 PASS + Owner 승인 | 외부 사용자 노출 시작 |
 
 - 순환 방지 규칙: 시험은 **실제 의존이 있는 가장 이른 단계**에 둔다. 다른 Lane 구현이 필요하면 ③ 이다. 같은 Lane 안에서만 돌면 ②다. 모든 시험을 일괄 ②에 넣거나 일괄 ③에 넣지 않는다.
 - **[Owner 승인 2026-12-22 RPL-447 · DEC-181 · dev 병합부터 효력(이 시험 예외 한 건만, DEC-179 의 한정 예외)]** 격리된 연결 해제 시험 예외(§10.2.a)는 ④a 의 PASS 가 아니라 ④a 전에 하는 시험이다. 이 시험이 성공해도 ④a 의 "전부 PASS" 조건과 P1–P4 근거 확보 조건은 그대로 모두 필요하다.
@@ -3333,7 +3338,7 @@ flowchart LR
 - EXT#google#<sub> / OWNER: 조건 attribute_not_exists(pk). 이미 있으면 가입이 아니라 로그인 경로로 간다. 속성은 accountId, createdAt 만 쓰며 emailSnapshot 은 쓰지 않는다(§L.5).
 - EMAIL#<정규화 이메일 키> / OWNER: 조건 attribute_not_exists(pk) OR attribute_not_exists(verifiedAt). 인증 전 잠금이면 덮어써 인수한다. 확정(verified) 잠금이면 조건 실패로 email_in_use. verifiedAt = now 를 쓴다.
 - ACCT#<accountId> / EXT#google#<sub>: linkedAt 을 쓴다(역참조, 설계 §4.2 기존 행).
-- account_status 행: accountStatus = ACTIVE, version = 1, 조건 attribute_not_exists(accountId). devAiAccess = GRANTED 를 같은 쓰기에 넣는다. 조건은 §3.10 "Open Beta 기본 이용 자격" 블록과 같다(DEC-182. 이전 문구 '쓰지 않는다(자동 부여 없음)'를 대체).
+- account_status 행: accountStatus = ACTIVE, version = 1, 조건 attribute_not_exists(accountId). devAiAccess = GRANTED 를 같은 쓰기에 넣는다. 추가 조건은 REVOKE_PENDING#<accountId> 회수 표식 확인 하나다(§3.10 "Open Beta 기본 이용 자격", DEC-182. 이전 문구 '쓰지 않는다(자동 부여 없음)'를 대체).
   - 이 쓰기는 §3.5 의 ACTIVE 쓰기 경로 (5)(L.11 개정 블록)다. 이메일 인증 완료와 같은 상태(ACTIVE)로 만든다.
 - 감사 기록 1건(§L.8).
 - 인수 경쟁: 인수된 pending 가입의 이메일 인증 완료 Transact 는 설계 §4.4 "이메일 인증 완료" 행의 조건(EMAIL# 의 accountId 일치와 미인증)을 쓴다. 인수가 먼저 일어나면 그 조건이 실패한다. 인증 완료가 먼저면 인수가 email_in_use 로 실패한다. 같은 항목의 조건부 쓰기라서 둘 중 하나만 성공한다.
