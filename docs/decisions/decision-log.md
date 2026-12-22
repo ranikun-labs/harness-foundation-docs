@@ -10403,17 +10403,18 @@ affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contr
 **Status:** Proposed. 아래 "Owner 결정"은 받은 결정이고, 이를 지키는 세부 방식은 제안이다. 병합, 배포, AWS 적용, 기능 플래그 활성화 승인이 아니다.
 **Owner / scope:** Dev AI Google 로그인과 연결 동의 전 최근 로그인 확인 (인증 계약 부록 M, 부록 L·§10.2 연결)
 **Decision date:** 2026-12-22
-**Approval source:** 2026-12-22 Owner 결정(Main 세션 전달). 근거: [RPL-557 코멘트 12511](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12511). 최근 인증 증거의 기준은 같은 날 뒤이은 Owner 결정이 정했다(RPL-557, 코멘트 링크 미확보). 작성자는 Jira 원문을 직접 확인하지 않았다.
+**Approval source:** 2026-12-22 Owner 결정(Main 세션 전달). 근거: [RPL-557 코멘트 12511](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12511). 최근 인증 증거의 기준은 같은 날 뒤이은 Owner 결정이 정했다([RPL-557 코멘트 12516](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12516)). 작성자는 Jira 원문을 직접 확인하지 않았다.
 Jira: RPL-557
 관련: DEC-168, DEC-176, DEC-179, DEC-182
 Owner 결정(요지): Google 간편 가입·로그인을 유지하고 Google 사용자도 Claude를 연결할 수 있게 한다. 단순 계정 선택, 새 ID Token 발급, OAuth Callback 성공만으로 최근 재인증을 인정하는 방식은 승인하지 않는다. 비밀번호 재입력을 필수로 요구하지 않으며 패스키·생체인증 등 Google이 제공하는 인증 수단을 인정한다. 증거는 검증된 ID Token의 auth_time이고 허용 시간은 10분이다. Claude 연결 요청 1건에 결합하며 다른 요청에 재사용하지 못한다. 실제 재인증 증거를 검증할 수 없으면 Google 웹 로그인은 허용하되 Claude 연결 동의는 fail-closed한다. Google 정식 공개·검증이 auth_time의 필수 조건이라는 주장은 공식 문서와 실제 응답으로 재확인하며, 확인 전에는 계약을 확정하지 않는다.
 구현 범위: IAM 최소 권한 정합, 최근 인증 검증, 동의 전 안전성, 감사 기록을 계약과 함께 보완한다. Owner는 이 범위의 서버 보강 구현을 명시적으로 위임했다. 기존 YOU-CORE 위임 경계를 유지하면서 계약 수정과 서버 보강을 진행한다. 활성화, AWS 적용, 배포는 별도 승인이다.
-제안: (1) 연결용 최근 인증 시각은 Google이면 검증된 auth_time, 이메일이면 비밀번호 검증 시각이다. 콜백 시각으로 대체하지 않는다. auth_time이 없거나 오래되면 로그인은 성공시키고 연결용 증거만 비워 둔다. (2) 이메일과 Google 모두 로그인을 그 연결 요청(interactionUid)에 묶어 기록하고, 동의 토큰 발급과 확정에서 같은 연결 요청인지와 최근 인증 시각부터 10분(600초) 안인지를 각각 검사한다. (3) 토큰 갱신은 최근 인증 시각과 묶인 연결 요청을 바꾸지 않는다. (4) 감사 기록의 사건, 허용 필드, 금지 항목을 정한다. (5) state 소비는 기존 조건부 UpdateItem을 따르고 IAM은 넓히지 않는다. (6) 정지·회수된 인증 전 계정의 이메일 잠금은 인수하지 않는다.
+제안: (1) 연결용 최근 인증 시각은 Google이면 검증된 auth_time, 이메일이면 비밀번호 검증 시각이다. 콜백 시각으로 대체하지 않는다. auth_time이 없거나 오래되면 로그인은 성공시키고 연결용 증거만 비워 둔다. (2) 이메일과 Google 모두 로그인을 그 연결 요청(interactionUid)에 묶어 기록하고, 동의 토큰 발급과 확정에서 같은 연결 요청인지와 최근 인증 시각부터 10분(600초) 안인지를 각각 검사한다. 확정할 때 인증 증거의 사용 기록을 동의 토큰 소비와 한 트랜잭션으로 써서, 같은 증거를 다른 연결 요청에 쓰지 못하게 한다. (3) 토큰 갱신은 최근 인증 시각과 묶인 연결 요청을 바꾸지 않는다. (4) 감사 기록의 사건, 허용 필드, 금지 항목을 정한다. (5) state 소비는 기존 조건부 UpdateItem을 따르고 IAM은 넓히지 않는다. (6) 정지·회수된 인증 전 계정의 이메일 잠금은 인수하지 않는다.
+DEC-168 과의 관계: Google 연결에서는 검증된 auth_time 이 10분 안이고 다른 연결 요청에 쓰이지 않았으면, 그 인증이 새 /authorize 보다 먼저 이뤄졌어도 최근 인증으로 인정한다. 이 범위에서 DEC-168 의 "새 /authorize 마다 재인증"을 좁힌다. Owner 가 이 PR 을 병합할 때 확인한다.
 버린 안: 서버가 검증한 새 로그인 왕복이면 auth_time 없이도 연결을 허용하는 안(이전 추천안). 계정 선택, 새 ID Token, 콜백 성공은 사용자가 최근에 인증했다는 증거가 아니어서 Owner가 승인하지 않았다.
 미확정(DEV 클라이언트 실측 전): auth_time 제공 조건, max_age 지원, Google 재인증을 강제할 수 있는지, 브랜드 검증만으로 Verified가 되는지. 공식 문서는 공개·검증·Session age claims 설정을 조건으로 적고 재인증 요청은 지원하지 않는다고 적는다. 상세는 부록 M.2와 M-T19에 있다.
 발효 전: 부록 L의 기존 규칙을 유지하고 Google 기능 플래그는 OFF로 둔다. 위 미확정 항목을 확인하기 전에는 이 결정을 Accepted로 바꾸지 않는다.
 병합 조건: 이 계약에 의존하는 코드는 main 발효 또는 별도 Owner 예외 전에는 병합하지 않는다(DEC-179).
-알려진 한계: auth_time은 Google이 알려 준 시각이며, 브라우저에 남아 있는 Google 로그인의 보호 수준에 의존한다. auth_time을 받지 못하는 동안 Google 사용자는 웹만 쓰고 Claude를 연결하지 못한다.
+알려진 한계: auth_time은 Google이 알려 준 시각이며, 브라우저에 남아 있는 Google 로그인의 보호 수준에 의존한다. auth_time을 받지 못하는 동안 Google 사용자는 웹만 쓰고 Claude를 연결하지 못한다. auth_time 을 받더라도 Google 인증이 10분을 넘은 사용자는 연결할 수 없다. 서비스가 Google 재인증을 강제할 방법은 확인되지 않았다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
 
 ---
