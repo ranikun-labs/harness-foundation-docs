@@ -25,6 +25,7 @@
 - 변경 이력(2026-12-18, RPL-446, 발효 전): §0.1 개정 블록 우선순위 절을 추가했다. §10.2.c-6 분리 실패 응답을 403 `login_denied`(내부 판정 restartDenied)로 정정했다. A11 값(기본 10초·상한 30초)을 확정 표기했다. A20(§10.2.c-4 안전성 근거), A22·SES 계정 열거(§3.10.a 2단계)의 근거를 반영했다. 최종 발효는 하지 않았다.
 - 변경 이력(2026-12-18, RPL-557, 발효 전 · 구현 전): Dev AI Google 로그인·가입 계약을 부록 L 에 추가했다(버튼 하나로 가입과 로그인, email_verified 검증 시 SES 인증 생략, email_in_use 자동 연결 금지, 동의 진입값 복귀, 가입과 Beta 권한 분리, 키·쿠키·감사·설정). 기존 규범 문장은 바꾸지 않았다. 결정 기록 DEC-176.
 - 변경 이력(2026-12-22, RPL-446, Owner 결정 · 발효는 main 병합 때, DEC-179): Open Beta 기본 이용 자격을 §3.10 에 추가했다. 이메일 인증 확인과 Google 신규 가입이 운영자 승인 없이 `devAiAccess = GRANTED` 를 쓴다. DEC-176 의 자동 부여 금지 부분만 대체한다. 결정 기록 DEC-182.
+- 변경 이력(2026-12-22, RPL-627, Owner 승인 · 발효는 main 병합 때, DEC-179): Dev AI 비밀번호 로그인의 실패 응답을 401 하나로 통일했다(§3.10.a, 부록 J). refresh·동의·연결·Google 경로의 기존 규칙은 바꾸지 않았다. 결정 기록 DEC-184.
 - 변경 이력(2026-12-22, RPL-619, Owner 수정 방향 승인 · 발효는 main 병합 때, DEC-179): 연결 해제 뒤 재연결 문제를 고치기 위해 §10.2.a 에 해제 표시의 "부재 확인 기록"과 Grant 발급 이력(`GrantHistory#`), 새 동의의 Grant 목록 이어받기를 추가했다(S2·S3·S4·S6, §17.2·§17.3). P1–P4 는 바꾸지 않았다. 결정 기록 DEC-183.
 - **발효 상태(DEC-170, 2026-12-18).** A1~A23 은 Owner 승인으로 발효됐다(발효 대상 내용 SHA c943f1e7…, PR #120 · 선행 #119). 본문의 '발효 전' 표식은 발효 상태로 읽는다. 원문 흔적은 남긴다. 발효 뒤 구현 PR 병합은 계약 병합 뒤 순서로 한다. 블록 안의 [제안]·[미결]·UNKNOWN·Owner 결정 대기 표기는 발효로 확정되지 않는다.
 - **개정 블록 효력 규칙.** `[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)]` 블록은 이 개정 PR 병합과 별도 Owner 발효 승인 전까지 효력이 없다(그때까지 기존 문구가 유효하다). 발효 뒤에는 같은 절의 기존 문구와 충돌하면 개정 블록이 우선하고, 기존 문구는 이력으로 남는다. 개정 블록은 다음 보안 불변식을 MUST NOT 약화한다: `ACTIVE`·`GRANTED` 일 때만 허용(행 없음·미지값·읽기 실패는 거부/503), 두 마커 단조 증가와 `iat`·생성 시각 ≤ 마커 거부, 회수·차단 우선, 동의 세대 결합, refresh 회전·재사용 시 family 폐기(grace 없음), ConsistentRead·fail-closed·캐시 금지, `sub = accountId`, 함수별 최소 권한과 세 권한(`kms:Sign`·Snapshot 데이터 읽기·`ses:SendEmail`) 분리
@@ -402,7 +403,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §3.10 보충 — Dev AI 플랫폼 계정 로그인·refresh (제품 클레임 비의존, 작성자 제안 · Owner 확정 전).**
 > - **문제.** 현재 로그인과 refresh 는 Carelog 제품 클레임(`organizationId`·`role`·`publicId`)을 제품 쪽 HTTP 조회(`CRMIdentityProjectionPort`)로 얻고, 역할이 `MANAGER` 가 아니면 거부한다(platform-services `AuthServiceImpl.java:58-62`·`:92-94`, `CRMIdentityClaimsPolicy`). 이 경로에 묶이면 Dev AI 로그인이 Carelog 가용성에 의존하고, 설계 §12.1 의 "ECS 없이 인증 성공" 목표를 만족하지 못한다.
 > - **Dev AI 로그인·refresh 계약(MUST).** Dev AI(플랫폼 계정) 로그인과 refresh 는 제품 클레임 조회를 포함해 어떤 제품 HTTP 호출도 하지 않는다. 판정과 발급은 Identity 정본만 쓴다: `<env>-platform-account-status` 항목(상태·자격·마커)과 `<env>-platform-identity` 의 자격증명·refresh family·`REVOKE_PENDING#` 항목.
-> - **발급 조건(MUST).** `accountStatus = ACTIVE`, `devAiAccess = GRANTED`(Owner 2026-12-17 결정. 자격 없는 Shared Identity 계정이 Dev AI 토큰을 받는 경로를 막는다. 버리는 것: 가입만 한 계정의 로그인 편의), 같은 계정에 미완료 `REVOKE_PENDING#` 기록이 없어야 한다. refresh 도 이 조건 전체를 매번 다시 판정한다(아래 실패 모드). 행 없음·미지값은 거부, 읽기 실패는 503 이다.
+> - **발급 조건(MUST).** `accountStatus = ACTIVE`, `devAiAccess = GRANTED`(Owner 2026-12-17 결정. 자격 없는 Shared Identity 계정이 Dev AI 토큰을 받는 경로를 막는다. 버리는 것: 가입만 한 계정의 로그인 편의), 같은 계정에 미완료 `REVOKE_PENDING#` 기록이 없어야 한다. refresh 도 이 조건 전체를 매번 다시 판정한다(아래 실패 모드). 행 없음·미지값은 거부, 읽기 실패는 503 이다. [DEC-184: 비밀번호 로그인에서 이 조건으로 거부할 때의 응답은 다른 로그인 실패와 같은 401 이다. §3.10.a]
 > - **발급 클레임 집합(MUST, 기존 이름 재사용).** access(JWT): `sub`(accountId, §5.2 와 같은 정의, 이메일·전화번호 금지), `jti`(발급마다 새 난수 UUID, MUST), `iat`, `exp`. refresh: **불투명 값이며 클레임이 없다**(JWT 가 아니고 서명이 없으며 해시 키로 조회한다. §4.8). 따라서 `sub`·`jti`·`iat`·`exp` 를 refresh 에 싣지 않는다. 제품 refresh(JWT)와 Dev AI refresh 는 형식이 달라 교차 수용이 구조적으로 불가하다. 제품 검증은 서명된 JWT 를 파싱하므로 Dev AI 불투명 값을 거부하고, Dev AI 검증은 해시 조회라 제품 JWT 를 레코드에서 찾지 못해 거부한다. `jti` 는 `identity-token-contract.md` §4 에서 Required 이고 계약 §15 의 D-2(차이 표, 절 번호로 구분)와 일치하며, #116 B안(access 마다 jti 결합)과도 맞는다. §4 의 Required 인 `iss`·`aud` 는 이 절에서 값을 정하지 않는다. 구현 PR 이 값을 정해 계약 개정으로 추가하며, 그 전에는 Dev AI access 발급을 활성화하지 않는다(MUST). 그 밖의 클레임은 늘리지 않는다. 제품 클레임 `organizationId`·`role`·`publicId` 는 MUST NOT 넣는다. 새 클레임 이름은 만들지 않는다. 자격 상태(`ACTIVE`·`GRANTED`)는 토큰에 싣지 않는다. 회수·차단이 재발급 없이 반영되어야 하기 때문이다.
 > - **경계 기준(MUST).** 두 경로는 발급 Use Case 와 수신자로 구분한다.
 >   - 제품 경로: 기존 Carelog·Finance 로그인·refresh 와 그 토큰(제품 클레임 포함). 발급·검증·응답 형식은 바꾸지 않는다(§1.2, DEC-101). 제품 클레임 서비스 장애의 영향도 기존대로다.
@@ -632,6 +633,24 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
   - 발효(DEC-170, 2026-12-18): 10회·15분(900초) 잠금 유지. 잠금 악용 잔여 위험은 DEV 검증 단계에서 조건부 수용한다. 외부 Open Beta 공개 전 RPL-450 속도 제한 적용·검증이 필수다. 운영자 해제 권한은 비밀번호 해시 등 민감 데이터에 접근하지 않도록 최소화한다.
   - 잠금 악용(A22): 계정별 연속 실패 10회면 900초 잠금을 유지한다. 잠금은 계정 단위이며 현재 IP 단위 제한은 없다. API Gateway 속도 제한은 RPL-450(운영 세션) 적용 전이다. 로그인 ID 를 아는 제3자는 15분마다 10회 요청으로 그 계정을 계속 잠글 수 있다. 출시 시 알려진 위험이며 Owner 수용 결정 대상이다. 잠금 중 시도는 잠금을 연장하지 않는다.
   - 운영자 해제: 코드 변경 없이 별도 운영 권한으로 `ACCT#<accountId>/LOGINFAIL` 행을 조건부 UpdateItem 으로 0 으로 되돌린다(platform-services 런북). 삭제와 ANON 행 수정은 하지 않는다. 공격 출처를 차단한 뒤에만 의미가 있다.
+
+- **[개정 RPL-627 · DEC-184 · 2026-12-22 Owner 승인 · 발효는 main 병합 때(DEC-179)] 비밀번호 로그인 실패 응답 통일.** 목적은 로그인 응답으로 계정의 존재나 상태를 알 수 없게 하는 것이다. 적용 대상은 `POST /api/v1/auth/dev-ai/session/login` 과 인증 메일 다시 받기, 장애 때의 인증 코드 확인이다.
+  - **같은 응답(MUST).** 계정 없음, 이메일 미인증, 비밀번호 불일치, 이용 자격 없음은 모두 `401 {"error": "UNAUTHENTICATED"}` 하나로 답한다. 실패 제한(잠금) 중인 시도와, 비밀번호 확인 뒤 세션을 여는 단계의 계정·자격 거부도 같다. 상태 코드, 오류 코드, 본문, 헤더 구성이 같아야 한다. 요청마다 달라지는 값(시각, 요청 ID)만 예외다. 실패 응답에는 쿠키, 남은 횟수, 잠금 여부, `Retry-After` 를 넣지 않는다(MUST NOT).
+  - **판정은 그대로(MUST).** 이용 자격이 없으면 지금처럼 세션을 열지 않는다(§3.10 발급 조건). 바뀌는 것은 밖으로 보이는 응답뿐이다. 이메일 인증을 마친 정상 계정의 로그인 성공 응답도 바꾸지 않는다.
+  - **통일 대상이 아닌 응답.** 계정을 조회하기 전에 정해지는 응답은 그대로다: 400 `INVALID_REQUEST`(형식 위반), 403 `CSRF_INVALID`(Origin 불일치), 429 `RATE_LIMITED`(IP 단위, §11 개정 RPL-450). 저장소 장애 등 판정 불가는 503 `temporarily_unavailable` 이다. 계정 상태나 자격을 이유로 503 을 쓰지 않는다(MUST NOT).
+  - **다른 경로의 403 은 유지(MUST).** refresh, 동의 발급·확정, 연결(Bridge)의 403 `DEV_AI_NOT_GRANTED` 와 Google 로그인의 `not_granted`(부록 L)는 바꾸지 않는다. 이 경로들은 세션, 토큰 또는 Google 로 본인이 확인된 뒤에만 그 응답을 준다.
+  - **횟수 제한(MUST).** 401 로 답한 시도는 아래 두 예외를 빼고 실패 이유와 관계없이 같은 규칙으로 센다. 형식 위반(400), 빈 비밀번호와 길이 상한(72바이트) 초과는 횟수에 넣지 않는다. 빈 비밀번호와 길이 초과는 계정과 관계없이 같은 401 이다. 제한(잠금) 중인 시도는 횟수를 늘리거나 제한 시간을 연장하지 않는다. 503 으로 끝난 시도도 횟수에 남을 수 있다. 횟수는 로그인이 성공해 세션을 발급한 뒤에만 처음으로 되돌린다. 제한 값(10회·900초, DEC-170)은 바꾸지 않는다.
+  - **로그(MUST).** 로그인 실패는 이유를 구분하지 않는 고정 코드 하나로 남긴다. 로그인 ID, 이메일, 비밀번호, 계정 식별자와 그 해시는 넣지 않는다(MUST NOT). 이유별 기록이 필요하면 접근 권한을 포함해 별도 승인을 받는다.
+  - **응답 시간(MUST).** 실패 이유에 따라 응답 시간이 구분되지 않아야 한다. 맞추는 방법은 구현 PR 이 정한다. 가입을 열기 전에 DEV 에서 지정 시험 계정으로 군별(계정 없음, 미인증, 비밀번호 불일치, 이용 자격 없음, 제한 중) 분포를 측정한다. 기준은 위 DEC-170 규칙과 같다(군마다 N≥30, 중앙값·p95). 군 사이 분포가 갈리거나 측정하지 않았으면 출시 판정은 BLOCKED 다. 측정 중에도 공개 가입은 닫아 둔다.
+  - **인증 메일 다시 받기(MUST).** 형식이 맞는 요청은 계정 없음, 미인증, 이미 인증됨, 재요청 제한 중, 발송 실패를 구분하지 않고 같은 `202 {"status": "accepted"}` 로 답한다. 가입 스위치가 꺼져 있으면 계정과 관계없이 모두 503 이다. 응답 시간에도 위 원칙과 최소 응답 시간 하한(DEC-170)을 적용한다. 발송 실패 로그에는 로그인 ID, 이메일, 계정 ID 원문을 남기지 않는다(MUST NOT). 장애 추적용으로 계정 ID 의 단방향 참조값 `accountRef`(기존 감사 로그와 같은 방식)만 허용한다. 이 예외는 로그인 실패 로그에 적용하지 않는다.
+  - **인증 메일·코드 확인의 장애 응답(MUST, 작성자 제안).** 인증 메일 다시 받기와 코드 확인(`email-verification/request`·`confirm`)에 적용한다.
+    - 먼저 확인: 형식이 맞는 요청마다 계정과 무관한 방법으로 두 경로가 쓰는 저장소(읽기·쓰기)와 인증 코드 키를 먼저 확인한다. 이 확인은 데이터를 남기지 않는다. 하나라도 쓸 수 없으면 모든 요청에 같은 503 `temporarily_unavailable` 로 답한다. 계정 유무가 정해지기 전인 로그인 ID 조회의 실패도 같은 503 이다.
+    - 계정별 단계의 실패: 그 뒤의 단계만 실패하면 다시 받기는 202, 코드 확인은 400 `INVALID_REQUEST` 로 답한다. 먼저 확인하지 않은 의존이 이 단계에서 실패한 때도 같다. 끝까지 확인하지 못한 코드는 통과시키지 않는다(MUST NOT).
+    - 저장 실패: 맞는 코드를 확인한 뒤 인증 결과의 저장만 실패하면 503 이다. 저장되지 않은 인증을 완료로 답하지 않는다(MUST NOT).
+    - 로그: 위 실패는 고정 코드와 예외 종류만 남긴다. 예외 메시지, 식별자, 인증 코드는 넣지 않는다(MUST NOT). 메일 발송 실패 로그는 위 `accountRef` 규칙을 따른다.
+  - **화면 문구(Owner 결정).** 로그인 401 의 문구는 "아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다." 하나다. 인증 메일 다시 받기 안내는 실패할 때마다 같은 모양으로 보인다. 이용 자격이 없다는 안내를 비밀번호 로그인 화면에 따로 띄우지 않는다.
+  - **버리는 것.** 이용 자격이 회수된 사용자는 비밀번호 로그인 화면에서 이유를 알 수 없다. 이메일 인증 전에 제한 횟수만큼 시도한 사용자는 인증을 마쳐도 제한 시간이 끝나야 로그인할 수 있다. 저장소 장애 중의 시도도 횟수에 남아, 복구 뒤 최대 15분을 기다릴 수 있다. 계정별 단계 하나만 실패하면 접수 응답을 받아도 메일이 오지 않거나, 맞는 코드가 거절될 수 있다.
+  - **시험(NOT_RUN).** (1) 위 실패 군의 상태 코드·본문·헤더가 같다. (2) 제한 횟수 전, 경계, 뒤에서 군별 응답과 횟수가 같다. 빈 비밀번호, 길이 초과, 제한 중인 시도는 횟수를 바꾸지 않고, 세션 발급 전에는 횟수가 초기화되지 않는다. (3) 인증을 마친 정상 계정은 로그인된다. 자격 없는 계정은 세션이 열리지 않는다. (4) refresh·동의·연결·Google 의 기존 403 과 `not_granted` 가 그대로다. (5) 인증 메일 다시 받기의 군별 응답이 같다. (6) 로그인 실패 로그에 이유와 식별자·해시가 없고, 인증 메일 발송 실패 로그에는 `accountRef` 외의 식별자가 없다. (7) DEV 응답 시간 측정. (8) 먼저 확인하는 저장소와 키의 장애마다 군별 응답이 같은 503 이고 남는 데이터가 없다. 계정별 단계의 장애마다 다시 받기는 202, 코드 확인은 400 이며 인증이 완료되지 않는다. 맞는 코드의 저장 실패는 503 이고 인증이 완료되지 않는다. 로그에는 고정 코드와 예외 종류만 있다.
 
 ### 3.11 Shared Identity 가입과 Beta 연동 (RPL-464, 계약 초안, 2026-12-14 착수 승인)
 
@@ -1484,7 +1503,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 |---|---|---|
 | 400 | `INVALID_REQUEST` | 형식 위반, 알 수 없는 필드 포함 |
 | 401 | `UNAUTHENTICATED` | Bearer 없음·무효 |
-| 403 | `DEV_AI_NOT_GRANTED` | 계정이 ACTIVE 가 아니거나, `devAiAccess` 가 `REVOKED` 또는 없음 |
+| 403 | `DEV_AI_NOT_GRANTED` | 계정이 ACTIVE 가 아니거나, `devAiAccess` 가 `REVOKED` 또는 없음. 이 확정 API 의 응답이며 비밀번호 로그인에는 쓰지 않는다(DEC-184, §3.10.a) |
 | 403 | `CSRF_INVALID` | Origin 불일치, G4 토큰 없음·불일치·재사용 |
 | 409 | `APPROVAL_PENDING` | 계정은 ACTIVE 이나 Dev AI 승인 절차 중(§3.10 에 있는 값만 쓴다. 매핑은 구현 PR 확인) |
 | 410 | `EXPIRED` | interaction 또는 확인 토큰 만료, 이미 consume 된 interaction |
@@ -3256,7 +3275,7 @@ flowchart LR
 - 엔드포인트(모두 POST, 기존 `/api/v1/auth/dev-ai/*` 규칙): `/api/v1/auth/dev-ai/signup`, `/api/v1/auth/dev-ai/email-verification/request`, `/api/v1/auth/dev-ai/email-verification/confirm`, `/api/v1/auth/dev-ai/session/login`, `/api/v1/auth/dev-ai/session/refresh`, `/api/v1/auth/dev-ai/session/logout`. 쿠키 `Path=/api/v1/auth/dev-ai/session` 이면 쿠키는 세션 3개 경로에만 실리고 가입·인증·동의 경로에는 실리지 않는다. Gateway 의 공개 경로 목록(`AuthPublicRequestMatcher.kt:33-36`)과 CORS 허용 목록(`DevAiCorsConfiguration.kt:59-64`)에는 아직 없으므로 구현 PR 에서 추가하되 활성화는 J.1 조건 이후다.
   - 6개 경로의 CORS 허용과 공개 경로 추가는 §10.2.b 세 경로 규칙의 개정이며, J.1 조건과 같은 Owner Gate 뒤에만 반영한다.
   - credentials 는 session 세 경로에만 적용한다(J.1).
-- 오류 코드는 기존 코드를 재사용한다: 400 `INVALID_REQUEST`, 401 `UNAUTHENTICATED`, 403 `CSRF_INVALID`, 403 `DEV_AI_NOT_GRANTED`, 503, 500 `GENERAL_FAILURE`. refresh 실패는 §4.8 의 `invalid_grant`, 판정 불가는 503 `temporarily_unavailable` 이다. 가입 유일성 충돌은 409 계열(§3.10)이다.
+- 오류 코드는 기존 코드를 재사용한다: 400 `INVALID_REQUEST`, 401 `UNAUTHENTICATED`, 403 `CSRF_INVALID`, 403 `DEV_AI_NOT_GRANTED`(refresh·동의·연결 경로. `session/login` 은 쓰지 않고 401 `UNAUTHENTICATED` 로 답한다, DEC-184, §3.10.a), 503, 500 `GENERAL_FAILURE`. refresh 실패는 §4.8 의 `invalid_grant`, 판정 불가는 503 `temporarily_unavailable` 이다. 가입 유일성 충돌은 409 계열(§3.10)이다.
 - HMAC 키 형식: pk `EMAIL#<keyId>#<hex(HMAC-SHA256(K_email, 정규화 이메일))>`, sk `OWNER`. `K_email` 는 서명 키·`owner_hmac` 키와 분리하는 안을 제안한다. 키 값은 문서에 쓰지 않는다.
 - HMAC 영향: (1) Secret — Identity 경계 안에서만 접근, 로그·오류 메시지에 키·평문 미기재. (2) 회전 — pk 에 키가 들어가므로 회전하면 잠금 키가 바뀐다. `keyId` 를 키에 넣고 회전 중에는 이전 `keyId` 키 부재를 같은 Transact 의 ConditionCheck 로 확인해야 유일성이 유지된다. 전량 재키잉은 별도 이전 작업이다.
   - 여러 번 회전한 경우 유일성 확인이 어느 `keyId` 범위까지 가야 하는지는 미결이다(UNKNOWN).
@@ -3366,7 +3385,7 @@ flowchart LR
    - (f-2) 권위 이메일 조건(M1, §L.4): 이메일 도메인이 gmail.com 또는 googlemail.com 이거나 id_token 에 hd 클레임이 있어야 한다. 조건을 만족하지 않으면 신규 가입·pending 인수·email_in_use 안내를 모두 하지 않는다. 서버 사유 email_not_authoritative 를 로그에 남기고 FE 에는 general_error 를 보낸다. 사용자는 이메일 가입을 쓰면 된다. 이미 연결된 EXT#google#<sub> 로그인은 sub 기준이라 이 조건과 무관하다.
    - (g) 계정 처리: §L.4 표를 따른다.
    - (h) 계정이 ACTIVE 이고 devAiAccess = GRANTED 이면 기존 DevAiSessionService 의 세션 열기(openSession(accountId))를 재사용해 refresh 쿠키(__Secure-devai_refresh, DEC-165 규칙)를 심는다. access 는 쿠키나 URL 로 보내지 않는다(DEC-158). 302 목적지는 고정 FE Origin 의 완료 경로이고, 저장된 진입값(네 값)이 있을 때만 붙이며 같은 네 값을 되돌린다. 완료 후 동의 화면 또는 웹 홈 분기는 FE 소관이다(§L.10).
-   - (i) 계정이 ACTIVE 가 아니거나 devAiAccess 가 GRANTED 가 아니면 세션을 열지 않는다. not_granted 로 FE 오류 경로에 보내고, FE 는 이용 권한이 없다는 안내를 보인다(DEC-182: 정상 가입자에게 승인 대기를 요구하지 않는다). 기존 403 DEV_AI_NOT_GRANTED 응답 규칙은 그대로다. Google 신규 가입은 L.4a 에서 GRANTED 를 쓰고, 기존 계정 로그인은 자격을 쓰지 않는다.
+   - (i) 계정이 ACTIVE 가 아니거나 devAiAccess 가 GRANTED 가 아니면 세션을 열지 않는다. not_granted 로 FE 오류 경로에 보내고, FE 는 이용 권한이 없다는 안내를 보인다(DEC-182: 정상 가입자에게 승인 대기를 요구하지 않는다). 기존 403 DEV_AI_NOT_GRANTED 응답 규칙은 그대로다(비밀번호 로그인은 401 로 통일, DEC-184, §3.10.a. Google 경로의 not_granted 는 바뀌지 않는다). Google 신규 가입은 L.4a 에서 GRANTED 를 쓰고, 기존 계정 로그인은 자격을 쓰지 않는다.
    - (j) 결합 쿠키는 어느 분기에서든 Max-Age=0 으로 지운다.
    - 모든 리다이렉트 목적지는 설정된 고정 FE Origin 뿐이다(open redirect 금지, 쿼리로 외부 URL 을 받지 않는다).
 

@@ -10305,6 +10305,23 @@ affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contr
 
 ---
 
+## DEC-184 — 2026-12-22 로그인 응답으로 계정의 존재나 상태를 알 수 없게, Dev AI 비밀번호 로그인의 실패를 401 하나로 답한다 (RPL-627)
+
+**Status:** accepted (Owner 2026-12-22 최소 수정 승인). 계약 발효는 main 병합 때다(DEC-179). 배포와 공개 가입을 여는 승인이 아니다.
+**Owner / scope:** Dev AI 비밀번호 로그인과 인증 메일 다시 받기의 응답 (인증 계약 §3.10.a)
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 결정(Main 세션 전달). 근거: [RPL-627](https://ranikunlabs.atlassian.net/browse/RPL-627). 작성자는 Jira 원문을 직접 확인하지 않았다.
+Jira: RPL-627
+관련: DEC-170, DEC-179, DEC-182
+결정: 계정 없음, 이메일 미인증, 비밀번호 불일치, 이용 자격 없음은 상태 코드·오류 코드·본문·헤더가 같은 401 하나로 답한다. 횟수 제한, 응답 시간, 로그로도 구분되지 않게 한다. 인증 메일 다시 받기에도 같은 원칙을 쓴다. 화면 문구는 "아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다."다.
+유지: 이용 자격이 없으면 세션을 열지 않는다. refresh·동의·연결 경로의 403과 Google 로그인의 not_granted, 정상 로그인, 제한 값(10회·900초)은 바꾸지 않는다.
+출시 조건: 가입을 열기 전에 DEV에서 응답 시간을 측정한다. 군 사이 분포가 갈리거나 측정하지 않았으면 출시 판정은 BLOCKED다(DEC-170 규칙과 같음).
+작성자 제안: 제한 중인 시도도 같은 401로 답하는 것, 실패 이유와 관계없이 같은 규칙으로 횟수를 세고 성공 때만 되돌리는 것, 실패 로그를 고정 코드 하나로 두는 것, 인증 메일·코드 확인의 장애 응답 규칙은 위 결정을 지키기 위해 작성자가 정한 세부다.
+버리는 것: 이용 자격이 회수된 사용자는 비밀번호 로그인 화면에서 이유를 알 수 없다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
+
+---
+
 ## DEC-번호 미정 — 2026-12-20 장기 목표를 전 서비스 Lambda + DynamoDB(S3)로 정하고, ECS·Aurora 제거는 실제 전환·복구 검증 뒤로 미룬다 (RPL-566)
 
 **Status:** accepted (방향 결정, Owner 2026-12-20). 계약·설계 발효가 아니다. 제거·Cutover 일정은 별도 승인이다.
