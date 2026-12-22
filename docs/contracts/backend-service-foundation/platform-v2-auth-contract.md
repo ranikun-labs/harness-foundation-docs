@@ -629,7 +629,7 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
 | `state` | `NOT_STARTED` / `IN_PROGRESS` / `COMPLETED` (CHECK 제약) |
 | `generation` | 정수, 1부터. 단조 증가만 허용 |
 | `ticket_hash` | 현재 세대 티켓의 해시(원문 저장 금지, MUST NOT). 비교는 상수 시간 |
-| `owner_hmac` | 신청 소유권 결합값(R1-m02, D-5 승인 2026-12-14). `HMAC-SHA256(키, 정규화한 이메일)` 이다(3.11.7). 이메일 원문 저장 금지(MUST NOT). 행 생성 뒤 바꾸지 않는다(MUST). 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다(MUST NOT) |
+| `owner_hmac` | 신청 소유권 결합값(R1-m02, D-5 승인 2026-12-14). `HMAC-SHA256(키, 정규화한 이메일)` 이다(3.11.7). 정규화 규칙은 3.11.7 4번(RPL-562)을 따른다. 이메일 원문 저장 금지(MUST NOT). 행 생성 뒤 바꾸지 않는다(MUST). 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다(MUST NOT) |
 | `created_at`, `updated_at` | 시각 |
 | `ticket_expires_at` | **필수(D-3 승인 2026-12-14). 티켓 만료의 정본이다**(MUST). 24시간 만료의 유일한 판정 근거이며 `updated_at` 에서 파생하지 않는다. 재발급(3.11.4) 때만 바뀐다. 재시도에서 연장하지 않는다(MUST NOT) |
 
@@ -713,7 +713,7 @@ UPDATE shared_signup
    - 같은 예약(같은 `applicationId`·`ticketHash`·`ticketExpiresAt`·`ownerEmail`)을 재시도하면 기존 세대·해시·만료를 그대로 돌려준다. 만료를 연장하지 않는다(MUST NOT).
    - 예약 확정이 불명확하면(응답 유실, 타임아웃, 읽기 불가) 성공을 반환하지 않는다. Beta 는 그 상태에서 티켓을 전달하지 않는다. 확정 여부는 같은 입력의 재호출로 재조회한다.
 3. `generation` 은 Beta 가 알고 있는 직전 세대(신규는 0)이며 Identity 가 조건 `generation=:g` 로 대조해 +1 한다(3.11.4). 응답의 세대가 정본이다.
-4. **입력 계약(R1-m02, D-5 승인 2026-12-14 Owner).** `reserveSignup` 의 입력은 `ownerEmail` 이다. Identity 가 정규화한 이메일로 `owner_hmac = HMAC-SHA256(키, 정규화한 이메일)` 를 계산해 저장한다(이메일 원문은 저장하지 않는다, MUST NOT). HMAC 은 Identity 만 계산하고, 키는 Beta 와 공유하지 않는다(MUST NOT). 이 값은 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다(MUST NOT). `ticketHash` 는 SHA-256 의 소문자 hex 이며 입력은 티켓 원문의 utf8 바이트다. `ticketExpiresAt` 은 Beta 가 티켓 발급 시 정한 만료(24시간 이내)이며 Identity 가 `ticket_expires_at` 으로 저장한다. Identity 는 24시간을 넘는 값을 거절한다(MUST).
+4. **입력 계약(R1-m02, D-5 승인 2026-12-14 Owner).** `reserveSignup` 의 입력은 `ownerEmail` 이다. Identity 가 정규화한 이메일로 `owner_hmac = HMAC-SHA256(키, 정규화한 이메일)` 를 계산해 저장한다(이메일 원문은 저장하지 않는다, MUST NOT). 정규화 규칙(MUST, RPL-562, Owner 위임 결정 Jira 코멘트 11866): ① 앞뒤 공백 제거(trim) → ② Unicode NFC → ③ 소문자화(`Locale.ROOT`). NFKC 결과가 NFC 결과와 다르면(전각·호환 문자 등) 잘못된 이메일로 거부한다. 이 규칙은 `owner_hmac` 계산과 DynamoDB `EMAIL#` 중복 판정 키에 같이 쓰며, JPA 경로와 같은 판정을 낸다. 정규화는 단일 진입점 한 곳에서만 수행한다. HMAC 은 Identity 만 계산하고, 키는 Beta 와 공유하지 않는다(MUST NOT). 이 값은 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다(MUST NOT). `ticketHash` 는 SHA-256 의 소문자 hex 이며 입력은 티켓 원문의 utf8 바이트다. `ticketExpiresAt` 은 Beta 가 티켓 발급 시 정한 만료(24시간 이내)이며 Identity 가 `ticket_expires_at` 으로 저장한다. Identity 는 24시간을 넘는 값을 거절한다(MUST).
 5. Identity 는 **자기 행의** `ticket_hash`, `generation`, `ticket_expires_at` 만 대조한다. Identity 가 Beta API 를 호출하는 일은 없다(MUST NOT).
 6. `reserveSignup` 은 `IN_PROGRESS`·`COMPLETED` 행에 대해 거절한다.
 7. **가입 중계 조건(MUST, 2026-12-16 Owner 승인 설계 방향, RPL-464).**
