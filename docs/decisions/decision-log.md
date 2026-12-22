@@ -10413,6 +10413,7 @@ DEC-168 과의 관계: Google 연결에서는 검증된 auth_time 이 10분 안�
 버린 안: 서버가 검증한 새 로그인 왕복이면 auth_time 없이도 연결을 허용하는 안(이전 추천안). 계정 선택, 새 ID Token, 콜백 성공은 사용자가 최근에 인증했다는 증거가 아니어서 Owner가 승인하지 않았다.
 미확정(DEV 클라이언트 실측 전): auth_time 제공 조건, max_age 지원, Google 재인증을 강제할 수 있는지, 브랜드 검증만으로 Verified가 되는지. 공식 문서는 공개·검증·Session age claims 설정을 조건으로 적고 재인증 요청은 지원하지 않는다고 적는다. 상세는 부록 M.2와 M-T19에 있다.
 발효 전: 부록 L의 기존 규칙을 유지하고 Google 기능 플래그는 OFF로 둔다. 위 미확정 항목을 확인하기 전에는 이 결정을 Accepted로 바꾸지 않는다.
+Google 로그인의 연결 전용 이메일 코드(인증 계약 부록 M.7): 설계 진행 승인(발효 아님), 2026-12-23.
 병합 조건: 이 계약에 의존하는 코드는 main 발효 또는 별도 Owner 예외 전에는 병합하지 않는다(DEC-179).
 알려진 한계: auth_time은 Google이 알려 준 시각이며, 브라우저에 남아 있는 Google 로그인의 보호 수준에 의존한다. auth_time을 받지 못하는 동안 Google 사용자는 웹만 쓰고 Claude를 연결하지 못한다. auth_time 을 받더라도 Google 인증이 10분을 넘은 사용자는 연결할 수 없다. 서비스가 Google 재인증을 강제할 방법은 확인되지 않았다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
