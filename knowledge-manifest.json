@@ -367,7 +367,7 @@
         "ADR-0013의 PostgreSQL 목표 배치 원칙과 ADR-0020 §1·§6.1의 'future product/shared schemas'를 Commerce 1단계(§2 구현 대상) 데이터에 적용하는 부분. 이 범위의 저장소는 DynamoDB다 (Accepted 시)"
       ],
       "remaining_valid_scope": [
-        "ADR-0012의 Identity와 Commerce 논리 경계, ADR-0017의 서비스 경계와 데이터 소유권은 그대로 유지한다",
+        "ADR-0012의 Identity와 Commerce 논리 경계(Product Membership 항목과의 관계는 §3.2), ADR-0017의 서비스 경계와 데이터 소유권은 그대로 유지한다",
         "ADR-0012·0017·0018의 Commerce 구현 유예와 ADR-0013·0020의 Commerce 미승인 상태는 §2 범위 밖에서 그대로 유지한다. ADR-0013·0020의 Audit 상태는 바꾸지 않는다",
         "ADR-0013·0020의 데이터 소유권 분리, 서비스 간 직접 접근·FK·JOIN 금지와 다른 서비스의 PostgreSQL 스키마 배치는 그대로 유지한다. 구독·결제 등 §2 밖 Commerce 데이터의 저장소는 이 ADR이 정하지 않는다"
       ],
