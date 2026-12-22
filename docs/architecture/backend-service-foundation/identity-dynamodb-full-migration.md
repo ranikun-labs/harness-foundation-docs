@@ -123,7 +123,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | O-9 | `DynamoGrantPendingAdapter`(DEC-176 폐기 대상) 삭제 시점 | U-11로 별도 정리 | 즉시 삭제의 단순함 |
 | O-10 | Aurora 데이터 보존 기간과 Cutover 롤백 기준 | 통합 설계 §12 S5 Owner Gate 그대로 | — |
 | O-11 | "기존 Upstash" 위치(통합 설계 D-5) | Owner가 위치 1줄 제공 | — |
-| O-12 | 이전 계정의 이메일 잠금에 인증 근거가 없을 때 처리 | **확정(Owner 2026-12-22)**: `legacyUnverified` 표식으로 보호한다. 이메일·Google 가입 양쪽 검사가 먼저이고, 재인증 흐름은 전환 전에 확정한다(계약 부록 M.1). 임의로 `verifiedAt`을 채우지 않는다 | 검사가 준비될 때까지 이전 실행 지연 |
+| O-12 | 이전 계정의 이메일 잠금에 인증 근거가 없을 때 처리 | **확정(Owner 2026-12-22)**: `legacyUnverified` 표식으로 보호한다. 계약 부록 M.1의 선행 조건이 먼저이고, 재인증 흐름은 전환 전에 확정한다(계약 부록 M.1). 임의로 `verifiedAt`을 채우지 않는다 | 검사가 준비될 때까지 이전 실행 지연 |
 
 ### 5.2 UNKNOWN (추측하지 않음)
 
@@ -176,7 +176,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | 이메일 유일성 | `EMAIL#<HMAC(normalized)>` | `OWNER` | 생성 시 조건부 쓰기(HMAC 방향은 DEC-167) | Identity |
 | 외부 계정 | `EXT#<provider>#<subject>` | `OWNER` + 역참조 `ACCT#<id>`/`EXT#...` | provider·subject 조회 | Identity |
 | 계정 상태·자격·폐기 마커 | `accountId`(기존 `account-status` 키) | — | ConsistentRead, 조건부 쓰기 | Identity (IAM 분리 유지) |
-| 제품 자격(Membership) | `ACCT#<accountId>` | `ENT#<product>`. Finance는 `ENT#FINANCE_HARNESS`(확정, 계약 부록 M.2). Dev AI 자격은 계정 상태 항목에 그대로 둔다 | 계정별 목록 | Identity Use Case만 |
+| 제품 이용 자격 | `ACCT#<accountId>` | `ENT#<product>`. Finance는 `ENT#FINANCE_HARNESS`(확정, 계약 부록 M.2). Dev AI 자격은 계정 상태 항목에 그대로 둔다 | 계정별 목록 | Identity Use Case만 |
 | refresh 세션 | `RT#<sha256(token)>` / `ACCT#<id>` | `TOKEN` / `RFAM#<familyId>` | 토큰 해시 조회, family 조회 | Identity |
 | 가입 멱등 | `SIGNUP#<applicationId>` | `APP` | 멱등 키 조회·조건부 갱신 | Identity |
 | 제품 가입 saga(Carelog) | `REG#CARELOG#<key>` | `OP` | 예약·완료·충돌 상태 전이 | Identity |
@@ -184,7 +184,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | 감사 | `ACCT#<accountId>` | `AUDIT#<iso>#<id>` | 계정별 시간순 | Identity |
 
 - 기존 Dev AI 테이블 재사용 여부(후보): `dev-platform-identity`(이름은 통합 설계 §4.2 기준이며 코드에는 런타임 주입만 있다. `DevAiAuthProperties.java:101` `identity-table`, UNK-7) 재사용을 추천한다. 그룹을 키 prefix로 나누고 writer는 Identity Lambda 하나로 둔다.
-- 트레이드오프: 테이블 단위 IAM 경계가 넓어진다(OAuth Lambda는 이 테이블 권한이 없어야 한다). 통합 설계 §4.1은 이를 이유로 별도 테이블을 추천했다. 제품 가입 saga나 Membership이 많아지면 테이블을 나누는 편이 낫다. 전환 초기에는 재사용하고 IAM 경계가 필요해질 때 분리한다.
+- 트레이드오프: 테이블 단위 IAM 경계가 넓어진다(OAuth Lambda는 이 테이블 권한이 없어야 한다). 통합 설계 §4.1은 이를 이유로 별도 테이블을 추천했다. 제품 가입 saga나 제품 이용 자격이 많아지면 테이블을 나누는 편이 낫다. 전환 초기에는 재사용하고 IAM 경계가 필요해질 때 분리한다.
 - 단일 writer 규칙(후보): 각 그룹의 쓰기 주체는 Identity Lambda 하나다. Carelog·Finance 서비스는 이 테이블에 직접 쓰지 않고 Identity API를 호출한다. 현재 Carelog 측 계정 쓰기 여부는 UNK-10(carelog-be, 범위 밖)다.
 - GSI: 인증 판정에는 쓰지 않는다(Confluence 03 불변식, 최종 일관). 운영자 조회 등 실측 접근 패턴이 생길 때만 후보로 둔다. 초기 GSI는 없음(통합 설계 §4.2와 같음).
 - TTL: 정리 전용이다. 만료·폐기 판정은 저장된 시각과 마커 비교로 한다(계약 §4, 통합 설계 §4.4).
@@ -250,7 +250,8 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 - 건수: 테이블 그룹별 행 수 = 항목 수(예외 격리 목록 제외).
 - 키 집합 동일성: 계정 UUID, 로그인 ID, 이메일 HMAC 집합.
 - 유일성·관계: 이메일·로그인 ID 중복 0. 자격·상태·세션이 계정 UUID에 연결됨.
-- 이메일 잠금 보호: 이전된 계정의 이메일 잠금을 이메일 가입과 Google 가입 어느 쪽도 가져가지 못함(계약 부록 M.1).
+- 이메일 잠금 보호: 이메일 가입과 Google 가입이 이전된 이메일 잠금을 가져가지 못하고, 이메일 인증 확인도 그 잠금을 거부함(계약 부록 M.1).
+- 회수 유지: 이전 → 회수 → 역변환 → 재이전 뒤에도 회수된 Finance 자격이 거부됨(매핑 명세 §1.2b·§5).
 - 시간대: 모든 타임스탬프를 UTC로 정규화한 뒤 비교.
 - tenant 격리: 제품 연결 항목의 `organizationId`가 원본과 같음.
 - 삭제·만료: WITHDRAWN과 만료 세션이 살아나지 않음. TTL 삭제 지연을 판정에 쓰지 않음.
@@ -262,6 +263,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 **Rollback**
 - M6 이전: 쓰기 경로가 바뀌지 않았으므로 기능 플래그를 끄면 끝(`store=jpa` 기본).
 - M6 이후 DynamoDB에 쓰인 데이터: 역 Mapping(M5로 검증된 경로)으로 Aurora에 되돌린 뒤 writer를 되돌린다. 역 경로가 검증되지 않았다면 Rollback은 불가능하다. 이 조건을 Cutover Gate의 필수 항목으로 둔다.
+- 회수된 Finance 자격: writer를 Aurora로 되돌리기 전에 기존 Aurora 자격 행이 판정에 쓰이지 않게 한다. 회수됐는데 통과하는 계정이 0건이어야 롤백 완료다(매핑 명세 §1.2b). 행 제거 실행은 별도 Owner 승인이다.
 - 되돌릴 수 없는 것: Rollback 이전에 발급된 토큰의 만료 전 유효성(블랙리스트·마커 상태에 따라 다름).
 
 **RPO/RTO 후보(Owner 확정 대상)**
