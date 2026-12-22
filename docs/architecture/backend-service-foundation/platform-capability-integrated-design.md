@@ -146,7 +146,7 @@
 - 정산은 어느 실행 환경에서도 "응답 뒤 같은 프로세스가 이어서 한다"에 기대지 않는다. Lambda는 응답 뒤 동결되고 ECS는 유휴 정지로 종료될 수 있다. 보장은 영속 상태, 멱등 정산, 회수 작업 세 가지다. 응답 뒤 즉시 정산은 지연을 줄이는 최적화일 뿐이다.
 - 실행이 제한 시간·종료·크래시로 끊기면 `CALL_PERMITTED` 전은 `FAILED`(전송 지점에서 `NOT_SENT`가 확인된 경우), `CALL_PERMITTED` 뒤는 결과 불명으로 회수기가 끝내고 예약을 해제한다. ECS에서는 진행 중 실행을 유휴 판정에 반영하고 ADR-0018 §10의 격리 조건(AI 전용 제한 executor, 동시성 한도, Identity readiness 분리)을 지킨다. 전용 Lambda에서는 함수 제한 시간과 예약 동시성이 그 역할을 한다.
 - Provider 제한 시간은 앞단 통합 제한 시간보다 짧게 잡는다. 지금은 둘 다 30초 근처라 결과 불명이 가장 자주 생기는 구성이다.
-- 서비스 간 인증은 AWS IAM 서명(SigV4)을 우선 채택한다(Owner 결정 2026-12-22). 기존 서비스 간 비밀값은 재사용하지 않는다(ADR-0019). 실제 진입점이 IAM 인증을 지원하는지는 구현 전에 확인하고, IAM 권한 변경은 운영 세션에 요청한다. 진입점 방식(IAM 인증 주소 호출 또는 SDK 직접 호출)은 Owner 결정 대기다. 이 문서는 어느 쪽도 확정하지 않는다.
+- 호출은 AWS SDK 직접 Invoke(제품별 Lambda alias)로 한다. Function URL은 쓰지 않는다(Owner 결정 2026-12-22, ADR-0029 §2.8). 서명은 AWS SDK Invoke가 쓰는 SigV4다. 기존 서비스 간 비밀값은 재사용하지 않는다(ADR-0019). Invoke 권한의 IAM 정책 변경은 운영 세션이 하며 별도 승인 대상이다.
 - 서비스 인증은 "어느 서비스가 불렀는가"만 증명한다. 사용자·테넌트·제품 권한은 호출한 제품이 확인한 뒤 실행 맥락(`ExecutionContext`)으로 넘기고, Runtime은 호출 서비스가 그 제품 범위를 대리할 수 있는지 다시 확인한다. 서비스 인증이 통과했다는 사실로 사용자 권한을 추정하지 않는다.
 
 ### 4.1 호출 순서와 Provider 토큰 (소스 확인, 실행 확인 전)
@@ -165,7 +165,7 @@
 - 토큰 갱신 여유(`refreshBufferSeconds`)는 반드시 명시한다. 기본값은 1200초다. 토큰 수명이 그보다 짧으면 매 호출마다 다시 교환한다.
 - 불변식: **실행 전체 제한 시간 < 토큰 갱신 여유 < 교환된 토큰의 실제 수명.** 실제 수명은 미확인이고 DEV에서 한 번 확인한다. 값은 `<설정>`이다.
 - 캐시는 실행 환경의 메모리뿐이다. 파일·테이블·실행 상태에 저장하지 않는다.
-- 호출 방식 결정 전에는 신원 토큰 발급의 세부 경로를 확정하지 않는다(Owner 결정 대기).
+- Lambda 호출(AWS SDK Invoke) 자체의 재시도는 0회다(ADR-0029 §2.8). 신원 토큰 발급의 세부 경로는 Provider 어댑터 설계에서 정한다.
 
 ## 5. 모듈과 포트
 
@@ -224,7 +224,7 @@ interface ExecutionOutcomePort    { ExecutionOutcome find(String executionId); }
 | T2 | 모델 호출 1회 | `<설정>`. 실제 값은 T3의 남은 시간에서 확정 쓰기 여유를 뺀 값 이하. 넘으면 결과 불명 |
 | T3 | 실행 전체(접수·예약·T1·T2·확정 포함). 넘으면 작업자가 스스로 멈춘다 | `<설정>` |
 | T4 | 함수 제한 시간 | `<설정>`. T3 + 종료 유예 |
-| T5 | 제품 서버 → Shared AI 호출 전체 | `<설정>`. 호출 방식 결정 뒤 정한다 |
+| T5 | 제품 서버 → Shared AI 호출 전체 | `<설정>`. SDK Invoke 1회의 전체 제한(시도 1회) |
 | T6 | 제품 서버의 사용자 요청 처리 | `<설정>`. 앞단 제한 시간 안 |
 | T7 | 사용자 화면 | `<설정>`. 끊기 전에 "확인 중"으로 넘어간다 |
 | L1 | 실행 임대 | `<설정>`. T3 + 종료 유예 + 시계 오차보다 길게 |
@@ -255,7 +255,7 @@ concurrency_slot(billing_subject_id, product_id, feature_key, in_flight)  PK(앞
 model_call_cost(execution_id, call_seq, model_ref, provider, billing_scope_ref, input_uncached, input_cache_read, input_cache_write, output,
                 reference_total NULL, price_version, cost_pico NULL, cost_status, disposition, cost_bearer, channel)  PK(execution_id, call_seq)
 -- 과금 칸 넷은 서로 겹치지 않는다(§14.10). billing_scope_ref는 비밀이 아닌 프로젝트 식별 코드다
--- cost_status: KNOWN | UNSETTLED_UNKNOWN | ADJUSTED_KNOWN | ADJUSTED_ZERO. UNSETTLED_UNKNOWN에서만 한 방향으로 보정한다. ZERO_REJECTED는 인증 거부 원가에 대한 Owner 결정 전까지 쓰지 않는다
+-- cost_status: KNOWN | UNSETTLED_UNKNOWN | ADJUSTED_KNOWN | ADJUSTED_ZERO. UNSETTLED_UNKNOWN에서만 한 방향으로 보정한다. ZERO_REJECTED는 과금 근거를 확인하기 전까지 쓰지 않는다
 
 credit_account(billing_subject_id, product_id, available, reserved, ledger_seq, version)      -- 나중
 credit_ledger(billing_subject_id, product_id, seq, type, delta, balance_after, ref, actor, reason)  -- 추가 전용
@@ -351,7 +351,7 @@ ai_result(execution_id PK, payload, expires_at)
 
 Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/test 회귀 기준으로 그대로 둔다):
 
-- 호출 방식과 호출자 신원을 읽는 방법은 Owner 결정 대기다. 아래는 본문 계약만 정한다. 신원은 호출 서비스 대응표(§4, §14.4)로 대조한다.
+- 호출은 AWS SDK 직접 Invoke(제품별 alias)이며 Function URL은 쓰지 않는다(Owner 결정 2026-12-22). 호출 인증·제품 식별·검증 책임은 ADR-0029 §2.8이 정본이다. 아래는 본문 계약만 정한다. Lambda Invoke 응답에는 HTTP 상태가 없으므로, 숫자 상태 코드는 응답 봉투의 `statusCode` 값으로 읽는다.
 - 실행 요청 `POST /executions`
   - 본문: `requestId`, `skillId`, `input`, `context{product, accountId, tenantRef, principalRef, authorityRef?, resourceRefs?}`, `resultRetentionSeconds?`(기본보다 짧게만).
   - 본문에 넣지 않는 것: 기능 키, 한도, 플랜, 비용 주체, 모델 이름, 사용자 토큰.
@@ -370,14 +370,14 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
   - 접수는 한 번의 트랜잭션이다. 실행 상태가 `SUCCEEDED`이고 결과 보관 기간 안일 때만 접수하며, 결과 항목(`RESULT`)을 같은 트랜잭션에서 지운다. 대조는 제품·테넌트·주체 셋이다.
 - 결과 가용성 `resultState`: `AVAILABLE | EXPIRED | WITHHELD`. 실행 상태(`status`)와 따로 둔다. `resultState`는 실행이 `SUCCEEDED`일 때만 준다.
 - 제품에 주는 `errorCode`: `FEATURE_NOT_ENTITLED`, `QUOTA_EXHAUSTED`(`resetAt` 가능), `CONCURRENCY_LIMITED`, `ABUSE_LIMITED`, `EXECUTION_FAILED`, `EXECUTION_INDETERMINATE`. Provider 인증·모델 실패의 세부 코드는 저장과 경보에만 쓰고 제품 응답에는 `EXECUTION_FAILED` 하나만 준다.
-- Shared AI가 실행 기록을 근거로 답하면 항상 200 + `status` + `errorCode`다. 비-200은 접수 전 거절에만 쓴다(아래 표).
+- Shared AI가 실행 기록을 근거로 답하면 봉투의 `statusCode`는 항상 200이고 `status`와 `errorCode`로 판정을 말한다. 200 밖의 `statusCode`는 접수 전 거절에만 쓴다(아래 표).
 
-접수 전 거절(비-200):
+접수 전 거절(응답 봉투의 `statusCode`; AWS SDK 오류는 별도 표기):
 
 | 응답 | 만든 쪽 | 뜻 | 호출 서비스 행동 |
 |---|---|---|---|
-| 403 (AWS 형식) | AWS | 서명 불일치·호출 권한 없음 | 재시도·조회 안 함. 설정 장애 경보 |
-| 429 (AWS) | AWS | 예약 동시성 초과 | 재시도 안 함. "잠시 후 다시" |
+| 403 (AWS SDK 오류) | AWS | 호출 권한 없음(IAM) | 실행 전 거절. 시도 1회일 때만 실행 안 됨으로 단정. 재시도 안 함. 설정 장애 경보 |
+| 429 (AWS SDK 오류) | AWS | 함수 동시성 제한 | 실행 전 거절. 시도 1회일 때만 단정. 재시도 안 함. "잠시 후 다시" |
 | 403 `SERVICE_PRODUCT_NOT_ALLOWED` | Shared AI | 이 서비스는 이 제품을 대리할 수 없다 | 경보 |
 | 404 `FEATURE_DISABLED` 또는 대상 없음 | Shared AI | 기능 꺼짐 / 조회 대상 없음·주체 불일치(구분 안 함) | 조회 중이면 §9.6의 조회 규칙 |
 | 409 `IDEMPOTENCY_CONFLICT` | Shared AI | 같은 번호, 다른 지문·주체 | 버그로 취급. 기존 결과를 주지 않는다 |
@@ -386,6 +386,7 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 | 응답 없음·시간 초과·본문 없는 5xx | — | 접수 여부를 모른다 | 조회. 실행 요청을 다시 보내지 않는다 |
 
 - 접수 뒤의 저장소 장애(예: 예약 `Unavailable`)는 503이 아니라 200 `FAILED` + `EXECUTION_FAILED`다. 실행 기록이 있기 때문이다.
+- Invoke 결과 해석: `FunctionError`·시간 초과·연결 끊김·5xx는 결과 불명이다. 같은 요청 번호로 조회한다. 성공이나 차감 없음으로 단정하지 않는다(ADR-0029 §2.8).
 - 제품은 본문이 `NOT_ACCEPTED`일 때만 "접수되지 않음"으로 닫는다.
 
 이벤트(Outbox, 소비자가 생기면):
@@ -522,7 +523,7 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 | 거부 접수 ↔ 결과 본문 TTL | 결과 본문이 이미 없어도 접수는 성공한다. 본문 삭제에 "있을 때만" 조건을 걸지 않는다 |
 | 거부 접수 ↔ 재조회 | 본문을 읽은 뒤 실행 기록을 강한 일관성으로 다시 확인한다(또는 두 항목을 한 트랜잭션으로 읽는다). 거부 표시가 보이면 `WITHHELD`. 이미 나간 응답은 되돌릴 수 없다 |
 | 기한 경계 | 판정은 접수 쓰기의 조건 안에서 서버 시각으로 한 번만 한다. 접수된 거부는 기한 뒤에도 끝까지 처리한다 |
-| 월이 바뀐 뒤의 되돌림 | 예약에 적힌 원래 기간의 항목에서 `used`·`occupied`·`reversals`를 되돌린다. 이번 달 항목을 건드리지 않는다. 기간별 횟수 항목은 결과 보관 기간과 되돌림 처리 시간보다 오래 둔다 |
+| 월이 바뀐 뒤의 되돌림 | 예약에 적힌 원래 기간의 항목에서 `used`·`occupied`를 내리고 `reversals`를 올린다. 이번 달 항목을 건드리지 않는다. 기간별 횟수 항목은 결과 보관 기간과 되돌림 처리 시간보다 오래 둔다 |
 | 사유가 다른 거부 재전송 | 첫 사유를 유지하고 200으로 답한다 |
 
 ### 9.6 접수 쓰기 결과 불명과 결과 불명의 확정
@@ -555,8 +556,8 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 |---|---|
 | 응답 유실·시간 초과 | 실행 항목을 강한 일관성으로 다시 읽고, 읽은 상태로 답한다 |
 | 다시 읽으니 `SUCCEEDED` | 저장된 것으로 보고 결과를 돌려준다 |
-| 다시 읽으니 `RUNNING`(확정 전) | 같은 확정 쓰기를 1회만 다시 한다. 그래도 확인하지 못하면 회수기에 맡기고 "확인 중"으로 답한다 |
-| 다시 읽기도 실패 | 종료 상태를 단정하지 않고 "확인 중"으로 답한다. `INDETERMINATE`나 "차감 없음"으로 답하지 않는다 |
+| 다시 읽으니 `RUNNING`(확정 전) | 같은 확정 쓰기를 1회만 다시 한다. 재시도가 조건 실패로 끝나면 한 번 더 읽는다. 그래도 확인하지 못하면 회수기에 맡기고 "확인 중"으로 답한다 |
+| 다시 읽기도 실패 | 접수 뒤 상태로 답한다: 상태 `RUNNING`, 코드 `RESULT_UNCONFIRMED`. `ACCEPTANCE_UNKNOWN`과 구분하고, `INDETERMINATE`나 "차감 없음"으로 답하지 않는다. 제품은 조회로 넘어간다 |
 
 - `INDETERMINATE`는 저장소에 그 상태가 기록된 것을 확인했을 때만 답한다.
 - 확정 쓰기가 성공했는데 응답만 잃은 경우 사용자 차감은 한 번 이하이고 `INDETERMINATE` 응답은 0건이다(시험, ADR-0029 §2.10).
@@ -610,7 +611,8 @@ Owner가 정한 것(2026-12-22, 발효는 ADR 승인 절차를 따른다):
 |---|---|
 | Commerce 첫 구현 범위 | 자격 부여·판정·만료·회수, 횟수 Quota, 예약·확정·해제, 내부 원가 기록, Shared AI 실행 상태 연동, 만료 예약 회수. Credit 원장·구독·결제·Webhook은 설계와 확장 계약만 유지 |
 | Shared AI 실행 위치 | ECS를 기본 목표로 확정하지 않는다. Identity와 분리된 전용 Lambda 후보를 우선 검토한다. ECS는 전환 기간 호환 환경 |
-| 서비스 간 인증 | IAM 서명(SigV4) 우선. 공유 비밀값 재사용 금지 |
+| 호출 방식 | AWS SDK 직접 Invoke + 제품별 Lambda alias. Function URL 미채택. 설계 계약 승인이며 IAM·배포·구현 승인이 아니다 |
+| 서비스 간 인증 | IAM 서명(SigV4, AWS SDK Invoke가 쓰는 서명). 공유 비밀값 재사용 금지 |
 | 사용자 차감 | 결과 불명, 실행 실패, 결과 검증 실패는 차감하지 않는다. 원가는 따로 기록한다 |
 | 회수와 진행 중 실행 | 이미 시작된 모델 호출은 완료를 허용할 수 있다. 새 유료 단계나 모델 호출은 재확인 없이 시작하지 않는다 |
 | 결과 보관 | 기본 재조회 기간 24시간. 질문 원문은 저장하지 않는다. 민감정보 제품은 더 엄격하게 |
@@ -629,7 +631,7 @@ Owner가 정한 것(2026-12-22, 발효는 ADR 승인 절차를 따른다):
 - 결제 Provider, 연체 유예, 환불.
 - DynamoDB 테이블 2개, 회수 일정, 전용 Lambda 등 AWS 리소스 생성과 배포.
 - 실제 모델 비용이 드는 검증.
-- 호출 방식(IAM 인증 진입점의 종류). 결정 대기이며, 결정 뒤에 진입 코드와 인프라 작업을 시작한다.
+- IAM 정책 변경, Lambda 배포, 핵심 코드 구현은 호출 방식 결정과 별개로 각각 Owner 승인 대상이다.
 
 기술적으로 필수(결정과 무관하게 지킨다):
 
@@ -692,7 +694,7 @@ ADR 후보:
 | 예약, 사용량, 원가 기록 | 정산·대사 기간 동안 보관. 결과 TTL과 무관 | 차감과 원가의 근거 |
 
 - 확정할 때 `result_expires_at`을 함께 저장한다. 읽을 때마다 이 값을 직접 검사해 지난 결과는 돌려주지 않는다. DynamoDB의 TTL 삭제는 시각을 보장하지 않으므로 삭제 여부에 기대지 않는다.
-- 정산이 밀려도 결과 본문은 `result_expires_at`이 지나면 본문 속성만 지운다. 실행 상태와 정산 정보는 남긴다.
+- 정산이 밀려도 `result_expires_at`이 지나면 결과 항목(`RESULT`)을 지운다. 실행 상태와 정산 정보는 남긴다.
 - 실행 항목과 요청 키의 삭제 기한은 정산 완료(`DONE`) 기준이다. 요청 키는 재전송 허용 기간을 더해 실행 항목보다 먼저 지우지 않는다. 예약과 원가 기록은 대사 완료 기준이다. 정산 전 항목에는 삭제 기한이 없다.
 - 정산이 필요 없는 종료(`REJECTED` 등)도 같은 쓰기로 `DONE`으로 끝내 TTL을 붙인다.
 - 결과가 지워진 뒤 같은 요청 번호가 오면 상태만 돌려주고 "결과 만료"로 답한다. 다시 실행하지 않는다.
