@@ -32,7 +32,7 @@
 | `platform_accounts.status` `ACTIVE·INACTIVE·SUSPENDED·WITHDRAWN` (V1:6, V4:6-8) | 상태 테이블 `accountId`(키), `accountStatus` (`DynamoAccountRegistrationAdapter.java:119`, `DynamoGoogleAccountAdapter.java:138`) | 공통 | `ACTIVE·INACTIVE·SUSPENDED`는 1:1. `WITHDRAWN`은 변환기가 거부한다(`migration/IdentityItemConverter.java:46-47`) | WITHDRAWN 대응 미확인(UNK-E). WITHDRAWN 복원 금지(RPL-535) |
 | `platform_accounts.version` (V4:4, 기본 0) | 상태 항목 `version` (`DynamoAccountStatusStoreAdapter.java:36`) | 공통 | 정수 그대로. 기본 0 행도 그대로 이관. 음수는 거부. V3 원본은 §1.1a | 등록 경로는 1로 시작(`DynamoAccountRegistrationAdapter.java:120`). 0과 1 의미 차이 확인 필요(UNK-E) |
 | `platform_accounts.dev_ai_access` `GRANTED·REVOKED`·NULL (V5:6-9) | 상태 항목 `devAiAccess` (`DynamoRefreshTokenAdapter.java:385`, `application/accountstatus/DevAiAccessService.java:34-35`) | Dev AI | NULL은 속성 없음으로 둔다(= 미부여, 모든 검사에서 거부). 값은 그대로. V3 원본은 §1.1a | 제품 열은 Dev AI지만 계정 행에 붙는다 |
-| 상태 마커 `revokedAfter`·`mcpRevokedAfter` | 상태 항목 `revokedAfter`, `mcpRevokedAfter` (`DynamoRefreshTokenAdapter.java:386`) | Dev AI | Aurora 원천 없음. 이관 시 값 없음 = 마커 없음 | 이관 후 새 값으로만 쓴다 |
+| 상태 마커 `revokedAfter`·`mcpRevokedAfter` | 상태 항목 `revokedAfter`, `mcpRevokedAfter` (`DynamoRefreshTokenAdapter.java:386`) | Dev AI | Aurora 원천 없음. 이관 시 값 없음 = 마커 없음. 새로 만든 상태 테이블로 다시 옮길 때는 [상세 설계](identity-dynamodb-full-migration.md) §8.5의 표식 규칙을 따른다 | 이관 후 새 값으로만 쓴다 |
 
 #### 1.1a 원본 스키마 버전별 추출 규칙
 
@@ -281,7 +281,7 @@ provider 값에 따라 행의 뜻과 대상 키가 다르다.
 | 공유 가입: `PRIMARY KEY (application_id)` (V6:10) | `SIGNUP#<application_id>/APP` `attribute_not_exists` (후보) | 충돌 → 중단 |
 | 공유 가입: `UNIQUE (account_id)` (V6:11) | Carelog 가입과 같다. 계정 쪽 잠금 항목이 후보다(키 미정, UNK-H) | 같은 계정 2건 → 중단 |
 | 계정 1:1 자격: `password_credentials` PK=`account_id` (V1:20) | `ACCT#<id>/CRED#PASSWORD` `attribute_not_exists` | 충돌 → 중단 |
-| 계정 상태 항목(이미 있는 mirror 행) | 같은 `version`이고 같은 값이면 건너뜀. `version`이 다르거나 값이 다르면 격리(덮어쓰기 금지) | 조용한 덮어쓰기는 Dynamo 쪽 최신 상태(예: 회수 마커)를 지운다 |
+| 계정 상태 항목(이미 있는 mirror 행) | `version`·`accountStatus`·`devAiAccess`를 비교한다. 모두 같으면 건너뜀. 하나라도 다르면 격리(덮어쓰기 금지). 두 마커는 비교하지 않고 기존 값을 유지한다 | 조용한 덮어쓰기는 Dynamo 쪽 최신 상태(예: 회수 마커)를 지운다 |
 
 #### 4.2a 트리거·CHECK의 Dynamo 표현
 
