@@ -249,23 +249,39 @@ Upstash를 인증 정본으로 쓰지 않는다. **주의: 저장소 어디에�
 
 | PostgreSQL (identity.*) | DynamoDB | 보존 의미 |
 |---|---|---|
-| platform_accounts.id, status, version, dev_ai_access | account-status `accountId`, `accountStatus`, `version`, `devAiAccess` | ID·상태·자격 그대로. version은 max(Aurora, 사본)+1로 시작 |
+| platform_accounts.id, status, version, dev_ai_access | account-status `accountId`, `accountStatus`, `version`, `devAiAccess` | ID·상태·자격 그대로. version도 원본 값 그대로(0 포함). 이미 있는 상태 행과 값이 다르면 덮어쓰지 않고 격리. V3 원본은 [매핑 명세](identity-dynamodb-mapping-spec.md) §1.1a |
 | platform_accounts.primary_email, created_at | identity `ACCT#/PROFILE` + `EMAIL#` 잠금 | 이메일 정규화 충돌 시 Validate 단계에서 중단(자동 병합 금지) |
 | password_credentials | `ACCT#/CRED#PASSWORD` + `LOGIN#` 잠금 | 해시·revision 그대로 |
 | external_identities | `EXT#…/OWNER` + 역참조 | (provider, subject) 유일 |
 | refresh_token | **이전하지 않음** | 평문 단일 세션 → 폐기. 전환 시 재로그인 1회 |
-| shared_signup | `SIGNUP#` | 진행 중(IN_PROGRESS) 항목 존재 시 Cutover 연기 |
+| shared_signup | `SIGNUP#` | 진행 중(IN_PROGRESS) 항목 존재 시 Cutover 연기. V6 전 원본에는 테이블이 없다 |
 | product_clients | 설정 파일 또는 `CLIENT#` 항목 | 참조 데이터 |
-| carelog_registration_operation | 이전하지 않음(Carelog 등록 경로 유지 시 JPA 유지) | — |
+| carelog_registration_operation | **미정**. 추천은 이전하지 않음(매핑 명세 §1.5b, O-22) | `PENDING`이 있으면 전환 중단 |
 
-역전환(DynamoDB → PostgreSQL): 같은 Mapper의 역방향. 계정·자격증명·외부 계정·상태는 손실 없이 왕복 가능. refresh family는 PostgreSQL 쪽에 대응 테이블이 없으므로 폐기(재로그인). 왕복 테스트를 계약 테스트에 포함한다.
+역전환(DynamoDB → PostgreSQL): 같은 Mapper의 역방향. 계정 ID·상태·version·Dev AI 자격·비밀번호 해시와 revision·외부 계정 연결은 왕복 대상이다. 다만 이메일 원문 표기, 회수 마커, 이메일 인증 표식처럼 되돌릴 수 없는 값이 있다. 전체 목록은 [상세 설계](identity-dynamodb-full-migration.md) §8.5 Rollback을 따른다. refresh family는 폐기한다(재로그인). 왕복 테스트를 계약 테스트에 포함한다.
 
 ### 7.3 실행 조건
 
-- **먼저 이전 대상 데이터 존재 여부를 확인한다.** DEV `identity` 스키마 행 수, PROD Identity 존재 여부 모두 UNKNOWN(DB 접근 경로 없음, RPL-548 확인 SQL과 같은 방식). 신규 Dev AI 사용자가 없으면 Migration 실행 없이 빈 테이블로 시작한다.
+- **첫 단계는 이전할 데이터가 있는지 세는 읽기 전용 집계다**(Owner 승인 후, 상세 설계 §8.5 0단계). DEV `identity` 스키마 행 수와 PROD Identity 존재 여부는 모두 UNKNOWN이다. 0건이면 적재 도구 없이 빈 테이블로 시작한다. 집계하지 못하면 0건으로 보지 않는다.
 - 민감정보(이메일·해시)는 Export 파일을 로컬 암호화 저장, 로그·공개 저장소 출력 금지, 건수·해시 체크섬만 보고.
 - Reconcile: 건수, 계정별 필드 해시 비교, 유일성 잠금 수 = 계정 수.
-- Cutover는 Owner Gate. 쓰기 중지 창(짧은 점검 시간) 방식. 영구 Dual-write 없음.
+- Cutover는 Owner Gate. 쓰기 중지 창(짧은 점검 시간) 방식. 영구 Dual-write 없음. 멈출 쓰기는 상세 설계 §8.5 "쓰기 정지 전체 목록"을 따른다.
+
+### 7.4 Aurora V4~V6이 필요한 경우
+
+DynamoDB가 정본이 되어도 V4·V5가 곧바로 불필요해지지는 않는다.
+
+| 버전 | 담는 것 | 필요한 때 |
+|---|---|---|
+| V4 | 계정 `version`, 상태값 `SUSPENDED`·`WITHDRAWN` | 롤백 보관 기간 동안. 되돌릴 때 차단 상태와 version을 Aurora에 담는다 |
+| V5 | `dev_ai_access` | 롤백 보관 기간 동안. 되돌릴 때 Dev AI 부여·회수를 Aurora에 담는다 |
+| V6 | `shared_signup` | Aurora에서 공유 가입을 켤 때만 |
+
+- 이전할 데이터를 읽는 데는 V4~V6이 필요 없다. V3 원본도 읽을 수 있다(매핑 명세 §1.1a).
+- 세 파일은 같은 마이그레이션 경로에 있어 **한 배포 게이트를 공유한다.** 게이트는 버전이 아니라 "마지막으로 적용한 SHA 이후 이 경로가 바뀌었는가"를 본다.
+- 그래서 V4·V5만 적용했다면 기준 SHA를 V6이 들어 있는 커밋으로 올리지 않는다. V6이 필요 없더라도 같은 게이트에 걸린다.
+- V6을 함께 적용할지, 다른 방법으로 풀지는 미정이다. 실제 적용은 별도 Owner 승인이다.
+- 보관 기간은 미정이다(상세 설계 O-10). 적용된 마이그레이션 파일은 삭제하지 않는다.
 
 ## 8. 기존 코드 재사용·교체·제거 범위
 
@@ -280,7 +296,7 @@ Upstash를 인증 정본으로 쓰지 않는다. **주의: 저장소 어디에�
 | `PlatformCoreLambdaHandler`·`lambdaZip`·`lambda-nodb.env`·`measure.py` (RPL-536) | REUSE | Identity Lambda 진입점·측정 |
 | OAuth Lambda·MCP Lambda (oh-my-ai server/) | REUSE | 테이블 스키마 유지 조건 |
 | Gateway(SCG) | REUSE | Finance·Carelog 경로 유지. Dev AI 경로는 API GW → Identity Lambda 직결 |
-| Core ECS·`core_dynamodb_policy`·readonly-check 태스크·`DB_APPLIED_SHA_CORE` 게이트 | OBSOLETE_CANDIDATE | Cutover 후 Identity 외 기능 부재 확인 뒤 제거 계획 |
+| Core ECS·`core_dynamodb_policy`·readonly-check 태스크·`DB_APPLIED_SHA_CORE` 게이트 | OBSOLETE_CANDIDATE | Cutover 후 Identity 외 기능 부재 확인 뒤 제거 계획. 배포 게이트는 롤백 보관 기간이 끝날 때까지 유지(§7.4) |
 
 ## 9. 기존 PR · Jira 처리 방향
 
@@ -324,7 +340,7 @@ Jira (RPL-422 하위 25건 + 관련). Order 1차 분류를 신규 설계로 확�
 | RPL-539 Flyway 계정 분리 | CANCEL 후보 | Identity Flyway 경로 소멸 |
 | RPL-545 (#495) | CONTINUE | |
 | RPL-547 V0.1 Owner E2E | HOLD | 전환 후 |
-| RPL-548 V4~V6 DEV 적용 | CANCEL_PENDING 유지 | 신규 구조에서 불필요 확인(DynamoDB 정본). 파일 보존 |
+| RPL-548 V4~V6 DEV 적용 | CANCEL_PENDING 유지 | V4·V5는 롤백 보관 기간 동안 필요하다. V6은 Aurora에서 공유 가입을 켤 때만 필요하다. 세 파일은 한 배포 게이트를 공유한다(§7.4). 적용은 별도 Owner 승인. 파일 보존 |
 
 ## 10. Foundation 공식 개정안
 
@@ -371,7 +387,7 @@ Jira (RPL-422 하위 25건 + 관련). Order 1차 분류를 신규 설계로 확�
 | S2 | OAuth 로그인 bridge 연결: Identity Lambda handoff 쓰기 + #497/1d8c803 FINISH(handoff-step2) | MCP 클라이언트가 로그인·동의·토큰 발급까지 DEV 성공 | 실제 제품 인증 병합 Owner 확인 |
 | S3 | 이메일 인증(SES) + Open Beta 자동 자격 + rate limit | 가입→인증→MCP 사용 E2E | SES 샌드박스 해제 |
 | S4 | Dev AI FE 연동(RPL-519·546), API GW 경로 전환 | FE E2E | — |
-| S5 | (데이터 있으면) Migration 리허설·Reconcile, Cutover | 건수·해시 일치 | Cutover Owner Gate |
+| S5 | 읽기 전용 집계 → (1건 이상이면) Migration 리허설·Reconcile → Cutover | 집계 결과 기록. 옮긴 데이터가 있으면 건수·해시 일치 | Cutover Owner Gate |
 | S6 | Core ECS·identity 스키마 의존·reconciler·RPL-536 POC 잔존 자원 정리 계획 실행 | 비용·자원 0 확인 | 인프라 삭제 Owner Gate |
 | R | RPL-547 V0.1 Owner E2E → Open Beta 활성화 | | 출시 Owner Gate |
 

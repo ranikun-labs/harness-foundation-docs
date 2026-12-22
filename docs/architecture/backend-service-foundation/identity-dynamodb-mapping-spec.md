@@ -30,9 +30,27 @@
 | `platform_accounts.created_at` (V1:8) | `PROFILE.createdAt`(epoch 초)과 `PROFILE.createdAtMicros`(epoch 마이크로초) (`migration/IdentityItemConverter.java:179-180`) | 공통 | 초는 내림(floor), 마이크로초는 원본 그대로 | Mapper도 숫자를 읽고 쓴다(`DynamoAccountProfileMapper.java:60,74`, RPL-561) |
 | `platform_accounts.updated_at` (V1:9) | 상태 항목 `updatedAt`(epoch 초)과 `updatedAtMicros` (`migration/IdentityItemConverter.java:197-198`) | 공통 | 위와 같음 | 런타임이 `updatedAt`을 갱신하면 `updatedAtMicros`를 지운다(`DynamoAccountStatusStoreAdapter.java:41-42,111`) |
 | `platform_accounts.status` `ACTIVE·INACTIVE·SUSPENDED·WITHDRAWN` (V1:6, V4:6-8) | 상태 테이블 `accountId`(키), `accountStatus` (`DynamoAccountRegistrationAdapter.java:119`, `DynamoGoogleAccountAdapter.java:138`) | 공통 | `ACTIVE·INACTIVE·SUSPENDED`는 1:1. `WITHDRAWN`은 변환기가 거부한다(`migration/IdentityItemConverter.java:46-47`) | WITHDRAWN 대응 미확인(UNK-E). WITHDRAWN 복원 금지(RPL-535) |
-| `platform_accounts.version` (V4:4, 기본 0) | 상태 항목 `version` (`DynamoAccountStatusStoreAdapter.java:36`) | 공통 | 정수 그대로. 기본 0 행도 그대로 이관. 음수는 거부 | 등록 경로는 1로 시작(`DynamoAccountRegistrationAdapter.java:120`). 0과 1 의미 차이 확인 필요(UNK-E) |
-| `platform_accounts.dev_ai_access` `GRANTED·REVOKED`·NULL (V5:6-9) | 상태 항목 `devAiAccess` (`DynamoRefreshTokenAdapter.java:385`, `application/accountstatus/DevAiAccessService.java:34-35`) | Dev AI | NULL은 속성 없음으로 둔다(= 미부여, 모든 검사에서 거부). 값은 그대로 | 제품 열은 Dev AI지만 계정 행에 붙는다 |
+| `platform_accounts.version` (V4:4, 기본 0) | 상태 항목 `version` (`DynamoAccountStatusStoreAdapter.java:36`) | 공통 | 정수 그대로. 기본 0 행도 그대로 이관. 음수는 거부. V3 원본은 §1.1a | 등록 경로는 1로 시작(`DynamoAccountRegistrationAdapter.java:120`). 0과 1 의미 차이 확인 필요(UNK-E) |
+| `platform_accounts.dev_ai_access` `GRANTED·REVOKED`·NULL (V5:6-9) | 상태 항목 `devAiAccess` (`DynamoRefreshTokenAdapter.java:385`, `application/accountstatus/DevAiAccessService.java:34-35`) | Dev AI | NULL은 속성 없음으로 둔다(= 미부여, 모든 검사에서 거부). 값은 그대로. V3 원본은 §1.1a | 제품 열은 Dev AI지만 계정 행에 붙는다 |
 | 상태 마커 `revokedAfter`·`mcpRevokedAfter` | 상태 항목 `revokedAfter`, `mcpRevokedAfter` (`DynamoRefreshTokenAdapter.java:386`) | Dev AI | Aurora 원천 없음. 이관 시 값 없음 = 마커 없음 | 이관 후 새 값으로만 쓴다 |
+
+#### 1.1a 원본 스키마 버전별 추출 규칙
+
+원본 스키마가 V6까지 적용됐다고 가정하지 않는다. 추출 전에 Flyway 이력의 성공 버전과 실제 열·테이블 존재를 함께 읽어 추출 기록에 남긴다.
+
+| 원본 버전 | `version` | `dev_ai_access` | `shared_signup` |
+|---|---|---|---|
+| V3 | 열 없음. 0으로 읽는다 | 열 없음. NULL로 읽는다(= 속성 없음, 미부여) | 테이블 없음 |
+| V4 | 저장된 값 | 열 없음. NULL로 읽는다 | 테이블 없음 |
+| V5 | 저장된 값 | 저장된 값 | 테이블 없음 |
+| V6 | 저장된 값 | 저장된 값 | 저장된 행 |
+
+- 0과 NULL은 새로 정한 기본값이 아니다. V4(`NOT NULL DEFAULT 0`)와 V5(NULL 허용, 기본값 없음)를 적용하면 기존 행이 갖는 값과 같다.
+- V3 원본의 `status`는 `ACTIVE·INACTIVE`뿐이다(V1:11). 다른 값이 나오면 중단한다.
+- 열이 없는 것과 값이 NULL인 것을 추출 기록에서 구분한다. "테이블 없음"도 "0건"과 구분해 적는다.
+- 이력과 실제 열이 어긋나거나, 실패한 이력이 있거나, 버전을 판별할 수 없으면 중단한다. 이때 위 값으로 채우지 않는다.
+- V3 원본을 읽기 위해 V4~V6을 먼저 적용할 필요는 없다. 롤백에 필요한 버전은 [통합 설계](identity-dynamodb-transition-design.md) §7.4를 따른다.
+- 상태 테이블에 같은 계정의 행이 이미 있으면 §4.2의 상태 항목 규칙을 따른다. 0으로 덮어쓰지 않는다.
 
 ### 1.2 자격·로그인
 
@@ -158,7 +176,11 @@ provider 값에 따라 행의 뜻과 대상 키가 다르다.
 
 #### 1.5b `carelog_registration_operation` (V3:20-30)
 
-후보 키는 `pk=REG#CARELOG#<operation_key>`, `sk=OP`다. `PENDING` 행이 있으면 이관을 중단한다. 이관 중 쓰기는 금지한다(설계 §8.4).
+이 기록을 옮길지는 **미정**이다(O-22). 추천은 옮기지 않는 것이다.
+
+- 아래 표는 옮기기로 정했을 때 쓸 후보다. 이전 대상으로 확정한 것이 아니다.
+- `PENDING` 행이 있으면 옮길지와 관계없이 전환을 중단한다. 이관 중 쓰기는 금지한다(설계 §8.4).
+- 옮길 때의 후보 키는 `pk=REG#CARELOG#<operation_key>`, `sk=OP`다.
 
 | Aurora 원천 | 대상(후보) | 변환 | 비고 |
 |---|---|---|---|
@@ -171,7 +193,7 @@ provider 값에 따라 행의 뜻과 대상 키가 다르다.
 | `carelog_registration_operation.state` (V3:27, CHECK) | `state` | 원문 그대로 | `PENDING·COMPLETED·CONFLICT` |
 | `carelog_registration_operation.created_at` (V3:28)·`carelog_registration_operation.updated_at` (V3:29) | `createdAt`·`updatedAt`과 마이크로초 보조 속성 | §4.3 규칙 | 후보 |
 
-완료·충돌 행의 이름·이메일·로그인 ID를 그대로 옮길지, 보존 기간을 둘지는 정해지지 않았다(O-22).
+완료·충돌 행의 이름·이메일·로그인 ID를 옮길지, 보존 기간을 얼마로 둘지는 정해지지 않았다(O-22).
 
 #### 1.5c `shared_signup` (V6:9-20, Private Beta 공통 가입)
 
@@ -306,7 +328,7 @@ DynamoDB에는 트리거와 CHECK가 없다. 같은 보장은 조건부 쓰기�
 | 중복 | 이메일 HMAC·로그인 ID 중복 집계 | 0 |
 | 연결 | 자격·외부 계정·상태 항목이 계정 UUID에 연결됨 | 고아 0 |
 | 정규화 일치 | 같은 원문을 이전 도구와 런타임 `DevAiEmail.normalize`(§4.1)에 넣고 HMAC 키를 비교. NFKC 거부 대상도 양쪽이 같은지 확인 | 불일치 0 |
-| 이메일 잠금 소유자 유지 | 합성 데이터로 이전 잠금을 만든 뒤 등록 경로와 Google 경로에서 소유자가 유지되는지 확인. §1.3a 선행 코드 변경이 병합된 뒤에만 실행 | 소유자 변경 0 |
+| 이메일 잠금 소유자 유지 | 합성 데이터로 이전 잠금을 만든 뒤 이메일 가입·Google 가입·이메일 인증 확인 세 경로에서 소유자와 표식이 유지되는지 확인. 이전 실행 전에 §1.3a 선행 조건 두 가지가 이전 대상 환경에서 충족됐는지도 확인 | 소유자 변경 0, 표식 해제 0 |
 | 시간 | 초 속성은 원본의 내림 값과, 마이크로초 속성은 원본 값과 비교 | 차이 0 |
 | 외부 연결 | `external_identities`를 provider별로 집계해 대상 항목 수와 비교. Finance 자격은 `isFinanceEnrolled` 결과를 이전 전후로 비교하고, `ENT#FINANCE_HARNESS`의 `state`·`grantedAt`·`source`를 §1.2b와 비교 | 차이 0, 거부 0 |
 | 비밀 | 해시 값은 SHA-256 요약으로만 비교 | 원문 출력 0 |
@@ -327,7 +349,7 @@ DynamoDB에는 트리거와 CHECK가 없다. 같은 보장은 조건부 쓰기�
 | O-18 | Aurora `primary_email` 중복 계정 처리 (UNK-1 결과에 따라) | 중복 발견 시 이전 중단, Owner가 계정별로 정함. 자동 병합 금지 | 빠른 전환 |
 | O-20 (신규) | 비밀번호 없는 계정의 이전 (§1.2a) | 존재 여부를 먼저 집계한다(UNK-K). 있으면 비밀번호 항목 없이 옮기도록 변환기를 바꾼다. 0건이면 지금의 거부를 유지한다 | 집계 전에 변환기를 바로 바꾸는 것 |
 | O-21 (신규) | 옮기지 않는 시각 열(`password_credentials`의 두 시각, `external_identities.updated_at`)의 보존과 `linkedAt` 출처 | 옮기지 않고 원본 스냅샷에만 보존한다. `linkedAt`은 `created_at`으로 채운다 | 역변환만으로 이 열을 복원하는 능력 |
-| O-22 (신규) | 완료·충돌 상태인 Carelog 가입 기록의 개인정보(이름·이메일·로그인 ID) 이전과 보존 기간 (§1.5b) | 재요청 확인에 필요한 기간을 먼저 정하고, 지난 행은 옮기지 않는다 | 전체 이력을 새 저장소에 남기는 것 |
+| O-22 (신규) | 완료·충돌 상태인 Carelog 가입 기록(이름·이메일·로그인 ID 포함)을 옮길지와 보존 기간 (§1.5b) | 옮기지 않는다. 재요청 확인에 필요한 기간은 먼저 정한다 | 전체 이력을 새 저장소에 남기는 것 |
 
 ### 6.1a 이미 정해져 닫힌 항목
 
@@ -335,7 +357,7 @@ DynamoDB에는 트리거와 CHECK가 없다. 같은 보장은 조건부 쓰기�
 |---|---|---|---|
 | O-14 | 시각은 epoch 초 숫자. 원본 마이크로초는 보조 속성에 보존 | RPL-561(`DynamoAccountProfileMapper.java:60,102-113`), RPL-565(`migration/IdentityItemConverter.java:39-43`) | 에픽 코드 반영 |
 | O-15 | 이메일은 trim → NFC → 소문자, NFKC 결과가 다르면 거부 | RPL-562, platform-services PR 115, harness-foundation-docs PR 132 | 규칙은 정해짐. 두 PR은 병합 전 |
-| O-12 | 인증 근거 없는 이전 계정의 이메일 잠금은 `legacyUnverified` 표식으로 보호한다. §1.3a의 선행 조건이 먼저이고, 그 전에는 이전 잠금을 쓰지 않는다. 재인증 흐름은 전환 전에 확정한다(§1.3a) | Owner 결정 2026-12-22, 계약 부록 M.1 | 확정. 검사 코드와 재인증 흐름(UNK-J)은 남음 |
+| O-12 | 인증 근거 없는 이전 계정의 이메일 잠금은 `legacyUnverified` 표식으로 보호한다. 선행 조건은 세 경로(이메일 가입·Google 가입·이메일 인증 확인)의 검사 반영과 출처 기준 확정(DEC-182)이고, 그 전에는 이전 잠금을 쓰지 않는다. 재인증 흐름은 전환 전에 확정한다(§1.3a) | Owner 결정 2026-12-22, 계약 부록 M.1 | 규칙 확정. 선행 조건 충족은 이전 실행 전에 확인한다. 재인증 흐름은 UNK-J |
 | O-16 | 기존 세션·refresh는 옮기지 않고 전환 때 한 번 다시 로그인한다(§1.4, 설계 O-7과 같은 항목) | Owner 결정 2026-12-22, 계약 부록 M.3 | 확정 |
 | O-19 | Finance 이용 자격은 `ACCT#<id>` / `ENT#FINANCE_HARNESS`에 둔다. 속성은 `state`·`grantedAt`·`revokedAt`·`source`(§1.2b) | Owner 결정 2026-12-22, 계약 부록 M.2 | 확정. 계약 개정을 코드보다 먼저 반영 |
 
