@@ -30,7 +30,7 @@
 
 | 영역 | 분류 | 사실 |
 |---|---|---|
-| Dev AI 접근 자격(`devAiAccess=GRANTED`) | 구현 완료 | DynamoDB `account_status`가 정본. 운영자 수동 부여만 있고 자동 부여는 없다 |
+| Dev AI 접근 자격(`devAiAccess=GRANTED`) | 구현 완료 | DynamoDB `account_status`가 정본. 현재 코드는 운영자 수동 부여만 있다. 이메일 인증·Google 신규 가입 때의 기본 부여는 결정됐고(DEC-182) 아직 구현 전이다. 정본은 인증 계약 §3.10 |
 | Dev AI 자격 운영 절차 | 부분 구현 | 부여·회수 운영 절차의 보완 사항은 별도 티켓으로 다룬다 |
 | 상업 Entitlement | 설계만 존재 | ADR-0012·0024에 소유 경계만 있다. 코드·테이블 없음 |
 | Usage 기록 | 부분 구현 | 모델 호출 1건의 토큰 수(`ModelUsage`)만 있다. 계정별 기록 없음 |

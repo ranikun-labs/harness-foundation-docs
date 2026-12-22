@@ -9977,7 +9977,7 @@ affected_docs: [docs/decisions/decision-log.md]
 
 ## DEC-176 — 2026-12-18 Dev AI 로그인에 Google 로그인·가입을 추가하고, 가입과 Beta 이용 권한을 분리해 이메일·Google 가입 모두 자동 부여하지 않으며 기존 Identity에 최소 범위로 붙인다 (RPL-557)
 
-**Status:** accepted (방향 결정, Owner 2026-12-18). 계약 발효·구현·활성화 아님(부록 L 은 발효 전).
+**Status:** accepted (방향 결정, Owner 2026-12-18). 계약 발효·구현·활성화 아님(부록 L 은 발효 전). 부분 대체: '이메일·Google 가입 모두 자동 부여하지 않는다'와 '권한은 운영자 부여로만 준다'는 DEC-182(2026-12-22)가 대체한다. 나머지는 유효하다.
 **Owner / scope:** Dev AI 웹 로그인과 MCP OAuth 동의 진입 로그인의 Google 로그인 (Identity Lambda, DynamoDB)
 **Decision date:** 2026-12-18
 **Approval source:** 2026-12-18 Owner 결정(Main 세션 전달). 근거 링크: RPL-557 Jira 코멘트 https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=11760 및 https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=11761, RPL-446 Jira 코멘트 https://ranikunlabs.atlassian.net/browse/RPL-446?focusedCommentId=11764, 계약 PR https://github.com/ranikun-labs/harness-foundation-docs/pull/123 (RPL-557).
@@ -10162,6 +10162,49 @@ Owner 원문:
 알려진 한계: 목록 밖 사람도 해제 시작과 화면은 열리고, 시작 기록 한 줄과 본인의 60초 일회용 전달이 소모된다. 연결·동의·토큰은 바뀌지 않는다.
 
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
+
+---
+
+## DEC-182 — 2026-12-22 Dev AI Open Beta 가입자는 이메일 인증을 마치면 운영자 승인 없이 이용할 수 있다 (RPL-446)
+
+**Status:** accepted (Owner 2026-12-22 결정). 계약 발효는 main 병합 때다(DEC-179). 구현 완료, 배포, 공개 승인이 아니다.
+**Owner / scope:** Dev AI 기본 이용 자격(`devAiAccess`)의 부여 시점과 조건 (인증 계약 §3.10, 부록 J·L)
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 결정(Main 세션 전달). 원문: [RPL-446 코멘트 12389](https://ranikunlabs.atlassian.net/browse/RPL-446?focusedCommentId=12389). 작성자는 코멘트 원문을 직접 확인하지 않았다.
+Jira: RPL-446
+관련: DEC-133, DEC-160, DEC-166, DEC-176, DEC-179, DEC-181
+
+해결할 문제: 12-18 기록(DEC-176)은 Private Beta를 전제로 했고 Open Beta 방향과 맞추지 않은 채 남았다. 그대로면 일반 가입자가 운영자 승인 없이 MCP를 쓸 수 없다.
+
+결정:
+
+- 일반 사용자는 회원가입 → 이메일 인증 → 로그인 → MCP 이용을 운영자 승인 없이 할 수 있다.
+- 이메일 인증 확인(`INACTIVE → ACTIVE`)과 같은 트랜잭션에서 `devAiAccess` 값이 없을 때만 `GRANTED`를 쓴다.
+- 값이 이미 있으면(`REVOKED` 포함) 덮어쓰지 않는다. 미완료 회수(`REVOKE_PENDING#`)가 있으면 주지 않는다.
+- Google은 검증된 신규 계정을 만들 때 같은 규칙을 쓴다.
+- 계정 정지·해제가 자격을 바꾸지 않는다는 조건 f는 유지한다. 최초 인증 전이만 좁은 예외다.
+- 운영자 부여는 예외 복구와 재부여에만 쓴다.
+
+DEC-176과의 관계 (부분 대체):
+
+- 대체: "이메일·Google 가입 모두 자동 부여하지 않는다", "권한은 운영자 부여로만 준다".
+- 유지: 나머지 전부. `GRANT_PENDING#` 표식과 로그인 때 자동 복구(DEC-160·DEC-166)의 폐기도 유지한다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- `ACTIVE`+`GRANTED` 판정, 정지, 회수, 동의, OAuth 검증.
+- DEC-181의 연결 해제 시험 계정 제한. 이용 자격과 별개다.
+- 공개 전 RPL-450 속도 제한과 RPL-619 조건.
+- Carelog·Finance 가입은 대상이 아니다.
+
+결정하지 않은 것:
+
+- DEC-133은 제한 활성화(④a) 동안 `GRANTED`를 내부 시험 계정에만 두고 목록을 대조하게 한다. 기본 부여를 켠 채 외부 가입을 받으면 이 조건을 만족할 수 없다. 이 DEC는 DEC-133을 바꾸지 않으며, 적용 순서는 Owner 확인이 필요하다.
+- 이 규칙 전에 인증을 마쳐 자격 값이 없는 기존 계정의 일괄 처리. 정해지기 전에는 운영자 부여로 연다.
+
+affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md, docs/architecture/backend-service-foundation/platform-capability-integrated-design.md]
+partial_supersedes:
+  - DEC-176
 
 ---
 
