@@ -63,7 +63,7 @@ Ranikun Labs는 Dev AI, Finance, Carelog가 공유하는 알림 기능을 다음
 We will:
 - 이벤트 발행 원자성은 Producer 저장소별 Outbox로 확보한다.
   - PostgreSQL Producer: 자기 DB 트랜잭션 안에 Outbox 행을 기록하고 Relay가 발행한다.
-  - DynamoDB Producer: TransactWriteItems로 도메인 항목과 Outbox 항목을 함께 기록하고 Streams가 발행한다. 놓친 건은 GSI 보정이 발행한다.
+  - DynamoDB Producer: TransactWriteItems로 도메인 항목과 Outbox 항목을 함께 기록하고, Streams가 깨운 Relay가 발행한다. 놓친 건은 GSI 보정이 발행한다.
 - Notification 저장소는 DynamoDB로 한다(Intent, Inbox, Dispatch, Preference, Subscription, Schedule).
 - 공통 전달은 SQS Standard 구독 큐 1개와 DLQ 1개(환경별)로 한다. Consumer와 Dispatch는 Lambda를 우선한다.
 - 발송 채널은 Email(기존 SES 재사용), In-App Inbox, Web/PWA Push로 한다. 네이티브 앱 푸시는 제외한다.
@@ -148,7 +148,7 @@ product_release_status: not_released
 | Producer 저장소 | 원자 기록 | 발행 방식 | 근거 |
 |---|---|---|---|
 | PostgreSQL (Aurora, 전환기 호환 경로) | 도메인 변경과 `outbox` 행을 같은 로컬 트랜잭션에 기록 | 커밋 직후 빠른 경로 발행 + 깨어 있을 때 보정(하트비트 600초 이내) + 3시간 강제 보정 | 짧은 주기 폴링은 auto_pause를 깨고, 30분 주기는 하루 약 12시간 최소 용량을 유지시킨다. 상세 근거는 상세 설계 §3 |
-| DynamoDB | TransactWriteItems로 도메인 항목과 `outbox` 항목을 같은 트랜잭션에 기록 | DynamoDB Streams → Lambda(빠른 경로) + GSI 보정(독립 10분 주기, 기록 후 5분이 지난 미발행 건 회수) | Streams 보존 기간(24시간)을 넘긴 건도 GSI에 남아 있어 회수한다. 상세 설계 §4 |
+| DynamoDB | TransactWriteItems로 도메인 항목과 `outbox` 항목을 같은 트랜잭션에 기록 | DynamoDB Streams가 Relay Lambda를 깨움(빠른 경로) + GSI 보정(독립 10분 주기, 처리 시각이 지난 미발행 건 회수) | Streams 보존 기간(24시간)을 넘긴 건도 GSI에 남아 있어 회수한다. 상세 설계 §4 |
 
 Outbox 행의 소유권은 Producer에 있다. Notification 저장소에는 Producer의 Outbox를 두지 않는다.
 

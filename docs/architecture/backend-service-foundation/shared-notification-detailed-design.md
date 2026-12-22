@@ -17,7 +17,7 @@
 | 항목 | 결론 | 절 |
 |---|---|---|
 | a. 전환기 호환 경로(PostgreSQL Outbox Relay) | 짧은 주기 폴링 금지. 커밋 직후 빠른 경로 + 깨어 있을 때 보정 + 3시간 강제 보정. 주력 설계가 아니라 전환기 운영 정책 | §3 |
-| b. DynamoDB Streams 실패 복구(주력) | Streams 재시도 제한과 실패 목적지. 24시간을 넘은 건은 GSI 보정으로 회수 | §4 |
+| b. DynamoDB Streams 실패 복구(주력) | Streams는 Relay를 깨우는 신호. 놓친 건은 공통 모듈의 due 색인을 10분 주기로 보정해 회수 | §4 |
 | c. DynamoDB 접근 패턴(주력) | 테이블 2개, sparse GSI 2개, 조건부 쓰기. 예약은 정본 항목과 due 포인터를 분리 | §5 |
 | d. Consumer 멱등성과 ACK | 검증 실패는 ACK하지 않고 DLQ로 보낸다. 성공 기록은 한 트랜잭션 뒤 ACK | §6 |
 | e. Lease·재시도·불확실 결과 | 외부 호출 전 `sending` 기록. 만료된 `sending`은 이메일 재발송 없이 unknown_outcome(결정 2 추천안 기준, 미확정). 조회 실패는 retry_wait | §7 |
@@ -67,7 +67,7 @@
    업무 변경 + outbox 기록 (같은 트랜잭션)
         |
         |-- 빠른 경로: 커밋 직후 발행 시도
-        |-- 보정 경로(주력 DynamoDB, §4.3): 독립 10분 주기 샤드 조회
+        |-- 보정 경로(주력 DynamoDB, §4.3): 독립 10분 주기 runOnce
         |-- 보정 경로(전환기 PostgreSQL, §3): 깨어 있을 때 보정 + 3시간 강제 보정
         v
 [SQS Standard: notification-intake-<env>] --(redrive)--> [DLQ: notification-intake-dlq-<env>]
@@ -195,47 +195,49 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 
 ### 4.1 결론
 
-- Streams를 빠른 경로로 쓴다.
-- Streams 보존 기간 24시간을 넘긴 미발행 건은 GSI 보정이 회수한다.
-- 실패한 Streams 레코드는 실패 목적지(SQS)로 보내고 운영자가 확인한다.
+- 기록·임대·재시도·종료는 공통 Outbox 모듈(§4.7)의 규칙을 그대로 쓴다. 이 설계가 따로 정하지 않는다.
+- Streams는 Relay를 깨우는 신호로만 쓴다. Streams 레코드의 내용을 직접 발행하지 않고 `runOnce`를 호출한다. 임대 없이 발행하면 모듈의 완료 기록(`markPublished`)을 할 수 없기 때문이다.
+- Streams가 놓친 건과 재시도 대기 건은 10분 주기 보정이 같은 `runOnce`로 회수한다.
 
-### 4.2 설정 기준
+### 4.2 Streams 설정 기준
 
 | 설정 | 값(제안) | 이유 |
 |---|---|---|
-| FilterCriteria | `status = PENDING`인 NewImage만 | 발행 완료 갱신을 다시 처리하지 않는다 |
-| BisectBatchOnFunctionError | true | 독이 되는 레코드를 분리한다 |
+| FilterCriteria | `status = PENDING`인 NewImage만 | 임대·완료 갱신으로 다시 깨어나지 않는다. 신규 기록과 DEAD 재처리에서만 깨어난다 |
 | MaximumRetryAttempts | 3 | 일시 오류를 짧게 재시도한다 |
-| MaximumRecordAgeInSeconds | 3600 | 오래된 레코드는 보정에 넘긴다 |
-| ReportBatchItemFailures | true | 부분 실패 레코드만 다시 처리한다 |
-| 실패 목적지 | 실패 SQS 큐(환경별) | 실패 메타데이터 보존 |
-| ParallelizationFactor | 1 | 같은 파티션 키의 순서를 존중한다. 처리량은 샤드 수로 확보한다 |
+| MaximumRecordAgeInSeconds | 3600 | 오래된 신호는 버린다. 항목은 테이블에 남아 보정이 회수한다 |
+| ParallelizationFactor | 1 | 동시에 도는 Relay 수를 줄인다. 발행 순서는 보장하지 않는다(§6.5) |
+| Bisect, 부분 실패 보고, 실패 목적지 큐 | 쓰지 않는다 | 레코드 단위로 처리하지 않는다. 발행 실패는 항목의 RETRY_WAIT·DEAD에 남는다 |
 
-### 4.3 GSI 보정
+### 4.3 색인 보정
 
-- Outbox 항목에 `pending_shard`(0~9)와 `status = PENDING`일 때만 존재하는 sparse 속성을 둔다.
-- GSI `pending-by-shard`: 파티션 키 `pending_shard`, 정렬 키 `created_at`.
-- 보정은 전환기 규칙(§3.3)과 분리된 독립 주기로 돈다. 주기는 10분(권장 범위 5~15분)이다.
-- 샤드별로 `created_at < now - 5분`인 미발행 항목을 조회해 발행한다. DB를 깨우지 않으므로 Aurora 정책과 무관하다.
-- 발행 완료 시 `pending_shard`를 제거해 GSI에서 빠지게 한다.
+- 보정 색인은 모듈의 due 색인 1개를 쓴다. `gsi_pk = DUE#<shard>`, `gsi_sk = <due_at>#<event_id>`이고 투영은 ALL이다.
+- 주기는 10분이다(권장 범위 5~15분). 전환기 규칙(§3.3)과 무관하며 Aurora를 깨우지 않는다.
+- 유예 시간은 두지 않는다. Streams 실행과 보정이 겹쳐도 임대가 한쪽에만 주어진다.
+- 색인은 최종 일관성이다. Streams가 깨운 실행이 방금 쓴 항목을 못 볼 수 있다. 그 항목은 다음 신호나 보정이 회수하므로 최대 약 10분 늦을 수 있다.
+- `runOnce` 한 번은 정한 건수(`limit`)까지만 처리한다. 남은 건은 다음 신호나 보정이 이어 처리한다. `limit`은 Streams 배치 크기 이상으로 둔다.
+- 재시도 대기 시간이 지나도 다음 신호나 보정이 와야 집힌다. 실제 재시도 간격은 설정값보다 최대 약 10분 길다.
+- 샤드 수를 10으로 두면 조회 페이지 상한(`maxPagesPerClaim`)은 11 이상이어야 한다. 모듈 기본값 10으로는 생성자가 거부해 기동하지 못한다. 11은 최솟값이며, 올릴 때는 claim 한 번의 시간이 임대 시간보다 충분히 짧은지 다시 계산한다.
 
 ### 4.4 복구 시나리오
 
 | 시나리오 | 동작 |
 |---|---|
-| Relay Lambda 일시 오류 | ESM 재시도 후 보정이 회수 |
-| 24시간 넘게 Relay 중단 | Streams 레코드는 사라지지만 GSI에 남아 있어 보정이 회수 |
-| 특정 항목만 계속 실패 | Bisect 후 실패 목적지로 이동. 운영자가 원인을 고친 뒤 재처리 |
+| Relay Lambda 일시 오류 | Streams 재시도 후 보정이 회수 |
+| 24시간 넘게 Relay 중단 | Streams 신호는 사라지지만 항목이 색인에 남아 있어 보정이 회수 |
+| 특정 항목만 계속 실패 | RETRY_WAIT를 거쳐 시도 한도에서 DEAD. 운영자가 원인을 고친 뒤 `requeueDead`로 재처리 |
+| 손상된 항목 | 모듈이 격리해 뒤 항목을 막지 않는다. 고친 뒤 `releaseQuarantined`로 되돌린다 |
+| 막힌 항목이 많아 발행이 멈춤 | §11.3 정체 알람으로 확인 |
 | 발행 후 완료 표시 실패 | 중복 발행 가능. Consumer 멱등성으로 흡수 |
 
 ### 4.5 숨은 비용
 
-- Streams와 GSI를 함께 쓰므로 쓰기가 늘어난다. 항목당 쓰기 한 번과 GSI 쓰기 한 번이 추가된다.
+- Streams와 GSI를 함께 쓰므로 쓰기가 늘어난다. 항목마다 기록, 임대, 완료에 쓰기가 한 번씩 들고 색인 쓰기가 따라온다. 모듈은 임대와 완료도 트랜잭션으로 쓰므로 일반 갱신보다 비싸다. §12 추정에는 이 비용이 따로 잡혀 있지 않다.
 - DynamoDB 쪽 보정은 DB 깨움과 무관하므로 Aurora 비용을 늘리지 않는다.
 
 ### 4.6 Outbox 보존과 TTL (정본 distributed-consistency §5 반영)
 
-- 발행 완료 항목: TTL 7일 후 삭제. 감사·재현 목적의 최소 기간.
+- 발행 완료 항목: TTL 7일 후 삭제. 감사·재현 목적의 최소 기간. 모듈 확장 E-1이 필요하다(§4.7).
 - 미발행 항목: TTL을 걸지 않는다. 삭제는 알람 확인 뒤 운영 절차로만 한다.
 - 재생(replay): 같은 `event_id`로 다시 발행한다. Consumer가 ProcessedEvent로 걸러낸다. 재생 절차는 Runbook으로 둔다(§11.2).
 - 결정적 event ID: Outbox 행을 만들 때 `event_id`를 생성하고, 재발행 때 바꾸지 않는다(정본 envelope §6).
@@ -253,14 +255,40 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 | 있음 | 손상 항목 격리와 복구(DynamoDB Adapter). §6.3의 Consumer Quarantine과 다른 기능이다 |
 | 없음 | PostgreSQL Adapter, SQS 발행 구현, Consumer, 앱 연결, Streams 연결, 주기 실행, 테이블·색인 생성, 발행 완료 항목 TTL |
 
-이 모듈과 §4 설계는 다음이 다르다. RPL-579가 시작하기 전에 어느 쪽으로 맞출지 정한다(O-11).
+#### 설계와 모듈의 차이 정리 (O-11)
 
-| 항목 | §4 설계 | 모듈 구현 |
-|---|---|---|
-| 보정 색인 | `pending_shard` + `created_at`, 미발행 항목만 | `gsi_pk = DUE#<shard>` + `gsi_sk = <due_at>#<event_id>`. PENDING·RETRY_WAIT·LEASED가 들어가고, 같은 색인에 DEAD·QUARANTINE 파티션이 있다 |
-| 상태 | PENDING과 발행 완료만 기술 | PENDING, LEASED, RETRY_WAIT, PUBLISHED, DEAD. 임대와 fence 사용 |
-| 빠른 경로와 보정의 구분 | 5분 유예(§4.3) | 유예 없음. `due_at`이 지난 항목은 바로 임대한다 |
-| 샤드 수·시도 한도·임대 시간 | 샤드 10. 한도와 임대 시간은 없음 | 기본값 없음. 호출자가 정한다. §7의 5회·60초는 발송(Dispatch) 값이며 Relay 값이 아니다 |
+원칙: 병합되고 시험된 공통 모듈에 설계를 맞춘다. 아래 "정리"는 §4.1~§4.4에 반영했다.
+
+| 항목 | 이전 설계 | 모듈 구현 | 정리 |
+|---|---|---|---|
+| 색인 키 | `pending_shard` + `created_at` | `DUE#<shard>` + `<due_at>#<event_id>` | 모듈을 따른다 |
+| 색인에 있는 항목 | PENDING만 | PENDING, RETRY_WAIT, LEASED. DEAD·QUARANTINE은 같은 색인의 별도 파티션 | 모듈을 따른다 |
+| 상태 | PENDING, 발행 완료 | PENDING, LEASED, RETRY_WAIT, PUBLISHED, DEAD | 모듈을 따른다. Dispatch 상태(§7.1)와는 다른 상태다 |
+| 유예 | 5분 | 없음. `due_at`이 지나면 바로 임대 | 모듈을 따른다. 겹침은 임대가 막는다 |
+| Streams 처리 | 레코드를 직접 발행 | 특정 항목을 지정해 임대하는 기능이 없다 | Streams는 깨우는 신호로만 쓴다 |
+| 샤드 수, 페이지 상한 | 샤드 10. 상한 없음 | 샤드 수는 호출자 지정. 상한 기본 10, 샤드 수 + 1 미만은 거부 | 샤드 10이면 상한 11 이상 |
+| 시도 한도, 대기, 임대 시간 | 없음 | 기본값 없음. 호출자 지정 | RPL-579가 정한다. §7의 5회·60초는 발송(Dispatch) 값이라 그대로 쓰지 않는다 |
+
+#### 알림 요구를 만족하는지
+
+| 요구 | 판단 |
+|---|---|
+| 시각 예약 발송 | 만족. 예약은 Outbox가 아니라 §5.4·§8의 예약 정본과 포인터가 맡는다. 모듈의 `due_at`은 기록 시각에서 시작하며 미래 시각을 지정할 수 없지만 그럴 필요가 없다 |
+| 발행 재시도 | 만족. 영구 실패도 시도 한도까지 재시도한 뒤 DEAD가 된다. 낭비지만 결과는 같다 |
+| 중복 방지 | 만족. 같은 `event_id`는 한 번만 기록되고 임대로 동시 발행을 막는다. 남는 중복은 Consumer가 흡수한다(§6) |
+| 발행 완료 항목 7일 뒤 삭제(§4.6) | 불만족 → 확장 E-1 |
+| 발행 완료 항목 재생(§4.6, §11.2) | 불만족 → 확장 E-2 |
+
+#### 모듈에 필요한 최소 확장 (구현하지 않음)
+
+- E-1 만료 시각 기록: 완료 기록 때 호출자가 정한 보존 기간으로 숫자(epoch 초) 만료 속성을 쓴다. 지금 `published_at`은 문자열이라 DynamoDB TTL에 쓸 수 없다. 없으면 완료 항목이 계속 쌓인다.
+- E-2 완료 항목 재처리: 운영자가 PUBLISHED 항목을 세대 조건으로 PENDING에 되돌린다. 지금 `requeueDead`는 DEAD만 받는다. E-1의 만료 속성도 함께 지워야 재처리 중 삭제되지 않는다.
+
+PostgreSQL Adapter는 전환기 경로(§3)를 실제로 쓸 때만 필요하다. SQS 발행은 모듈의 `OutboxPublisher`를 구현하는 일이며 모듈 확장이 아니다.
+
+#### 정체 신호 (병합 전)
+
+platform-services PR #148(HEAD `2a97ed574167c3f165fea82d2b64e78da02316a2`)은 실행 요약에 `emptyClaimLimitReached`와 `stalled()`를 더한다. 2026-12-22 기준 병합 전이므로 dev에는 없다. `stalled()`는 조회 한도를 다 쓰고도 한 건도 발행하지 못했다는 뜻으로, 할 일이 없는 상태와 구분된다. 병합되면 §11.3 정체 알람의 원천으로 쓴다. 지표 전송은 Relay를 실행하는 쪽(RPL-579)이 만든다.
 
 ## 5. (c) DynamoDB 접근 패턴, 테이블, GSI, 조건부 쓰기 (주력 경로)
 
@@ -440,10 +468,12 @@ dead: 최대 시도 또는 재시도 기간 초과
 
 - claim 조건: `attempt < 5`이면서, `status ∈ {pending, retry_wait} AND next_at <= now` 또는 `status = leased AND lease_until < now`. 성공 시 `fence = fence + 1`, `attempt = attempt + 1`, `lease_until = now + 60초`.
 - 주소·계정 조회는 `sending` 기록 전에 한다. 조회가 실패하면 `retry_wait`로 바꾼다. 외부 호출이 없었으므로 안전하다.
-- 조회 실패는 `attempt`에 세지 않는다. claim이 올린 `attempt`를 조건 `fence = :my_fence`로 되돌려 저장한다. 이 실패는 별도 기한 72시간(최초 실패 시각 기준)만 적용한다.
+- 조회 실패는 `attempt`에 세지 않는다. claim이 올린 `attempt`를 조건 `status = leased AND fence = :my_fence`로 되돌려 저장한다. 조건이 실패하면 다른 실행이나 보정이 먼저 바꾼 것이므로 아무것도 쓰지 않는다. 이 실패는 별도 기한 72시간(최초 실패 시각 기준)만 적용한다.
+- 조회 제한 시간은 함수 제한 시간보다 짧아야 한다. 조회, 발송(10초), 결과 기록을 모두 더해도 함수 제한 시간(30초) 안에 끝나게 잡는다. 조회 중에 함수가 잘리면 `attempt`를 되돌리지 못해, 조회 장애가 72시간 기한이 아니라 시도 5회로 `dead`가 된다.
 - `sending` 기록: 조건 `status = leased AND fence = :my_fence`. 이 기록이 성공한 뒤에만 외부 호출을 한다.
 - `leased`와 `sending` 동안 `next_at = lease_until`로 둔다. 만료 보정은 due 인덱스에서 이 같은 값으로 찾는다.
 - 만료된 `leased`: 외부 호출 전이므로 `attempt < 5`이면 다시 claim해도 중복 발송이 없다. `attempt >= 5`이면 보정 루틴이 `dead`로 바꾼다(조건 `status = leased AND fence = :old_fence AND lease_until < :now`). 이 규칙이 없으면 5회차 실행이 죽었을 때 6회차가 생긴다.
+- `pending`·`retry_wait`인데 `attempt >= 5`이고 `next_at <= now`이면 보정 루틴이 `dead`로 바꾼다(조건 `status IN (pending, retry_wait) AND fence = :old_fence AND attempt >= 5 AND next_at <= :now`). 정상 경로에서는 생기지 않지만, 생기면 claim 조건에 맞지 않아 due 인덱스에 영구히 남기 때문이다.
 - 만료된 `sending`은 claim 조건에 없다. 보정 루틴이 due 인덱스의 `sending` 항목을 조건부로 바꾼다.
   - 이메일: `unknown_outcome`(조건 `status = sending AND fence = :old_fence`). 재발송하지 않는다(결정 2 추천안 기준, 미확정).
   - Web Push: `attempt < 5`이면 `retry_wait`, `attempt >= 5`이면 `dead`(쓰기 조건은 이메일과 같다). 정상 경로에서는 5를 넘지 않지만, 결함이나 수동 수정으로 넘은 값도 `dead`로 끝내 `sending`에 남지 않게 한다. `Topic` 헤더로 제공자가 중복을 흡수한다.
@@ -671,7 +701,7 @@ dead: 최대 시도 또는 재시도 기간 초과
    - 독성 payload: 격리 유지. 개인정보 여부 확인 뒤 삭제 판단
 4. 재처리: 같은 환경 DLQ에서 수신 큐로 재이동. 속도 제한을 건다. 이동 전 건수와 샘플을 확인한다.
 5. 재처리 기록: 날짜, 건수, 원인, 실행자를 운영 기록에 남긴다.
-6. 재생(replay, Outbox 쪽): 같은 `event_id`로 Outbox에서 재발행한다. Consumer 멱등성이 중복 효과를 막는다.
+6. 재생(replay, Outbox 쪽): 같은 `event_id`로 Outbox에서 재발행한다. 발행 완료 항목의 재발행은 모듈 확장 E-2가 있어야 한다(§4.7). Consumer 멱등성이 중복 효과를 막는다.
 
 원칙:
 - 원인을 고치기 전에 무한 재처리하지 않는다.
@@ -686,10 +716,14 @@ dead: 최대 시도 또는 재시도 기간 초과
 | 수신 큐 가장 오래된 메시지 나이 | > 5분 경고, > 30분 호출 | Consumer 오류·동시성 확인 |
 | DLQ 메시지 수 | > 0 호출 | §11.2 |
 | Streams 반복 나이(IteratorAge, 주력) | > 5분 경고 | Relay 확인 |
+| Outbox DEAD 건수(주력, `listDead`) | > 0 호출 | 이벤트가 큐에 가지 못했다. 원인을 고친 뒤 `requeueDead`(§4.4) |
+| Outbox 발행 정체(`stalled()`가 true) | 연속 2회 호출 | 색인 앞쪽의 막힌 항목 확인. PR #148 병합 전에는 쓸 수 없다(§4.7) |
+| Relay가 기한에 닿았는데 발행 0건(`deadlineReached`이고 `published = 0`) | 연속 2회 경고 | 조회가 느리면 정체가 이 모양으로 나타난다. 조회 시간과 기한 확인. dev 모듈에 이미 있는 값이다 |
 | 전환기 Outbox 미발행 나이(깨어 있는 동안) | > 1시간 호출 | Producer와 Relay 점검. 정상 보정은 수 분 안에 끝난다 |
 | 하트비트 기준 보정 실패 | 연속 2회 | Relay 역할과 IAM 확인 |
 | Dispatch due 미처리 수(샤드별) | 누적 증가 경고 | Dispatch 동시성·SES 한도 확인 |
 | 조회 실패로 retry_wait인 건의 나이 | > 1시간 경고. 72시간이 되면 dead 호출 | Identity 경로 가용성 확인 |
+| Dispatch dead 전환 건수(사유별: 시도 소진, lease 만료, 조회 72시간 초과) | 시도 소진·lease 만료는 > 0이면 일일 검토, 급증 시 경고. 조회 72시간 초과는 위 행의 호출을 따른다 | 사유는 `last_error_code`로 구분한다. 제공자 장애, 함수 중단, Identity 경로 순으로 확인 |
 | unknown_outcome 건수 | > 0이면 일일 검토 | 조정 대상 확인(§7.4) |
 | SES 반송률·불만율 | 기준 초과 | 발송 중지 여부 확인(§11.5) |
 | 예약 포인터 잔존 | 발화 시각이 지났는데 1시간 넘게 남음 | §8.2 원인 확인 |
@@ -716,7 +750,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 
 ### 11.6 숨은 비용
 
-- 알람이 많으면 피로가 생긴다. 호출 알람은 표에서 '호출'로 적은 여섯 가지로 제한한다: 수신 큐 30분 초과, DLQ, 전환기 Outbox 미발행 1시간 초과, 발화되지 않은 정본, 조회 실패로 인한 dead, Quarantine 생성. unknown_outcome과 반송률은 일일 검토·발송 중지 확인 대상이며 호출이 아니다.
+- 알람이 많으면 피로가 생긴다. 호출 알람은 표에서 '호출'로 적은 여덟 가지로 제한한다: 수신 큐 30분 초과, DLQ, Outbox DEAD, Outbox 발행 정체, 전환기 Outbox 미발행 1시간 초과, 발화되지 않은 정본, 조회 실패로 인한 dead, Quarantine 생성. unknown_outcome과 반송률은 일일 검토·발송 중지 확인 대상이며 호출이 아니다.
 
 ## 12. (j) 비용 추정
 
@@ -774,9 +808,9 @@ dead: 최대 시도 또는 재시도 기간 초과
 | Relay 빠른 경로 | 커밋 직후 | 지연 최소 |
 | 전환기 Relay 보정 | 깨어 있을 때(하트비트 600초 이내) + 3시간 강제 | Aurora 깨움 최소화(§3.4). 주력 경로와 무관 |
 | 하트비트 위치 | `notification-pipeline`의 `HEARTBEAT#<producer>` | 쓰기는 Producer, 읽기는 Relay만(§3.8) |
-| 보정 한 호출 상한 | 500건, 60초 시간 예산 | Lambda 제한 시간과 DB 부하 |
+| 전환기 보정 한 호출 상한 | 500건, 60초 시간 예산 | Lambda 제한 시간과 DB 부하 |
 | 발화·발송 주기 | 1분(due 포인터, Dispatch due) | 지연과 질의 수 균형 |
-| 샤드 수 | 10 | 쓰기 쏠림 방지 측정 전 기본값 |
+| 샤드 수 | 10 | 쓰기 쏠림 방지 측정 전 기본값. Outbox Relay는 조회 페이지 상한 11 이상 필요(§4.3) |
 | lease | 60초 | 발송 제한 10초와 함수 30초 기준 |
 | attempt 한도 | 5 | 독성 Dispatch 차단 |
 | ProcessedEvent TTL | 16일 | §6.3 |
@@ -853,7 +887,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | 레인 | 티켓 | 범위 | 계약 경계(소비하는 절) |
 |---|---|---|---|
 | A | RPL-578 (이 문서) | ADR, 상세 설계, 스키마 동결본 | 계약 원본 |
-| B | RPL-579 | (선행 입력: RPL-599 공통 Outbox 모듈, dev 병합됨. 현황과 차이는 §4.7) Producer Outbox 연결, SQS 발행 구현, 주력 Streams Relay, 전환기 Relay(결정 4 방식 따름), 수신 큐·DLQ, Consumer 검증·원자 기록 | §3, §4, §6 |
+| B | RPL-579 | (선행 입력: RPL-599 공통 Outbox 모듈, dev 병합됨. 현황과 차이 정리는 §4.7) 모듈 확장 E-1·E-2, Producer Outbox 연결, SQS 발행 구현, 주력 Streams Relay, 전환기 Relay(결정 4 방식 따름), 수신 큐·DLQ, Consumer 검증·원자 기록 | §3, §4, §6 |
 | C | RPL-580 | Intent, Inbox, 읽음·전체 읽음, 조회 API, 수신 설정 API, 구독 등록 API | §5.2, §9.4 |
 | D | RPL-581 | Dispatch 상태 기계, SES 어댑터, Web Push 어댑터, 발송 직전 재검증, 계정 상태 읽기, SES 결과 수신 | §5.3, §7, §9, §11.5 |
 | E | RPL-585 | Schedule 정본과 포인터, 발화, 변경·취소 | §5.4, §6.5, §8 |
@@ -891,7 +925,7 @@ A(RPL-578 계약 승인, 스키마 동결)
 | 큐·테이블·IAM 생성 요청 | 운영 세션 소유 | platform-infra | Gate 1 승인 뒤 |
 | Producer Outbox 구현(제품별 1건)과 published-events 계약 | 이 설계를 쓰는 Producer가 없으면 알림이 생기지 않는다 | 제품 저장소별 | 각 제품 계획 |
 | SES 결과 수신 경로와 configuration set | §11.5 | RPL-581 또는 운영 세션 | RPL-581 |
-| RPL-599 공통 Outbox 모듈(F4) | B(RPL-579)의 입력. DynamoDB Adapter와 Relay 실행기는 dev 병합됨. PostgreSQL Adapter·SQS 발행·앱 연결은 없음(§4.7) | 플랫폼 구현 레인(RPL-595) | §4.7 차이 정리는 RPL-579 시작 전 |
+| RPL-599 공통 Outbox 모듈(F4) | B(RPL-579)의 입력. DynamoDB Adapter와 Relay 실행기는 dev 병합됨. PostgreSQL Adapter·SQS 발행·앱 연결은 없음(§4.7) | 플랫폼 구현 레인(RPL-595) | 확장 E-1·E-2(§4.7)는 첫 Producer 연결 전 |
 
 ### 15.5 숨은 비용
 
@@ -969,7 +1003,7 @@ Owner에게 올리는 결정은 5건이다(실제 제품·보안·비용). 각 �
 
 이 절의 항목은 새 설계가 아니라 질문으로만 남긴다. 해결 전에는 구현 착수 근거로 쓰지 않는다.
 
-- O-1 Streams 실패 목적지(§4): 수신 큐와 별도인지 불명확하다. 별도라면 §0·§11.1·§13의 "수신 큐 1 + DLQ 1" 수치를 다시 계산해야 한다.
+- O-1 (정리됨) Streams 실패 목적지 큐는 두지 않는다(§4.2). 따라서 "수신 큐 1 + DLQ 1" 수치는 그대로다.
 - O-2 큐 이름(`notification-intake-<env>`)과 ADR-0023 §7 명명 규칙 대조는 NOT_RUN이다. 불일치하면 이름을 바꾼다.
 - O-3 ADR-0023 §4의 Quarantine 알람 요구 원문 대조는 NOT_RUN이다. §11.3에 행을 추가했으나 요구 충족은 확인하지 못했다.
 - O-4 SES 결과 조회 경로(§11.5): `dispatch_key_hash` 태그로 Dispatch를 찾는 접근 경로가 없다. GSI는 unread와 dispatch-due 두 개뿐이다. 역인덱스 추가 또는 조회 키 재설계가 필요하다.
@@ -978,8 +1012,15 @@ Owner에게 올리는 결정은 5건이다(실제 제품·보안·비용). 각 �
 - O-7 §5의 "100항목" 한도가 채널별인지 대상(target)별인지 불명확하다.
 - O-8 DEC-093의 연락처 사본 금지 해석(§9.1, D23)은 해석이다. Owner 또는 Identity 정본 확인 전까지 확정으로 쓰지 않는다.
 - O-9 SES 송신 API의 호출자 지정 멱등 토큰 지원 여부(§7.4)는 NOT_RUN이다.
-- O-10 예약 정본은 종결 400일 뒤 TTL로 지워진다(§5.3). 그 뒤 같은 `schedule_id`의 변경이 오면 §6.5의 `attribute_not_exists` 조건이 새 예약으로 받아들인다. 정본이 남아 있는 동안에는 되살아나지 않는다. 삭제 뒤까지 막는 방법(예: 정본이 없으면 변경 이벤트를 거부)은 정하지 않았다.
-- O-11 §4 설계와 공통 Outbox 모듈의 차이(§4.7)를 어느 쪽으로 맞출지 정하지 않았다. RPL-579 시작 조건이다.
+- O-10 예약 정본은 종결 400일 뒤 TTL로 지워진다(§5.3). 그 뒤 같은 `schedule_id`의 이벤트가 오면 §6.5의 `attribute_not_exists` 조건이 새 예약으로 받아들인다. 정본이 남아 있는 동안에는 되살아나지 않는다. 아직 결정하지 않았으며 RPL-585 시작 전에 정한다.
+
+  | 선택지 | 방법 | 얻는 것 | 대가 |
+  |---|---|---|---|
+  | A. 정본 없는 변경 거부 | 생성만 새 정본을 만든다. 정본이 없는 변경은 ACK하지 않고 재수신한다 | 저장 항목이 늘지 않는다 | 변경이 생성보다 먼저 오면 재수신이 필요하고, 5회를 넘으면 DLQ로 간다. 400일 뒤의 생성 재발행은 막지 못한다 |
+  | B. 종결 기록 유지(추천) | 종결할 때 템플릿 필드를 지우고 판정에 쓰는 값(식별자, 상태, 버전, 취소 표시)만 남긴다. TTL은 걸지 않는다 | 늦은 생성과 변경을 모두 막는다. §6.5 순서 규칙은 그대로다 | 예약마다 작은 항목이 계속 남는다. 식별자를 기한 없이 두어도 되는지 보존 정책 확인이 필요하다 |
+
+  추천은 B다. 이미 종결된 예약이 다시 발송되는 것을 도착 순서와 관계없이 막기 때문이다. 새 테이블이나 정리 작업은 필요 없다.
+- O-11 방향은 정리했다. 공통 모듈에 설계를 맞춘다(§4.7). 남은 것은 모듈 확장 E-1·E-2의 구현과, RPL-579가 정할 Relay 시도 한도·대기·임대 시간·페이지 상한 값이다.
 
 ## 부록 A. 알림 Outbox와 감사 Producer가 같이 쓰는 것과 따로 두는 것
 
