@@ -10216,21 +10216,23 @@ superseded_by: []
 
 ---
 
-## DEC-번호 미정(키 미확인) — 2026-12-09 소통 규격에 "산출물 충실도" 절을 추가하고 게시 검사 규칙을 공통화하는 최소안으로 문서 요약본 축소 문제를 해결한다
+## DEC-번호 미정(RPL-485) — 2026-12-09 소통 규격에 "산출물 충실도" 절을 추가하고 게시 검사 규칙을 공통화하는 최소안으로 문서 요약본 축소 문제를 해결한다
 
 **Status:** accepted
 **Owner / scope:** governance / 문서 게시 때 내용이 요약본으로 줄어드는 문제(Fx 계약)
 **Decision date:** 2026-12-09
 **Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "최소안 진행 (추천)". 기록: 결정 큐 항목 "Fx 계약" (recorded_at 2026-12-09).
-Jira: 키 미확인 (결정 큐 항목에 키가 없어 확정하지 않는다).
+Jira: RPL-485 (티켓 본문에 "Owner 결정: 2026-12-09 질문 박스 최소안 진행", 상태 완료).
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
 결정: 소통 규격(oh-my-ai `docs/harness/communication-spec.md`)에 "산출물 충실도" 절을 추가하고, tech-hive의 게시 검사 규칙을 공통으로 올리는 최소안으로 해결한다.
 
-구현 상태: 소통 규격 §8 "산출물 충실도" 절은 이미 반영되어 있다. 게시 검사 규칙 공통화의 구현 완료 여부는 확인하지 않았다(UNKNOWN).
+구현 상태(oh-my-ai 커밋 5cb2aac, RPL-485; HEAD 0383837에 포함 확인):
+- 소통 규격 §8 "산출물 충실도" 절이 추가됐다.
+- tech-hive 게시 규칙(`skills/tech-hive/SKILL.md`, `references/publishing.md`)은 일반 원칙을 §8 링크로 바꿨다.
+- 게시 전후 검사 절차는 tech-hive에 남아 있다. 따라서 일반 원칙은 공통화됐고, 검사 절차의 공통화는 일부만 확인됐다. 나머지 구현 완료 여부는 확인하지 않았다(UNKNOWN).
 
-constraints: 승인 범위는 이 최소안까지다. 소통 규격 §8 절은 이미 반영됨. 게시 검사 규칙 공통화의 구현 완료 여부는 확인하지 않음(UNKNOWN).
-consequences: 공통화 여부가 확인되기 전까지 게시 검사는 기존 위치의 규칙만 따른다.
+constraints: 승인 범위는 이 최소안까지다. 구현 상태는 위 항목을 따른다.
 affected_docs:
 - oh-my-ai `docs/harness/communication-spec.md` §8 (산출물 충실도)
 supersedes: []
@@ -10239,18 +10241,20 @@ superseded_by: []
 
 ---
 
-## DEC-번호 미정(RPL-262) — 2026-12-11 같은 원인으로 2회 실패하면 CRITICAL로 전환하고 등록된 상위 Writer로 그 작업만 1회 승격한다 (RPL-262)
+## DEC-번호 미정(RPL-262) — 2026-12-11 같은 원인으로 2회 실패하면 CRITICAL로 전환하고 비공개(private) 정책에 등록된 상위 Writer로 그 작업만 1회 승격한다 (RPL-262)
 
 **Status:** accepted_with_constraints (구현 승인. 병합·운영 적용 승인이 아니다)
 **Owner / scope:** governance / oh-my-ai 반복 실패 승격 규칙(RPL-262 구현)
 **Decision date:** 2026-12-11
 **Approval source:** Owner 결정 2026-12-11, 결정 질문 박스 응답 "이대로 구현 (Recommended)". 기록: 결정 큐 항목 "RPL-262 구현" (recorded_at 2026-12-11).
 Jira: RPL-262
-근거: oh-my-ai 커밋 5e7438c, 9aae35c (RPL-262).
+구현 상태: oh-my-ai PR #451(https://github.com/ranikun-labs/oh-my-ai/pull/451)에 있고 2026-12-22 기준 병합되지 않았다(열림, base dev). 구현 커밋 9aae35c는 같은 지문 2회 실패를 승격 후보로만 판정하고, 승격 허용(`escalation_allowed`)은 등록 형식과 신뢰된 검증자가 생기기 전까지 항상 false다.
+**Document review:** PR #137 독립 검수 MERGE_READY (MINOR 2·NOTE 3는 이 커밋에서 반영).
 
-결정: 같은 원인으로 2회 실패하면 CRITICAL로 전환하고, 등록된 상위 Writer로 그 작업만 1회 승격한다. 구현을 승인한다.
+결정: 같은 원인으로 2회 실패하면 CRITICAL로 전환하고, 비공개(private) 정책에 등록된 상위 Writer로 그 작업만 1회 승격한다. 구현을 승인한다.
 
 constraints: 이 결정은 구현 승인이다. 병합 승인과 운영 적용 승인이 아니다.
+constraints: 승인 대상은 질문 당시 제시된 최소 변경안이며, 그 본문은 대기 목록에 없어 확인하지 못했다(UNKNOWN).
 constraints: 결정 큐 요약이 잘려 이후 내용은 기록하지 않음. 승격 실패 시 처리 방식은 이 기록에 없으며 확인되지 않았다(UNKNOWN).
 consequences: 승격 실패 처리 방식은 원문 확인 전까지 이 기록으로 정하지 않는다.
 affected_docs:
