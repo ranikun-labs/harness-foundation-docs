@@ -10763,6 +10763,104 @@ Jira: RPL-401, RPL-294
 affected_docs: [docs/decisions/decision-log.md]
 
 
+## DEC-번호 미정(RPL-483) — 2026-12-09 새 기능·새 범위는 Jira 티켓으로 등록하고 기존 티켓 코멘트에는 경과·결정만 남긴다 (RPL-483)
+
+**Status:** accepted
+**Owner / scope:** governance / oh-my-ai 작업 범위 등록 규칙
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 직접 입력(규칙 추가에 동의하고, 훅 제어에서 부족했던 점을 물음). 관련 Jira: [RPL-483](https://ranikunlabs.atlassian.net/browse/RPL-483)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 새 기능·새 범위는 Jira 티켓으로 등록한다. 기존 티켓 코멘트는 경과·결정 기록에만 쓴다. 이 규칙을 공유 지침에 넣는다.
+
+구현 상태: oh-my-ai dev에 지침 문구(f4eca04)와, 코멘트에 새 범위가 적히면 안내하는 훅(5a729e3)이 반영됐다.
+affected_docs:
+- oh-my-ai `instructions/harness.md` (대화 규칙의 티켓 먼저 제안)
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
+## DEC-번호 미정(RPL-466) — 2026-12-11 승인된 Objective 안의 일반 개발은 위임으로 처리해 같은 범위를 다시 승인받지 않는다 (RPL-466)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai 세션 간 위임과 승인 전달 규칙
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11, 결정 질문 박스에 이어 보낸 Owner 지시 "일반 개발 위임 정책의 PR 구현을 승인한다". 관련 Jira: [RPL-466](https://ranikunlabs.atlassian.net/browse/RPL-466)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 승인된 Objective 안의 일반 개발·커밋·작업 브랜치 push·PR 생성은 일반 위임으로 처리하고, 같은 범위는 반복 승인 없이 이어간다. 전달 ID의 1회용 규칙은 메시지 재실행 방지에만 쓰고 승인된 범위를 소진시키지 않는다. 전달 검증 실패, 승인 부족, 런타임 미지원, 실행 실패를 구분해 보고한다.
+
+구현 상태: [oh-my-ai PR #449](https://github.com/ranikun-labs/oh-my-ai/pull/449)로 2026-12-14에 병합됐다.
+constraints: AI가 승인 범위를 넓히거나 전달 실패를 성공으로 처리하지 않는다. 위조 방지, 운영 배포, 파괴적 변경 등 기존 Owner 확인 대상은 그대로다.
+affected_docs:
+- oh-my-ai `docs/harness/communication-spec.md` §6
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
+## DEC-번호 미정(RPL-499) — 2026-12-11 oh-my-ai의 기존 dev를 보존한 뒤 당시 master 위치로 한 번만 재설정한다 (RPL-499)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai dev/main 전환의 dev 재설정
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11, 결정 질문 박스에 이어 보낸 Owner 지시 "기존 dev 보존 후 재설정하는 A안을 채택한다". 관련 Jira: [RPL-499](https://ranikunlabs.atlassian.net/browse/RPL-499)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 기존 dev를 별도 보존 브랜치로 백업하고 검증한 뒤, dev를 당시 master 위치로 다시 맞춘다. dev는 개발 통합 브랜치, main은 안정 버전 브랜치로 쓴다.
+
+constraints: 이력 재설정 승인은 이번 한 번, dev에만 적용한다. 다른 브랜치의 이력 재작성·삭제 승인이 아니다.
+대체 관계: 같은 지시에 있던 "master는 기존 사용자 호환을 위해 유지"는 2026-12-14 Owner 결정(바로 아래 항목)으로 대체됐다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
+## DEC-번호 미정(RPL-499) — 2026-12-14 oh-my-ai main은 당시 master와 같은 커밋에서 만들고, 장기 운영 브랜치는 dev와 main 두 개로 한다 (RPL-499)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai main 생성 기준과 최종 브랜치 구성
+**Decision date:** 2026-12-14
+**Approval source:** Owner 결정 2026-12-14, 결정 질문 박스 직접 입력 "A안을 승인한다", "최종 장기 운영 브랜치는 dev와 main 두 개다". 관련 Jira: [RPL-499](https://ranikunlabs.atlassian.net/browse/RPL-499)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: main은 `c67497c3d62ead5169c8e636b25030f9e6074ba8`에서 만든다. dev의 최신 변경은 보존하고 이후 dev → main 승격으로 반영한다. 기본 브랜치는 dev로 바꾸고, master는 백업·복구·호환성 검증 뒤 기존 삭제 승인 절차에 따라 제거한다.
+
+구현 상태: 2026-12-22 원격 확인 기준 main은 위 커밋에 있고 master는 아직 남아 있다.
+constraints: 운영 배포 승인이 아니다. dev를 다시 초기화하지 않는다.
+affected_docs:
+- oh-my-ai `instructions/harness.md` (Git / GitHub 작업 원칙, 2026-12-22 기준 master 문구가 남아 있음)
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
+## DEC-번호 미정(RPL-540) — 2026-12-21 일반 가드 테스트만 Owner 직접 병합 대상에서 뺀다 (RPL-540)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai 병합 경계의 테스트 파일 범위
+**Decision date:** 2026-12-21
+**Approval source:** Owner 결정 2026-12-21, 결정 질문 박스에 이어 보낸 Owner 지시 "D1 승인: RPL-540 D3a 진행". 관련 Jira: [RPL-540](https://ranikunlabs.atlassian.net/browse/RPL-540)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 일반 가드 테스트만 Owner 직접 병합 대상에서 제외한다. 보호 규칙·검수 기록 테스트, 가드 본체, 신뢰 루트는 계속 보호한다. gate 등급 독립 검수와 같은 HEAD의 CI는 유지한다.
+
+구현 상태: [oh-my-ai PR #589](https://github.com/ranikun-labs/oh-my-ai/pull/589)로 2026-12-21에 병합됐다.
+constraints: 독립 검수가 필수인지는 이후 기록된 "DEC-번호 미정(RPL-401) — 2026-12-21" 결정(ADVISORY 기본·REQUIRED 선택)을 함께 확인한다.
+affected_docs:
+- oh-my-ai `config/review-policy.json`, `scripts/lib/merge-boundary.mjs`
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
 ## DEC-143 — RPL-482 작업을 진행한다 (Context 사용률 권고 기준 정본화 포함)
 
 **Status:** accepted
