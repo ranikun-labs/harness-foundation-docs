@@ -17,7 +17,8 @@ runtime_support_status: not_supported
 product_release_status: not_released
 constraints:
   - "Proposed 초안이며 Architecture 승인과 Owner 승인 전에는 효력이 없다. Accepted 전 구현·Provisioning 착수 근거로 쓸 수 없다"
-  - "ADR-0018 §7·§10 가운데 Shared AI가 Identity와 같은 JVM에서만 실행된다는 전제만 §2.5 범위에서 고치는 Delta 후보다. 모듈 경계, 저장소, 산출물, 추출 조건은 바꾸지 않는다"
+  - "ADR-0018의 constraints·§1·§7·§10과 ADR-0017에서 온 Platform Core 단일 프로세스 전제 가운데, Shared AI가 Identity와 같은 JVM에서만 실행된다는 부분만 §2.5 범위에서 고치는 Delta 후보다. 모듈 경계, 저장소, 산출물, 추출 조건은 바꾸지 않는다"
+  - "ADR-0018은 shared-ai-architecture ADR-0005와 함께 발효했다. 이 Delta도 그쪽의 같은 개정과 함께 발효한다"
   - "Shared AI 전용 Lambda의 생성과 배포는 이 ADR로 승인되지 않는다. 별도 Owner Gate다"
   - "기존 Shared AI HTTP v1 응답 계약을 바꾸지 않는다. 새 필드는 내부 실행 계약 또는 v2에만 둔다"
   - "AWS 리소스(DynamoDB 테이블, 일정 실행) 생성은 별도 Owner Gate다"
@@ -37,7 +38,7 @@ evidence_refs:
 supersedes: []
 superseded_by: []
 superseded_scope:
-  - "ADR-0018 §7·§10 중 Shared AI와 Identity의 동일 JVM 실행 전제 (Accepted 시, Shared AI 실행 단위에 한정)"
+  - "ADR-0018 constraints·§1·§7·§10과 ADR-0017의 단일 프로세스 전제 중 Shared AI와 Identity의 동일 JVM 실행 부분 (Accepted 시, Shared AI 실행 단위와 회수 작업에 한정)"
 remaining_valid_scope:
   - "ADR-0018의 논리 모듈 배치, Gateway 경계, 데이터 소유, 추출 조건은 그대로 유지한다"
 replacement_decision_refs: []
@@ -79,6 +80,7 @@ replacement_decision_refs: []
 - Shared AI는 자기 포트를 선언한다. Commerce 구현 모듈을 직접 참조하지 않는다. 연결은 `:app`의 조립 코드가 한다.
 - 순서는 접수 → 예약 → 호출 → 확정과 "정산 대기"의 동시 기록 → 정산 또는 해제다.
 - 실행 상태 테이블과 Commerce 테이블을 한 트랜잭션으로 묶지 않는다. 어긋남은 멱등 호출과 회수 작업이 메운다.
+- 제품이 결과를 거부하면 실행 식별자로 통보한다. 실행 상태는 바꾸지 않고 "제품 거부" 표시만 더하며, 차감 되돌림은 Commerce가 한다(ADR-0028).
 - 성공만 확정(차감)한다. 실패·취소·결과 불명은 해제하고 발생한 토큰은 원가로만 기록한다. 결과 검증 실패도 차감하지 않는다(Owner 결정 2026-12-22).
 
 ### 2.4 데이터
@@ -89,7 +91,7 @@ replacement_decision_refs: []
 
 ### 2.5 실행 위치
 
-목표는 Identity와 실행 단위를 나눈 Shared AI 전용 Lambda다. 현행 Platform Core(ECS)는 전환 기간에 같은 코드를 실행하는 호환 환경으로 둔다. 전체 방향인 Lambda·DynamoDB 기반 전환(ADR-0026)과 맞춘다.
+우선 후보는 Identity와 실행 단위를 나눈 Shared AI 전용 Lambda다. 확정은 아래 확인 목록을 채운 뒤 한다. 현행 Platform Core(ECS)는 전환 기간에 같은 코드를 실행하는 호환 환경으로 둔다. 전체 방향인 Lambda·DynamoDB 기반 전환(ADR-0026)과 맞춘다.
 
 바꾸지 않는 것:
 
@@ -99,7 +101,7 @@ replacement_decision_refs: []
 
 바꾸는 것(ADR-0018에 대한 Delta):
 
-- ADR-0018 §7·§10은 Shared AI가 Identity와 같은 JVM에서 실행되는 것을 전제로 한다. 이 ADR은 같은 산출물을 Identity용과 Shared AI용 실행 단위 둘로 배포하는 것을 허용한다.
+- ADR-0018은 constraints, §1, §7, §10에서 Platform Core를 단일 프로세스로 두고 Shared AI가 Identity와 같은 JVM에서 실행되는 것을 전제로 한다. ADR-0017의 단일 프로세스 구조에서 온 전제다. 이 ADR은 같은 산출물을 Identity용, Shared AI용, 만료 회수용 실행 단위 셋으로 배포하는 것을 허용한다.
 - ADR-0018 §12의 추출 조건 가운데 "AI 장애 영향 범위 격리"와 "AI 부하가 Identity 지연에 영향"을 사전에 피하려는 것이다. 운영 증거가 쌓여서가 아니라 서버리스 전환 방향과 로그인 보호를 이유로 한다는 점을 승인 대상에 포함한다.
 
 | 기준 | 전용 Lambda(목표 후보) | 기존 Identity Lambda에 포함 | 현행 Platform Core(ECS, 호환) |
@@ -148,7 +150,7 @@ replacement_decision_refs: []
 
 ### 2.9 보관
 
-- 결과 본문의 기본 재조회 기간은 24시간이다. 민감정보를 다루는 제품은 더 짧게 지정한다.
+- 결과 본문의 기본 재조회 기간은 확정 시각부터 24시간이다. 읽을 때 기한을 직접 검사한다. 민감정보를 다루는 제품은 더 짧게 지정한다.
 - 요청 멱등 키와 실행 상태는 결과보다 오래 둔다. 결과가 지워진 뒤 같은 요청 번호가 와도 다시 실행하지 않는다.
 - 정산이 끝나기 전에는 어떤 관련 기록에도 삭제 기한을 붙이지 않는다.
 
@@ -177,5 +179,6 @@ replacement_decision_refs: []
 ## 5. 발효 조건
 
 - Architecture 검토와 Owner 승인.
+- §2.5의 Delta는 shared-ai-architecture ADR-0005의 같은 개정과 함께 발효한다.
 - ADR-0028(사용량 예약)과 함께 또는 그 뒤에 발효한다. 상태 기계와 메모리 구현은 ADR-0028 없이도 구현할 수 있다.
 - AWS 리소스 생성과 실제 모델 호출 비용이 드는 검증은 각각 별도 승인이 필요하다.
