@@ -10400,17 +10400,18 @@ affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contr
 
 ## DEC-187 — 2026-12-23 Google 간편 가입·로그인을 Open Beta 필수 범위로 두고, 연결 동의 전에는 서버가 검증한 최근 인증 증거를 요구한다 (RPL-557)
 
-**Status:** Proposed. 아래 "Owner 결정"은 받은 결정이고, 이를 지키는 세부 방식은 제안이다. 구현, 배포, 기능 플래그 활성화 승인이 아니다.
+**Status:** Proposed. 아래 "Owner 결정"은 받은 결정이고, 이를 지키는 세부 방식은 제안이다. 병합, 배포, AWS 적용, 기능 플래그 활성화 승인이 아니다.
 **Owner / scope:** Dev AI Google 로그인과 연결 동의 전 최근 로그인 확인 (인증 계약 부록 M, 부록 L·§10.2 연결)
 **Decision date:** 2026-12-23
-**Approval source:** 2026-12-23 Owner 결정(Main 세션 전달). 근거: [RPL-557](https://ranikunlabs.atlassian.net/browse/RPL-557)(코멘트 링크 미확보). 작성자는 Jira 원문을 직접 확인하지 않았다.
+**Approval source:** 2026-12-23 Owner 결정(Main 세션 전달). 근거: [RPL-557 코멘트 12511](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12511). 작성자는 Jira 원문을 직접 확인하지 않았다.
 Jira: RPL-557
 관련: DEC-168, DEC-176, DEC-179, DEC-182
-Owner 결정(요지): Google 간편 가입·로그인은 Open Beta 필수 범위이고 이메일 가입도 유지한다. Google 계정 선택만으로 재인증 성공으로 보지 않고 서버에서 검증 가능한 최근 인증 증거를 요구한다. IAM 불일치, 최근 인증 검증, 동의 전 안전성, 감사 기록을 계약과 함께 보완한다. 핵심 코드 구현은 별도 위임 전까지 하지 않는다.
-제안: (1) 서버가 검증한 새 로그인 왕복(E1–E7)을 최근 인증 증거로 본다. (2) 이메일과 Google 모두 동의 토큰 발급과 확정에서 로그인 완료 시각을 검사한다. (3) 토큰 갱신은 로그인 시각을 바꾸지 않는다. (4) 감사 기록의 사건과 금지 항목을 정한다. (5) state 소비는 기존 조건부 UpdateItem을 따르고 IAM은 넓히지 않는다.
-Owner 확인 필요: (1) Google에 이미 로그인된 사용자가 비밀번호를 다시 입력하지 않아도 E1–E7을 만족하면 Claude 연결을 허용할지. (2) 로그인한 지 5분이 지났거나 이미 다른 연결에 쓴 로그인이면 이메일 사용자도 다시 로그인하게 할지.
+Owner 결정(요지): Google 간편 가입·로그인은 Open Beta 필수 범위이고 이메일 가입도 유지한다. Google 계정 선택만으로 재인증 성공으로 보지 않고 서버에서 검증 가능한 최근 인증 증거를 요구한다. IAM 최소 권한 정합, 최근 인증 검증, 동의 전 안전성, 감사 기록을 계약과 함께 보완한다. Owner는 그 뒤 이 범위의 서버 보강 구현을 명시적으로 위임했다. 기존 YOU-CORE 위임 경계를 유지하면서 계약 수정과 서버 보강을 진행한다. 활성화, AWS 적용, 배포는 별도 승인이다.
+제안: (1) 서버가 검증한 새 로그인 왕복(E1–E7)을 최근 인증 증거로 본다. (2) 이메일과 Google 모두 로그인을 그 연결 요청(interactionUid)에 묶어 기록하고, 동의 토큰 발급과 확정에서 같은 연결 요청인지와 로그인한 지 10분(600초) 안인지를 각각 검사한다. (3) 토큰 갱신은 로그인 시각과 묶인 연결 요청을 바꾸지 않는다. (4) 감사 기록의 사건, 허용 필드, 금지 항목을 정한다. (5) state 소비는 기존 조건부 UpdateItem을 따르고 IAM은 넓히지 않는다. (6) 정지·회수된 인증 전 계정의 이메일 잠금은 인수하지 않는다.
+Owner 확인 필요: (1) Google에 이미 로그인된 사용자가 비밀번호를 다시 입력하지 않아도 E1–E7을 만족하면 Claude 연결을 허용할지. (2) 이미 웹에 로그인해 있던 이메일 사용자도 Claude를 연결할 때 다시 로그인하고 10분 안에 동의하게 할지.
 확인 전: 부록 L의 기존 규칙(auth_time이 없으면 연결 진입 로그인 거부)을 유지하고 Google 기능 플래그는 OFF로 둔다.
-알려진 한계: 제안 (1)은 사용자가 방금 비밀번호를 다시 입력했다는 증명이 아니다.
+병합 조건: 이 계약에 의존하는 코드는 main 발효 또는 별도 Owner 예외 전에는 병합하지 않는다(DEC-179).
+알려진 한계: 제안 (1)은 사용자가 방금 비밀번호를 다시 입력했다는 증명이 아니다. 브라우저에 남아 있는 Google 로그인의 보호 수준에 의존한다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
 
 ---
