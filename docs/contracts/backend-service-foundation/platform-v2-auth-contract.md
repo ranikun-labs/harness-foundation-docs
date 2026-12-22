@@ -23,7 +23,7 @@
 - 변경 이력(2026-12-17, RPL-446·RPL-447, 5차 · 발효 전): 구현 PR 값을 채웠다. R5-m1·A15·A23·DEC-168 구현은 oh-my-ai PR #517(draft, HEAD 7db9d3bf26636c2e7a45dd70775d6ab566d7c8f7), 로그인 실패 제한은 platform-services PR #108 HEAD a7ca0e65b73704deb76642d1554248622bc54c76 기준이다. 재개 트랜잭션 키는 cid 만으로 파생한다고 정정 주석을 달았다. §10.2.c-6 의 503 문장과 구현 403 응답의 차이를 기록했다. 원문은 지우지 않았다.
 - 변경 이력(2026-12-18, RPL-446, 발효 전): §0.1 개정 블록 우선순위 절을 추가했다. §10.2.c-6 분리 실패 응답을 403 `login_denied`(내부 판정 restartDenied)로 정정했다. A11 값(기본 10초·상한 30초)을 확정 표기했다. A20(§10.2.c-4 안전성 근거), A22·SES 계정 열거(§3.10.a 2단계)의 근거를 반영했다. 최종 발효는 하지 않았다.
 - 변경 이력(2026-12-18, RPL-557, 발효 전 · 구현 전): Dev AI Google 로그인·가입 계약을 부록 L 에 추가했다(버튼 하나로 가입과 로그인, email_verified 검증 시 SES 인증 생략, email_in_use 자동 연결 금지, 동의 진입값 복귀, 가입과 Beta 권한 분리, 키·쿠키·감사·설정). 기존 규범 문장은 바꾸지 않았다. 결정 기록 DEC-176.
-- 변경 이력(2026-12-22, RPL-559, Owner 결정): 저장소 전환 규칙 3건을 부록 M 에 추가했다. (1) 인증 근거 없는 이전 계정의 이메일 잠금 보호, (2) Finance 이용 자격의 저장 키와 판정, (3) 기존 세션·refresh 미이전과 재로그인 1회. §3.10·부록 L.4 에는 부록 M 을 가리키는 개정 표식만 더했고 기존 문구는 지우지 않았다. 이 개정이 병합되기 전에는 효력이 없으며, 병합 전에 이 규칙에 의존하는 코드를 병합하지 않는다
+- 변경 이력(2026-12-22, RPL-559, Owner 결정): 저장소 전환 규칙 3건을 부록 M 에 추가했다. (1) 인증 근거 없는 이전 계정의 이메일 잠금 보호, (2) Finance 이용 자격의 저장 키와 판정, (3) 기존 세션·refresh 미이전과 재로그인 1회. §3.10·부록 L.4 에는 부록 M 을 가리키는 개정 표식만 더했고 기존 문구는 지우지 않았다. 발효는 `main` 병합 때다(DEC-179). 에픽 브랜치 안의 작업은 DEC-178 을 따르며, 계약 개정을 코드보다 먼저 반영한다
 - **발효 상태(DEC-170, 2026-12-18).** A1~A23 은 Owner 승인으로 발효됐다(발효 대상 내용 SHA c943f1e7…, PR #120 · 선행 #119). 본문의 '발효 전' 표식은 발효 상태로 읽는다. 원문 흔적은 남긴다. 발효 뒤 구현 PR 병합은 계약 병합 뒤 순서로 한다. 블록 안의 [제안]·[미결]·UNKNOWN·Owner 결정 대기 표기는 발효로 확정되지 않는다.
 - **개정 블록 효력 규칙.** `[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)]` 블록은 이 개정 PR 병합과 별도 Owner 발효 승인 전까지 효력이 없다(그때까지 기존 문구가 유효하다). 발효 뒤에는 같은 절의 기존 문구와 충돌하면 개정 블록이 우선하고, 기존 문구는 이력으로 남는다. 개정 블록은 다음 보안 불변식을 MUST NOT 약화한다: `ACTIVE`·`GRANTED` 일 때만 허용(행 없음·미지값·읽기 실패는 거부/503), 두 마커 단조 증가와 `iat`·생성 시각 ≤ 마커 거부, 회수·차단 우선, 동의 세대 결합, refresh 회전·재사용 시 family 폐기(grace 없음), ConsistentRead·fail-closed·캐시 금지, `sub = accountId`, 함수별 최소 권한과 세 권한(`kms:Sign`·Snapshot 데이터 읽기·`ses:SendEmail`) 분리
 - 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
@@ -265,6 +265,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - 정본이 하나가 되면 대조할 원천이 없으므로 상시 재조정(기동·Wake 직후 1회 + 15분 주기, O-4·DEC-123)은 Cutover 완료 시점에 효력을 잃는다.
 > - Cutover 기간(Aurora 데이터를 일회성 Converter 로 옮기고, Aurora 경로가 아직 쓰기를 받는 동안)에만 위 표의 **막는 방향** 처리를 쓴다. 여는 방향(`ACTIVE`·`GRANTED` 생성·복구)은 Cutover 기간에도 경보만 낸다. Cutover 의 시작·종료와 실행은 별도 Owner 승인이다.
 > - PITR 복원 절차(M-13)는 Cutover 뒤에도 유지하며 DynamoDB 기준으로 고친다: (1) 복원 완료 시각 T 기록, (2) 복원된 `account_status` 기존 행에만 `attribute_exists(accountId)` 조건으로 두 마커를 `max(기존, T + O-2)` 로 올린다, (3) 복원 시점 이후에 일어난 차단·회수·탈퇴를 **테이블 밖 기록**에서 재적용한다, (4) (2)·(3) 완료 전에는 Identity 로그인·Bridge·MCP·Snapshot 트래픽을 열지 않는다. (3) 의 기록 원천이 없으면 복원 시점 이후 변경된 계정을 가릴 수 없으므로 전체 계정의 `devAiAccess` 검토 전까지 MCP 를 열지 않는다.
+>   - [개정 RPL-559 · Owner 결정 2026-12-22 · 발효는 main 병합 때(DEC-179)] Identity 테이블을 복원할 때도 이 절차를 따른다. 복원 시점 이후의 `ENT#` 회수를 테이블 밖 회수 목록에서 재적용한다. 재적용과 대조가 끝나기 전에는 자격 판정 트래픽을 열지 않는다(부록 M.2).
 > - 유지되는 안전 계약: 재조정·복원은 마커를 낮추지 않고, 자동으로 `ACTIVE`·`GRANTED` 를 만들지 않으며, 복원 뒤 차단·회수된 계정을 되살리지 않는다.
 
 ### 3.7 경로별 반영 지연
@@ -301,6 +302,8 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > 이 절은 2026-12-10 Owner 결정(O-18)으로 **결정됨**이다. 구현은 구현 PR 에서 한다. 이 계약 PR 은 코드에 자격 필드·API 를 추가하지 않는다. Identity Bridge(§10)는 구현·U-10 Gate·별도 Owner 활성화 승인 전까지 켜지 않는다(§10.2 활성화 조건).
 
 **전제 정정(D-6).** 현재 platform-services 에는 계정 단위 제품 이용 권한의 정본이 없다. `product_clients` 는 클라이언트 등록부다. Finance 가입은 `external_identities` 행(`provider='finance-reference'`)으로 표현된다. 따라서 이 절은 `platform_accounts` 에 **최초의 계정 단위 제품 자격 컬럼**을 추가하는 안이다. ADR-0024(in_review)는 '제품 Membership 은 Product 소유'라고 한다. 이 절은 Dev AI 가 별도 Product 백엔드가 없고 Identity 가 인가 주체라는 점에서 이 규칙의 **예외**로 본다. 이 예외 판단은 Owner 결정(2026-12-10)으로 확정했다. Shared Identity 가 관리하는 Dev AI 자격만 ADR-0024 의 제한적 예외로 명시하고, 일반 제품 Membership 은 Core 로 옮기지 않는다. ADR-0024 본문은 이 PR 범위 밖이라 고치지 않는다. 두 번째 제품 자격이 필요해지면 계정×제품 자격 테이블로 전환하며, 전환은 계약 개정으로만 한다.
+
+> **[개정 RPL-559 · Owner 결정 2026-12-22 · 발효는 main 병합 때(DEC-179)] 예외 범위의 후속.** 위 "두 번째 제품 자격이 필요해지면 계약 개정으로 전환한다"(DEC-120)에 따라, Shared Identity 가 관리하는 예외에 Finance 자격을 더한다. 더하는 것은 'Finance 를 이용할 수 있는가' 하나뿐이다. Finance 의 Role·Onboarding·그 밖의 제품 안 권한과 상태는 계속 제품이 소유한다. 다른 제품의 자격은 포함하지 않는다. 저장 형태와 판정은 부록 M.2 다.
 
 **해결할 문제.** Private Beta 는 외부 개발자 3~5명에게만 Dev AI MCP 연결을 연다. 그런데 Shared Identity 계정은 Carelog·Finance 가입으로도 생긴다. 지금 계약에는 "제품 계정이 있다"와 "Dev AI 를 써도 된다"를 구분하는 값이 없다. 따라서 `ACTIVE` 계정이면 누구나 Bridge(§10)를 통과해 MCP grant 를 받을 수 있다. RPL-464 는 "베타 승인 상태만으로 MCP 인가가 열리지 않는다"고 하고 Dev AI 사용 권한을 "계정 상태와 제품 권한"에 맡겼지만, 그 권한의 저장 위치·확인 주체는 정하지 않았다.
 
@@ -362,7 +365,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 >
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §3.10 보충 — 가입 원자성과 자격 자동 부여 실패 복구.** 가입 원자성은 §3.5 경로 (3)·§3.11 가입, 자격 부여는 이메일 인증 완료 직후 시도(설계 §4.4)에 적용한다.
 > - **가입 원자성(MUST).** 계정 PROFILE·자격증명·`EMAIL#`/`LOGIN#` 유일성 잠금·`account_status` 행(`INACTIVE`, `version = 1`, `attribute_not_exists` 조건)·감사 기록을 `TransactWriteItems` 1회로 쓴다. 전부 성공하거나 전무다. 실패하면 부분 항목은 0개여야 한다(MUST). 취소 사유는 `CancellationReasons` 의 항목별 인덱스로 구분하며, 재조회로 원인을 추정하지 않는다(MUST NOT). 유일성 조건 실패는 409 계열, 저장소 장애·타임아웃은 503 이다. 이메일 인증 Transact(`INACTIVE → ACTIVE`)는 `devAiAccess` 를 쓰지 않는다(조건 f 유지).
->   - [개정 RPL-559 · Owner 결정 2026-12-22 · 병합 전 효력 없음] 이미 있는 `EMAIL#` 잠금에 `legacyUnverified` 표식이 있으면 새 가입이 그 잠금을 가져가지 않는다(부록 M.1).
+>   - [개정 RPL-559 · Owner 결정 2026-12-22 · 발효는 main 병합 때(DEC-179)] 이미 있는 `EMAIL#` 잠금에 `legacyUnverified` 표식이 있으면 새 가입이 그 잠금을 가져가지 않는다(부록 M.1).
 > - **[2026-12-18 Owner 결정으로 대체(DEC-176): 자격 자동 부여 폐기. 아래 원문은 이력이다.]** 자격 자동 부여는 가입과 분리된 별도 쓰기다. `TransactWriteItems` 1회로 `account_status` 의 `UpdateItem`(`devAiAccess = GRANTED`, `version + 1`, 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`)과 identity 테이블 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`, 미완료 기록 없음)를 묶는다. 실패하면 자격은 미부여(접근 거부, fail-closed, S5)로 남고 계정은 정상이다. 가입·인증 응답은 자격 부여 결과에 의존하지 않는다.
 > - **복구 경로(누가·언제).**
 >   - (a) 조건 실패 = 자격 값 존재, 비`ACTIVE`, 또는 `version` 경합 중 하나다. 어느 경우든 자동 재시도하지 않는다. 성공으로 기록하지 않고 미부여 상태를 그대로 둔다. 원인은 재조회로 추정하지 않는다.
@@ -550,7 +553,7 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
 | 계정×제품 자격 테이블(지금 도입) | 제품 자격이 Dev AI 하나뿐인 현재 단계에서는 테이블·조인·마이그레이션만 늘고 얻는 것이 없다. 두 번째 제품 자격이 생기면 계약 개정으로 전환한다. 숨은 비용: 그때 마이그레이션 1회와 판정 지점 조인 변경 |
 | `external_identities` 재사용(`provider='finance-reference'` 행을 자격 판정에 씀) | 이 행은 외부 연결 기록이라 자격 의미와 섞인다. 연결 해제·재연결이 이용 권한을 바꾸는 부작용이 생기고, 판정 지점마다 조인이 필요해 ConsistentRead 한 번으로 판정하는 사본 구조와 맞지 않는다 |
 
-> **[개정 RPL-559 · Owner 결정 2026-12-22 · 병합 전 효력 없음] 두 번째 제품 자격의 저장 형태.** Finance 이용 자격이 두 번째 제품 자격이 된다. 위 두 행("계정×제품 자격 테이블", "`external_identities` 재사용")과 전제 정정의 "계약 개정으로 전환" 조건에 따라, 계정×제품 자격을 Identity 테이블의 `ACCT#<accountId>` / `ENT#<product>` 항목으로 둔다. 새 테이블은 만들지 않는다. 규칙은 부록 M.2 다. Dev AI 자격은 이 절의 `devAiAccess` 그대로이며 `ENT#` 항목으로 옮기지 않는다. `external_identities` 행을 자격 판정에 쓰지 않는다는 기각은 유지한다.
+> **[개정 RPL-559 · Owner 결정 2026-12-22 · 발효는 main 병합 때(DEC-179)] 두 번째 제품 자격의 저장 형태.** Finance 이용 자격이 두 번째 제품 자격이 된다. 위 두 행("계정×제품 자격 테이블", "`external_identities` 재사용")과 전제 정정의 "계약 개정으로 전환" 조건에 따라, 계정×제품 자격을 Identity 테이블의 `ACCT#<accountId>` / `ENT#<product>` 항목으로 둔다. 새 테이블은 만들지 않는다. 규칙은 부록 M.2 다. Dev AI 자격은 이 절의 `devAiAccess` 그대로이며 `ENT#` 항목으로 옮기지 않는다. `external_identities` 행을 자격 판정에 쓰지 않는다는 기각은 유지한다.
 
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] 위 "DynamoDB 사본만 두고 Aurora 정본 없음" 기각 근거의 재판정.** 이 안을 채택한다(DEC-151). 기각 근거였던 "PITR 복원 시 회수된 자격을 되돌릴 원천이 없다"는 §3.6 개정 PITR 절차로 대체한다: 복원 직후 두 마커를 `T + O-2` 로 올려 복원 이전 토큰을 모두 무효화하고, 복원 시점 이후의 차단·회수를 테이블 밖 기록에서 재적용하며, 완료 전에는 트래픽을 열지 않는다. 테이블 밖 기록의 위치는 미정이다(RPL-535 연계). 유지되는 안전 계약: 복원 뒤 차단·회수·탈퇴 계정을 되살리지 않는다.
 
@@ -3262,7 +3265,7 @@ flowchart LR
 | EXT#google#<sub> 없음, 권위 이메일, EMAIL# 잠금 없음 | 신규 Google 가입(버튼 하나로 처리). SES 인증 생략. 계정은 ACTIVE 로 만든다 | Transact 1회(§L.4a) |
 | EXT#google#<sub> 없음, 권위 이메일, EMAIL# 잠금이 확정(verified) | 자동 연결 금지(ADR-0024). email_in_use | 없음 |
 | EXT#google#<sub> 없음, 권위 이메일, EMAIL# 잠금이 인증 전(pending) | 권위 이메일이 인증 전 잠금만 인수하고 신규 Google 가입 | Transact 1회(§L.4a, 인수 포함) |
-| [개정 RPL-559 · Owner 결정 2026-12-22 · 병합 전 효력 없음] EXT#google#<sub> 없음, 권위 이메일, EMAIL# 잠금에 legacyUnverified 표식 있음 | 인증 전(pending) 잠금으로 보지 않는다. 인수·자동 연결 금지. email_in_use (부록 M.1) | 없음 |
+| [개정 RPL-559 · Owner 결정 2026-12-22 · 발효는 main 병합 때(DEC-179)] EXT#google#<sub> 없음, 권위 이메일, EMAIL# 잠금에 legacyUnverified 표식 있음 | 인증 전(pending) 잠금으로 보지 않는다. 인수·자동 연결 금지. email_in_use (부록 M.1) | 없음 |
 | EXT#google#<sub> 없음, 권위 이메일 아님 | 가입·인수·안내 모두 없음. 서버 사유 email_not_authoritative, FE 는 general_error | 없음 |
 | email_verified 가 true 아님 | 거부. 계정 생성·연결 없음 | 없음 |
 | Google 계정 있음, 계정 비 ACTIVE(SUSPENDED 등) | 거부(§3.3 판정) | 없음 |
@@ -3277,7 +3280,7 @@ flowchart LR
 - ACCT#<accountId> / PROFILE: 정규화 이메일, createdAt, schemaVersion 을 쓴다.
 - EXT#google#<sub> / OWNER: 조건 attribute_not_exists(pk). 이미 있으면 가입이 아니라 로그인 경로로 간다. 속성은 accountId, createdAt 만 쓰며 emailSnapshot 은 쓰지 않는다(§L.5).
 - EMAIL#<정규화 이메일 키> / OWNER: 조건 attribute_not_exists(pk) OR attribute_not_exists(verifiedAt). 인증 전 잠금이면 덮어써 인수한다. 확정(verified) 잠금이면 조건 실패로 email_in_use. verifiedAt = now 를 쓴다.
-  - [개정 RPL-559 · Owner 결정 2026-12-22 · 병합 전 효력 없음] 조건을 attribute_not_exists(pk) OR (attribute_not_exists(verifiedAt) AND attribute_not_exists(legacyUnverified)) 로 바꾼다. 표식이 있는 잠금이면 조건 실패로 email_in_use 다(부록 M.1).
+  - [개정 RPL-559 · Owner 결정 2026-12-22 · 발효는 main 병합 때(DEC-179)] 조건을 attribute_not_exists(pk) OR (attribute_not_exists(verifiedAt) AND attribute_not_exists(legacyUnverified)) 로 바꾼다. 표식이 있는 잠금이면 조건 실패로 email_in_use 다(부록 M.1).
 - ACCT#<accountId> / EXT#google#<sub>: linkedAt 을 쓴다(역참조, 설계 §4.2 기존 행).
 - account_status 행: accountStatus = ACTIVE, version = 1, 조건 attribute_not_exists(accountId). devAiAccess 는 쓰지 않는다(자동 부여 없음).
   - 이 쓰기는 §3.5 의 ACTIVE 쓰기 경로 (5)(L.11 개정 블록)다. 이메일 인증 완료와 같은 상태(ACTIVE)로 만든다.
@@ -3373,7 +3376,7 @@ flowchart LR
 
 ## 부록 M. 저장소 전환 규칙 — 이전 이메일 잠금·Finance 이용 자격·세션 (RPL-559, Owner 결정 2026-12-22)
 
-이 부록은 Aurora 의 기존 계정을 DynamoDB 로 옮길 때 지킬 규칙이다. 이 개정이 병합되기 전에는 효력이 없다. 데이터 이전 실행, 전환(Cutover), 배포를 승인하지 않는다. 열별 매핑은 [매핑 명세](../../architecture/backend-service-foundation/identity-dynamodb-mapping-spec.md)가 정한다.
+이 부록은 Aurora 의 기존 계정을 DynamoDB 로 옮길 때 지킬 규칙이다. 발효는 `main` 병합 때다(DEC-179). 에픽 브랜치 안의 작업은 DEC-178 을 따른다. 이 부록은 데이터 이전 실행, 전환(Cutover), 배포를 승인하지 않는다. 열별 매핑은 [매핑 명세](../../architecture/backend-service-foundation/identity-dynamodb-mapping-spec.md)가 정한다.
 
 ### M.1 인증 근거 없는 이전 계정의 이메일 잠금
 
@@ -3384,7 +3387,11 @@ flowchart LR
 - 표식이 있는 잠금은 시간이 지나도 풀리지 않는다. 이메일 가입과 Google 가입은 모두 쓰기 조건에서 이 표식을 확인하고, 표식이 있으면 그 잠금을 덮어쓰지 않는다(MUST). 사전 조회만으로 판정하지 않는다(MUST NOT).
   - 이메일 가입의 응답은 기존 중복 가입 응답과 같다(§3.10.a). 표식의 존재를 응답으로 알리지 않는다.
   - Google 가입은 기존 확정 잠금과 같이 `email_in_use` 로 끝낸다(부록 L.4). 자동 연결하지 않는다.
-- **순서(MUST).** 두 가입 경로의 검사가 모두 병합되고 이전 대상 환경에서 동작하는 것이 확인된 뒤에만 이전 잠금을 쓴다. 한쪽만 준비된 상태에서는 쓰지 않는다.
+- 이메일 인증 확인 경로도 쓰기 조건에서 표식을 확인하고, 표식이 있는 잠금이면 거부한다(MUST). 가입용 인증 확인으로 표식 잠금을 인증 완료로 바꾸지 않는다.
+- 이전 계정의 재인증은 `devAiAccess` 를 만들거나 바꾸지 않는다(MUST NOT). 이메일을 다시 확인한 것은 Dev AI 이용 자격의 부여 사유가 아니다.
+- **선행 조건(MUST).** 아래가 모두 갖춰진 뒤에만 이전 잠금을 쓴다. 하나라도 빠지면 쓰지 않는다.
+  1. 이메일 가입, Google 가입, 이메일 인증 확인 세 경로의 검사가 코드에 반영되고, 이전 대상 환경에서 동작이 확인됐다.
+  2. Dev AI 가입 계정과 이전 계정을 구분하는 출처 기준이 확정됐다(DEC-182 가 다른 제품 계정을 옮기기 전에 요구하는 조건).
 - 표식은 원래 소유자의 재인증이 끝났을 때만 지운다. 그때 `verifiedAt` 기록과 표식 삭제를 한 번의 조건부 쓰기로 한다. 조건은 잠금의 `accountId` 일치와 표식 존재다. 두 속성이 함께 남지 않는다(MUST NOT).
 - 재인증 흐름은 아직 정하지 않았다. 전환(Cutover) 전에 확정한다(MUST). 확정 전에는 어떤 경로도 표식을 지우지 않는다. 표식은 `account_status` 를 바꾸지 않으며, 재인증을 언제 요구할지는 그 흐름에서 정한다.
 
@@ -3401,14 +3408,20 @@ flowchart LR
 | `source` (S) | 부여 출처. 이전한 행은 `finance-reference` |
 | 이전 행 | `state = GRANTED`, `grantedAt = created_at`, `source = finance-reference` |
 
+- **적용 시점.** 아래 판정은 전환 뒤 DynamoDB 경로에 적용한다. 전환 전 경로의 판정은 이 부록이 바꾸지 않는다.
 - **판정(MUST).** 항목이 있고 `state` 가 정확히 `GRANTED` 일 때만 통과한다. 항목 없음, 속성 없음, `REVOKED`, 알 수 없는 값은 거부한다. ConsistentRead 로 읽고, 읽기에 실패하면 통과시키지 않는다(503).
 - 이 판정은 계정 상태 판정(§3.3)을 대신하지 않는다. 둘 다 통과해야 한다.
 - 쓰는 주체는 Identity 의 Use Case 뿐이다(§3.4). Finance 서비스는 이 항목을 직접 쓰지 않는다(MUST NOT).
-- Finance 가입에서 자격을 함께 부여할 때는 계정 생성과 같은 `TransactWriteItems` 에 넣고 `attribute_not_exists(pk)` 를 조건으로 건다. 가입·이전의 재실행이 `REVOKED` 를 `GRANTED` 로 되돌리지 않는다(MUST NOT).
+- Finance 가입에서 자격을 함께 부여할 때는 계정 생성과 같은 `TransactWriteItems` 에 넣고 `attribute_not_exists(pk)` 를 조건으로 건다.
+- **회수 유지(MUST NOT).** 가입, 이전, 역변환, 재이전, 백업 복원(PITR 포함)의 어느 것도 회수된 자격을 되살리지 않는다. 다시 부여하는 길은 정식 재부여뿐이다.
+  - 회수 목록을 Identity 테이블 밖에 보존한다(MUST). 재이전과 복원 때는 이 목록을 `GRANTED` 보다 먼저 적용한다(MUST). 목록이 없거나 완전한지 확인할 수 없으면 진행하지 않는다.
+  - 쓰는 저장소를 Aurora 로 되돌리기 전에, 회수된 계정의 기존 Aurora 자격 행이 판정에 쓰이지 않음을 보장한다(MUST). 행 제거 또는 같은 효과의 차단으로 한다. 회수된 계정 중 Aurora 판정을 통과하는 계정이 0건이어야 롤백이 완료된 것이다.
+  - Aurora 행의 실제 제거는 별도 Owner 승인이다. 이 부록은 실행을 승인하지 않는다.
+- 설정으로 고른 시험 계정도 자격 항목이 없으면 거부된다. 전환 전에 해당 계정을 집계하고, 필요하면 정식 부여로 처리한다.
 - `PRODUCT_LINK#<product>` 는 제품 쪽 식별자(예: 조직 식별자)를 계정에 연결하는 데만 쓴다. 이용 자격의 저장이나 판정에 쓰지 않는다(MUST NOT).
 - Finance 이용 자격의 정본은 Identity 이고 유료 기능 자격(상업 Entitlement)의 정본은 Commerce 이며, 둘은 서로 다른 정본이라 한쪽의 값으로 다른 쪽을 부여하거나 대신 판정하지 않는다.
 - Dev AI 이용 자격은 `account_status.devAiAccess` 그대로다(§3.10). `ENT#` 항목으로 Dev AI 를 판정하지 않는다.
-- **순서(MUST).** 이 개정을 먼저 병합하고, 그 다음에 코드를 바꾼다.
+- **순서(MUST).** 이 계약 개정을 코드보다 먼저 반영한다. 에픽 브랜치 안에서도 순서는 같다(DEC-178).
 - 아직 정하지 않은 것: 새로 부여할 때의 `source` 값, 회수·재부여의 운영 절차. 구현 전에 정한다.
 
 ### M.3 기존 세션·refresh
