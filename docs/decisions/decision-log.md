@@ -10794,6 +10794,7 @@ superseded_by: []
 
 구현 상태: [oh-my-ai PR #449](https://github.com/ranikun-labs/oh-my-ai/pull/449)로 2026-12-14에 병합됐다.
 constraints: AI가 승인 범위를 넓히거나 전달 실패를 성공으로 처리하지 않는다. 위조 방지, 운영 배포, 파괴적 변경 등 기존 Owner 확인 대상은 그대로다.
+constraints: 일반 위임도 실제 Owner 승인 범위와 신뢰 가능한 전달 근거를 확인해야 한다.
 affected_docs:
 - oh-my-ai `docs/harness/communication-spec.md` §6
 supersedes: []
@@ -10853,6 +10854,7 @@ superseded_by: []
 
 구현 상태: [oh-my-ai PR #589](https://github.com/ranikun-labs/oh-my-ai/pull/589)로 2026-12-21에 병합됐다.
 constraints: 독립 검수가 필수인지는 이후 기록된 "DEC-번호 미정(RPL-401) — 2026-12-21" 결정(ADVISORY 기본·REQUIRED 선택)을 함께 확인한다.
+constraints: 기존 보호 정책 발효 전에는 예외 적용 금지.
 affected_docs:
 - oh-my-ai `config/review-policy.json`, `scripts/lib/merge-boundary.mjs`
 supersedes: []
