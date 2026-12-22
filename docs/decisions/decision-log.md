@@ -10235,12 +10235,12 @@ partial_supersedes:
 **Status:** accepted (수정 방향, Owner 2026-12-22 승인). 계약 발효는 main 병합 때다(DEC-179). 구현, 배포, 연결 해제 활성화 승인이 아니다.
 **Owner / scope:** 연결 해제 표시와 재동의 판정 (인증 계약 §10.2.a S4·S6, §10.2.b 1단계)
 **Decision date:** 2026-12-22
-**Approval source:** 2026-12-22 Owner 결정(Main 세션 전달). 근거 링크: RPL-619 Jira 코멘트(미기입).
+**Approval source:** [RPL-619 Jira 코멘트 12409](https://ranikunlabs.atlassian.net/browse/RPL-619?focusedCommentId=12409) (2026-12-22 Owner 결정, Main 세션 전달). 결정 근거는 [코멘트 12402](https://ranikunlabs.atlassian.net/browse/RPL-619?focusedCommentId=12402)다. 승인 조건: 사라진 기록은 계속 거부한다. 발급 이력의 항목 이름과 필드는 작성자 제안이며 Owner 결정 문구가 아니다.
 Jira: RPL-619
 관련: DEC-139, DEC-140, DEC-179, DEC-181
-결정: 해제 표시를 쓰는 원자적 쓰기에서 동의 기록의 부재를 조건으로 확인하고 그 사실을 표시에 남긴다. 그 기록이 있는 표시만 유효한 Grant 없음으로 판정하고, 기록이 없는 표시는 계속 거부한다. 해제 시작 기록에는 `ttl = expiresAt + 10초`를 둔다. 세부 정본은 계약 §10.2.a다.
-유지: P1–P4와 활성화 전 백링크 점검 PASS는 그대로 필수다.
-알려진 한계: 동의 기록의 부재만으로는 연결한 적이 없는 계정과 기록이 사라진 계정을 구분하지 못한다. 기록이 정상 TTL 밖에서 사라진 상태는 이 판정이 아니라 백링크 점검과 삭제 금지로 막는다.
+결정: 해제 표시를 쓰는 원자적 쓰기에서 동의 기록의 부재를 조건으로 확인하고 그 사실을 표시에 남긴다. 그 기록이 있는 표시만 유효한 Grant 없음으로 판정하고, 기록이 없는 표시는 계속 거부한다. 동의 기록이 사라진 계정도 계속 거부한다. 이를 위해 Grant 발급 때 같은 트랜잭션으로 발급 이력(`GrantHistory#`)을 남기고, 해제는 동의 기록과 발급 이력이 모두 없을 때만 부재를 기록한다. 해제 시작 기록에는 `ttl = expiresAt + 10초`를 둔다. 세부 정본은 계약 §10.2.a다.
+유지: P1–P4와 활성화 전 백링크 점검 PASS는 그대로 필수다. 점검은 발급 이력이 없는 Grant도 FAIL로 본다. main 병합 전의 DEV 해제 시험(DEC-181)에는 새 판정을 쓰지 않는다.
+알려진 한계: 동의 기록과 발급 이력이 모두 사라진 계정은 연결한 적이 없는 계정과 구분하지 못한다. 이 상태는 백링크 점검과 삭제 금지로만 막는다. 수명 계산은 TTL 오차 10초 이하를 가정하며 P2로 아직 검증되지 않았다.
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
 
 ---
