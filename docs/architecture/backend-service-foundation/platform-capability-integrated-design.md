@@ -210,7 +210,7 @@ interface ExecutionOutcomePort    { ExecutionOutcome find(String executionId); }
 통합에서 정한 규칙:
 
 - `featureKey`는 서버가 `skillId`에서 찾는다. 호출자가 보낸 값을 쓰지 않는다.
-- 예약 수량은 Commerce의 정책이 정한다. Runtime은 최악 토큰 수(입력 상한·출력 상한)만 넘기고, 그 토큰 수로 최악 원가를 추정하는 일은 Commerce가 한다.
+- 예약 수량은 Commerce의 정책이 정한다. Runtime은 금액이 아니라 모델 정보와 최악 토큰 수(입력 상한·출력 상한)를 넘기고, 그 토큰 수로 최악 원가를 추정하는 일은 Commerce가 한다.
 - Commerce는 `modelRef`·`provider`로 단가 버전을 찾는다. 단가표에 없는 모델은 예약 단계에서 거부한다(§10). 이 거부를 나타내는 `GateOutcome` 값은 아직 정하지 않았다.
 - Runtime은 토큰 수만 넘긴다. 단가 버전 적용과 통화 환산은 Commerce가 한다.
 - `Unavailable`은 `NotEntitled`와 다른 값이다. 둘 다 실행을 거부하지만 사용자 안내와 경보가 다르다.
@@ -270,7 +270,7 @@ ai_execution(execution_id PK, product_id, tenant_ref, principal_ref, account_id,
              request_salt, request_hash,
              state, call_phase, settlement, product_rejected, fence, lease_until, usage_status,
              result_expires_at, created_at, closed_at)
-ai_model_call(execution_id, call_seq, model_ref, provider, billing_scope_ref, input_uncached, input_cache_read, input_cache_write, output,
+ai_model_call(execution_id, call_seq, model_ref, provider, billing_scope_ref, input_uncached NULL, input_cache_read NULL, input_cache_write NULL, output NULL,
               reference_total NULL, measure_status, disposition)
 ai_result(execution_id PK, payload, expires_at)
 ```
@@ -444,16 +444,16 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 | `RESERVED` | 확정(실행 `SUCCEEDED`)과 같은 쓰기 | `PENDING_SETTLE` | §14.8 |
 | `RESERVED` | 해제 대상 종료(`FAILED`·`CANCELLED`·`INDETERMINATE`) | `PENDING_RELEASE` | §9.4, §14.8 |
 | `PENDING_SETTLE` | 정산 완료 표시(거부 표시가 없을 때만) | `DONE` | §9.1, §9.5 |
-| `PENDING_SETTLE` | Commerce가 먼저 만료 처리, 정산 호출이 "이미 닫힘" | `DONE` | §14.8 |
-| `PENDING_RELEASE` | 해제 호출이 "이미 닫힘" 또는 해제 확인 | `DONE` | §14.8 |
+| `PENDING_SETTLE` | Commerce가 먼저 만료 처리, 정산 호출이 `AlreadyClosed`(거부 표시가 없을 때만) | `DONE` | §14.8 |
+| `PENDING_RELEASE` | 해제 호출이 `Done`·`AlreadyDone`·`AlreadyClosed` | `DONE` | §14.8 |
 | `NOT_REQUIRED` | 예약 호출 전 종료(`FAILED`·`CANCELLED`)와 같은 쓰기 | `DONE` | §14.3, §14.8 |
 | `RESERVING` | 예약 거절(`REJECTED`)과 같은 쓰기 | `DONE` | §14.3 |
 | `PENDING_SETTLE` | 제품 거부 첫 접수, 거부 표시와 같은 쓰기 | `PENDING_REVERSE` | §9.5, ADR-0029 §2.3 |
 | `DONE`(실행 `SUCCEEDED`, 거부 표시 없음) | 제품 거부 첫 접수, 같은 쓰기에서 삭제 기한 제거 | `PENDING_REVERSE` | §9.5, §14.3, ADR-0029 §2.3 |
-| `PENDING_REVERSE` | 되돌림 응답 수신(이미 반영된 응답 포함) | `DONE` | §14.7, §14.8, ADR-0029 §2.3 |
+| `PENDING_REVERSE` | 되돌림 호출이 `Done`·`AlreadyDone`·`AlreadyClosed` | `DONE` | §14.7, §14.8, ADR-0029 §2.3 |
 
-- 이미 접수된 거부의 재전송은 200으로 답하고 첫 접수를 유지한다(§8). 되돌림 응답을 모르면 `PENDING_REVERSE`로 두고 회수기가 다시 부른다(ADR-0029 §2.3).
-- 이 표에 없는 것: `RESERVED` 상태에서 거부가 오는 경우의 `settlement` 값. §14.7은 이 경우를 해제로 처리한다고만 적는다.
+- 이미 접수된 거부의 재전송은 200으로 답하고 첫 접수를 유지한다(§8). 되돌림 응답을 모르거나 `Unavailable`·`Mismatch`를 받으면 `PENDING_REVERSE`로 두고 회수기가 다시 부른다(ADR-0029 §2.3). `Mismatch`는 경보도 남긴다.
+- `settlement`가 `RESERVED`인 동안에는 제품 거부를 접수하지 않는다. 거부는 실행이 `SUCCEEDED`일 때만 받고, `SUCCEEDED`는 `PENDING_SETTLE`과 같은 쓰기로 남기기 때문이다(§8, §14.8). §14.7의 `RESERVED`는 Commerce 예약 상태다. 이때 실행은 `PENDING_REVERSE`를 거치고 예약은 `RELEASED`(사유 `PRODUCT_REJECTED`)가 된다.
 
 ### 9.2 예약 상태
 
