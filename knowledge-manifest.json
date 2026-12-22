@@ -340,6 +340,21 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "ADR-0027",
+      "type": "adr",
+      "status": "draft",
+      "status_raw": "proposed",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "superseded_scope": [],
+      "remaining_valid_scope": [
+        "ADR-0015 §7.6 Transactional Outbox 비강제 원칙, ADR-0021 Producer Outbox 소유 원칙, ADR-0023 SQS 목표 Provider·DLQ 계약은 그대로 유지"
+      ],
+      "path": "docs/adr/ADR-0027-shared-notification-outbox-and-dynamodb.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "decision-log",
       "type": "decision",
       "status": "draft",
