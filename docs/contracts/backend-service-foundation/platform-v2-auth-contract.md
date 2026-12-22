@@ -1354,9 +1354,9 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 >   - 검증(G2 호출마다): Origin 이 `DEV_AI_FE_ORIGIN` 과 정확히 같고, 토큰의 `accountId`·`jti`·`interactionUid`·`clientId`·`scope` 가 현재 access JWT 와 요청 값에 모두 일치하며, 만료 전이고 미소비일 때만 통과한다. 만료·소비·불일치는 구분하지 않고 모두 403 `CSRF_INVALID` 다. 410 `EXPIRED` 는 interaction 에만 쓴다.
 >   - 소비 결과 불명(응답 유실·타임아웃): 성공으로 보지 않는다. 핸드오프를 쓰지 않는다. 같은 토큰을 재전송하지 않는다. 동의 화면을 다시 열어 새 토큰을 받는 것만 복구다.
 >   - 403 통일의 근거: 원자 소비는 만료된 키와 소비된 키를 구분하지 못하고, 상태를 호출자에게 구분해 알리면 토큰의 존재와 상태가 노출된다. 이 근거는 저장소 종류와 무관하다.
->   - Adapter 계약: 정본 저장소는 `<env>-platform-identity` 의 해시 항목(§4.2)이다. 원자 소비는 ConsistentRead 조회 뒤 `attribute_exists`·`attribute_not_exists(consumedAt)`·`expiresAt > :now` 조건을 건 조건부 `UpdateItem`(`consumedAt = :now`) 하나로 한다(IAM 에 `DeleteItem` 이 없다). TTL 은 정리용일 뿐 판정 근거가 아니다(만료는 `expiresAt` 비교).
+>   - Adapter 계약: 정본 저장소는 `<env>-platform-identity` 의 해시 항목(§4.2)이다. 원자 소비는 ConsistentRead 조회 뒤 `attribute_exists`·`attribute_not_exists(consumedAt)`·`expiresAt > :now` 조건을 건 조건부 `UpdateItem`(`consumedAt = :now`) 하나로 한다(IAM 에 `DeleteItem` 이 없다). [Proposed · RPL-557 · DEC-187] 발효되면 같은 조건의 소비를 인증 증거 사용 기록과 하나의 `TransactWriteItems` 로 묶는다(부록 M.3). TTL 은 정리용일 뿐 판정 근거가 아니다(만료는 `expiresAt` 비교).
 >   - 구 구현 예시(정본 아님): #116 원문의 Redis `devai:consent:` 키와 `GETDEL` 소비는 이전 구현 예시다. 정본 저장소는 DynamoDB identity 테이블(MUST, 위 G4 항목)이다. Redis 는 Owner 가 되돌릴 때만 재검토한다.
-> - **G2 확정 요청(#116 원문, T1 정합).** 요청 `{"clientId", "interactionUid", "bindingHash", "consentToken", "scope"}`. `scope` 는 G5 정규화 형태만 받는다. 처리 순서: (1) Bearer 인증과 `accountId`·`jti` 확인(jti 규칙). (2) `account_status = ACTIVE`·`devAiAccess = GRANTED` 확인. (2-a) 시계 검사 1차(§10.2 (k)(나): 역행·불연속(O-2 초과)·판독기 오류, 소비 전. 실패하면 토큰을 소비하지 않고 500 `GENERAL_FAILURE`). (3) G4 토큰 검증과 원자 1회 소비. (3-a) 시계 검사 2차(소비 직후. 실패하면 토큰은 이미 소비되었으므로 500 `GENERAL_FAILURE`, 클라이언트는 새 토큰이 필요하다). `t` 는 2차 검사를 통과한 값만 쓴다. (4) 핸드오프 PutItem: `{nonceHash, accountId, bindingHash, clientId, scope, purpose = login_bridge, consentedAt = t, createdAt = t, expiresAt = t + 60, ttl}`(`scope` 는 G5 정규화 값), 조건 `attribute_not_exists(nonceHash)`. Core 는 `Consent#` 를 쓰지 않는다. (5) 응답. 확정 때 `scope` 가 토큰 레코드 값과 정확히 같지 않으면 403 `CSRF_INVALID` 다. 해제(`purpose = disconnect`) 경로에는 (2-a)·(3-a)를 적용하지 않는다.
+> - **G2 확정 요청(#116 원문, T1 정합).** 요청 `{"clientId", "interactionUid", "bindingHash", "consentToken", "scope"}`. `scope` 는 G5 정규화 형태만 받는다. 처리 순서: (1) Bearer 인증과 `accountId`·`jti` 확인(jti 규칙). (2) `account_status = ACTIVE`·`devAiAccess = GRANTED` 확인. (2-a) 시계 검사 1차(§10.2 (k)(나): 역행·불연속(O-2 초과)·판독기 오류, 소비 전. 실패하면 토큰을 소비하지 않고 500 `GENERAL_FAILURE`). (3) G4 토큰 검증과 원자 1회 소비. [Proposed · RPL-557 · DEC-187] 인증 증거 사용 기록을 같은 트랜잭션에 쓴다(부록 M.3). (3-a) 시계 검사 2차(소비 직후. 실패하면 토큰은 이미 소비되었으므로 500 `GENERAL_FAILURE`, 클라이언트는 새 토큰이 필요하다). `t` 는 2차 검사를 통과한 값만 쓴다. (4) 핸드오프 PutItem: `{nonceHash, accountId, bindingHash, clientId, scope, purpose = login_bridge, consentedAt = t, createdAt = t, expiresAt = t + 60, ttl}`(`scope` 는 G5 정규화 값), 조건 `attribute_not_exists(nonceHash)`. Core 는 `Consent#` 를 쓰지 않는다. (5) 응답. 확정 때 `scope` 가 토큰 레코드 값과 정확히 같지 않으면 403 `CSRF_INVALID` 다. 해제(`purpose = disconnect`) 경로에는 (2-a)·(3-a)를 적용하지 않는다.
 > - **G2 오류 표(#116 변경).** 400 `INVALID_REQUEST`: 형식 위반, 알 수 없는 필드, scope 비정규 형태·빈 값, 미등록 clientId, 상한 초과 scope. 401 `UNAUTHENTICATED`: Bearer 없음·무효, `jti` 없음·UUID 아님(발급·확정 두 경로에서만). 403 `CSRF_INVALID`: Origin 불일치, 토큰 없음·만료·소비됨·불일치·재사용(구분하지 않는다). 403 `DEV_AI_NOT_GRANTED`: 계정이 ACTIVE 가 아니거나 `devAiAccess` 가 `GRANTED` 가 아니다(처리 (2) 계정 상태 실패, 본문 표와 같은 뜻). [Proposed · RPL-557 · DEC-187] 403 `RECENT_LOGIN_REQUIRED`: 최근 로그인 확인 실패(발급·확정 두 경로, 동의 토큰 미소비, 부록 M.3). 410 `EXPIRED`: interaction 만료, 이미 consume 된 interaction 만. 503: Wake. 토큰 저장소 오류는 소비 여부 불명이며, 같은 요청 재전송이 403 이면 동의 화면을 다시 연다. 500 `GENERAL_FAILURE`: 그 밖의 실패, 시계 검사 1차(토큰 미소비)·2차(소비 후, 새 토큰 필요). 재시도는 새 확정 요청으로만 한다.
 > - **G3 쿼리(#116 변경).** 쿼리는 `clientId`·`interactionUid`·`bindingHash`·`scope` 네 개뿐이다. `scope` 의 출처는 OAuth 가 `/authorize` 에서 클라이언트 허용 목록으로 검증하고 interaction 에 저장한 값이다(G5). 세대 값은 싣지 않는다(F114-M01). 쿼리 값은 서명되지 않는다. 위변조 방지는 G5 결합 체인이 맡는다. 화면의 scope 는 쿼리 값이 아니라 G4 응답의 `client.scopes` 를 쓴다. 앱 이름은 고정 표에서만 가져온다.
 > **[후속 개정 RPL-446 / DEC-161 · 발효(DEC-170, 2026-12-18)]** 초기 지원 Claude·ChatGPT 우선, 최소 권한 후보 `mcp:read` 는 방향만 확정됐다. 실제 `clientId`·등록 방식·요청 scope·G5 표 값은 확인하지 못해 UNKNOWN 이며 값을 만들어 넣지 않는다. 부록 J.4.
@@ -3376,7 +3376,7 @@ flowchart LR
      - SameSite=Lax 이유: 콜백은 Google 에서 돌아오는 cross-site top-level GET 이다. Strict 면 쿠키가 전송되지 않아 로그인이 실패한다. None 은 쓰지 않는다.
    - Google authorization endpoint 로 302. redirect_uri 는 설정 고정값만 쓴다. 요청 값: response_type=code, scope=openid email profile, state, nonce, code_challenge, code_challenge_method=S256.
    - 진입값이 있으면 추가로 max_age=0 과 prompt=select_account 를 보낸다. 웹 로그인 진입은 prompt=select_account 만 보낸다.
-   - [Proposed · RPL-557 · DEC-187] 진입값이 있으면 `claims={"id_token":{"auth_time":{"essential":true}}}` 도 보낸다. max_age 를 계속 보낼지는 실측 뒤 정한다(부록 M.2).
+   - [Proposed · RPL-557 · DEC-187] 진입값이 있으면 `claims={"id_token":{"auth_time":{"essential":true}}}` 도 보낸다. max_age 를 계속 보낼지는 실측 뒤 정한다(부록 M.2). Google 이 claims 요청을 오류로 거부하는 것이 실측되면, 이 요청을 빼고 연결용 증거 없이 웹 로그인만 허용하는 방식으로 고친 뒤에만 활성화한다.
 3-1. 재인증(M3, DEC-168 충족 수단): Google 문서의 prompt 값 목록에는 login 이 없다(작성자 확인). 그래서 진입값이 있는 로그인에서는 max_age=0 이 재인증 충족 수단이다. OIDC Core 3.1.2.1 에 따르면 max_age 를 요청하면 id_token 의 auth_time 이 필수다. 실제 Google 동작(auth_time 반환, 재인증 강제)은 DEV E2E 에서 확인하는 UNKNOWN 항목이다. 확인 전에는 활성화하지 않는다. [Proposed · RPL-557 · DEC-187] 부록 M.2 가 발효되면 이 문단의 "max_age=0 이 재인증 충족 수단" 판단을 대체한다. 증거는 검증된 id_token 의 auth_time 뿐이다. 그 전에는 이 문단과 (f-1)이 유효하다.
 4. callback (순서 고정, MUST):
    - (a) error 파라미터가 있으면 상태를 소비하고 완료·오류 경로(google_denied)로 302.
@@ -3552,7 +3552,7 @@ flowchart LR
 
 (2) 연결용 최근 인증 증거(MUST). E1–E6 을 통과한 **같은** id_token 의 `auth_time` 이 아래를 모두 만족할 때만 증거로 기록한다.
 - JSON 정수다.
-- `state.createdAt − O-2 ≤ auth_time ≤ now + O-2`. 아래 경계는 기존 §L.3 (f-1)과 같다. 이 연결 요청을 시작하기 전의 인증을 다른 연결 요청에 다시 쓰지 않게 한다(작성자 제안).
+- `now − 600초 ≤ auth_time ≤ now + O-2`. now 는 콜백을 처리하는 서버 시각이다. 이 연결 요청을 시작하기 전의 인증도 이 창 안이면 인정한다. 같은 증거를 다른 연결 요청에 다시 쓰는 것은 M.3 의 사용 기록이 막는다.
 - state 에 연결 요청(진입값)이 저장돼 있다.
 
 (3) 증거가 없을 때(MUST).
@@ -3564,7 +3564,7 @@ flowchart LR
 - `prompt=select_account` 를 보낸 사실, 계정 선택, 새 id_token 과 그 `iat`, 콜백 성공과 콜백 시각, `max_age` 를 보낸 사실, 화면이나 브라우저가 보낸 주장.
 - 비밀번호를 다시 입력했는지는 요구하지 않는다. Google 이 어떤 인증 수단을 썼는지에 따라 거부하지 않는다.
 
-**한계.** `auth_time` 은 Google 이 알려 준 시각이며, 브라우저에 남아 있는 Google 로그인의 보호 수준에 의존한다. 실측으로 확인될 때까지 Google 사용자의 Claude 연결이 된다고 안내하지 않는다.
+**한계.** `auth_time` 은 Google 이 알려 준 시각이며, 브라우저에 남아 있는 Google 로그인의 보호 수준에 의존한다. auth_time 을 받더라도 Google 인증이 10분을 넘은 사용자는 연결할 수 없다. 서비스가 Google 재인증을 강제할 방법은 확인되지 않았다. Google 이 claims 요청을 오류로 거부하는 것이 실측되면, 이 요청을 빼고 연결용 증거 없이 웹 로그인만 허용하는 방식으로 고친 뒤에만 활성화한다. 실측으로 확인될 때까지 Google 사용자의 Claude 연결이 된다고 안내하지 않는다.
 
 대안 비교:
 
@@ -3579,7 +3579,7 @@ flowchart LR
 **M.3 연결 동의 전 최근 로그인 확인 (이메일·Google 공통, 제안)**
 - **연결용 최근 인증 시각(MUST).** 이메일은 서버가 비밀번호 검증에 성공한 시각이다. Google 은 M.2 (2)를 만족한 `auth_time` 이다. 콜백 시각, 세션을 연 시각, `iat` 으로 대체하지 않는다(MUST NOT). refresh family 를 만들 때 한 번만 기록하고 바꾸지 않는다. 증거가 없으면 비워 두며, 비어 있어도 로그인과 웹 사용은 그대로 된다. 클라이언트가 보낸 시각을 넣지 않는다.
 - **로그인과 연결 요청의 결합(MUST).** 로그인을 끝낼 때 서버가 그 로그인의 `interactionUid` 를 refresh family 에 함께 기록한다. Google 은 소비한 state 에 저장된 값을, 이메일은 로그인 요청의 선택 필드 값을 쓴다. 연결 요청 없이 한 로그인은 비워 둔다. 동의 토큰 발급과 확정은 요청의 `interactionUid` 가 이 기록과 같을 때만 허용한다. 기록이 비어 있으면 거부한다. 갱신은 이 값을 바꾸지 않는다.
-  - 그래서 로그인 한 번은 연결 요청 하나에만 쓸 수 있다(DEC-168). 같은 연결 요청의 재시도는 허용된다. 사용 여부를 적는 별도 항목은 두지 않는다.
+  - 그래서 로그인 한 번은 연결 요청 하나에만 쓸 수 있다. 같은 연결 요청의 재시도는 허용된다. 같은 인증 시각을 받은 두 로그인을 구분하기 위해 아래 사용 기록을 함께 둔다.
   - 로그인은 `interactionUid` 의 형식만 확인한다. 연결 요청이 실제로 있는지, 만료됐는지, 브라우저 결속이 맞는지는 기존 §10.2 확인이 그대로 맡는다.
 - **전달(MUST).** Dev AI Access JWT 에 서버가 `login_at`(연결용 최근 인증 시각, epoch 초, 비어 있으면 클레임을 넣지 않음)과 `login_interaction`(위 `interactionUid`, 비어 있으면 클레임을 넣지 않음)을 같은 길로 넣는다. 값은 refresh family 의 기록에서만 가져온다. 클레임 이름은 작성자 제안이다.
 - **갱신은 로그인이 아니다(MUST NOT).** refresh 로 받은 새 Access 도 처음 로그인의 두 값을 그대로 갖는다. 비어 있던 값을 갱신 때 채우지 않는다. `iat` 이나 갱신 시각을 최근 로그인으로 쓰지 않는다.
@@ -3591,9 +3591,13 @@ flowchart LR
 | `consent/confirm` | `−O-2 ≤ now − login_at ≤ 600초` | 요청의 `interactionUid` == `login_interaction` |
 
 - 시간 창은 두 경로 모두 10분(600초) 하나다. 미래 시각은 O-2(10초)까지만 허용하고 창의 끝은 늘리지 않는다. `login_at` 이 없거나 형식이 틀리면 거부한다(fail-closed). 동의 토큰의 수명이 남아 있어도 이 창을 넘으면 확정하지 않는다.
+- **인증 증거의 1회 사용(MUST).** 동의를 확정할 때 identity 테이블에 (accountId, `login_at`) 별 사용 기록을 조건부 PutItem 으로 쓴다. 기록에는 `interactionUid` 의 SHA-256 을 담는다. 조건은 "기록이 없거나, 기록된 `interactionUid` 해시가 이 요청과 같음"이다. 이메일과 Google 에 똑같이 적용한다.
+  - 이 쓰기와 동의 토큰 소비는 하나의 TransactWriteItems 로 한다(MUST). 사용 기록 조건이 실패하면 403 `RECENT_LOGIN_REQUIRED` 이며 동의 토큰을 소비하지 않고 핸드오프도 쓰지 않는다. 동의 토큰 조건이 실패하면 기존처럼 403 `CSRF_INVALID` 이며 사용 기록을 쓰지 않는다. 두 조건이 함께 실패하면 `CSRF_INVALID` 로 답한다.
+  - 핸드오프 쓰기가 실패했거나 응답을 잃으면, 같은 연결 요청에서 새 동의 토큰을 받아 다시 확정할 수 있다. 시간 창과 다른 검사는 그대로 적용한다.
+  - 사용 기록은 `login_at` + 600초 + O-2 전에 지우지 않는다. `ttl` 은 `login_at` + 600초 + 86400초로 두고 정리에만 쓴다. IAM 은 넓히지 않는다. 계정 상태 행에는 쓰지 않는다. 항목 키는 구현 PR 이 정한다.
 - **순서(MUST).** Bearer 인증 → 계정 상태와 이용 자격 → 최근 로그인 → 동의 토큰 발급 또는 소비. 최근 로그인에서 거부하면 동의 토큰을 소비하지 않고 핸드오프도 쓰지 않는다.
 - **거부 응답(제안).** 두 경로 모두 403 `{"error": "RECENT_LOGIN_REQUIRED"}` 이고 `Cache-Control: no-store` 다. 창 초과, 값 없음, 연결 요청 불일치를 구분하지 않는다. 401 을 쓰지 않는 이유는 화면이 토큰 갱신으로 처리해 같은 거부를 되풀이할 수 있기 때문이다. 저장소를 읽지 못하면 기존처럼 503 이다.
-- **화면 동작.** 이 응답을 받으면 토큰을 갱신하지 않고 로그인 화면으로 보낸다. 진입값 네 개를 유지해 로그인 뒤 같은 동의 화면으로 돌아온다. 이때 이메일 로그인 요청에는 진입값의 `interactionUid` 를 싣는다. 연결 요청이 만료됐으면(410) Claude 에서 다시 시작하도록 안내한다. Google 로그인 직후 같은 연결 요청에서 다시 이 응답을 받으면 자동으로 되풀이하지 않고, 지금은 Google 로그인으로 Claude 를 연결할 수 없다고 안내한다.
+- **화면 동작.** 이 응답을 받으면 토큰을 갱신하지 않고 로그인 화면으로 보낸다. 진입값 네 개를 유지해 로그인 뒤 같은 동의 화면으로 돌아온다. 이때 이메일 로그인 요청에는 진입값의 `interactionUid` 를 싣는다. 연결 요청이 만료됐으면(410) Claude 에서 다시 시작하도록 안내한다. Google 로그인 직후 같은 연결 요청에서 다시 이 응답을 받으면 자동으로 되풀이하지 않고, 지금은 Google 로그인으로 Claude 를 연결할 수 없다고 안내한다. 이 규칙은 이메일 로그인에도 적용한다. 안내에는 웹은 계속 쓸 수 있다는 점과, Claude 에서 연결을 처음부터 다시 시작하는 방법을 함께 보인다.
 - **적용하지 않는 곳.** 정상 MCP 호출, OAuth refresh, Dev AI 웹의 일반 사용, 연결 해제 경로에는 이 검사를 더하지 않는다.
 - **사용자에게 보이는 결과.** Claude 를 연결할 때는 그 연결 요청에서 새로 로그인하고, 최근 인증 시각부터 10분 안에 동의한다. 이미 웹에 로그인해 있던 사용자도 다시 로그인한다.
 
@@ -3627,8 +3631,8 @@ Google 시험은 로그인 결과와 연결 동의 결과를 따로 판정한다
 | M-T1 | 만료 전 state | 콜백을 동시에 두 번 처리 | 하나만 성공. DeleteItem 권한 없이 동작 |
 | M-T2 | E1–E6 중 하나가 어긋남(각각) | 콜백 | 로그인: 실패, 세션 없음. 동의: 해당 없음 |
 | M-T3 | `iat` 가 state 생성보다 10초·11초 이름, 서버 시각보다 10초·11초 미래(각각) | 콜백 | 10초는 허용, 11초는 거부 |
-| M-T4 | 연결 진입, `auth_time` 이 state 생성보다 10초 이름, 서버 시각보다 10초 미래(각각) | 콜백 뒤 `consent/token` | 로그인: 성공, `login_at` = `auth_time`. 동의: 허용 |
-| M-T5 | 연결 진입, `auth_time` 이 없음, state 생성보다 11초 이름, 11초 미래, 문자열·소수 등 형식 오류(각각) | 콜백 뒤 `consent/token` | 로그인: 성공, `login_at` 없음. 동의: 403 `RECENT_LOGIN_REQUIRED` |
+| M-T4 | 연결 진입, `auth_time` 이 콜백 시각보다 600초 이름, 10초 미래(각각) | 콜백 뒤 동의 | 로그인: 성공, `login_at` = `auth_time`. 동의: 시간 창 안이면 허용. 동의 때 600초를 넘으면 403 |
+| M-T5 | 연결 진입, `auth_time` 이 없음, 콜백 시각보다 601초 이름, 11초 미래, 문자열·소수 등 형식 오류(각각) | 콜백 뒤 `consent/token` | 로그인: 성공, `login_at` 없음. 동의: 403 `RECENT_LOGIN_REQUIRED` |
 | M-T6 | 연결 진입, `auth_time` 없음, 새 `iat` 과 콜백 성공 | 콜백, refresh 뒤 `consent/token` | 로그인: 성공. 동의: 403. `iat`·콜백 시각·갱신 시각으로 채우지 않음 |
 | M-T7 | 연결 요청 A 로 이메일 또는 Google 로그인 | `login_at` 부터 600초, 601초에 A 로 `consent/token` | 600초는 발급, 601초는 403 `RECENT_LOGIN_REQUIRED` |
 | M-T8 | 발급받은 동의 토큰 | `login_at` 부터 600초, 601초에 `consent/confirm`(토큰은 유효하다고 가정) | 600초는 확정, 601초는 403. 거부 때 토큰 미소비, 핸드오프 없음 |
@@ -3636,7 +3640,7 @@ Google 시험은 로그인 결과와 연결 동의 결과를 따로 판정한다
 | M-T10 | `login_at` 이 없음, 형식 오류, 정확히 10초 미래, 11초 미래(각각) | 두 경로 | 정확히 10초 미래만 허용, 나머지는 403 |
 | M-T11 | 연결 요청 A 로 한 로그인 | 연결 요청 B 로 `consent/token` | 403. A 의 재시도는 허용 |
 | M-T12 | 연결 요청 A 로 한 로그인 | A 와 B 를 동시에 `consent/token` | A 만 발급, B 는 403 |
-| M-T13 | 화면이 검사를 건너뜀 | 서버 경로를 직접 호출 | 서버가 같은 기준으로 거부 |
+| M-T13 | 화면 검사 결과가 없음 | 서버가 동의 요청을 받음 | 서버가 같은 기준으로 거부 |
 | M-T14 | 저장소 장애 | 두 경로 | 503, 동의 토큰 발급 없음 |
 | M-T15 | M.4 의 각 사건 | 사건 발생 | 감사 1건, 금지 항목 없음 |
 | M-T16 | 감사 쓰기 실패 | Google 로그인 | 세션이 열리지 않음 |
@@ -3644,7 +3648,7 @@ Google 시험은 로그인 결과와 연결 동의 결과를 따로 판정한다
 | M-T18 | 403 `RECENT_LOGIN_REQUIRED` | 화면이 다시 로그인으로 보냄 | 같은 동의 화면으로 돌아와 연결 완료. 갱신 반복 없음 |
 | M-T19 | 실제 Google DEV 클라이언트. Google 에 로그인된 상태와 로그아웃된 상태(각각) | `claims` 만, `claims` 와 `max_age=0` 을 함께 보냄(각각) | 요청이 받아들여지는지, 다시 인증하는 화면이 나오는지, `auth_time` 유무와 값이 갱신되는지 기록. 원문 토큰은 남기지 않음 |
 | M-T20 | 연결 요청 없이 한 로그인(이메일, Google 각각) | 연결 요청 A 로 두 경로 | 403. 토큰 발급·소비 없음 |
-| M-T21 | 연결 요청 없이 로그인한 브라우저 | 로그인 완료 주소를 진입값과 함께 직접 열고 동의 시도 | 403. 주소의 값은 로그인 기록을 바꾸지 않음 |
+| M-T21 | 연결 요청 없이 한 로그인 | 진입값이 있는 완료 화면에서 동의 요청 | 403. 주소의 값은 로그인 기록을 바꾸지 않음 |
 | M-T22 | 두 계정과 두 탭에서 연결 요청 A, B 로 각각 로그인 | 한쪽 로그인으로 다른 쪽 연결 요청에 동의 | 403. 자기 연결 요청만 허용 |
 | M-T23 | 연결 요청 A 로 발급받은 동의 토큰 | `interactionUid` 를 B 로 바꿔 `consent/confirm` | 403. 토큰 미소비, 핸드오프 없음. 이후 A 로는 확정 가능 |
 | M-T24 | 인증 전 계정이 정지 등 INACTIVE 아님, 자격 회수, 회수 미완료 표식, 상태 행 없음(각각) | Google 가입의 이메일 잠금 인수 | general_error. 새 계정, 잠금 변경, 인수 감사 모두 없음 |
@@ -3654,6 +3658,11 @@ Google 시험은 로그인 결과와 연결 동의 결과를 따로 판정한다
 | M-T28 | `login_at`, `login_interaction` 이 있는 Access | 기존 Dev AI Access 검증기로 검증 | 통과하고 기존 경로의 결과가 같음 |
 | M-T29 | 이메일 로그인 요청의 `interactionUid` 가 없음, 정상, 형식 오류 | `session/login` | 없음과 정상은 기존 응답과 같음. 형식 오류는 계정과 무관하게 400 |
 | M-T30 | 웹 로그인 진입(연결 요청 없음), `auth_time` 있음과 없음(각각) | 콜백, 웹 사용, 동의 시도 | 로그인: 둘 다 성공하고 웹 사용 정상. 동의: 둘 다 403 |
-| M-T31 | 연결 요청 A 에서 인증한 뒤 새 연결 요청 B 시작, Google 이 같은 `auth_time` 을 다시 보냄 | B 의 콜백 뒤 `consent/token` | 로그인: 성공. 동의: `auth_time` 이 B 의 state 생성보다 10초 넘게 이르면 403 |
+| M-T31 | 연결 요청 A 에서 확정에 쓴 `auth_time` 을 B 가 다시 받음 | B 의 콜백 뒤 `consent/confirm` | 로그인: 성공. 동의: B 확정 403 `RECENT_LOGIN_REQUIRED`, 동의 토큰 미소비, 핸드오프 없음 |
 | M-T32 | 패스키 등 비밀번호가 아닌 수단으로 방금 인증, 유효한 `auth_time` | 연결 진입 콜백 뒤 `consent/token` | 로그인: 성공. 동의: 허용 |
-| M-T33 | Google 로그인 직후 같은 연결 요청에서 403 을 다시 받음 | 화면 처리 | 로그인을 자동으로 되풀이하지 않고 안내를 보임 |
+| M-T33 | Google 또는 이메일 로그인 직후 같은 연결 요청에서 403 을 다시 받음 | 화면 처리 | 로그인을 자동으로 되풀이하지 않고 안내를 보임. 웹 계속 사용과 연결을 다시 시작하는 방법 포함 |
+| M-T34 | 연결 요청 A, B 가 같은 `auth_time` 과 각자의 동의 토큰을 가짐 | 동시에 `consent/confirm` | 하나만 성공. 다른 하나는 토큰 미소비, 핸드오프 없음 |
+| M-T35 | A 확정은 성공했으나 응답을 잃음 | A 에서 새 동의 토큰을 받아 다시 확정 | 시간 창 안이면 허용 |
+| M-T36 | A 의 사용 기록과 토큰 소비 뒤 핸드오프 쓰기 실패 | A 에서 새 동의 토큰을 받아 다시 확정 | 시간 창 안이면 허용 |
+| M-T37 | 같은 계정, 두 기기의 서로 다른 `auth_time` | 늦은 것부터 차례로 확정 | 둘 다 허용 |
+| M-T38 | A 가 동의 없이 떠남, B 가 같은 `auth_time` 을 받음 | B 확정 뒤 A 확정 | B 는 허용, 이후 A 는 403 |
