@@ -1,0 +1,576 @@
+# Platform Capability 통합 설계: Entitlement · Usage/Billing · Shared AI Agent Runtime
+
+- 상태: **Proposed (초안, 미커밋)**. 이 문서는 어떤 구현·배포도 승인하지 않는다.
+- 작성일: 2026-12-22
+- 기준: `harness-foundation-docs` `origin/dev` 26791f6, `platform-services` `origin/dev`
+- 범위 밖: 가격, 플랜 이름, 무료 제공량, Trial 기간, 결제 Provider 선택. 이 값들은 Owner 제품 결정이며 공개 저장소에 적지 않는다.
+- 선행 정본: ADR-0012·0017(Commerce 경계와 구현 유예), ADR-0018(Shared AI 배치), ADR-0023(SQS), ADR-0024(Membership·Role은 제품, 상업 Entitlement는 Commerce. 검토 중이며 발효 전), ADR-0025·0026(Relational-first 설계, DynamoDB-first Runtime, Proposed), shared-ai-architecture ADR-0001~0009.
+
+## 0. 결론
+
+**해결할 문제.** 서버가 비용을 내는 AI 기능을 세 제품(Dev AI, Finance, Carelog)에 열려면 세 가지가 필요한데 지금은 없다.
+
+1. 누가 어떤 고비용 기능을 쓸 수 있는지 판정하는 공통 정본(Entitlement).
+2. 약속한 횟수·잔액을 넘기지 않고, 결과를 못 받으면 차감하지 않고, 두 번 차감하지 않는 기록(Usage·Quota·Credit).
+3. 중복 요청·크래시·응답 유실에도 "실행됐는지, 비용이 나갔는지"를 답할 수 있는 실행 상태(Agent Runtime).
+
+**제안.**
+
+- 새 서비스·저장소·프레임워크를 만들지 않는다. `platform-core` 안에 Gradle 모듈 `:commerce`를 추가하고 기존 `:shared-ai`를 확장한다.
+- DynamoDB 테이블은 2개다. Commerce용 1개, 실행 상태용 1개. 큐는 추가하지 않는다.
+- 모든 허용·차감 판정은 DynamoDB 조건부 트랜잭션으로 동기 처리한다. Outbox와 SQS는 판정 경로에 넣지 않는다.
+- 첫 구현 대상은 Finance 일반 분석 1건이고, 사용 단위는 횟수(Quota)다. Credit 원장은 같은 틀에 나중에 추가한다.
+- 기존 Dev AI `GRANTED`는 그대로 둔다. Commerce로 복사하거나 옮기지 않는다.
+
+**버리는 것.** 자동 재시도로 얻는 성공률, 캐시로 얻는 판정 지연 단축, 제품 간 공용 지갑(Owner가 정하기 전까지).
+
+**먼저 필요한 Owner 결정.** ADR-0017의 Commerce 구현 유예를 푸는 결정이 없으면 `:commerce` 코드는 시작할 수 없다(§12).
+
+## 1. 현재 상태와 Gap
+
+| 영역 | 분류 | 사실 |
+|---|---|---|
+| Dev AI 접근 자격(`devAiAccess=GRANTED`) | 구현 완료 | DynamoDB `account_status`가 정본. 운영자 수동 부여만 있고 자동 부여는 없다 |
+| Dev AI 자격 운영 절차 | 부분 구현 | 부여·회수 운영 절차의 보완 사항은 별도 티켓으로 다룬다 |
+| 상업 Entitlement | 설계만 존재 | ADR-0012·0024에 소유 경계만 있다. 코드·테이블 없음 |
+| Usage 기록 | 부분 구현 | 모델 호출 1건의 토큰 수(`ModelUsage`)만 있다. 계정별 기록 없음 |
+| Quota·Credit·구독·결제 | 미구현 | Finance 제품 정책 초안만 있다 |
+| Shared AI 실행 | 부분 구현 | 동기 1회 호출, Skill Registry, 근거 구조. 상태 저장·중복 방지·취소·Tool 승인 없음 |
+| 공통 DynamoDB 트랜잭션 모듈 | 구현 완료 | `:foundation-dynamo`. 아직 쓰는 모듈은 없다 |
+| 공통 Outbox | 부분 구현 | 공통 모듈과 계약 시험이 2026-12-22 dev에 병합됐다(RPL-599). 발행 중계, 실패 재처리, SQS 연결은 후속이다. 그 전에는 소비자 연결을 완료로 보지 않는다 |
+| SQS | 부분 구현 | Audit용 Terraform만 있고 기본 꺼짐 |
+| oh-my-ai-fe, AWS 실제 배포 상태 | 확인 불가 | 저장소 미부착, 조회 권한 밖 |
+
+기존 계약과 어긋나는 곳:
+
+| # | 내용 | 처리 |
+|---|---|---|
+| C1 | Commerce 구현은 유예가 현행(ADR-0017) | 새 ADR(Proposed)과 Owner 승인이 먼저 |
+| C2 | DEC-119(Aurora 정본)는 현행이 아니다. 현행은 DynamoDB `account_status` | 이 문서는 현행만 인용. DEC-119·DEC-154 표기 정리는 별도 문서 정리 작업 |
+| C3 | 두 번째 제품 자격의 저장 형태가 DEC-120과 전환 설계 문서에서 다르다 | DEC-120 우선. 상업 Entitlement는 `account_status`에 넣지 않는다 |
+| C4 | Shared AI 실행 위치(ECS·Lambda)가 ADR-0026에 비어 있다 | 전용 Lambda 후보 우선, ECS는 호환(§12, ADR-0029 §2.5) |
+| C5 | 공통 모델은 "항상 있는 기본 권한"을 전제하지 않는다 | 기본 자격을 코드에 넣지 않고 Grant로만 부여. 제품 정책과의 정합은 제품 문서에서 확인 |
+| C7 | ADR-0024는 상업 Entitlement를 "개인 BillingSubject 기반"으로 적는다. 이 설계는 자격 키를 계정으로 둔다 | 이 설계의 제안이다. ADR 후보에서 차이와 이유를 명시하고 승인받는다 |
+| C6 | Finance v1 클라이언트는 응답 필드가 정확히 일치해야 받는다 | 새 필드는 HTTP v2 계약에만 추가 |
+
+## 2. 요구사항과 사용 사례
+
+기능 요구:
+
+- R1. 가입·이메일 인증·로그인만으로는 어떤 고비용 기능도 열리지 않는다.
+- R2. 자격은 계정·제품·기능 단위로 부여·만료·회수되고, 모든 변경에 행위자와 사유가 남는다.
+- R3. 서버가 비용을 내는 실행은 시작 전에 몫을 예약하고, 결과가 저장되면 정산, 결과가 없으면 해제한다.
+- R4. 같은 요청은 한 번만 실행되고 한 번만 차감된다.
+- R5. 사용자 사용량(건수)과 내부 원가(토큰·통화)는 다른 기록이다.
+- R6. 사용자가 자기 AI 구독으로 MCP를 부르는 경로는 예약·원가 기록을 만들지 않는다. 호출 수만 근사 집계한다.
+- R7. 저장소 장애 때 고비용 기능은 거부하고, 비용이 없는 기존 기능은 유지한다.
+
+비기능 요구:
+
+- 판정은 강한 일관성 읽기와 조건부 쓰기로만 한다. 캐시 없음.
+- 상시 서버를 전제하지 않는다. 실행과 데이터, 회수 작업 모두 Lambda와 DynamoDB On-demand가 기준이다. 현행 ECS는 전환 기간의 호환 실행 환경이다(§4).
+- 관계형 모델로 먼저 설계하고 DynamoDB 물리 모델로 옮긴다. 나중에 관계형으로 이전할 수 있게 원장은 추가 전용으로 둔다.
+
+첫 사용 사례:
+
+| 순서 | 사례 | 비용 주체 | 사용 단위 |
+|---|---|---|---|
+| 1 | Finance 일반 분석 | 플랫폼 | 완료된 분석 1건 |
+| 2 | Dev AI 고비용 도구(예: 벡터 검색) | 플랫폼 | 호출 1건 |
+| 3 | Dev AI 일반 MCP 도구(사용자 자기 AI) | 사용자 구독 | 집계만, 예약 없음 |
+| 보류 | Carelog AI | — | 실제 환자 데이터 사용은 금지 유지 |
+
+## 3. Capability Map과 책임
+
+| 책임 | 답하는 질문 | 소유·정본 | 하면 안 되는 일 |
+|---|---|---|---|
+| Identity 계정 상태 | 계정이 살아 있는가 | Identity `account_status` | 요금·한도 판단 |
+| 제품 접근·Membership·Role | 이 제품·조직·자료에 들어올 수 있는가 | 각 제품. Dev AI만 Identity `devAiAccess` | 유료 여부로 역할 부여 |
+| Entitlement | 이 고비용 기능을 지금 쓸 자격이 있는가 | `:commerce` entitlement | 제품 접근 허용, 자료 소유권 판단, 남은 횟수 계산 |
+| Usage 예약·Quota·Credit | 이번 실행 몫이 남았는가 | `:commerce` usage·credit | 자격 부여, "분석 완료" 판단 |
+| Subscription·Payment | 약정이 살아 있는가, 돈을 받았는가 | `:commerce` subscription(나중). 결제 사실은 Provider | 요청 시점의 허용 판단 |
+| 실행 상태 | 실행됐는가, 모델에 보냈는가, 결과가 있는가 | `:shared-ai` 포트, `:app` DynamoDB 어댑터 | 사용자 차감 규칙, Credit 환산 |
+| 토큰 사용량 | 호출 1건에 몇 토큰인가 | `:shared-ai` 호출 기록 | 통화 환산의 확정 |
+| 원가 | 우리가 얼마를 냈는가(계산값) | `:commerce` 원가 기록. 확정액은 Provider 청구서 | 사용자 차감 |
+| 감사 | 누가 무엇을 바꿨는가 | 변경과 같은 트랜잭션의 감사 항목 | 판정 입력 |
+
+## 4. 시스템 구조
+
+```text
+[Product BE / Dev AI MCP Lambda]
+   1 토큰 검증 · 2 계정 ACTIVE · 3 제품 접근/Role · 4 자료 소유권     (제품 소유)
+        │  accountId, productId, tenantRef, requestId
+        ▼
+[Shared AI Runtime]  ── 포트 ──▶ [:app 어댑터] ──▶ [:commerce]
+   5 실행 접수(요청 키 중복 판정)
+   6 Usage 예약  = 자격 판정 + Quota/Credit 예약 (한 트랜잭션)
+   7 모델 호출 직전 재확인(취소 요청, 남은 시간, 다단계면 계정·제품 접근·자격)
+   8 "보냄" 선기록 → 모델 호출 → 결과 확정 + "정산 대기" 동시 기록
+   9 정산 또는 해제 (멱등), 원가 기록
+        ▼
+  10 (소비자가 생기면) Outbox 이벤트 → 알림·리포트
+```
+
+단계별 저장소·트랜잭션·정본·복구:
+
+| 단계 | 저장소 | 쓰기 단위 | 정본 | 실패 시 |
+|---|---|---|---|---|
+| 1~4 인증·계정·제품 접근·소유권 | Identity, 각 제품 | 없음(읽기) | Identity, 제품 | 거부. 확인 불가도 거부 |
+| 5 접수 | 실행 상태 테이블 | 트랜잭션 1회(요청 키 + 실행 항목) | 실행 상태 | 조건 실패면 기존 상태 반환. 응답 불명이면 같은 요청 번호로 재조회 |
+| 6 예약 | Commerce 테이블 | 트랜잭션 1회(예약 + 자격 HEAD 확인 + Quota) | Commerce | 거절이면 `REJECTED`. 응답 불명이면 실행하지 않고 해제 대기 |
+| 7 재확인 | 실행 상태(읽기), 다단계면 Commerce 판정 | 없음 | 각 소유자 | 실행하지 않고 해제 |
+| 8 호출 | 실행 상태 테이블 | 조건부 쓰기 2회(보냄, 확정) | 실행 상태 | 보냄 뒤 응답을 모르면 결과 불명. 재호출 없음. 모델은 성공했어도 확정 쓰기를 확인하지 못하면 결과를 돌려주지 않고 503으로 끝낸다 |
+| 9 정산·해제·원가 | Commerce 테이블 | 트랜잭션 1회씩, 멱등 | Commerce | 회수 작업이 다시 부른다 |
+| 10 이벤트 | 발행자 자신의 테이블 Outbox | 각 이벤트의 원인이 된 쓰기와 같은 트랜잭션 | 발행자 | 최소 한 번 전달. 판정에 쓰지 않는다 |
+
+5·6·8·9는 서로 다른 API 호출이고 서로 다른 트랜잭션이다. 전체를 하나의 원자적 처리로 보지 않는다. 사이의 어긋남은 §9의 멱등 호출과 회수 작업이 메운다.
+
+- `:shared-ai`와 `:commerce`는 서로 의존하지 않는다. `platform-core`의 경계 검사가 기능 모듈 간 의존을 막는다. `:shared-ai`가 자기 포트를 선언하고 `:app`이 Commerce 구현을 끼운다.
+- 6단계가 자격과 한도의 유일한 허용 판정이다. 별도의 "자격 조회 후 실행"은 화면 안내용이고 실행 허가로 쓰지 않는다. 두 번의 호출로 나누면 그 사이에 회수가 끼어든다.
+- 접수(5)를 예약(6)보다 먼저 한다. 예약 뒤 크래시해도 접수 기록이 남아 회수기가 예약을 찾는다.
+- 재전송은 접수(5)에서 기존 상태·결과를 돌려주고 끝난다. 단, 인증된 주체와 요청 지문(Skill·범위·주체·질문의 salt 포함 해시)이 저장된 값과 모두 같을 때만이다. 하나라도 다르면 409 `PAYLOAD_MISMATCH`로 거부하고 결과를 주지 않는다. 이미 만들어진 결과는 자격이 끝나도 조회할 수 있으므로 재전송에는 1~4단계만 다시 적용한다.
+- 비동기·다단계 실행을 열면 비용이 드는 단계마다 2·3단계와 자격을 다시 확인한다. 접수 때의 허용을 저장해 재사용하지 않는다.
+
+큐와 Outbox:
+
+- 첫 구현에는 새 SQS 큐가 없다. ADR-0023의 사용 사례별 원칙에 따라, 소비자가 실제로 생길 때 큐를 따로 판단한다. Audit·Notification 큐와 합치지 않는다.
+- Outbox는 리포트·알림 이벤트에만 쓴다. 잔액과 한도의 정확성은 Outbox에 의존하지 않는다.
+- 만료 회수는 EventBridge 일정 → Lambda다. 이것은 새 인프라이므로 운영 승인 대상이다. **회수 작업이 돌기 전에는 새 접수·예약 스위치를 켜지 않는다.** 횟수 제한만 있는 1단계에도 적용한다. 회수 작업은 같은 `platform-core` 산출물을 별도 진입점으로 실행하며 새 배포 단위를 만들지 않는다.
+
+배치:
+
+- 1단계는 기존 `:app` 산출물에 포함하고 기능 스위치 기본값을 꺼짐으로 둔다. 같은 산출물이 Identity Lambda에도 쓰이므로 필수다.
+- 스위치는 둘로 나눈다. "새 접수" 스위치와 "회수·정산" 스위치다. 끌 때는 새 접수만 끄고 회수·정산은 계속 돌린다. 함께 끄면 예약이 묶인다. 예약만 건너뛰고 실행하는 우회 설정은 두지 않는다.
+- Dev AI MCP(Node Lambda)와 제품 BE는 테이블을 직접 읽지 않고 내부 HTTP API를 부른다.
+- Shared AI의 목표 실행 위치는 Identity와 분리된 Shared AI 전용 Lambda 후보다(Owner 결정 2026-12-22). 저장소와 모듈, 산출물은 그대로 쓰고 실행 단위만 나눈다. 새 서비스·저장소를 만들지 않는다. 현행 Platform Core(ECS)는 전환 기간에 같은 코드를 실행하는 호환 환경으로 둘 수 있다. 확정 기준과 ADR-0018과의 관계는 ADR-0029 §2.5에 있다.
+- 정산은 어느 실행 환경에서도 "응답 뒤 같은 프로세스가 이어서 한다"에 기대지 않는다. Lambda는 응답 뒤 동결되고 ECS는 유휴 정지로 종료될 수 있다. 보장은 영속 상태, 멱등 정산, 회수 작업 세 가지다. 응답 뒤 즉시 정산은 지연을 줄이는 최적화일 뿐이다.
+- 실행이 제한 시간·종료·크래시로 끊기면 `SENT` 전은 `FAILED`, `SENT` 뒤는 결과 불명으로 회수기가 끝내고 예약을 해제한다. ECS에서는 진행 중 실행을 유휴 판정에 반영하고 ADR-0018 §10의 격리 조건(AI 전용 제한 executor, 동시성 한도, Identity readiness 분리)을 지킨다. 전용 Lambda에서는 함수 제한 시간과 예약 동시성이 그 역할을 한다.
+- Provider 제한 시간은 앞단 통합 제한 시간보다 짧게 잡는다. 지금은 둘 다 30초 근처라 결과 불명이 가장 자주 생기는 구성이다.
+- 서비스 간 인증은 AWS IAM 서명(SigV4)을 우선 채택한다(Owner 결정 2026-12-22). 기존 서비스 간 비밀값은 재사용하지 않는다(ADR-0019). 실제 진입점이 IAM 인증을 지원하는지는 구현 전에 확인하고, IAM 권한 변경은 운영 세션에 요청한다.
+- 서비스 인증은 "어느 서비스가 불렀는가"만 증명한다. 사용자·테넌트·제품 권한은 호출한 제품이 확인한 뒤 실행 맥락(`ExecutionContext`)으로 넘기고, Runtime은 호출 서비스가 그 제품 범위를 대리할 수 있는지 다시 확인한다. 서비스 인증이 통과했다는 사실로 사용자 권한을 추정하지 않는다.
+
+## 5. 모듈과 포트
+
+```text
+platform-core/
+  commerce/                 (신규, 기능 모듈. 의존은 :foundation-* 만)
+    entitlement/            카탈로그, Grant, 판정
+    usage/                  예약 상태 기계, Quota, 원가 기록
+    credit/                 원장, 계정 (나중)
+    subscription/           구독, Webhook (나중)
+  shared-ai/                (확장) 실행 상태 기계, 포트 선언
+  app/                      DynamoDB 어댑터, :shared-ai ↔ :commerce 연결 어댑터
+```
+
+`:shared-ai`가 선언하는 포트(Commerce 타입을 노출하지 않는다):
+
+```kotlin
+interface UsageGatePort {
+    fun reserve(request: GateRequest): GateOutcome
+    fun settle(executionId: String, usage: CallUsage): CloseOutcome
+    fun release(executionId: String, reason: ReleaseReason, usage: CallUsage?): CloseOutcome
+}
+// GateRequest(executionId, accountId, productId, featureKey, tenantRef, worstCaseCostPico, expiresAt)
+// GateOutcome : Reserved | NotEntitled | Exhausted(resetAt?) | AlreadyClosed | Unavailable
+// CallUsage   : Known(inputTokens, outputTokens, modelRef) | Unknown(modelRef)
+// CloseOutcome: Done | AlreadyDone | AlreadyClosed | Mismatch | Unavailable
+```
+
+`:commerce`가 제공하는 포트:
+
+```java
+interface EntitlementDecisionPort { Decision decide(AccountId a, ProductId p, FeatureKey f); }   // Allowed | Denied | Unavailable
+interface EntitlementCommandPort  { GrantResult grant(GrantCommand c); RevokeResult revoke(...); }
+interface UsageReservationPort    { reserve / settle / release / extend }
+interface ModelCostRecorder       { void record(ModelCallCost cost); }
+interface ExecutionOutcomePort    { ExecutionOutcome find(String executionId); }   // Commerce → 실행 상태 조회, :app이 연결
+```
+
+통합에서 정한 규칙:
+
+- `featureKey`는 서버가 `skillId`에서 찾는다. 호출자가 보낸 값을 쓰지 않는다.
+- 예약 수량은 Commerce의 정책이 정한다. Runtime은 최악 원가 추정만 넘긴다.
+- Runtime은 토큰 수만 넘긴다. 단가 버전 적용과 통화 환산은 Commerce가 한다.
+- `Unavailable`은 `NotEntitled`와 다른 값이다. 둘 다 실행을 거부하지만 사용자 안내와 경보가 다르다.
+- 실패한 실행에는 사용량이 없을 수 있다. 0이 아니라 `Unknown`으로 넘긴다.
+- `settle`은 사용자 몫을 차감으로 확정한다. `SUCCEEDED`일 때만 부른다. 그 밖의 종료는 `release`를 부르고, 발생한 토큰은 `release`의 `usage`로 넘겨 원가만 기록한다(§9.4 표).
+
+## 6. 논리 데이터 모델 (관계형 기준)
+
+```text
+entitlement_grant(grant_id PK, account_id, product_id, feature_key, source_type, source_ref,
+                  limit_policy_key, valid_from, valid_until NULL, status, revoked_at, revoked_reason, version)
+  UNIQUE(account_id, product_id, source_type, source_ref, feature_key)
+entitlement_audit(audit_id PK, account_id, product_id, grant_id, action, operator_ref, reason_code, at)
+
+billing_subject(billing_subject_id PK, account_id UNIQUE, type)   -- 첫 범위는 개인뿐
+
+usage_reservation(reservation_id PK, billing_subject_id, product_id, feature_key, unit, amount, origin,
+                  execution_id, request_hash, state, entitlement_revision, expires_at, closed_at)
+quota_window(billing_subject_id, product_id, feature_key, window_id, used, held, starts, indeterminate)  PK(앞 4개)
+model_call_cost(execution_id, call_seq, model_ref, input_tokens, output_tokens, price_version,
+                cost_pico NULL, cost_status, cost_bearer, channel)  PK(execution_id, call_seq)
+
+credit_account(billing_subject_id, product_id, available, reserved, ledger_seq, version)      -- 나중
+credit_ledger(billing_subject_id, product_id, seq, type, delta, balance_after, ref, actor, reason)  -- 추가 전용
+subscription(provider, provider_subscription_id PK, billing_subject_id, product_id, state, period_end)  -- 나중
+
+ai_execution(execution_id PK, product_id, tenant_ref, principal_ref, account_id, skill_id, request_key_hash UNIQUE,
+             request_salt, request_hash,
+             state, call_phase, settlement, fence, lease_until, usage_status, created_at, closed_at)
+ai_model_call(execution_id, call_seq, model_ref, input_tokens NULL, output_tokens NULL, disposition)
+ai_result(execution_id PK, payload, expires_at)
+```
+
+- 자격 키는 `account_id`다. 운영자·베타 부여에는 결제 주체가 없다.
+- 사용량·잔액 키는 `billing_subject_id`다. 첫 범위는 개인 결제 주체뿐이고 계정과 1:1로 둔다. 1:1은 이 설계의 제안이다(ADR-0024는 논리 참조라고만 적는다). 조직 결제는 범위 밖이다.
+- 계정과 결제 주체의 연결은 `billing_subject` 매핑이 정본이다. `account_id` 유일 조건으로 한 번만 만들고, 예약 전에 강한 일관성으로 읽는다. 운영자·베타 부여로 시작한 계정도 첫 예약 전에 같은 방식으로 만든다. 동시에 두 요청이 와도 조건부 생성에서 하나만 이기므로 한도 항목이 둘로 갈라지지 않는다.
+- 요청 키와 예약 항목은 제품의 최대 재전송 기간보다 길게 보관한다. 정산이 끝나기 전에는 지우지 않는다. 요청 키는 실행 항목과 같은 시점에 만료한다.
+- 겹치는 Grant는 더하지 않는다. 우선순위가 가장 높은 한도 정책 하나만 쓴다.
+- 회수는 되돌리지 않는다. 다시 부여하려면 새 출처 번호로 새 Grant를 만든다.
+- 단위는 모두 정수다. 원가는 pico-USD와 단가 버전으로 적는다.
+- 질문 원문은 저장하지 않는다. 결과는 재조회에 필요한 짧은 기간만 둔다(기간은 Owner 결정).
+
+## 7. DynamoDB 물리 설계
+
+### 7.1 `<env>-platform-commerce` (On-demand, PITR, 삭제 방지)
+
+| 항목 | pk | sk |
+|---|---|---|
+| 자격 HEAD | `ENT#<accountId>#<productId>` | `HEAD` (`revision`) |
+| Grant | 위와 같음 | `GRANT#<featureKey>#<grantId>` |
+| 출처 유일성 | 위와 같음 | `SRC#<sourceType>#<sourceRef>#<featureKey>` |
+| 자격 감사 | 위와 같음 | `AUDIT#<시각>#<auditId>` |
+| 결제 주체 매핑 | `ACCT#<accountId>` | `BS` (`billingSubjectId`, 생성 조건 `attribute_not_exists(pk)`) |
+| Quota | `BS#<billingSubjectId>#P#<productId>` | `QUOTA#<featureKey>#<windowId>` (`used`, `held`, `occupied`, `starts`, `indeterminate`) |
+| 예약 | 위와 같음 | `RSV#<reservationId>` |
+| Credit 계정·원장·업무 키 (나중) | 위와 같음 | `CREDIT` / `LED#<seq>` / `OP#<operationId>` |
+| 원가 | `COST#<executionId>` | `CALL#<callSeq>` |
+| 구독·Webhook (나중) | `SUB#…` / `WH#…` | `META` |
+
+- GSI는 희소 `due-index` 1개다. 회수할 예약, 처리할 Webhook, 일별 원가, (발행 중계가 생긴 뒤) Outbox 대기를 접두사로 나눈다.
+- `reservationId`는 길이를 붙인 `billingSubjectId`·`productId`·멱등 키의 SHA-256이다. Runtime을 거치는 실행은 멱등 키로 `executionId`를 쓴다. Runtime을 거치지 않는 호출자는 자기 `requestId`를 쓴다.
+- 조건식은 산술을 지원하지 않는다. Quota는 `occupied`(used+held)를, Credit은 `available`을 저장해 비교한다.
+- TTL로 자격 만료를 처리하지 않는다. TTL 삭제는 시각을 보장하지 않는다.
+- 백업 시점 복원을 하면 그 뒤의 회수가 사라진다. 복원 절차는 트래픽 차단 → 복원 → 감사 기록 기준으로 회수 재적용 → 재개 순서다. 회수 기록의 사본을 테이블 밖에도 둔다.
+- `ClientRequestToken`은 10분만 유효하므로 업무 멱등에 쓰지 않는다. 항목 존재 조건으로 보장한다.
+- 자격 확인과 예약을 한 트랜잭션으로 묶을 수 있는 조건: 같은 AWS 계정·리전의 테이블, 동작 100개 이하, 요청 4MB 이하, 한 항목에 동작 1개(자격 HEAD는 확인만 하고 같은 트랜잭션에서 고치지 않는다), 인덱스가 아닌 기본 키로 지정. 전역 테이블 간에는 묶을 수 없다.
+- 원가 단위 pico-USD의 근거: 단가는 "토큰 100만 개당 USD"로 공시되므로 토큰 1개 단가는 `USD × 1,000,000` pico-USD 정수가 된다. 공시 단가가 소수 6자리 이하이면 손실이 없다. 호출 1건(토큰 1천만 개 가정)의 원가는 부호 있는 64비트 정수 한도에 3자릿수 이상 여유가 있다. 기간 합계는 약 920만 USD에서 넘치므로 합계는 임의 정밀도(DynamoDB Number 38자리, 코드는 BigInteger)로 계산하고 곱셈은 넘침 검사를 한다. JavaScript에서는 문자열이나 BigInt로 다룬다. 실제 단가표는 구현 때 Provider 공시와 대조해 단가 버전으로 고정한다.
+
+### 7.2 `<env>-platform-ai-execution` (On-demand, 삭제 방지)
+
+| 항목 | pk | sk |
+|---|---|---|
+| 실행 | `EXEC#<executionId>` | `META` |
+| 모델 호출 | 위와 같음 | `CALL#<seq>` |
+| 결과 | 위와 같음 | `RESULT` |
+| 요청 키 | `REQ#<sha256(productId, tenantRef, requestId)>` | `REQ` |
+
+- 희소 GSI `due-index` 1개(`KEYS_ONLY`). 진행 중이거나 정산이 남은 실행만 들어간다.
+- 계정별 목록·통계 인덱스는 만들지 않는다. 리포트는 Commerce 기록에서 만든다.
+
+두 테이블을 한 트랜잭션으로 묶지 않는다. Shared AI가 Commerce 테이블 구조를 알게 되고 나중에 분리할 수 없기 때문이다. 어긋남은 §9의 복구 규칙으로 메운다.
+
+## 8. API와 이벤트 계약
+
+내부 HTTP(제품 BE, Dev AI MCP Lambda → Platform):
+
+| API | 용도 | 비고 |
+|---|---|---|
+| `POST /internal/commerce/v1/entitlement-decisions` | 화면 표시·사전 안내 | 조회. 실행 허가가 아니다 |
+| `POST /internal/commerce/v1/usage-reservations` | Runtime을 거치지 않는 고비용 기능의 예약 | 자격 판정 포함. 아래 중복 응답 표를 따른다 |
+| `POST /internal/commerce/v1/usage-reservations/{id}/settle` · `/release` | 정산·해제 | 멱등 |
+| Shared AI 실행 HTTP v2 | 접수·실행·재조회 | v1은 그대로 유지. 새 필드는 v2에만 |
+
+예약 API의 중복 응답(Runtime을 거치지 않는 호출자 계약):
+
+| 기존 예약 | 응답 | 호출자의 실행 |
+|---|---|---|
+| 없음 | `Reserved` | **이때만 실행한다** |
+| 요청 지문이 다름 | `IDEMPOTENCY_CONFLICT` | 안 함 |
+| 진행 중, 같은 `executionId` | `OWNED` | 같은 프로세스가 예약 응답을 못 받아 재시도한 경우에만 계속 |
+| 진행 중, 다른 `executionId` | `IN_PROGRESS` | 안 함 |
+| 정산됨 | `ALREADY_SETTLED` | 안 함. 저장된 결과를 준다 |
+| 해제·만료됨 | `ALREADY_CLOSED` | 안 함. 새 `requestId`가 필요하다 |
+
+- 호출자는 시도마다 새 `executionId`를 만든다. `requestId`를 `executionId`로 재사용하지 않는다. 재전송이 `OWNED`로 보여 두 번 실행되는 일을 막기 위해서다.
+- 프로세스 재시작 뒤의 `OWNED`는 "아직 유료 호출을 안 했다"는 뜻이 아니다. 호출 여부를 기록하지 않는 호출자는 `OWNED`에서도 실행하지 않는다.
+
+- `decision`이 정확히 `ALLOW`일 때만 허용한다. 시간 초과·해석 불가는 거부다.
+- 사용자에게는 `FEATURE_NOT_ENTITLED`만 준다. 상세 사유와 `revision`은 내보내지 않는다.
+- MCP에서는 자격 거부에 HTTP 401을 쓰지 않는다. 401은 재인증 신호다. 도구 결과의 오류로 돌려준다.
+- 호출자가 다른 제품의 기능을 물으면 거부한다. 호출자 신원에서 제품을 정하고 요청 본문을 믿지 않는다.
+
+이벤트(Outbox, 소비자가 생기면):
+
+| 이벤트 | 발행 시점 | 용도 |
+|---|---|---|
+| `entitlement.granted` / `entitlement.revoked` | 부여·회수 트랜잭션 | 알림, 리포트 |
+| `usage.settled` / `usage.released` | 정산·해제 트랜잭션 | 리포트 |
+| `ai.execution.finalized` | 실행 확정 트랜잭션 | 리포트 |
+
+이벤트는 최소 한 번 전달이고 순서를 보장하지 않는다. 소비자는 `eventId`로 중복을 거른다.
+
+## 9. 상태·동시성·장애 복구
+
+### 9.1 실행 상태
+
+```text
+(없음) → ACCEPTED → RUNNING → SUCCEEDED | FAILED | INDETERMINATE
+                  → REJECTED            (예약 거절)
+         ACCEPTED·RUNNING → CANCELLED   (모델 호출 전)
+보조: callPhase NONE → SENT,  settlement NOT_REQUIRED | RESERVING | RESERVED | PENDING_SETTLE | PENDING_RELEASE | DONE
+```
+
+- 모델을 부르기 직전에 `SENT`를 먼저 쓴다. 그 뒤 크래시·시간 초과가 나면 다시 부르지 않고 `INDETERMINATE`로 끝낸다.
+- `SENT`는 "보내려 했다"는 기록이다. 실제로 Provider에 도달했는지는 확정하지 않는다. `SENT` 뒤 응답이 없는 실행은 "호출 안 됨"과 "호출됐고 비용 발생"을 구분할 수 없으므로 둘 다 결과 불명으로 다룬다. 보내지 못한 것이 확실한 실패(연결 전 오류 등)만 `FAILED`로 끝낼 수 있다.
+- 회수기는 `fence`를 올려 마무리만 한다. 죽은 실행을 이어서 돌리지 않는다.
+- 종료 상태는 바뀌지 않는다. 정정은 Commerce의 조정 기록으로 한다.
+- 예약을 부르기 전에 `RESERVING`을 쓴다. 예약 응답을 모르면 실행하지 않고 `FAILED`와 `PENDING_RELEASE`로 끝낸다. 예약이 실제로 잡혔더라도 회수기가 해제한다.
+- 쓰기 조건은 주체별로 다르다.
+  - 작업자의 `RUNNING`·`SENT` 쓰기: `fence` 일치, 임대 유효, 취소 요청 없음.
+  - 작업자의 종료 쓰기: `fence` 일치.
+  - 회수기의 종료 쓰기: 읽은 `fence`와 일치, 임대 만료.
+  - 정산 완료 표시: 읽은 `settlement` 값과 일치.
+- 모델 호출 뒤에는 응답을 받은 작업자만 `CANCELLED`로 끝낼 수 있다. 받은 사용량은 원가로 기록한다.
+- `SENT` 쓰기의 결과를 모르면 모델을 부르지 않는다.
+- 임대 길이는 "Runtime이 강제하는 실행 전체 제한 시간 + 종료 유예 + 시계 오차"보다 길게 잡는다. 작업자는 그 제한 시간을 넘기면 스스로 멈춘다. 회수 시점에 원래 작업자가 이미 끝나 있어야 한다.
+- Provider 자동 재시도는 0회다. SDK와 Runtime 양쪽에서 재시도하면 호출 수가 곱해진다.
+
+### 9.2 예약 상태
+
+```text
+(없음) → RESERVED → SETTLED | RELEASED | EXPIRED
+                  → UNKNOWN → SETTLED | RELEASED | EXPIRED
+(없음) → RELEASED            (예약보다 해제가 먼저 온 경우의 닫힘 표식. 몫 변화 없음)
+```
+
+예약 트랜잭션(Quota 기준):
+
+```text
+[0] Put    RSV                  attribute_not_exists(pk)
+[1] ConditionCheck 자격 HEAD    revision = :읽은값
+[2] Update QUOTA                SET held, occupied, starts
+                                조건 (attribute_not_exists(occupied) OR occupied <= :limit - :amount)
+                                     AND (attribute_not_exists(starts) OR starts < :startLimit)
+                                     AND (attribute_not_exists(indeterminate) OR indeterminate < :indeterminateLimit)
+```
+
+- RSV를 첫 항목으로 둔다. 공통 모듈은 가장 앞선 실패 번호만 돌려주므로, 중복 요청을 자격·한도 실패보다 먼저 구분해야 한다.
+- 트랜잭션 전에 `limit >= amount`를 코드에서 확인한다. 새 기간의 첫 예약은 항목이 없어도 통과해야 한다.
+- `starts`는 차감 여부와 무관한 시작 횟수다. `indeterminate`는 결과 불명으로 끝난 횟수이고 해제 트랜잭션에서 올린다. 비차감 실패를 반복해 플랫폼 비용만 쓰게 하는 일을 막는다.
+
+- 자격은 HEAD를 먼저 읽고 Grant를 읽는다. 반대 순서면 회수된 자격으로 조건을 통과할 수 있다.
+- 만료는 `revision`을 올리지 않는다. 코드에서 현재 시각과 유효 기한을 따로 비교한다.
+
+### 9.3 위험별 방어
+
+| 위험 | 방어 |
+|---|---|
+| 같은 요청 동시 2건 | 요청 키 항목의 존재 조건. 진 쪽은 기존 상태를 돌려받는다 |
+| 같은 요청 번호, 다른 내용·다른 주체 | 요청 지문과 주체 비교. 다르면 409로 거부하고 기존 결과를 주지 않는다 |
+| 계정의 첫 요청 동시 2건 | 결제 주체 매핑의 조건부 생성. 한도 항목이 갈라지지 않는다 |
+| Runtime을 거치지 않는 중복 예약 | §8 중복 응답 표. 새로 만들어진 예약일 때만 실행한다 |
+| 한도 경합 초과 | `occupied` 조건부 갱신. 초과 예약은 트랜잭션이 실패한다 |
+| 회수와 예약 경합 | HEAD `revision` 조건. 회수가 먼저면 예약이 실패한다. 예약이 먼저면 이미 시작한 유료 단계 1개는 끝까지 간다. 동기 1회 실행인 첫 사례에는 중간 재확인이 없다. 다단계 실행은 다음 단계 재확인이 막는다. 이 틈의 허용 여부는 Owner 확인 항목이다(§12) |
+| 예약 후 크래시 | 접수 기록이 먼저 있으므로 회수기가 찾아 해제한다 |
+| 확정 후 정산 전 크래시 | 확정과 `PENDING_SETTLE`을 같은 쓰기로 남긴다. 회수기가 정산을 다시 부른다 |
+| 정산 중복 | 예약 상태 조건. 두 번째는 `AlreadyDone` |
+| 해제가 예약보다 먼저 도착 | Commerce가 닫힘 표식을 남기고 뒤늦은 예약을 `AlreadyClosed`로 거절한다 |
+| 실제 사용이 예약보다 큼 | 예약량까지만 차감. 초과분은 플랫폼 부담으로 기록한다. 잔액은 음수가 되지 않는다 |
+| 결과 불명 | 사용자 차감 없음(Owner 결정 2026-12-22). 원가는 `UNKNOWN`으로 남기고 `indeterminate` 상한을 예약 조건에서 확인한다 |
+| 낡은 작업자의 늦은 쓰기 | `fence` 조건으로 버린다. 이미 나간 Provider 호출은 되돌리지 못하므로 재실행을 금지한다 |
+| 저장소 장애 | 고비용 기능 거부(503). 성공으로 보고하지 않는다 |
+
+### 9.4 만료의 주도권 (Lane 간 충돌 정리)
+
+종료 상태별 사용자 몫 처리. Runtime과 Commerce 회수 작업이 같은 표를 쓴다. 누가 먼저 닫아도 결과가 같아야 한다.
+
+| 실행 종료 상태 | 사용자 몫 | 원가 기록 |
+|---|---|---|
+| `SUCCEEDED` | 정산(차감 확정). 토큰을 못 받았어도 정산한다 | `Known` 또는 `UNKNOWN` |
+| `FAILED` | 해제 | 호출 전 실패는 없음. 응답을 받았으면 `Known`, 응답은 받았으나 토큰 수가 없으면 `UNKNOWN` |
+| `CANCELLED` | 해제 | 호출 뒤 취소면 받은 만큼 |
+| `INDETERMINATE` | 해제(Owner 결정 2026-12-22). `indeterminate` 횟수를 올린다 | `UNKNOWN` |
+| `REJECTED` | 예약 없음 | 없음 |
+
+- 정산·해제를 미는 쪽은 Runtime이다. Commerce의 회수 작업은 보조 수단이다.
+- Commerce 회수 작업은 기한이 지난 예약에 대해 `ExecutionOutcomePort`로 실행 상태를 묻는다.
+  - 종료 상태면 위 표대로 정산·해제한다.
+  - 실행 기록이 있고 아직 종료되지 않았으면 `UNKNOWN`으로 두고 계속 잡는다. 임의로 풀지 않는다.
+  - 조회 실패는 "기록 없음"이 아니다. `UNKNOWN`으로 두고 다시 묻는다.
+  - 예약은 출처 필드 `origin`(`RUNTIME` 또는 `DIRECT`)을 가진다. 서버가 진입 경로로 정한다.
+  - `origin=RUNTIME`인데 실행 기록이 확실히 없으면(접수 전 실패) 해제한다.
+  - `origin=DIRECT`(Runtime을 거치지 않은 예약)은 물어볼 실행 기록이 없다. 호출자가 정산·해제를 밀어야 하고, 회수 작업은 첫 만료에 `UNKNOWN`으로 둔 뒤 확인 기한에만 푼다.
+  - 확인 기한까지도 모르면 `EXPIRED`로 풀고, 이후 늦게 온 정산은 차감하지 않고 플랫폼 부담으로 기록한다. Runtime은 이 응답(`AlreadyClosed`)을 정산 완료로 처리한다.
+- 예약 만료 시각은 위 임대 길이 기준보다 길게 잡는다. 확인 기한은 회수기의 재시도 구간보다 길게 잡는다. 두 값은 설정이고, 실제 수치는 지연 측정 뒤 정한다.
+
+## 10. 보안·권한·비용 통제
+
+- 허용 판정은 서버에서만 한다. 클라이언트가 보낸 플랜·기능·비용 주체 값을 믿지 않는다.
+- 판정 순서에서 자료 소유권(4)을 자격(6)보다 먼저 둔다. 남의 자료 번호로 자격 오류를 유도해 존재를 알아내는 일을 막는다.
+- 실행 조회는 저장된 제품·테넌트·주체가 인증된 호출과 같을 때만 응답한다. 다르면 404다.
+- 운영자 부여·회수·조정에는 행위자와 사유가 필수이고, 감사 항목을 같은 트랜잭션에 쓴다.
+- 카드 정보는 저장하지 않는다. Webhook은 알림으로만 쓰고 Provider의 현재 상태를 다시 조회한다.
+- 비용 상한: 실행당 입력·출력 토큰 상한, 실행 시간 상한, 계정별 시작 횟수 상한, 결과 불명 횟수 상한. 단가표에 없는 모델은 실행을 거부한다.
+- Tool은 단계로 연다. 첫 단계 0개 → 읽기 Tool → 승인이 필요한 외부 효과 Tool. 0개는 첫 구현 범위일 뿐 Agent Runtime의 최종 제한이 아니다. 실행 항목은 처음부터 호출 순번(`CALL#<seq>`)과 승인 대기 상태를 추가할 수 있는 구조로 둔다.
+- Context와 Knowledge 접근: 제품이 권한을 확인한 자료만 실행 범위(`ExecutionScope`)로 넘긴다. Runtime은 범위 밖 자료를 스스로 조회하지 않는다. 일반 Knowledge와 유료 전용 벡터 검색은 서로 다른 기능 키이고, 벡터 검색은 자격과 예약을 거친다.
+- 장시간 실행은 동기 API에 맞추지 않는다. 현재 API Gateway는 HTTP API이고 통합 제한 시간이 30초(증설 불가)다. 그 안에 끝나지 않는 실행은 "접수 후 조회" 방식의 비동기 계약으로 따로 연다. 실행 상태 모델은 두 방식에서 같다.
+- Dev AI 접근 키(`*.access` 형태)는 Commerce 카탈로그에 만들 수 없게 시험으로 막는다. `GRANTED`와 정본이 둘이 되는 일을 막기 위해서다.
+
+## 11. 테스트 전략과 완료 기준
+
+| 층 | 내용 |
+|---|---|
+| 도메인 단위 | 겹치는 Grant 유효값, 상태 전이 표 전체(허용·금지), 거부 사유 우선순위 |
+| 계약 시험 | 메모리 구현과 DynamoDB 구현이 같은 시험 묶음을 통과한다 |
+| 실제 엔진(DynamoDB Local) | 동시 예약 N건에서 한도 초과 0건, 중복 요청 1건만 실행, 회수·예약 경합 |
+| 크래시 주입 | 각 쓰기 사이에서 중단 후 회수기 실행. 이중 차감 0건, 묶인 예약 0건 |
+| 구조 시험 | core·application에 AWS SDK·Spring 타입이 새지 않는다. 기능 모듈 간 의존 없음 |
+| 기존 호환 | Shared AI 기존 시험과 Finance v1 계약이 그대로 통과한다 |
+
+완료 기준:
+
+- 기능 스위치가 꺼진 상태에서 기존 동작과 기동이 바뀌지 않는다(Identity Lambda 포함).
+- `verifyModuleBoundaries` 결과를 PR에 남긴다. 현재 PR CI는 이 검사를 돌리지 않는다.
+- 이미지 빌드에 새 모듈과 `foundation-dynamo` 복사가 들어간다.
+- 결제·권한·동시성·데이터 정합성을 건드리는 PR은 독립 검수를 끝까지 반복한다.
+- "구현됨"과 "사용 가능"을 구분한다. 테이블·스케줄·서비스 인증이 배포되기 전에는 사용 가능이 아니다.
+
+`ClientRequestToken` 멱등은 로컬 엔진에서 확인되지 않았다(`:foundation-dynamo` README). 이 설계는 그 기능에 의존하지 않는다.
+
+## 12. 결정 구분
+
+Owner가 정한 것(2026-12-22, 발효는 ADR 승인 절차를 따른다):
+
+| 항목 | 결정 |
+|---|---|
+| Commerce 첫 구현 범위 | 자격 부여·판정·만료·회수, 횟수 Quota, 예약·확정·해제, 내부 원가 기록, Shared AI 실행 상태 연동, 만료 예약 회수. Credit 원장·구독·결제·Webhook은 설계와 확장 계약만 유지 |
+| Shared AI 실행 위치 | ECS를 기본 목표로 확정하지 않는다. Identity와 분리된 전용 Lambda 후보를 우선 검토한다. ECS는 전환 기간 호환 환경 |
+| 서비스 간 인증 | IAM 서명(SigV4) 우선. 공유 비밀값 재사용 금지 |
+| 사용자 차감 | 결과 불명, 실행 실패, 결과 검증 실패는 차감하지 않는다. 원가는 따로 기록한다 |
+| 회수와 진행 중 실행 | 이미 시작된 모델 호출은 완료를 허용할 수 있다. 새 유료 단계나 모델 호출은 재확인 없이 시작하지 않는다 |
+| 결과 보관 | 기본 재조회 기간 24시간. 질문 원문은 저장하지 않는다. 민감정보 제품은 더 엄격하게 |
+| 기존 초안 PR | Provider·스트리밍 초안(platform-services 6)은 보류. Finance 루프백 검증 초안(platform-services 70)은 v1 응답 회귀 기준으로 재사용. 닫기·강제 푸시·이력 재작성은 하지 않는다 |
+| 첫 기능 | Finance 일반 분석. 동기, 모델이 고르는 Tool 0개, 계정당 월간 Quota, 동시 실행 1건, 기본 비활성화 |
+
+아직 Owner 결정이 필요한 것(이 문서가 정하지 않는다):
+
+- 기능별 실제 제공 횟수, 베타 부여 대상·기간. 비공개 제품 정책이며 이 저장소에 적지 않는다. 수치는 설정값으로 주입한다.
+- Credit 도입 여부, 제품별 지갑과 공용 지갑, 소멸.
+- 결제 Provider, 연체 유예, 환불.
+- DynamoDB 테이블 2개, 회수 일정, 전용 Lambda 등 AWS 리소스 생성과 배포.
+- 실제 모델 비용이 드는 검증.
+
+기술적으로 필수(결정과 무관하게 지킨다):
+
+- 예약 전 모델 호출 금지, `SENT` 선기록, 자동 재실행 금지.
+- 자격 판정과 예약을 한 트랜잭션으로.
+- 사용량과 원가의 분리, 정수 단위.
+- 기능 모듈 간 직접 의존 금지.
+
+## 13. 구현 순서와 실행 대기열
+
+| # | 작업 | 종류 | 선행 조건 |
+|---|---|---|---|
+| Q0 | 이 문서와 ADR 후보를 Proposed로 올리는 문서 PR | AI 작성 | Jira 티켓 |
+| Q1 | Dev AI 자격 운영 절차 보완 | Identity 담당 세션에 요청 | 별도 티켓, Owner 확인(실제 제품 권한) |
+| Q2 | 모델 호출 결과 판정 타입, 실패 시 사용량 보존 | AI 작성 | 초안 PR 6 처리 방침 |
+| Q3 | 실행 상태 기계, 메모리 구현, 전이·크래시 시험(기본 꺼짐) | AI 작성, 강화 검수 | Q2, ADR 수락 |
+| Q4 | `:commerce` 골격: 자격 도메인·포트·계약 시험 | Owner 위임 필요 | 유예 해제(ADR-0028 발효) |
+| Q5 | 예약·Quota 도메인과 DynamoDB 어댑터, 실제 엔진 시험 | Owner 위임 필요, 강화 검수 | Q4 |
+| Q6 | 실행 상태 DynamoDB 어댑터, 회수·정산 함수 | AI 작성, 강화 검수 | Q3, Q5 계약 |
+| Q7 | 운영자 부여·회수 명령 | Owner 위임 필요 | Q4 |
+| Q8 | HTTP v2, 서비스 인증, Finance 연결 | AI 작성 | 인증 방식 결정, RPL-126과 조율 |
+| Q9 | DEV 테이블·회수 일정·배치 | 운영 세션 | AWS 리소스 승인 |
+| Q10 | Dev AI MCP 호출 수 집계 | Dev AI 담당 세션 | 티켓 |
+| 나중 | Credit 원장, 구독, Webhook, Tool 승인, 비동기 실행 | — | 제품 결정 |
+
+ADR 후보:
+
+1. ADR-0028: Commerce 1단계 발효 범위(자격·횟수 기반 사용량 예약·원가 기록, 결제 제외)와 ADR-0017 유예의 부분 해제.
+2. ADR-0029: Shared AI 영속 실행 상태와 자동 재실행 금지, 실행 위치. ADR-0018 §7·§10의 동일 JVM 전제만 고치는 Delta를 포함한다.
+
+상세 근거는 Lane별 초안에 있다(자격, 사용량·과금, 실행 상태, 기존 계약 대조). 문서 PR을 올릴 때 필요한 부분만 부록으로 옮긴다.
+
+## 14. 설계 보완 (Owner 결정 2026-12-22 반영)
+
+앞 절과 겹치는 내용은 이 절이 우선한다.
+
+### 14.1 자격 만료 시각과 예약의 경쟁
+
+- 예약 트랜잭션은 자격 HEAD의 `revision`만 확인하면 부족하다. 만료는 쓰기 없이 시간이 지나 생기기 때문이다.
+- 판정에 쓴 Grant의 가장 이른 만료 시각을 HEAD에 `effective_until`로 유지한다. 예약 트랜잭션의 자격 확인 조건은 `revision = :읽은값 AND effective_until > :now`다.
+- `:now`는 서버 시각이다. 시계 오차만큼 일찍 닫는다(만료 직전 요청은 거절 쪽).
+- 예약 만료 시각은 자격 만료 시각을 넘길 수 있다. 이미 시작한 호출 1건은 끝까지 허용한다는 결정과 같다. 다음 유료 단계는 14.5에 따라 다시 확인한다.
+
+### 14.2 Quota와 동시 실행 제한의 원자성
+
+- 월간 횟수와 동시 실행 수는 같은 Quota 항목의 속성이다. 한 번의 조건부 갱신으로 함께 확인하고 함께 올린다.
+- 조건: `occupied + :n <= limit AND in_flight + 1 <= max_in_flight AND starts + 1 <= max_starts AND indeterminate <= max_indeterminate`.
+- 확정은 `in_flight - 1`과 `occupied` 유지, 해제는 `in_flight - 1`과 `occupied - :n`이다. 둘 다 예약 상태 조건과 한 트랜잭션이라 두 번 내려가지 않는다.
+- 한도 값은 Quota 항목이 아니라 설정에서 읽어 조건식에 넣는다. 수치가 정해지지 않아도 도메인과 계약 시험은 구현할 수 있다. 운영 기본값은 이 문서가 정하지 않는다.
+- 기간 경계: 예약은 시작 시각이 속한 기간의 항목에 잡히고 확정도 그 항목에 반영한다.
+
+### 14.3 요청 멱등 키와 결과 TTL의 분리
+
+| 기록 | 보관 | 이유 |
+|---|---|---|
+| 결과 본문 | 기본 24시간 뒤 삭제. 제품이 더 짧게 지정할 수 있다 | 재조회용. 민감정보 제품은 더 엄격한 값을 쓴다 |
+| 요청 멱등 키, 실행 상태 | 정산이 끝나고 재전송 허용 기간이 지난 뒤 삭제 | 결과가 지워져도 같은 요청 번호가 새 실행을 만들면 안 된다 |
+| 예약, 사용량, 원가 기록 | 정산·대사 기간 동안 보관. 결과 TTL과 무관 | 차감과 원가의 근거 |
+
+- 결과가 지워진 뒤 같은 요청 번호가 오면 상태만 돌려주고 "결과 만료"로 답한다. 다시 실행하지 않는다.
+- TTL 속성은 정산 상태가 `DONE`이 된 뒤에만 붙인다. 정산 전 항목에는 TTL이 없다.
+- 질문 원문은 저장하지 않는다. 요청 지문(해시)만 둔다.
+
+### 14.4 서비스 인증과 사용자 권한 전파
+
+- §4에 적은 대로 둘을 분리한다. 실행 맥락에는 계정, 테넌트, 제품, 기능 키, 요청 번호가 들어간다.
+- Runtime과 Commerce는 "이 호출 서비스가 이 제품을 대리할 수 있는가"를 서비스 신원과 제품의 고정 대응표로 확인한다. 대응표 밖 제품을 실은 요청은 거부한다.
+- 계정 상태와 제품 접근은 호출한 제품이 확인한다. 확인 결과를 믿는 범위는 그 서비스가 대리할 수 있는 제품까지다.
+
+### 14.5 회수 이후 새 유료 단계 차단
+
+- 모델 호출이나 유료 Tool 호출 하나가 "유료 단계" 하나다.
+- 단계를 시작하기 직전마다 자격 HEAD를 강한 일관성으로 다시 읽는다. 회수됐거나 만료됐으면 그 단계를 시작하지 않고 실행을 끝낸다.
+- 이미 `SENT`인 호출은 끝까지 받는다. 그 결과가 저장되면 확정한다.
+- 첫 사례는 단계가 1개라 이 확인은 예약 트랜잭션과 같다. 다단계와 비동기에서 의미가 생긴다.
+
+### 14.6 외부 모델 비용과 자체 Tool·Knowledge 비용
+
+| 원가 종류 | 단위 | 기록 |
+|---|---|---|
+| 외부 모델 호출 | 토큰 × 단가 버전 | `provider_cost_record`, 종류 `LLM` |
+| 임베딩·벡터 검색 등 자체 Knowledge | 호출 수, 조회 단위 | 같은 기록, 종류 `KNOWLEDGE` |
+| 자체 Tool 실행 | 호출 수, 실행 시간 | 같은 기록, 종류 `TOOL` |
+
+- 종류가 달라도 실행 식별자와 호출 순번으로 묶인다. 사용자 차감(건수)과는 계속 분리한다.
+- 인프라 고정비(Lambda, DynamoDB)는 실행별로 나누지 않는다. 청구서 단위로 본다.
+
+### 14.7 결과 불명과 검증 실패의 사용자 차감
+
+- 차감하는 경우는 하나다. 결과가 저장되고 검증을 통과한 실행.
+- 차감하지 않는 경우: 실행 실패, 취소, 결과 불명, 결과 검증 실패. 발생한 원가는 14.6대로 기록한다.
+- 남용 방어는 계정별 시작 횟수, 결과 불명 횟수, 실행당 토큰 상한, 실행 시간 제한이다. 모두 14.2의 조건식과 실행 제한으로 강제한다.
+
+### 14.8 Lambda 종료·제한 시간·크래시 뒤의 정산 복구
+
+| 끊긴 지점 | 남은 상태 | 복구 |
+|---|---|---|
+| 접수 뒤, 예약 전 | `ACCEPTED`, 예약 없음 | 회수기가 `FAILED`로 끝낸다. 차감 없음 |
+| 예약 뒤, `SENT` 전 | `RUNNING`, 예약 `RESERVED` | 회수기가 `FAILED`로 끝내고 해제한다 |
+| `SENT` 뒤, 확정 전 | `RUNNING`·`SENT` | 임대 만료 뒤 회수기가 결과 불명으로 끝내고 해제한다. 재호출 없음 |
+| 확정 뒤, 정산 전 | `SUCCEEDED`, `PENDING_SETTLE` | 회수기가 멱등 정산을 다시 부른다 |
+| 정산 응답 유실 | Commerce는 `SETTLED`, 실행은 `PENDING_SETTLE` | 다시 부르면 "이미 확정"을 받고 `DONE`으로 표시한다 |
+
+- 회수기는 일정으로 도는 별도 Lambda다. 실행 환경이 ECS든 Lambda든 같은 경로다.
+- 회수기 자신이 죽어도 다음 주기에 같은 항목을 다시 집는다. 모든 쓰기가 조건부라 두 번 처리되지 않는다.
+- 동기 응답은 확정 쓰기가 성공한 뒤에만 결과를 돌려준다. 정산 완료는 기다리지 않는다.
+
+### 14.9 비동기 Agent와 Outbox·SQS 확장 계약
+
+- 비동기 실행은 "접수 → 상태 조회"다. 접수와 상태 모델은 동기와 같다.
+- 실행을 깨우는 방법은 기존 공통 Outbox와 용도별 SQS(ADR-0023, ADR-0027)를 쓴다. 접수 트랜잭션에 Outbox 항목을 함께 넣고, 중계가 큐로 보낸다. 새 큐 체계나 범용 Workflow Engine을 만들지 않는다.
+- 큐 메시지는 실행 식별자만 싣는다. 권한·자격·Quota 판정은 메시지 내용이 아니라 작업자가 시작할 때 저장소에서 다시 한다. 중복 전달은 실행 상태 조건이 막는다.
+- 발행 중계, 실패 재처리, 공정성, 이벤트 계약이 준비되기 전에는 비동기 실행을 열지 않는다. 첫 구현 범위에는 포트 선언과 상태 필드만 둔다.

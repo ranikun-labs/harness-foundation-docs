@@ -355,6 +355,39 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "ADR-0028",
+      "type": "adr",
+      "status": "draft",
+      "status_raw": "proposed",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "superseded_scope": [],
+      "remaining_valid_scope": [
+        "ADR-0012의 Identity와 Commerce 논리 경계, ADR-0017의 서비스 경계와 데이터 소유권은 그대로 유지한다",
+        "ADR-0017의 Commerce 구현 유예는 §2 범위 밖에서 그대로 유지한다"
+      ],
+      "path": "docs/adr/ADR-0028-commerce-phase-1-entitlement-and-usage-reservation.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0029",
+      "type": "adr",
+      "status": "draft",
+      "status_raw": "proposed",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "superseded_scope": [
+        "ADR-0018 §7·§10 중 Shared AI와 Identity의 동일 JVM 실행 전제 (Accepted 시, Shared AI 실행 단위에 한정)"
+      ],
+      "remaining_valid_scope": [
+        "ADR-0018의 논리 모듈 배치, Gateway 경계, 데이터 소유, 추출 조건은 그대로 유지한다"
+      ],
+      "path": "docs/adr/ADR-0029-shared-ai-durable-execution-state.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "decision-log",
       "type": "decision",
       "status": "draft",

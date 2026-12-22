@@ -105,6 +105,7 @@ docs/architecture/backend-service-foundation/
 | [aws-v2-optimization-roadmap.md](./aws-v2-optimization-roadmap.md) | 실측 기반 V2 최적화 후보와 portfolio before/after evidence | Draft | AWS V1 services and V2 candidates | `harness-foundation-docs` | Baseline not yet measured; no candidate is mandatory |
 | [serverless-platform-and-backend-foundation.md](./serverless-platform-and-backend-foundation.md) | 차세대 서버리스 전환 로드맵, Backend Foundation 구조, 저장소 전환 조건, Migration Toolkit 설계, 구현 Epic RPL-595 책임 경계 (RPL-566) | Proposed | Identity, Finance, Carelog, Backend Foundation | `harness-foundation-docs` | Design proposal only; not approved for implementation, repository creation, publishing, or migration |
 | [shared-notification-detailed-design.md](./shared-notification-detailed-design.md) | 공통 Notification의 Outbox 발행(Aurora 보정 주기 포함), DynamoDB 저장 구조, 예약·발송 상태 기계, DLQ·비용·Drift 목록 | Proposed | Shared Notification producers and consumers (Dev AI, Finance, Carelog) | `harness-foundation-docs` | not_started |
+| [platform-capability-integrated-design.md](./platform-capability-integrated-design.md) | 기능 이용 자격, 횟수 기반 사용량 예약·확정·해제와 원가 기록, Shared AI 영속 실행 상태의 통합 설계(모듈·포트, 논리 모델, DynamoDB 물리 설계, 상태 기계, 장애 복구, 구현 대기열) | Proposed | Dev AI, Finance, Carelog와 Platform Core 기능 모듈 | `harness-foundation-docs` | not_started |
 
 공통 통신·메시징·확장 선택의 Decision Record는
 [`ADR-0015`](../../adr/ADR-0015-platform-communication-messaging-scaling.md)다.
