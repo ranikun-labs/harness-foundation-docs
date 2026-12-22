@@ -10847,7 +10847,7 @@ superseded_by: []
 **Decision date:** 2026-12-09
 **Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "티켓 만들고 설계부터 (추천)". 기록: 결정 큐 항목 "중복 주입" (recorded_at 2026-12-09).
 Jira: 키 미확인 (티켓 생성 후 키를 기록한다). 작업 티켓 RPL-482는 결정 기록 정리 작업의 키다.
-**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+**Document review:** 독립 검수 결과는 이 기록을 추가한 PR #137의 코멘트에 HEAD별로 남긴다.
 
 결정: 같은 지침 파일이 전역 설정(`CLAUDE.md`)과 oh-my-ai 프로젝트 설정(`CLAUDE.md`)으로 두 번 실리는 중복을 없애는 작업을 한다. 먼저 티켓을 만들고 설계부터 진행한다.
 
@@ -10868,7 +10868,7 @@ superseded_by: []
 **Decision date:** 2026-12-09
 **Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "최소안 진행 (추천)". 기록: 결정 큐 항목 "Fx 계약" (recorded_at 2026-12-09).
 Jira: RPL-485 (티켓 본문에 "Owner 결정: 2026-12-09 질문 박스 최소안 진행", 상태 완료).
-**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+**Document review:** 독립 검수 결과는 이 기록을 추가한 PR #137의 코멘트에 HEAD별로 남긴다.
 
 결정: 소통 규격(oh-my-ai `docs/harness/communication-spec.md`)에 "산출물 충실도" 절을 추가하고, tech-hive의 게시 검사 규칙을 공통으로 올리는 최소안으로 해결한다.
 
@@ -10894,7 +10894,7 @@ superseded_by: []
 **Approval source:** Owner 결정 2026-12-11, 결정 질문 박스 응답 "이대로 구현 (Recommended)". 기록: 결정 큐 항목 "RPL-262 구현" (recorded_at 2026-12-11).
 Jira: RPL-262
 구현 상태: oh-my-ai PR #451(https://github.com/ranikun-labs/oh-my-ai/pull/451)에 있고 2026-12-22 기준 병합되지 않았다(열림, base dev). 구현 커밋 9aae35c는 같은 지문 2회 실패를 승격 후보로만 판정하고, 승격 허용(`escalation_allowed`)은 등록 형식과 신뢰된 검증자가 생기기 전까지 항상 false다.
-**Document review:** PR #137 독립 검수 MERGE_READY (MINOR 2·NOTE 3는 이 커밋에서 반영).
+**Document review:** 독립 검수 결과는 이 기록을 추가한 PR #137의 코멘트에 HEAD별로 남긴다.
 
 결정: 같은 원인으로 2회 실패하면 CRITICAL로 전환하고, 비공개(private) 정책에 등록된 상위 Writer로 그 작업만 1회 승격한다. 구현을 승인한다.
 
