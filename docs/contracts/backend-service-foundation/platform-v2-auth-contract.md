@@ -1573,6 +1573,11 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 이 요약은 활성화 가능 여부를 판정하지 않는다. 한 조건만 충족돼도 나머지가 미증명이면 연결 해제와 ④a 는 켜지 않는다. 시간 검증(P2 (3))만으로 모든 활성화 조건이 충족되지 않는다.
 
+> **[제안(Proposed) RPL-447 · DEC-181 · 병합 때 발효] 격리된 연결 해제 시험 예외.** 위 활성화 차단 전제의 좁은 예외다. 병합 전에는 위 전제가 그대로 적용된다. 근거: Owner 조건부 승인 2026-12-22.
+> - **조건(MUST, 모두 충족).** (1) DEV 환경에서만 한다. (2) 서버 허용 목록에 든 시험 계정만 해제할 수 있다(§10.2.b 5단계 허용 목록 확인). (3) 한 번의 시험 동안만 켜고, 완료를 확인하면 끈다. 실패하거나 결과가 불명확해도 끈다. (4) 켜기 전에 시험 계정 격리가 서버에서 보장되고 일반 사용자에게 영향이 없다는 증거를 남긴다. 격리가 불가능하면 실행하지 않는다.
+> - **시험 결과.** 서로 다른 배포 버전의 결과를 합쳐 PASS 로 처리하지 않는다(MUST NOT).
+> - **바뀌지 않는 것.** P1–P4 가 닫혔다는 뜻이 아니며 위 표의 상태는 그대로다. 일반 공개와 ④a 는 여전히 금지다. 해제 활성화의 다른 선행 조건과 별도 Owner Gate 도 그대로다.
+
 #### 10.2.b 해제 Handoff (`purpose = disconnect`, 진입점 확정, RPL-447·RPL-464, Owner 승인 2026-12-14)
 
 > **상태.** 계약 문서만 바꾼다. 구현·IAM 변경·활성화는 이 PR 범위 밖이다. 새 DEC 를 만들지 않는다. DEC-140 이 "미정(제안)"으로 남긴 연결 해제 진입점을 이 절로 계약에 반영한다(DEC-140 본문은 고치지 않는다). 기존 `login_bridge`(consentedAt 등)의 의미는 바꾸지 않는다. **Owner 결정(2026-12-14, 외부 검수 R1 반영):** bindingHash 없는 해제는 채택하지 않는다. disconnect 에도 login_bridge 의 브라우저 결합(`__Host-devai_bind`, `bindingHash`)을 재사용한다. Core 가 깨어나는 동안의 해제 지연은 아래 표시 규칙을 지키는 조건으로 수용한다. §10.2.a P1–P4 활성화 차단 전제는 그대로다.
@@ -1587,6 +1592,11 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 3. Core 가 `purpose = disconnect` 인 1회용 Handoff 를 `identity-handoff` 에 기록한다(`PutItem`, `attribute_not_exists(nonceHash)`). nonce 는 128비트 이상 난수이고 **해시만 저장**한다. Core 는 nonce 원문을 브라우저에 돌려준다.
 4. 브라우저 → OAuth 호스트 consume 페이지: FE 는 Core 에서 nonce 를 받은 뒤 `{OAUTH_HOST}/disconnect/consume#nonce=..&interactionUid=..` 로 최상위 이동한다. OAuth 호스트가 제공하는 consume 페이지가 fragment 를 읽은 즉시 지우고(`history.replaceState`) 같은 origin 으로 POST 한다(본문: nonce, interactionUid). 쿠키는 같은 origin 요청이라 `SameSite=Lax` 그대로 실린다. 이 방식은 로그인 Bridge 의 D4 콜백 패턴("F. 교차 확인 메모"의 "D4 콜백(제안)", 문서 2055행 근처)을 재사용한다. nonce 를 쿼리나 로그에 남기면 MUST NOT 이다(§10.3 전달·콜백 규칙. 응답 `Referrer-Policy: no-referrer`, `Cache-Control: no-store`). **CORS 와 Origin(MUST).** CORS 는 열지 않는다(`Access-Control-Allow-Origin`·credentials 헤더 없음). consume POST 는 `Origin` 이 OAuth 자기 origin 과 정확히 같을 때만 허용하고 그 외에는 403 이다. 이는 "Origin 이 있으면 전부 거부"하던 규칙을 좁게 바꾸는 보안 변경이며, **2026-12-15 Owner 직접 승인, [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)·[RPL-447 코멘트 11590](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11590)**(설계 계약 범위만. 코드 병합·IAM·배포·활성화는 제외)로 승인되었다. 승인 조건(MUST, 11589 1항): (1) OAuth 자신의 승인된 HTTPS Origin 과 정확히 일치할 때만 허용한다. (2) `POST /disconnect/consume` 경로에만 적용한다. (3) 허용 Origin 은 서버 설정값 `OAUTH_ORIGIN` 과 대조하며 요청 `Host` 헤더를 신뢰하지 않는다(11590 조건). (4) 다른 Origin, `null` Origin, Origin 누락은 거부한다. (5) 전체 CORS, wildcard, 교차 Origin credentials 허용은 하지 않는다. (6) 기존 브라우저 결합, `bindingHash`, CSRF, `purpose`, nonce, `disconnectKey`, 사용자 인가 검증을 유지한다. consume 의 CSRF 방어는 Origin 정확 일치, 1회용 nonce, bind 쿠키 결합 세 가지로 이루어진다. (7) GET 시작 요청(`/disconnect/start`)은 interaction 과 결합 준비만 하고 실제 연결 해제나 토큰 폐기는 하지 않는다(MUST NOT). 기존 구현 근거: oh-my-ai `feat/RPL-448-oauth-service-assembly` 브랜치 c6a721e `server/oauth/lambda-entry.mjs:150-152` 에서 `isOriginAllowed(headers.origin, [])` 가 허용 목록이 비어 있으면 403 `origin_not_allowed` 를 반환한다(판정 함수는 `server/src/request-guard.mjs` 의 `isOriginAllowed`, MCP 요청 검사와 함께 쓴다). 좁힌 구현은 ff8ed62 로, `POST /disconnect/consume` 에서만 `OAUTH_ORIGIN` 과 정확히 일치하는 경우를 허용한다. 버린 대안: 교차 origin CORS(credentials 허용). 버린 비용은 FE 안의 결과 UX 일관성이다.
 5. Lambda 가 Interaction 레코드의 `bindSecret`·쿠키 값 일치를 확인하고 `bindingHash` 를 다시 계산해 consume 조건(`bindingHash = :binding`)에 쓴다. 다른 브라우저(쿠키 없음·불일치)는 조건 실패다. consume 이 성공하면 **consume 응답(`ALL_NEW`)의 `accountId`·`clientId`·`disconnectKey` 만** 써서 해제(§10.2 (h), §10.2.a S4)를 처리한다. 요청 본문의 `accountId`·`clientId` 는 받지 않는다(MUST NOT). 성공하면 해제 interaction 을 폐기하고 쿠키를 삭제한다(로그인 interaction 이 쿠키를 쓰는 중이면 삭제하지 않는다. 구현 PR 이 확정, UNKNOWN). consume 응답 필드는 `{status: "completed"|"incomplete", disconnectId: string|null}` 이다. `completed` 는 Family 논리 폐기를 확인했을 때만 쓴다(아래 6단계 기존 완료 규칙 유지).
+   > **[제안(Proposed) RPL-447 · DEC-181 · 병합 때 발효] 허용 목록 확인.** 격리 시험 예외(§10.2.a)의 서버 강제 수단이다. 아래 consume 조건식은 바꾸지 않는다.
+   > - consume 성공 뒤 해제를 처리하기 전에, consume 응답(`ALL_NEW`)의 `accountId` 가 허용 목록에 있는지 먼저 확인한다(MUST). 없으면 해제 기록·동의·Grant 를 쓰지 않고 503 을 반환한다.
+   > - 설정 이름은 `OAUTH_DISCONNECT_ALLOWED_ACCOUNT_HASHES` 다. 값은 `sha256("devai-disconnect-allow-v1:" + accountId)` 의 쉼표 목록이거나 단독 `all` 이다. 설정이 없거나 비었거나 형식이 틀리면(목록에 `all` 을 섞은 경우 포함) 모두 거부한다(fail-closed, MUST).
+   > - `all` 은 P1–P4 종결과 별도 Owner 승인 뒤에만 쓴다(MUST). 이 예외로는 쓸 수 없다.
+   > - 알려진 한계: 확인이 consume 뒤에 있으므로 목록 밖 사람도 해제 시작과 화면은 열린다. 이때 시작 기록 한 줄이 남고 본인의 60초 일회용 전달(Handoff)이 소모된다. 연결·동의·토큰은 바뀌지 않는다.
 6. **화면 표시 규칙(MUST, Owner 결정).** 결과 표시는 OAuth 호스트의 consume 페이지가 직접 한다. FE 로 결과를 넘기지 않는다. consume 페이지는 세 상태를 구분한다. **진행 중**: 요청을 보냈고 결과가 아직 없음(Core Wake 대기 포함). **완료**: 응답이 §10.2.a 의 Family **논리적 폐기 완료**(마커 기록 + 해제 범위 Grant 전부 `revoked`)를 확인했을 때만 표시한다. **미완료**: 실패, 타임아웃, 응답 유실, 결과 미확정, 논리적 폐기 미완료는 모두 미완료로 표시하고 같은 `disconnectKey` 로 다시 시도할 수 있게 한다. 마커만 기록된 상태, 요청 전송 성공, HTTP 200 만으로 "완료"를 표시하면 MUST NOT 안 된다(S5, 성공 미반환 규칙과 같다). 미완료일 때 consume 페이지에 "다시 시도" 링크를 두고 FE 고정 복귀 URL 에 `#retry` 표식을 붙여(`/oauth/disconnect#retry`) 보낸다. 재시도는 1단계부터 같은 `disconnectKey` 로 다시 시작한다. 만료되거나 삭제된 Grant 도 TTL 이나 기록된 만료시각만으로 "완료"를 판정하면 MUST NOT 이다. "완료"는 §10.2.a "Family 논리적 폐기 완료"의 조건(마커 기록, 열거 완전성, 강한 일관성 읽기로 폐기 또는 부재 확인, 조회 실패와 부재의 구분, `disconnectKey` 범위 유지, 새 Family 보존)을 모두 충족하고, 부재 Grant 를 참조하는 토큰·코드로 접근하거나 발급받을 수 없음을 확인했을 때만 쓴다(§4.7 검증 3단계, §17.2.c).
 
 **`purpose` 필드와 purpose 별 필드 분리(MUST).**
@@ -2603,6 +2613,7 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | ④b 외부 개방 | L-3 PASS 이후에만. 별도 Owner 승인 | L-3 PASS + Owner 승인 | 외부 사용자 노출 시작 |
 
 - 순환 방지 규칙: 시험은 **실제 의존이 있는 가장 이른 단계**에 둔다. 다른 Lane 구현이 필요하면 ③ 이다. 같은 Lane 안에서만 돌면 ②다. 모든 시험을 일괄 ②에 넣거나 일괄 ③에 넣지 않는다.
+- **[제안(Proposed) RPL-447 · DEC-181 · 병합 때 발효]** 격리된 연결 해제 시험 예외(§10.2.a)는 ④a 의 PASS 가 아니라 ④a 전에 하는 시험이다. 이 시험이 성공해도 ④a 의 "전부 PASS" 조건과 P1–P4 근거 확보 조건은 그대로 모두 필요하다.
 - 추천: 이 규칙을 D-D 의 단일 추천안으로 채택한다. 이유: 의존 없는 시험만 병합 조건이 되므로 Lane 간 대기가 생기지 않는다. 버리는 것: 교차 시험을 ② 에 묶어 병합 전에 모든 연동을 확인하는 방식. 숨은 비용: 교차 시험은 병합 후 DEV 에서 확인되므로 ③에서 실패하면 해당 Lane 을 되돌려야 한다.
 
 **B. 의존 그래프 (순환 0건)**

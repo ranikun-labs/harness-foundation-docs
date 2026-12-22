@@ -10086,6 +10086,65 @@ planned_supersession: "DEC-171 — 시점 항목만 부분 대체. 나머지 본
 
 ---
 
+## DEC-180 — 2026-12-22 Claude 커스텀 MCP를 먼저 출시하고 ChatGPT 연결은 후속으로 미룬다 (RPL-446)
+
+**Status:** accepted (Owner 2026-12-22 지시). 출시 완료, 배포 승인, 활성화 승인이 아니다.
+**Owner / scope:** Dev AI 초기 출시의 MCP 클라이언트 범위와 출시 필수 조건
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 지시(Main 세션 전달). 근거 링크: RPL-446 Jira 코멘트(미기입).
+Jira: RPL-446
+관련: DEC-161, DEC-174
+
+결정:
+
+- Claude 커스텀 MCP 연결을 먼저 출시한다.
+- ChatGPT 연결은 후속으로 한다.
+- 공식 앱 등록은 초기 출시 필수 조건에서 뺀다.
+
+기존 결정과의 관계:
+
+- 2026-12-21 Owner 결정 중 "ChatGPT를 V0.1에 포함"하는 부분을 대체한다. 그 결정은 이 결정 로그에 별도 항목이 없어 원문 링크는 미확인이다.
+- DEC-161의 "초기 지원 대상은 Claude 와 ChatGPT 를 우선한다" 중 ChatGPT의 시점만 후속으로 바꾼다. 나머지 본문은 유효하다.
+- DEC-174(V0.1 검증 범위는 claude.ai 원격 커넥터)는 그대로 유효하다.
+
+결정하지 않은 것: ChatGPT 연결과 공식 앱 등록의 일정.
+
+affected_docs: [docs/decisions/decision-log.md]
+planned_supersession: "DEC-161 — ChatGPT 초기 지원 시점만 부분 대체. 나머지 본문은 유효."
+
+---
+
+## DEC-181 — 2026-12-22 연결 해제는 격리된 시험 계정으로만 DEV에서 한 번 시험할 수 있게 하는 좁은 예외를 둔다 (RPL-447)
+
+**Status:** 제안(Proposed, 이 기록과 계약 개정의 병합 때 발효). 시험 실행은 Owner가 2026-12-22에 조건부 승인했다. 출시 완료, 배포 승인, 일반 공개 승인이 아니다.
+**Owner / scope:** 연결 해제 활성화 차단 전제(계약 §10.2.a P1–P4)의 DEV 시험 예외
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 조건부 승인(Main 세션 전달). 근거 링크: RPL-447 Jira 코멘트(미기입).
+Jira: RPL-447
+
+Owner 원문:
+
+> 연결 해제 활성화는 시험 계정 격리가 서버에서 보장되고 일반 사용자에게 영향을 주지 않는다는 증거가 있어야 한다. 격리가 불가능하면 실행하지 않는다.
+
+> 서로 다른 배포 버전의 시험 결과를 합쳐 PASS 처리하지 않는다.
+
+결정:
+
+- DEV에서 서버 허용 목록에 든 시험 계정만, 한 번의 시험 동안만 켜고 완료를 확인한 뒤 끈다.
+- 허용 목록이 없거나 형식이 틀리면 모두 거부한다. 설정 이름·형식과 처리 순서의 정본은 계약 §10.2.b 5단계다.
+- 전체 허용(`all`)은 P1–P4 종결과 별도 Owner 승인 뒤에만 쓴다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- P1–P4는 닫히지 않았다. 일반 공개는 여전히 금지다.
+- 이 시험은 ④a의 PASS가 아니다. ④a의 "전부 PASS" 조건은 약화하지 않는다.
+
+알려진 한계: 목록 밖 사람도 해제 시작과 화면은 열리고, 시작 기록 한 줄과 본인의 60초 일회용 전달이 소모된다. 연결·동의·토큰은 바뀌지 않는다.
+
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
+
+---
+
 ## DEC-번호 미정 — 2026-12-20 장기 목표를 전 서비스 Lambda + DynamoDB(S3)로 정하고, ECS·Aurora 제거는 실제 전환·복구 검증 뒤로 미룬다 (RPL-566)
 
 **Status:** accepted (방향 결정, Owner 2026-12-20). 계약·설계 발효가 아니다. 제거·Cutover 일정은 별도 승인이다.
