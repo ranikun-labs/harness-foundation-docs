@@ -10008,6 +10008,44 @@ DEC-171 "결정하지 않은 것"과의 관계:
 affected_docs: [docs/decisions/decision-log.md]
 planned_supersession: "DEC-171 — 시점 항목만 부분 대체. 나머지 본문은 유효. 기록 병합 시 supersedes·superseded_by에 부분 대체임을 함께 적는다."
 
+---
+
+## DEC-번호 미정 — 2026-12-20 장기 목표를 전 서비스 Lambda + DynamoDB(S3)로 정하고, ECS·Aurora 제거는 실제 전환·복구 검증 뒤로 미룬다 (RPL-566)
+
+**Status:** accepted (방향 결정, Owner 2026-12-20). 계약·설계 발효가 아니다. 제거·Cutover 일정은 별도 승인이다.
+**DEC 번호:** 미정. dev 병합 직전에 다음 번호를 부여하고 이 제목과 Status 줄을 갱신한다. 번호를 확정하기 전에는 다른 DEC 번호를 빌려 쓰지 않는다.
+**Owner / scope:** 장기 목표 아키텍처 방향 (Dev AI·Identity·Finance·Carelog 전 서비스)
+**Decision date:** 2026-12-20
+**Approval source:** Jira RPL-566 코멘트 11853 (Owner 2026-12-20 결정). 기록 링크는 dev 병합 시 갱신한다.
+**Jira:** RPL-566
+
+결정 내용:
+
+- 장기 목표는 Dev AI·Identity·Finance·Carelog 전 서비스의 Lambda + DynamoDB 전환(S3)이다.
+- S2(Carelog만 PostgreSQL)는 중간 단계이며 최종 목표가 아니다.
+- ECS·Aurora 제거는 실제 전환·복구 검증 이후에만 한다. 검증 전 제거는 금지한다.
+- PostgreSQL 논리 모델, 참조 스키마, 양방향 매핑 계약은 유지한다.
+- Backend Foundation은 재사용 패키지 지향으로 본다. 게시 여부는 이 결정에 포함되지 않는다.
+- 현재 All rights reserved를 유지한다. 게시·라이선스 변경은 별도 Owner 승인이다.
+
+DEC-171과의 관계:
+
+- DEC-171 "Aurora PostgreSQL은 제품별 비즈니스 데이터 중심 유지" 항목은 장기 목표 기준으로 부분 대체된다.
+- 실제 검증 전에는 Aurora를 제거하지 않으므로 당분간 그 항목은 실제 운영 기준으로 유지된다.
+- DEC-171의 나머지 본문(회원 SSOT, 공통 Identity 방향)은 그대로 유효하다.
+
+ADR-0025 §2 항목 5와의 관계:
+
+- ADR-0025 §2 항목 5("Finance·Carelog는 당분간 Aurora를 유지하고, 장기적으로 Aurora 의존을 줄인다, 별도 결정")의 장기 방향을 구체화한 후보다.
+- ADR-0025 원문은 바꾸지 않는다. 이 DEC는 그 "별도 결정"의 방향 후보이며 ADR 상태(proposed)를 바꾸지 않는다.
+
+설계 문서: docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md
+
+affected_docs: [docs/decisions/decision-log.md, docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md]
+planned_supersession: "DEC-171 — 장기 목표 기준으로 'Aurora는 제품별 비즈니스 데이터 중심 유지' 항목만 부분 대체. 실제 검증 전 제거 금지로 당분간 유지. 기록 병합 시 supersedes·superseded_by에 부분 대체임을 함께 적는다."
+
+---
+
 ## DEC-번호 미정(RPL-450) — 2026-12-19 IP 단위 요청 제한 카운터는 Redis 가 아니라 DynamoDB identity 테이블에 둔다 (RPL-450)
 
 **Status:** 제안 (Main 기술 판단 2026-12-19, Owner 확인 전). 계약 발효·구현 승인·운영 반영이 아니다.
@@ -10071,6 +10109,29 @@ Jira: RPL-566 (Platform V2 서버리스 전환·Backend Foundation), RPL-400 (DE
 affected_docs: [docs/decisions/decision-log.md]
 
 
+
+## DEC-번호 미정(RPL-566) — 2026-12-21 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 올린다 (RPL-566, RPL-595)
+
+**Status:** accepted (Owner 결정 2026-12-21). 계약 발효·Migration·Cutover·Aurora 제거·패키지 공개 승인이 아니다.
+**DEC 번호:** 미정. dev 병합 시 번호를 부여한다.
+**Owner / scope:** 저장소 전략(Relational-first Design / DynamoDB-first Runtime / Migration-ready), Backend Foundation·Migration Toolkit 구현 순서
+**Decision date:** 2026-12-21
+**Approval source:** 2026-12-21 Owner 지시(Platform V2 Main 세션, RPL-566 설계 마무리 요청). Jira 코멘트 링크는 dev 병합 시 갱신한다.
+**Jira:** RPL-566, RPL-595 (Epic: RPL-596~601)
+
+결정: 저장소 전략을 유지한다. Aurora는 주력 운영 저장소에서 제외하고 상시 운영하지 않으며, PostgreSQL·RDB와의 설계·데이터 호환성은 유지한다. 공통 모듈(Backend Foundation·Migration Toolkit)은 Identity 재사용 → 최소 구현 → Notification 적용 검증 → Finance·Carelog 점진 적용 순서로 구현 우선순위를 올린다.
+
+근거: RPL-566 설계 문서(`docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md` §1.1, §4.10·§4.11), 구현 작업 구성은 RPL-595.
+
+남는 게이트: 실제 데이터 이관, DB Cutover, Aurora 제거, 신규 저장소 생성, 패키지 공개는 기존 Owner Gate를 그대로 유지한다.
+
+affected_docs:
+- docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md
+- docs/architecture/backend-service-foundation/README.md
+supersedes: []
+superseded_by: []
+
+---
 
 ## DEC-번호 미정(RPL-401) — 2026-12-21 독립 검수를 ADVISORY 기본·REQUIRED 선택으로 바꾸고 검수 증명 체계(영수증·nonce·실행 결합·강도 증명·외부 해시)를 제거한다 (RPL-401, RPL-294)
 
