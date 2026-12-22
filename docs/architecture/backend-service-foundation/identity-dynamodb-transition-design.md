@@ -141,14 +141,14 @@ GSI: 초기 **없음**. 모든 Identity 접근 패턴은 기본 키로 해결된
 | 기능 | 읽기 | 쓰기 (원자 단위) | 일관성 |
 |---|---|---|---|
 | 가입 | `EMAIL#`·`LOGIN#` 존재 확인은 하지 않는다(조건부 쓰기로 대체) | TransactWriteItems: `EMAIL#` Put(조건: `attribute_not_exists(pk) OR (attribute_not_exists(verifiedAt) AND pendingExpiresAt < :now)`, 인증 전 잠금은 `pendingExpiresAt` 보유) + `LOGIN#` Put(attribute_not_exists) + `PROFILE` Put + `CRED#PASSWORD` Put + account-status Put(INACTIVE, version=1, attribute_not_exists) + 감사 Put. shared signup 경로는 `SIGNUP#<applicationId>` 조건부 Update를 같은 트랜잭션에 넣는다(멱등) | 트랜잭션 |
-| 이메일 인증 완료 | `EMAILVER#` Get | (1) Transact: EMAILVER consumedAt 설정(조건: 미소비·미만료·시도 한도) + `EMAIL#` verifiedAt 설정·pendingExpiresAt 제거(조건 accountId 일치) + account-status INACTIVE→ACTIVE, version+1(조건 version=:v). **devAiAccess는 쓰지 않는다**(계약 §3.10 조건 f 유지). (2) Open Beta 조건 충족 시 별도 TransactWriteItems로 자격 부여(아래 "자격 부여") | ConsistentRead |
+| 이메일 인증 완료 | `EMAILVER#` Get | (1) Transact: EMAILVER consumedAt 설정(조건: 미소비·미만료·시도 한도) + `EMAIL#` verifiedAt 설정·pendingExpiresAt 제거(조건 accountId 일치) + account-status INACTIVE→ACTIVE, version+1(조건 version=:v). 같은 쓰기에 `devAiAccess=GRANTED`(조건 `attribute_not_exists(devAiAccess)`)와 `REVOKE_PENDING#` ConditionCheck 를 넣는다. 값이 이미 있거나 미완료 회수가 있으면 자격은 쓰지 않는다(DEC-182, 정본은 계약 §3.10 "Open Beta 기본 이용 자격"). [이전 문구, DEC-182 로 대체: **devAiAccess는 쓰지 않는다**(계약 §3.10 조건 f 유지). (2) Open Beta 조건 충족 시 별도 TransactWriteItems로 자격 부여(아래 "자격 부여")] | ConsistentRead |
 | 로그인 | `LOGIN#`→accountId, `CRED#PASSWORD`, account-status | refresh family·token Put(Transact, 조건: account-status ACTIVE ConditionCheck) | ConsistentRead |
 | 토큰 갱신 | `RT#<hash>` Get | Transact: 이전 RT consumedAt(조건 미소비) + 새 RT Put + family 미폐기 ConditionCheck + account-status ACTIVE·revokedAfter 조건. Dev AI refresh 는 발급 조건 전체(ACTIVE, GRANTED, `REVOKE_PENDING#` 없음 ConditionCheck)와 family 생성 시각 대 `mcpRevokedAfter`·`revokedAfter` 비교를 다시 판정(RPL-446, 계약 §3.10 보충). refresh 발급 경로 구분값이 family 와 다르면 거부한다 | ConsistentRead |
 | 재사용 탐지 | 위 조건 실패 원인 재조회 | family revokedAt 설정 + 감사 | — |
 | 상태·자격 조회 | account-status Get | — | ConsistentRead |
 | 차단·정지·탈퇴 | — | 단일 UpdateItem: accountStatus, version+1, revokedAfter=now+계약 O-2(10초), mcpRevokedAfter=now+계약 O-2 (조건 version=:v, 마커 단조) + 감사(Transact) | 조건부 |
-| [2026-12-18 Owner 결정으로 대체(DEC-176): 자동 부여 폐기] 자격 부여(자동) | — | TransactWriteItems: account-status UpdateItem devAiAccess=GRANTED, version+1 + identity `REVOKE_PENDING#<accountId>` ConditionCheck(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`). 조건: `version=:v AND accountStatus=ACTIVE AND attribute_not_exists(devAiAccess)`. **한 번이라도 REVOKED였던 계정은 자동 부여로 되살리지 않는다**(재부여는 운영자 Use Case만) | 조건부 |
-| [2026-12-18 Owner 결정으로 대체(DEC-176): 폐기] 자격 자동 복구 재시도 | — | 자동 부여와 같은 TransactWriteItems 재사용(account-status UpdateItem + REVOKE_PENDING# ConditionCheck). 대상은 Dev AI 가입·인증 Transact 가 남긴 부여 대기 표식 계정으로 한정하고 Open Beta 판정 전체를 다시 한다. 표식 없음·판정 불가는 미부여. 요청당 1회, 이미 GRANTED 면 쓰지 않고 성공. 운영자 부여는 예외 복구. 채택 시 계약 (b)와 DEC-154 지시 개정 필요 | 트랜잭션 |
+| [2026-12-18 DEC-176 으로 폐기. DEC-182 는 이 별도 트랜잭션을 되살리지 않고 위 "이메일 인증 완료" 트랜잭션에서 부여한다] 자격 부여(자동) | — | TransactWriteItems: account-status UpdateItem devAiAccess=GRANTED, version+1 + identity `REVOKE_PENDING#<accountId>` ConditionCheck(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`). 조건: `version=:v AND accountStatus=ACTIVE AND attribute_not_exists(devAiAccess)`. **한 번이라도 REVOKED였던 계정은 자동 부여로 되살리지 않는다**(재부여는 운영자 Use Case만) | 조건부 |
+| [2026-12-18 Owner 결정으로 대체(DEC-176): 폐기. DEC-182 도 폐기 유지] 자격 자동 복구 재시도 | — | 자동 부여와 같은 TransactWriteItems 재사용(account-status UpdateItem + REVOKE_PENDING# ConditionCheck). 대상은 Dev AI 가입·인증 Transact 가 남긴 부여 대기 표식 계정으로 한정하고 Open Beta 판정 전체를 다시 한다. 표식 없음·판정 불가는 미부여. 요청당 1회, 이미 GRANTED 면 쓰지 않고 성공. 운영자 부여는 예외 복구. 채택 시 계약 (b)와 DEC-154 지시 개정 필요 | 트랜잭션 |
 | 자격 회수 | — | UpdateItem devAiAccess=REVOKED, version+1, mcpRevokedAfter 단조 증가. 조건 `version=:v`(충돌 시 재조회 후 재시도, 회수는 포기하지 않음) | 조건부 |
 | 로그아웃 | — | 계약 §9 순서 유지: revokedAfter 마커 갱신(MUST) → refresh family revokedAt(조건부) → 제품 access token blacklist 기록(Gateway 경로, §6.1). 셋 다 성공해야 성공 | 조건부 |
 | 외부 계정 연결 | `EXT#` Get | Transact: `EXT#...OWNER` Put(attribute_not_exists) + 역참조 Put + 계정 존재 ConditionCheck | 트랜잭션 |
@@ -197,7 +197,7 @@ adapter/lambda/       Lambda 진입점 (RPL-536 PlatformCoreLambdaHandler 재사
 |---|---|---|---|---|
 | S1 | 이메일 유일성·중복 가입 방지 | 없음(V1 primary_email UNIQUE 없음), login_id UNIQUE | `EMAIL#`·`LOGIN#` 잠금 항목 + 조건부 Put, 가입과 동일 트랜잭션. 인증 전 잠금은 `pendingExpiresAt`(예: 24시간) 후 다른 가입이 인수 가능 — 미인증 선점으로 실제 소유자가 영구 차단되지 않게 함. 인수당한 이전 INACTIVE 계정은 이메일 없는 INACTIVE로 남고 정리 대상 | **유일성 신설**(선점 만료 규칙 포함) |
 | S2 | 비밀번호 해시 보호 | BCrypt, `password_credentials` | 동일 해시 그대로 이전. 해시는 로그·출력 금지 | 동일 |
-| S3 | 가입 원자성(자격 부여는 분리) | V6 shared_signup + Aurora 트랜잭션 | 가입(계정·자격증명·유일성 잠금·상태)은 TransactWriteItems 1회. 자격 부여는 이메일 인증 후 별도 조건부 UpdateItem(§4.4 "자격 부여")이며, 실패하면 미부여 상태로 남고 재시도 또는 운영자 부여로만 회복 | 동일 의미(가입). 자격은 계약 §3.10 조건 f대로 독립 |
+| S3 | 가입 원자성(자격 부여는 분리) | V6 shared_signup + Aurora 트랜잭션 | 가입(계정·자격증명·유일성 잠금·상태)은 TransactWriteItems 1회. 자격 부여는 이메일 인증 후 별도 조건부 UpdateItem(§4.4 "자격 부여")이며, 실패하면 미부여 상태로 남고 재시도 또는 운영자 부여로만 회복 [DEC-182 로 대체: 자격은 이메일 인증 트랜잭션에서 함께 쓴다] | 동일 의미(가입). 자격은 계약 §3.10 조건 f대로 독립 |
 | S4 | 정지·탈퇴·회수 우선권 | §3.3·§3.5(2-저장소 순서) | 단일 항목 조건부 UpdateItem. 모든 허용 경로가 같은 항목을 ConsistentRead | **단순화**(순서 규칙 소멸) |
 | S5 | ACTIVE·GRANTED만 허용, 행 없음·미지값·조회 실패는 거부/503 | §3.3·§3.8, account-policy.mjs | 동일 | 동일 |
 | S6 | 마커 단조 증가, `iat ≤ marker` 거부 | §3.5·§8 | 동일(조건식 `marker < :new`) | 동일 |
@@ -353,6 +353,7 @@ Jira (RPL-422 하위 25건 + 관련). Order 1차 분류를 신규 설계로 확�
 
 ## 11. Dev AI V0.1 Open Beta 자격 정합화
 
+- **현재 규칙(2026-12-22 Owner 결정, DEC-182. 발효는 main 병합 때, DEC-179).** 일반 사용자는 회원가입 → 이메일 인증 → 로그인 → MCP 이용을 운영자 승인 없이 할 수 있다. 자격은 이메일 인증 확인과 같은 트랜잭션, 또는 Google 신규 가입 트랜잭션에서 준다. 정본은 계약 §3.10 "Open Beta 기본 이용 자격"이다. 아래에서 이와 다른 부여 시점·운영자 부여 전용·자동 재시도 문장은 이력이다.
 - 원칙: 가입 조건(이메일 소유 검증 완료 + 약관 동의 + 남용 방지 통과)을 충족한 계정은 운영자 승인 없이 `devAiAccess=GRANTED`. [2026-12-18 Owner 결정으로 대체(DEC-176): 가입 조건을 충족해도 GRANTED 를 자동으로 주지 않는다. 이메일·Google 가입 모두 권한은 운영자 부여(RPL-537)로만 준다.]
 - [2026-12-18 Owner 결정 대체, DEC-176: 자동 부여 폐기. 권한은 운영자 부여(RPL-537)로만 준다] 부여 시점 추천(원문 이력): 이메일 인증 완료로 ACTIVE 전이한 직후 같은 요청 안에서 별도 TransactWriteItems(account-status UpdateItem + REVOKE_PENDING# ConditionCheck)로 부여(§4.4 "자격 부여"). 계정 전이와 자격 전이는 독립(계약 §3.10 조건 f 유지). 회수된 계정은 자동 부여 대상이 아니다.
 - (제안, Owner 결정 대기) 자동 부여가 실패하면 Dev AI 경로 요청당 1회 재시도로 복구한다. 재시도는 부여 대기 표식이 있는 Dev AI 가입 계정에만 하며 Carelog·Finance 가입 계정은 대상이 아니다. 같은 TransactWriteItems 를 재사용하고 운영자 부여는 예외 복구로 남긴다(계약 §3.10 보충 자동 복구 블록).
