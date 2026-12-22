@@ -363,11 +363,11 @@
       "supersedes": [],
       "superseded_by": [],
       "superseded_scope": [
-        "ADR-0012 §6, ADR-0017, ADR-0018의 Commerce 구현 유예 중 이 ADR §2의 구현 대상 범위 (Accepted 시)"
+        "ADR-0012 §6, ADR-0017, ADR-0018의 Commerce 구현 유예와 ADR-0020 remaining_valid_scope·§12의 Commerce 미승인 상태 중 이 ADR §2의 구현 대상 범위 (Accepted 시)"
       ],
       "remaining_valid_scope": [
         "ADR-0012의 Identity와 Commerce 논리 경계, ADR-0017의 서비스 경계와 데이터 소유권은 그대로 유지한다",
-        "ADR-0017의 Commerce 구현 유예는 §2 범위 밖에서 그대로 유지한다"
+        "ADR-0012·0017·0018의 Commerce 구현 유예와 ADR-0020의 Commerce 미승인 상태는 §2 범위 밖에서 그대로 유지한다. ADR-0020의 Audit 상태와 데이터 소유권 규칙은 바꾸지 않는다"
       ],
       "path": "docs/adr/ADR-0028-commerce-phase-1-entitlement-and-usage-reservation.md",
       "id_source": "frontmatter"
