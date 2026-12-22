@@ -14,7 +14,7 @@
 | 효력 조건 | 절 |
 |---|---|
 | ADR-0028 발효 | §5 전체(`UsageGatePort` 선언과 Runtime이 이 포트를 부르는 순서는 제외, §5.1은 L3·L4만), §6의 Commerce 표와 그 아래 Commerce 규칙, §7.1, §9.2, §9.4의 예약 행(사용자 몫·원가 기록·Commerce 회수 규칙), §9.5의 예약·되돌림 행, §14.1, §14.2, §14.3의 예약·사용량·원가 행, §14.10 전체(변환 코드는 Shared AI가 소유한다) |
-| ADR-0029 발효 때까지 제안 | §5의 `UsageGatePort` 선언과 Runtime이 이 포트를 부르는 순서, §5.1의 나머지, §6의 `ai_*` 표와 그 아래 실행 규칙, §7.2, §8의 Shared AI v2, §9.1, §9.5의 접수·재조회 행, §9.6, §14.3의 실행 행 |
+| ADR-0029 발효 때까지 제안 | §5의 `UsageGatePort` 선언과 Runtime이 이 포트를 부르는 순서, §5.1의 나머지, §6의 `ai_*` 표와 그 아래 실행 규칙, §7.2, §8의 Shared AI v2, §9.1, §9.5의 접수·재조회 행, §9.6, §14.3의 실행 행과 요청 키·실행 항목·결과 본문의 보관 규칙 |
 | 두 ADR로도 효력이 생기지 않음 | §8의 Commerce 내부 HTTP(첫 범위에서 열지 않는다), Credit·구독·Webhook 항목, §14.9, §14.11 |
 
 표에 없는 절은 배경과 설명이다. 표에 있는 절과 다르면 표에 있는 절을 따른다.
@@ -61,7 +61,7 @@
 | C1 | Commerce 구현은 유예가 현행(ADR-0017) | 새 ADR(Proposed)과 Owner 승인이 먼저 |
 | C2 | DEC-119(Aurora 정본)는 현행이 아니다. 현행은 DynamoDB `account_status` | 이 문서는 현행만 인용. DEC-119·DEC-154 표기 정리는 별도 문서 정리 작업 |
 | C3 | 두 번째 제품 자격의 저장 형태가 DEC-120과 전환 설계 문서에서 다르다 | DEC-120 우선. 상업 Entitlement는 `account_status`에 넣지 않는다 |
-| C4 | Shared AI 실행 위치(ECS·Lambda)가 ADR-0026에 비어 있다 | 전용 Lambda 후보 우선, ECS는 호환(§12, ADR-0029 §2.5) |
+| C4 | Shared AI 실행 위치(ECS·Lambda)가 ADR-0026에 비어 있다 | 전용 Lambda 후보 우선, ECS는 로컬·회귀용(§12, ADR-0029 §2.5) |
 | C5 | 공통 모델은 "항상 있는 기본 권한"을 전제하지 않는다 | 기본 자격을 코드에 넣지 않고 Grant로만 부여. 제품 정책과의 정합은 제품 문서에서 확인 |
 | C7 | ADR-0024는 상업 Entitlement를 "개인 BillingSubject 기반"으로 적는다. 이 설계는 자격 키를 계정으로 둔다 | 이 설계의 제안이다. ADR 후보에서 차이와 이유를 명시하고 승인받는다 |
 | C6 | Finance v1 클라이언트는 응답 필드가 정확히 일치해야 받는다 | 새 필드는 HTTP v2 계약에만 추가 |
@@ -81,7 +81,7 @@
 비기능 요구:
 
 - 판정은 강한 일관성 읽기와 조건부 쓰기로만 한다. 캐시 없음.
-- 상시 서버를 전제하지 않는다. 실행과 데이터, 회수 작업 모두 Lambda와 DynamoDB On-demand가 기준이다. 현행 ECS는 전환 기간의 호환 실행 환경이다(§4).
+- 상시 서버를 전제하지 않는다. 실행과 데이터, 회수 작업 모두 Lambda와 DynamoDB On-demand가 기준이다. 현행 ECS는 로컬·회귀 확인용이다(§4).
 - 관계형 모델로 먼저 설계하고 DynamoDB 물리 모델로 옮긴다. 나중에 관계형으로 이전할 수 있게 원장은 추가 전용으로 둔다.
 
 첫 사용 사례:
@@ -129,10 +129,10 @@
 | 단계 | 저장소 | 쓰기 단위 | 정본 | 실패 시 |
 |---|---|---|---|---|
 | 1~4 인증·계정·제품 접근·소유권 | Identity, 각 제품 | 없음(읽기) | Identity, 제품 | 거부. 확인 불가도 거부 |
-| 5 접수 | 실행 상태 테이블 | 트랜잭션 1회(요청 키 + 실행 항목) | 실행 상태 | 조건 실패·트랜잭션 충돌이면 요청 키를 다시 읽어 기존 상태로 답한다. 저장소가 쓰지 않았음을 확정한 명시 거절만 503 `NOT_ACCEPTED`. 결과를 모르는 쓰기가 한 번이라도 있었으면 재시도가 거절돼도 503 `ACCEPTANCE_UNKNOWN`으로 답하고 모델을 부르지 않는다(§9.6) |
+| 5 접수 | 실행 상태 테이블 | 트랜잭션 1회(요청 키 + 실행 항목) | 실행 상태 | 성공으로 확인되지 않으면 답하기 전에 항상 요청 키를 강한 일관성으로 읽는다. 있으면 그 기록으로 답한다. 읽지 못하거나 결과를 모르는 쓰기가 남으면 503 `ACCEPTANCE_UNKNOWN`. 키가 없고 이번 쓰기가 명시 거절일 때만 503 `NOT_ACCEPTED`. 저장소 SDK 재시도 0회(§9.6) |
 | 6 예약 | Commerce 테이블 | 트랜잭션 1회(§9.2의 동작 5개) | Commerce | 거절이면 `REJECTED`. 응답 불명이면 실행하지 않고 해제 대기 |
 | 7 재확인 | 실행 상태(읽기), 다단계면 Commerce 판정 | 없음 | 각 소유자 | 실행하지 않고 해제 |
-| 8 호출 | 실행 상태 테이블 | 조건부 쓰기 2회(호출 허가, 확정). 확정은 실행 항목 갱신과 결과 항목 생성을 한 트랜잭션으로 한다 | 실행 상태 | 호출 허가 뒤 응답을 모르면 결과 불명. 재호출 없음. 확정 쓰기의 응답을 잃으면 실행 항목을 다시 읽어 답한다. `INDETERMINATE`는 저장소에 그 상태가 기록된 것을 확인했을 때만 답한다(§9.6) |
+| 8 호출 | 실행 상태 테이블 | 조건부 트랜잭션 2회(호출 허가, 확정). 허가는 실행 항목 갱신과 `CALL#1` 생성, 확정은 실행 항목·`CALL#1` 갱신과 결과 항목 생성을 각각 한 트랜잭션으로 한다 | 실행 상태 | 호출 허가 뒤 응답을 모르면 결과 불명. 재호출 없음. 확정 쓰기의 응답을 잃으면 실행 항목을 다시 읽어 답한다. `INDETERMINATE`는 저장소에 그 상태가 기록된 것을 확인했을 때만 답한다(§9.6) |
 | 9 정산·해제·원가 | Commerce 테이블 | 예약 닫기와 원가 기록은 각각 멱등. 둘 다 확인한 뒤에만 완료로 답한다(§5) | Commerce | 회수 작업이 같은 `usage`로 다시 부른다 |
 | 10 이벤트 | 발행자 자신의 테이블 Outbox | 각 이벤트의 원인이 된 쓰기와 같은 트랜잭션 | 발행자 | 최소 한 번 전달. 판정에 쓰지 않는다 |
 
@@ -141,7 +141,7 @@
 - `:shared-ai`와 `:commerce`는 서로 의존하지 않는다. `platform-core`의 경계 검사가 기능 모듈 간 의존을 막는다. `:shared-ai`가 자기 포트를 선언하고 `:app`이 Commerce 구현을 끼운다.
 - 6단계가 자격과 한도의 유일한 허용 판정이다. 별도의 "자격 조회 후 실행"은 화면 안내용이고 실행 허가로 쓰지 않는다. 두 번의 호출로 나누면 그 사이에 회수가 끼어든다.
 - 접수(5)를 예약(6)보다 먼저 한다. 예약 뒤 크래시해도 접수 기록이 남아 회수기가 예약을 찾는다.
-- 재전송은 접수(5)에서 기존 상태·결과를 돌려주고 끝난다. 단, 인증된 주체와 요청 지문(Skill·범위·주체·질문의 salt 포함 해시)이 저장된 값과 모두 같을 때만이다. 하나라도 다르면 409 `IDEMPOTENCY_CONFLICT`로 거부하고 결과를 주지 않는다. 이미 만들어진 결과는 자격이 끝나도 조회할 수 있으므로 재전송에는 1~4단계만 다시 적용한다.
+- 재전송은 접수(5)에서 기존 상태·결과를 돌려주고 끝난다. 단, 인증된 주체와 요청 지문(Skill·범위·주체·계정·발급 시각·질문의 salt 포함 해시)이 저장된 값과 모두 같을 때만이다. 하나라도 다르면 409 `IDEMPOTENCY_CONFLICT`로 거부하고 결과를 주지 않는다. 이미 만들어진 결과는 자격이 끝나도 조회할 수 있으므로 재전송에는 1~4단계만 다시 적용한다. 재전송은 발급 시각부터 24시간까지만 받고, 지나면 저장소를 읽기 전에 `REQUEST_EXPIRED`로 거절한다(§9.6).
 - 비동기·다단계 실행을 열면 비용이 드는 단계마다 2·3단계와 자격을 다시 확인한다. 접수 때의 허용을 저장해 재사용하지 않는다.
 
 큐와 Outbox:
@@ -155,7 +155,7 @@
 - 1단계는 기존 `:app` 산출물에 포함하고 기능 스위치 기본값을 꺼짐으로 둔다. 같은 산출물이 Identity Lambda에도 쓰이므로 필수다.
 - 스위치는 둘로 나눈다. "새 접수" 스위치와 "회수·정산" 스위치다. 끌 때는 새 접수만 끄고 회수·정산·조회·거부 통보는 계속 돌린다. 함께 끄면 예약이 묶인다. 예약만 건너뛰고 실행하는 우회 설정은 두지 않는다.
 - Dev AI MCP(Node Lambda)와 제품 BE는 테이블을 직접 읽지 않고 내부 HTTP API를 부른다.
-- Shared AI의 목표 실행 위치는 Identity와 분리된 Shared AI 전용 Lambda 후보다(Owner 결정 2026-12-22). 저장소와 모듈, 산출물은 그대로 쓰고 실행 단위만 나눈다. 새 서비스·저장소를 만들지 않는다. 현행 Platform Core(ECS)는 전환 기간에 같은 코드를 실행하는 호환 환경으로 둘 수 있다. 확정 기준과 ADR-0018과의 관계는 ADR-0029 §2.5에 있다.
+- Shared AI의 목표 실행 위치는 Identity와 분리된 Shared AI 전용 Lambda 후보다(Owner 결정 2026-12-22). 저장소와 모듈, 산출물은 그대로 쓰고 실행 단위만 나눈다. 새 서비스·저장소를 만들지 않는다. 현행 Platform Core(ECS)에서의 실행은 로컬·회귀 확인용으로만 둔다. 운영 접수는 ECS에서 열지 않는다. 확정 기준과 ADR-0018과의 관계는 ADR-0029 §2.5에 있다.
 - 정산은 어느 실행 환경에서도 "응답 뒤 같은 프로세스가 이어서 한다"에 기대지 않는다. Lambda는 응답 뒤 동결되고 ECS는 유휴 정지로 종료될 수 있다. 보장은 영속 상태, 멱등 정산, 회수 작업 세 가지다. 응답 뒤 즉시 정산은 지연을 줄이는 최적화일 뿐이다.
 - 실행이 제한 시간·종료·크래시로 끊기면 `CALL_PERMITTED` 전은 `FAILED`(전송 지점에서 `NOT_SENT`가 확인된 경우), `CALL_PERMITTED` 뒤는 결과 불명으로 회수기가 끝내고 예약을 해제한다. ECS에서는 진행 중 실행을 유휴 판정에 반영하고 ADR-0018 §10의 격리 조건(AI 전용 제한 executor, 동시성 한도, Identity readiness 분리)을 지킨다. 전용 Lambda에서는 함수 제한 시간과 예약 동시성이 그 역할을 한다.
 - Provider 제한 시간은 앞단 통합 제한 시간보다 짧게 잡는다. 지금은 둘 다 30초 근처라 결과 불명이 가장 자주 생기는 구성이다.
@@ -257,9 +257,12 @@ interface ExecutionOutcomePort    { ExecutionOutcome find(String executionId); }
 | L3 | 예약 만료 | `<설정>`. L1보다 길게 |
 | L4 | 예약 확인 기한(`UNKNOWN → EXPIRED`). `UNKNOWN`에 들어간 시각부터 센다 | `<설정>`. 회수 재시도 구간보다 길게 |
 | L5 | 제품의 조회 폴링 상한 | `<설정>`. L1 + L2보다 길게 |
-| L6 | 결과 재조회·거부 통보 기한(`result_expires_at`) | `<설정>`. 민감정보 제품은 더 짧게 |
+| L6 | 결과 재조회·거부 통보 기한(`result_expires_at`) | 확정 시각부터 24시간. 민감정보 제품은 더 짧게 |
+| W1 | 재전송 허용 기간. `requestIssuedAt`부터 센다 | 24시간 고정(Owner 결정 2026-12-22) |
+| W2 | 허용 시계 오차 | `<설정>` |
+| W3 | 요청 키 보존 기간. 정산 완료(`DONE`)부터 센다 | `<설정>`. W1 + W2 + T3보다 길게 |
 
-- 설정 검증으로 고정할 순서: `T1 < T2 < T3 < T4 < T5 < T6 < T7`, `T3 < L1 < L3`, `L1 + L2 < L5 < L6`, `T3 < 토큰 갱신 여유`. 이 순서를 어기는 설정은 기동을 거부한다.
+- 설정 검증으로 고정할 순서: `T1 < T2 < T3 < T4 < T5 < T6 < T7`, `T3 < L1 < L3`, `L1 + L2 < L5 < L6`, `T3 < 토큰 갱신 여유`, `W1 + W2 + T3 < W3`, `L6 < 실행 항목 보존 기간 ≤ W3`. T3를 더하는 이유는 발급 시각을 확인한 뒤 접수 쓰기까지 걸리는 시간도 덮기 위해서다. 이 순서를 어기는 설정은 기동을 거부한다.
 - 결과 불명 뒤 새 요청이 막히는 기간은 L1 + L2 정도다. 화면은 "확인 중"에서 새 요청 버튼을 막는다.
 - 확정 뒤 T3에 시간이 남으면 응답 전에 정산을 한 번 시도한다. 실패하거나 시간이 없으면 정산 대기로 두고 응답한다. 응답 뒤에 일을 남기지 않는다.
 
@@ -291,9 +294,11 @@ credit_ledger(billing_subject_id, product_id, seq, type, delta, balance_after, r
 subscription(provider, provider_subscription_id PK, billing_subject_id, product_id, state, period_end)  -- 나중
 
 ai_execution(execution_id PK, product_id, tenant_ref, principal_ref, account_id, skill_id, request_key_hash UNIQUE,
-             request_salt, request_hash,
+             request_issued_at, request_salt, request_hash,
              state, call_phase, settlement, product_rejected, fence, lease_until, usage_status,
-             result_expires_at, created_at, closed_at)
+             mismatch_retry_count, result_expires_at, created_at, closed_at)
+ai_request_key(request_key_hash PK, execution_id, account_id, principal_ref, request_salt, request_hash, created_at)
+-- 실행 항목이 먼저 지워져도 같은 요청인지 대조할 값을 요청 키에 함께 둔다
 ai_model_call(execution_id, call_seq, model_ref, provider, billing_scope_ref, input_uncached NULL, input_cache_read NULL, input_cache_write NULL, output NULL,
               reference_total NULL, measure_status, disposition)
 ai_result(execution_id PK, payload, expires_at)
@@ -303,7 +308,7 @@ ai_result(execution_id PK, payload, expires_at)
 - 자격 키는 `account_id`다. 운영자·베타 부여에는 결제 주체가 없다.
 - 사용량·잔액 키는 `billing_subject_id`다. 첫 범위는 개인 결제 주체뿐이고 계정과 1:1로 둔다. 1:1은 이 설계의 제안이다(ADR-0024는 논리 참조라고만 적는다). 조직 결제는 범위 밖이다.
 - 계정과 결제 주체의 연결은 `billing_subject` 매핑이 정본이다. `account_id` 유일 조건으로 한 번만 만들고, 예약 전에 강한 일관성으로 읽는다. 운영자·베타 부여로 시작한 계정도 첫 예약 전에 같은 방식으로 만든다. 동시에 두 요청이 와도 조건부 생성에서 하나만 이기므로 한도 항목이 둘로 갈라지지 않는다. 해제나 되돌림이 예약보다 먼저 와서 매핑이 없으면 같은 조건부 생성으로 만든 뒤 닫힘 표식을 쓴다.
-- 요청 키는 제품의 최대 재전송 기간보다 길게 보관하고, 실행 항목보다 먼저 지우지 않는다. 실행 항목과 요청 키는 정산 완료 기준으로 삭제 기한을 붙이고, 예약과 원가 기록은 대사 완료 기준으로 붙인다(§14.3).
+- 요청 키는 재전송 허용 기간(24시간)과 허용 시계 오차를 더한 것보다 길게 보관하고(§5.1), 삭제 기한을 실행 항목보다 이르게 두지 않는다. 실행 항목과 요청 키는 정산 완료 기준으로 삭제 기한을 붙이고, 예약과 원가 기록은 대사 완료 기준으로 붙인다(§14.3).
 - 겹치는 Grant는 더하지 않는다. 무효한 Grant(회수됨, 유효 구간 밖)를 먼저 뺀다. 남은 것 중 한도 정책의 명시적 순위가 가장 높은 하나를 쓰고, 순위가 같으면 `grantId` 순으로 앞선 것을 쓴다.
 - 모든 닫기·되돌림은 예약에 저장된 `window_id`·`feature_key`·`amount`만 쓴다. 닫는 시각이나 그때의 설정으로 다시 계산하지 않는다.
 - `window_id`의 월은 KST 달력월을 제안한다. Owner 결정 대기다. 발효 전에 확정해야 하며, 저장 키라 나중에 바꾸기 어렵다. 기준 시각은 예약 시각이다.
@@ -349,6 +354,8 @@ ai_result(execution_id PK, payload, expires_at)
 
 - 희소 GSI `due-index` 1개(`KEYS_ONLY`). 진행 중이거나 정산이 남은 실행만 들어간다.
 - 계정별 목록·통계 인덱스는 만들지 않는다. 리포트는 Commerce 기록에서 만든다.
+- `RESULT`의 크기는 확정 쓰기 전에 검사한다. DynamoDB 항목 한도(400KB)를 넘으면 자르지 않고 `FAILED`로 끝낸다(§9.6).
+- 백업 시점으로 복원하면 그 뒤의 요청 키가 사라진다. 새 접수를 끈 채 Commerce의 예약·원가 기록과 대조하고, 접수를 끈 시각부터 W1 + W2 + T3가 지난 뒤에만 접수를 다시 연다. 그 전에 열면 키가 사라진 요청이 다시 실행될 수 있다.
 
 두 테이블을 한 트랜잭션으로 묶지 않는다. Shared AI가 Commerce 테이블 구조를 알게 되고 나중에 분리할 수 없기 때문이다. 어긋남은 §9의 복구 규칙으로 메운다.
 
@@ -385,25 +392,35 @@ ai_result(execution_id PK, payload, expires_at)
 Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/test 회귀 기준으로 그대로 둔다):
 
 - 호출은 AWS SDK 직접 Invoke(제품별 alias)이며 Function URL은 쓰지 않는다(Owner 결정 2026-12-22). 호출 인증·제품 식별·검증 책임은 ADR-0029 §2.8이 정본이다. 아래는 본문 계약만 정한다. Invoke의 `StatusCode` 200은 함수 성공이 아니다. 판정 순서는 SDK 예외 → `FunctionError` → 응답 봉투 해석 → 봉투의 `statusCode`다. 봉투가 없거나 해석할 수 없으면 확인 중이다. 숫자 상태 코드는 봉투의 `statusCode` 값이다.
-- 실행 요청 `POST /executions`
-  - 본문: `requestId`, `skillId`, `input`, `context{product, accountId, tenantRef, principalRef, authorityRef?, resourceRefs?}`, `resultRetentionSeconds?`(기본보다 짧게만).
+- Invoke 본문은 `{operation, body}`다. 경로가 없으므로 대상 번호도 본문에 넣는다. 아래 HTTP 경로는 로컬·회귀 시험에서 쓰는 같은 작업의 이름이다.
+
+| `operation` | `body` 필수 필드 | 하는 일 |
+|---|---|---|
+| `EXECUTE` | `requestId`, `requestIssuedAt`, `skillId`, `input`, `context{contextVersion, product, accountId, tenantRef, principalRef}` | 접수와 실행 |
+| `LOOKUP` | `requestId`, `context{contextVersion, product, accountId, tenantRef, principalRef}` | 조회만 |
+| `REJECT` | `executionId`, `reasonCode`, `context{contextVersion, product, accountId, tenantRef, principalRef}` | 제품 거부 통보 |
+
+- 필수 필드가 없거나 형식이 틀리거나 `contextVersion`이 지원하지 않는 값이면 저장소를 읽기 전에 400 `INVALID_REQUEST`로 거절한다. 표에 없는 `operation`도 같다.
+- 실행 요청 `EXECUTE`(`POST /executions`)
+  - 본문: `requestId`, `requestIssuedAt`, `skillId`, `input`, `context{contextVersion, product, accountId, tenantRef, principalRef, authorityRef?, resourceRefs?}`, `resultRetentionSeconds?`(기본보다 짧게만).
+  - `requestIssuedAt`은 UTC 시각이다. 제품 서버가 요청 번호를 처음 만들 때 한 번 정하고 함께 저장한다. 다시 보낼 때 새로 찍지 않고 처음 값을 보낸다. 새로 찍으면 지문이 달라 409로 거절된다. 요청 키가 지워진 뒤에는 서버가 새로 찍은 시각을 알아낼 수 없다. 그래서 처음 값을 보내는 것은 제품이 반드시 지킬 조건이고, 연결 전에 제품 쪽 시험으로 확인한다.
   - 본문에 넣지 않는 것: 기능 키, 한도, 플랜, 비용 주체, 모델 이름, 사용자 토큰.
   - `context.product`와 `context.accountId`는 필수다. 함수가 alias 고정표로 정한 제품과 `context.product`를 대조한다. `principalRef`는 불투명 참조로 둔다.
   - 응답 200: `executionId`, `requestId`, `status`, `result?`, `resultState`(`SUCCEEDED`일 때만), `resultExpiresAt?`, `errorCode?`, `replayed`.
-  - 같은 요청 번호의 실행 요청이 다시 와도 새로 실행하지 않는다. 기존 기록을 `replayed=true`로 답한다.
-- 조회 전용 `POST /executions/lookup`
-  - 본문: `requestId`, `context{product, tenantRef, principalRef}`. 실행 입력은 보내지 않는다. 이 API가 복구의 유일한 수단이다. `GET /executions/{id}`는 만들지 않는다.
+  - 24시간 안에 같은 요청 번호의 실행 요청이 다시 와도 새로 실행하지 않는다. 기존 기록을 `replayed=true`로 답한다. 24시간이 지나면 `REQUEST_EXPIRED`로 거절한다.
+- 조회 전용 `LOOKUP`(`POST /executions/lookup`)
+  - 본문: 위 표와 같다. 실행 입력은 보내지 않는다. 이 API가 복구의 유일한 수단이다. `GET /executions/{id}`는 만들지 않는다.
   - 어떤 경우에도 실행·예약을 만들지 않는다. 응답 모양은 실행 요청과 같다.
-  - 판정 순서: alias 고정표 → 저장된 제품·테넌트·주체 일치(다르거나 없으면 404) → 거부 표시(`WITHHELD`) → 기한(`EXPIRED`) → 결과.
+  - 판정 순서: alias 고정표 → 저장된 제품·테넌트·주체·계정 일치(다르거나 요청 키가 없으면 404) → 실행 항목 없음(`EXPIRED`) → 거부 표시(`WITHHELD`) → 기한(`EXPIRED`) → 결과.
   - 제품은 조회 전에 계정 상태·워크스페이스 소속·자료 접근권·보관 기간을 매번 확인한다. 이용 자격은 다시 보지 않는다(§12).
-- 제품 거부 통보 `POST /executions/{executionId}/rejection`
-  - 본문: `reasonCode`(코드 열거형만), `context{product, tenantRef, principalRef}`.
+- 제품 거부 통보 `REJECT`(`POST /executions/rejection`)
+  - 본문: 위 표와 같다. `executionId`는 본문으로 받는다. `reasonCode`는 코드 열거형만 받는다.
   - 응답 200 `REJECTION_ACCEPTED`(처음이든 재전송이든). 사유가 다른 재전송도 첫 사유를 유지하고 200으로 답한다. 이미 접수된 거부의 재전송은 결과 보관 기간과 무관하게 200으로 답한다.
   - 409 `EXECUTION_NOT_FINAL`·`REJECTION_NOT_APPLICABLE`·`REJECTION_WINDOW_CLOSED`, 404(없음·주체 불일치).
-  - 접수는 한 번의 트랜잭션이다. 실행 상태가 `SUCCEEDED`이고 결과 보관 기간 안일 때만 접수하며, 결과 항목(`RESULT`)을 같은 트랜잭션에서 지운다. 대조는 제품·테넌트·주체 셋이다.
-- 결과 가용성 `resultState`: `AVAILABLE | EXPIRED | WITHHELD`. 실행 상태(`status`)와 따로 둔다. `resultState`는 실행이 `SUCCEEDED`일 때만 준다.
+  - 접수는 한 번의 트랜잭션이다. 실행 상태가 `SUCCEEDED`이고 결과 보관 기간 안일 때만 접수하며, 결과 항목(`RESULT`)을 같은 트랜잭션에서 지운다. 대조는 제품·테넌트·주체·계정 넷이다.
+- 결과 가용성 `resultState`: `AVAILABLE | EXPIRED | WITHHELD`. 실행 상태(`status`)와 따로 둔다. `resultState`는 실행이 `SUCCEEDED`일 때만 준다. 예외는 하나다. 요청 키만 있고 실행 항목이 없으면 `status` 없이 `resultState=EXPIRED`("결과 만료")로 답하고 실행하지 않는다.
 - 제품에 주는 `errorCode`: `FEATURE_NOT_ENTITLED`, `QUOTA_EXHAUSTED`(`resetAt` 가능), `CONCURRENCY_LIMITED`, `ABUSE_LIMITED`, `EXECUTION_FAILED`, `EXECUTION_INDETERMINATE`, `RESULT_UNCONFIRMED`(상태 `RUNNING`과 함께, 확정 쓰기 응답을 잃고 다시 읽기도 실패한 경우, §9.6). `ModelNotPriced`와 사유를 정하지 못한 한도 거부는 `REJECTED`와 함께 `EXECUTION_FAILED`를 준다. 봉투의 `statusCode`는 `RUNNING` 답의 기존 값과 같은 200이다. Provider 인증·모델 실패의 세부 코드는 저장과 경보에만 쓰고 제품 응답에는 `EXECUTION_FAILED` 하나만 준다.
-- Shared AI가 실행 기록을 근거로 답하면 봉투의 `statusCode`는 항상 200이고 `status`와 `errorCode`로 판정을 말한다. 200 밖의 `statusCode`는 접수 전 거절에만 쓴다(아래 표).
+- Shared AI가 실행 기록이나 요청 키를 근거로 답하면 봉투의 `statusCode`는 항상 200이고 `status`와 `errorCode`로 판정을 말한다. 200 밖의 `statusCode`는 접수 전 거절과 `REJECT` 거절에만 쓴다(아래 표).
 
 접수 전 거절(응답 봉투의 `statusCode`; AWS SDK 오류는 별도 표기):
 
@@ -413,15 +430,17 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 | 429 (AWS SDK 오류) | AWS | 함수 동시성 제한 | 그 호출 1건만 실행 전 거절(시도 1회일 때만 단정). 재시도 안 함. "잠시 후 다시" |
 | 403 `SERVICE_PRODUCT_NOT_ALLOWED` | Shared AI | 이 입구(alias)는 이 제품의 입구가 아니다(고정표 불일치) | 경보 |
 | 404 `FEATURE_DISABLED` 또는 대상 없음 | Shared AI | 기능 꺼짐 / 조회 대상 없음·주체 불일치(구분 안 함) | 조회 중이면 §9.6의 조회 규칙 |
-| 409 `IDEMPOTENCY_CONFLICT` | Shared AI | 같은 번호, 다른 지문·주체 | 버그로 취급. 기존 결과를 주지 않는다 |
-| 503 `NOT_ACCEPTED` | Shared AI | 저장소가 쓰지 않았음을 명시 거절 | 실패 처리. 실행 기록 없음 |
+| 400 `INVALID_REQUEST` | Shared AI | 필수 필드 누락·형식 오류·지원하지 않는 `contextVersion` | 버그로 취급. 재시도 안 함 |
+| 410 `REQUEST_EXPIRED` | Shared AI | `requestIssuedAt`이 24시간보다 오래됐거나 허용 시계 오차를 넘는 미래. 저장소를 읽지 않았다 | 이번 호출은 실행되지 않았다. 앞선 호출의 결과를 모르면 조회. 다시 하려면 사용자가 새 요청 번호로 요청 |
+| 409 `IDEMPOTENCY_CONFLICT` | Shared AI | 같은 번호, 다른 지문(발급 시각 포함)·주체 | 버그로 취급. 기존 결과를 주지 않는다 |
+| 503 `NOT_ACCEPTED` | Shared AI | 이번 호출이 기록을 만들지 않았고, 답하기 직전 강한 일관성 읽기에서 요청 키도 없었다 | 같은 요청 번호로 진행 중이거나 결과를 모르는 다른 호출이 없을 때만 실패로 닫는다. 있으면 "확인 중" |
 | 503 `ACCEPTANCE_UNKNOWN` | Shared AI | 접수 여부를 확인하지 못함 | "확인 중". 조회로 넘긴다 |
 | 응답 없음·시간 초과·AWS SDK 오류의 5xx | — | 접수 여부를 모른다 | 확인 중. 조회. 실행 요청을 다시 보내지 않는다 |
 
 - 접수 뒤의 저장소 장애(예: 예약 `Unavailable`)는 503이 아니라 200 `FAILED` + `EXECUTION_FAILED`다. 실행 기록이 있기 때문이다.
 - Invoke 결과 해석: `FunctionError`·시간 초과·연결 끊김·AWS SDK 오류의 5xx는 호출자 쪽에서 "확인 중"이다(종료 상태 `INDETERMINATE`와 구분). 표에 없는 AWS 오류의 기본값도 "확인 중"이다. 같은 요청 번호로 조회한다. 성공이나 차감 없음으로 단정하지 않는다(ADR-0029 §2.8). `InvocationType`은 `RequestResponse`만 쓴다. 비동기(`Event`) 호출은 함수 오류 때 Lambda가 다시 실행하므로 쓰지 않는다.
 - AWS 403·429의 범위: 이 응답은 받은 호출 1건에만 관한다. 실행을 시작하는 호출이 받았으면 그 호출로는 실행이 시작되지 않았다. 조회 호출이 받았으면 조회만 실패한 것이고 원래 실행은 계속 "확인 중"이다. 같은 요청 번호의 앞선 호출 결과가 불명인 상태에서 재전송이 받았으면 앞선 실행은 "확인 중"으로 둔다. 원래 실행을 실패나 차감 없음으로 바꾸지 않는다.
-- 제품은 본문이 `NOT_ACCEPTED`일 때만 "접수되지 않음"으로 닫는다.
+- 제품이 "접수되지 않음"으로 닫는 조건은 §9.6이 정본이다.
 
 이벤트(Outbox, 소비자가 생기면):
 
@@ -440,10 +459,12 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 ```text
 (없음) → ACCEPTED → RUNNING → SUCCEEDED | FAILED | INDETERMINATE
                   → REJECTED            (예약 거절)
-         ACCEPTED·RUNNING → CANCELLED   (모델 호출 전)
+                  → FAILED              (실행 시작 전 종료: 크래시, 예약 응답 불명)
+         ACCEPTED·RUNNING → CANCELLED   (모델 호출 전. 첫 범위에서는 열지 않음)
 보조: callPhase NONE → CALL_PERMITTED,  settlement NOT_REQUIRED | RESERVING | RESERVED | PENDING_SETTLE | PENDING_RELEASE | PENDING_REVERSE | DONE
 ```
 
+- 취소는 첫 범위에서 열지 않는다. 취소를 받는 작업이 없으므로 아래의 취소 조건과 `CANCELLED` 전이는 나중에 열 때의 계약이다.
 - 모델 요청이 나갈 수 있게 되기 직전에 `CALL_PERMITTED`를 먼저 쓴다. 그 뒤 크래시·시간 초과가 나면 다시 부르지 않고 `INDETERMINATE`로 끝낸다.
 - `CALL_PERMITTED`는 "이제 나갈 수 있다"는 기록이지 전송됐다는 증거가 아니다. 실제 전송 여부는 호출 항목의 `disposition`으로만 말한다. `NOT_SENT`는 전송 지점에서 나가지 않았음이 확인된 경우(원가 0), `RESPONDED`는 응답을 받은 경우(성공·실패 모두), `UNKNOWN`은 나갔는지 처리됐는지 모르는 경우로 크래시의 기본값이다(원가 미확정). `CALL_PERMITTED` 뒤 응답이 없는 실행은 "호출 안 됨"과 "호출됐고 비용 발생"을 구분할 수 없으므로 결과 불명으로 다룬다. 응답이 없는 경우에는 `NOT_SENT`가 확인된 실패만 `FAILED`다. 응답을 받은 실패(`RESPONDED`)는 `FAILED`다.
 - 회수기는 `fence`를 올려 마무리만 한다. 죽은 실행을 이어서 돌리지 않는다.
@@ -451,6 +472,7 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 - 예약을 부르기 전에 `RESERVING`을 쓴다. 예약 응답을 모르면 실행하지 않고 `FAILED`와 `PENDING_RELEASE`로 끝낸다. 예약이 실제로 잡혔더라도 회수기가 해제한다.
 - 쓰기 조건은 주체별로 다르다.
   - 작업자의 `RUNNING`·`CALL_PERMITTED` 쓰기: `fence` 일치, 임대 유효, 취소 요청 없음.
+  - `CALL_PERMITTED` 쓰기는 추가로 `state=RUNNING`, `callPhase=NONE`, `settlement=RESERVED`를 모두 확인한다. 같은 트랜잭션에서 `CALL#1`을 `disposition=UNKNOWN`으로 만든다(항목이 없을 때만).
   - 작업자의 종료 쓰기: `fence` 일치, 현재 상태가 종료 상태가 아님.
   - 회수기의 종료 쓰기: 읽은 `fence`와 일치, 임대 만료, 현재 상태가 종료 상태가 아님.
   - 정산 완료 표시: 읽은 `settlement` 값과 일치.
@@ -475,10 +497,10 @@ Shared AI 실행 HTTP v2 (경로 접두 `/internal/shared-ai/v2`; v1은 local/te
 | `NOT_REQUIRED` | 예약 호출 전 종료(`FAILED`·`CANCELLED`)와 같은 쓰기 | `DONE` | §14.3, §14.8 |
 | `RESERVING` | 예약 거절(`REJECTED`, `ModelNotPriced` 포함)과 같은 쓰기 | `DONE` | §5, §14.3 |
 | `PENDING_SETTLE` | 제품 거부 첫 접수, 거부 표시와 같은 쓰기 | `PENDING_REVERSE` | §9.5, ADR-0029 §2.3 |
-| `DONE`(실행 `SUCCEEDED`, 거부 표시 없음) | 제품 거부 첫 접수, 같은 쓰기에서 삭제 기한 제거 | `PENDING_REVERSE` | §9.5, §14.3, ADR-0029 §2.3 |
+| `DONE`(실행 `SUCCEEDED`, 거부 표시 없음) | 제품 거부 첫 접수, 같은 트랜잭션에서 실행 항목과 요청 키의 삭제 기한 제거 | `PENDING_REVERSE` | §9.5, §14.3, ADR-0029 §2.3 |
 | `PENDING_REVERSE` | 되돌림 호출이 `Done`·`AlreadyDone`·`AlreadyClosed` | `DONE` | §14.7, §14.8, ADR-0029 §2.3 |
 
-- 이미 접수된 거부의 재전송은 200으로 답하고 첫 접수를 유지한다(§8). 되돌림 응답을 모르거나 `Unavailable`·`Mismatch`를 받으면 `PENDING_REVERSE`로 두고 회수기가 다시 부른다(ADR-0029 §2.3). `Mismatch`는 경보도 남긴다. 정산·해제도 같다. 대기 상태로 두고 회수기가 다시 부르며, `Mismatch`는 경보를 남긴다. `Mismatch`가 재시도 상한을 넘으면 대기 상태를 유지한 채 자동 호출을 멈추고 운영자가 처리한다(§5).
+- 이미 접수된 거부의 재전송은 200으로 답하고 첫 접수를 유지한다(§8). 되돌림 응답을 모르거나 `Unavailable`·`Mismatch`를 받으면 `PENDING_REVERSE`로 두고 회수기가 다시 부른다(ADR-0029 §2.3). `Mismatch`는 경보도 남긴다. 정산·해제도 같다. 대기 상태로 두고 회수기가 다시 부르며, `Mismatch`는 경보를 남긴다. `Mismatch`를 받을 때마다 실행 항목의 `mismatch_retry_count`를 1 올린다. 이 값이 재시도 상한을 넘으면 대기 상태를 유지한 채 자동 호출을 멈추고 운영자가 처리한다(§5).
 - `settlement`가 `RESERVED`인 동안에는 제품 거부를 접수하지 않는다. 거부는 실행이 `SUCCEEDED`일 때만 받고, `SUCCEEDED`는 `PENDING_SETTLE`과 같은 쓰기로 남기기 때문이다(§8, §9.3, §14.8). §14.7의 `RESERVED`는 Commerce 예약 상태다. 이때 실행은 `PENDING_REVERSE`를 거치고 예약은 `RELEASED`(사유 `PRODUCT_REJECTED`)가 된다.
 
 ### 9.2 예약 상태
@@ -591,7 +613,7 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 | 경계 | 규칙 |
 |---|---|
 | 거부 접수 ↔ 정산 완료 표시 | 완료 표시는 정산 상태가 `PENDING_SETTLE`이고 거부 표시가 없을 때만 쓴다. 거부가 먼저면 완료 표시가 실패하고 되돌림 쪽이 닫는다. 되돌림은 사용량(`usage`)을 함께 받아 원가가 빠지지 않는다(§5) |
-| 거부 접수 ↔ 실행 기록 삭제 | 접수와 삭제 기한 제거는 한 트랜잭션이다. 실행 기록의 삭제 기한은 `result_expires_at`보다 늦어야 한다. 앞서면 유효한 거부가 404가 된다. 설정 검증으로 막는다 |
+| 거부 접수 ↔ 실행 기록 삭제 | 접수와 삭제 기한 제거는 한 트랜잭션이다. 실행 항목과 요청 키 양쪽의 기한을 없애고, 되돌림이 `DONE`이 되면 둘 다 다시 붙인다. 실행 기록의 삭제 기한은 `result_expires_at`보다 늦어야 한다. 앞서면 유효한 거부가 404가 된다. 설정 검증으로 막는다 |
 | 거부 접수 ↔ 결과 본문 TTL | 결과 본문이 이미 없어도 접수는 성공한다. 본문 삭제에 "있을 때만" 조건을 걸지 않는다 |
 | 거부 접수 ↔ 재조회 | 본문을 읽은 뒤 실행 기록을 강한 일관성으로 다시 확인한다(또는 두 항목을 한 트랜잭션으로 읽는다). 거부 표시가 보이면 `WITHHELD`. 이미 나간 응답은 되돌릴 수 없다 |
 | 기한 경계 | 판정은 접수 쓰기의 조건 안에서 서버 시각으로 한 번만 한다. 접수된 거부는 기한 뒤에도 끝까지 처리한다 |
@@ -600,15 +622,28 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 
 ### 9.6 접수 쓰기 결과 불명과 결과 불명의 확정
 
-접수 쓰기 결과별 행동:
+접수 전 만료 확인:
+
+- `EXECUTE`는 저장소를 읽기 전에 `requestIssuedAt`을 서버 시각과 비교한다. 24시간(W1)보다 오래됐거나 허용 시계 오차(W2)를 넘는 미래이면 `REQUEST_EXPIRED`로 거절한다.
+- 발급 시각은 요청 지문에 들어간다. 제품이 다시 보낼 때 새 시각을 찍어 만료를 피하면 지문 불일치(409)로 거절된다.
+- 요청 키가 지워지는 때는 W3가 지난 뒤다. 그때 다시 온 같은 요청은 이미 W1을 넘겼으므로 위에서 거절된다. 그래서 키가 없다는 이유로 두 번 실행되지 않는다.
+- 이 안전은 TTL 삭제 시각에 기대지 않는다. 기한이 지났는데 아직 남아 있는 키는 없는 것으로 보지 않는다. 남아 있으면 그 기록으로 답하고 실행하지 않는다.
+- 요청 키는 있는데 실행 항목이 없으면 대조 값을 비교한 뒤 "결과 만료"로 답하고 실행하지 않는다(§8).
+- `LOOKUP`에는 이 확인을 하지 않는다. 답변 조회의 기한은 `result_expires_at`(확정부터 24시간)이다.
+
+접수 쓰기 결과별 행동(저장소 SDK 재시도 0회):
 
 | 접수 쓰기 결과 | 서버 행동 | 응답 |
 |---|---|---|
-| 저장소가 쓰지 않았음을 확정한 명시 거절(조건 실패·트랜잭션 충돌 제외) | 끝. 실행 기록 없음 | 503 `NOT_ACCEPTED` |
+| 저장소가 쓰지 않았음을 확정한 명시 거절(조건 실패·트랜잭션 충돌 제외) | 요청 키를 강한 일관성으로 읽는다. 있으면 그 기록으로 답한다. 없으면 끝. 이번 호출은 기록을 만들지 않았다 | 있으면 확인된 결과, 없으면 503 `NOT_ACCEPTED` |
 | 응답 유실·시간 초과·조건 실패·트랜잭션 충돌 | 요청 키를 강한 일관성으로 다시 읽는다. 내 실행 식별자면 이어서 진행한다. 다른 실행 식별자면 기존 기록으로 답한다. 없으면 같은 쓰기를 1회만 다시 한다(항목 존재 조건으로 중복을 막는다) | 확인된 결과 |
-| 다시 읽기도 실패, 또는 결과를 모르는 쓰기가 한 번이라도 있었고 재시도가 거절됨 | 모델을 부르지 않는다 | 503 `ACCEPTANCE_UNKNOWN` |
+| 요청 키를 읽지 못함(명시 거절 뒤도 포함) | 모델을 부르지 않는다 | 503 `ACCEPTANCE_UNKNOWN` |
+| 위의 1회 재시도도 성공으로 확인되지 않음(명시 거절 포함) | 요청 키를 한 번 더 읽는다. 있으면 그 기록으로 답하거나 이어서 진행한다. 없으면 모델을 부르지 않는다 | 503 `ACCEPTANCE_UNKNOWN` |
 
-- 제품은 본문이 `NOT_ACCEPTED`일 때만 "접수되지 않음"으로 닫는다. `ACCEPTANCE_UNKNOWN`, AWS SDK 오류의 5xx, 연결 끊김은 "확인 중"이고 조회로 넘어간다.
+- `NOT_ACCEPTED`는 "이번 호출이 기록을 만들지 않았다"만 뜻한다. 키를 읽은 뒤에 같은 요청 번호의 다른 호출이 기록을 만들 수 있다.
+- 제품은 본문이 `NOT_ACCEPTED`이고, 같은 요청 번호로 진행 중이거나 결과를 모르는 다른 호출이 없을 때만 "접수되지 않음"으로 닫는다. 그런 호출이 있으면 "확인 중"을 유지한다.
+- 저장소 SDK가 안에서 다시 보내면 앞선 시도의 결과 불명이 마지막 명시 거절에 가려진다. 그래서 접수 쓰기의 SDK 재시도는 0회다. 표의 1회 재시도는 키를 읽은 뒤 애플리케이션이 한다.
+- `ACCEPTANCE_UNKNOWN`, AWS SDK 오류의 5xx, 연결 끊김은 "확인 중"이고 조회로 넘어간다.
 - 접수만 되고 멈춘 실행은 호출 허가 표시가 없으므로 회수기가 `FAILED`와 해제로 닫는다. 호출 항목이 없으므로 원가 항목도 없다.
 
 결과 불명의 세 사실은 따로 확정한다:
@@ -617,7 +652,7 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 |---|---|---|---|
 | 사용자 차감 | 0 | 실행이 `INDETERMINATE`로 끝날 때 | 아니오. 나중에 원가가 확인돼도 차감하지 않는다 |
 | 예약 | 해제, `indeterminate` +1 | 회수기가 해제를 확인한 때 | 아니오 |
-| 원가 | `UNSETTLED_UNKNOWN`, 금액 없음 | 호출 항목 기록 때 | 예. 대사 근거로 한 번만 보정 |
+| 원가 | `UNSETTLED_UNKNOWN`, 금액 없음 | 해제 호출로 원가 항목이 기록될 때. 근거인 `CALL#1`은 호출 허가 때 이미 있다 | 예. 대사 근거로 한 번만 보정 |
 
 - 세 기록은 각각 멱등이고 원가 금액의 확정을 기다리지 않는다. 원가 미확정이 예약 해제를 막지 않는다. 다만 완료 응답은 원가 항목이 기록된 뒤에만 준다(§5).
 - 예약 해제가 실패하면 자리는 잡힌 채 남고 회수기가 다시 부른다. 화면 문구 "차감되지 않았어요"는 해제 지연과 무관하게 참이다.
@@ -631,6 +666,15 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 | 다시 읽으니 `RUNNING`(확정 전) | 같은 확정 쓰기를 1회만 다시 한다. 재시도가 조건 실패로 끝나면 한 번 더 읽는다. 그래도 확인하지 못하면 회수기에 맡기고 "확인 중"으로 답한다 |
 | 다시 읽기도 실패 | 접수 뒤 상태로 답한다: 상태 `RUNNING`, 코드 `RESULT_UNCONFIRMED`. `ACCEPTANCE_UNKNOWN`과 구분하고, `INDETERMINATE`나 "차감 없음"으로 답하지 않는다. 제품은 조회로 넘어간다 |
 
+확정 쓰기를 저장소가 명시적으로 거부한 경우(조건 실패·트랜잭션 충돌 제외, 크기 초과 포함):
+
+- 결과 크기는 확정 쓰기 전에 검사한다. 항목 한도(400KB)를 넘으면 `SUCCEEDED` 쓰기를 시도하지 않고 바로 아래 규칙을 따른다.
+- 결과 본문 없이 `FAILED`, `PENDING_RELEASE`, `CALL#1`의 `disposition=RESPONDED`와 토큰 사용량을 한 트랜잭션으로 쓴다. 사용자 차감은 0이고 원가는 받은 토큰으로 기록한다.
+- 앞선 확정 쓰기 중 결과를 모르는 것이 있으면 위 표대로 실행 항목을 먼저 다시 읽는다.
+- 이 `FAILED` 쓰기도 확인하지 못하면 `RESULT_UNCONFIRMED`로 답한다. 남은 실행은 회수기가 결과 불명으로 끝내고 토큰을 모르면 원가는 `UNSETTLED_UNKNOWN`이다.
+
+공통 규칙:
+
 - `INDETERMINATE`는 저장소에 그 상태가 기록된 것을 확인했을 때만 답한다.
 - 확정 쓰기가 성공했는데 응답만 잃은 경우 사용자 차감은 한 번 이하이고 `INDETERMINATE` 응답은 0건이다(시험, ADR-0029 §2.10).
 
@@ -642,7 +686,7 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 
 - 허용 판정은 서버에서만 한다. 클라이언트가 보낸 플랜·기능·비용 주체 값을 믿지 않는다.
 - 판정 순서에서 자료 소유권(4)을 자격(6)보다 먼저 둔다. 남의 자료 번호로 자격 오류를 유도해 존재를 알아내는 일을 막는다.
-- 실행 조회는 저장된 제품·테넌트·주체가 인증된 호출과 같을 때만 응답한다. 다르면 404다.
+- 실행 조회와 거부 통보는 저장된 제품·테넌트·주체·계정이 인증된 호출과 같을 때만 응답한다. 다르면 404다.
 - 운영자 부여·회수·조정에는 행위자와 사유가 필수이고, 감사 항목을 같은 트랜잭션에 쓴다.
 - 카드 정보는 저장하지 않는다. Webhook은 알림으로만 쓰고 Provider의 현재 상태를 다시 조회한다.
 - 비용 상한: 실행당 입력·출력 토큰 상한, 실행 시간 상한, 계정별 시작 횟수 상한, 결과 불명 횟수 상한, 되돌림 횟수 상한. 단가표에 없는 모델은 실행을 거부한다(`ModelNotPriced`, §5).
@@ -666,6 +710,12 @@ SETTLED → REVERSED                (제품 거부. 차감 횟수를 한 번만 
 | 원가 쓰기 실패 | 예약 닫기는 성공하고 원가 쓰기만 실패하게 한다. 첫 응답은 `Unavailable`, 회수 뒤 원가 항목은 정확히 1건, 차감은 1회 이하 |
 | 단가 없음 | 단가표에 없는 모델은 예약·차감·원가 0건. 예약 뒤 단가가 사라지면 정산 성공, 원가 `UNSETTLED_UNKNOWN` 1건 |
 | 접수 응답 유실 | 쓰기는 성공하고 응답만 버리는 저장소 가짜 구현. 실행 1개, 모델 호출 1회 이하, `NOT_ACCEPTED` 0건 |
+| 접수 명시 거절 | 같은 번호의 기록이 이미 있으면 그 기록으로 답한다. 키 읽기 실패면 `ACCEPTANCE_UNKNOWN`. 두 경우 모두 `NOT_ACCEPTED` 0건 |
+| 요청 만료 | 24시간 초과·허용 오차를 넘는 미래는 저장소 호출 0회, 모델 요청 0회. 발급 시각만 바꾼 재전송은 409 |
+| 요청 키만 남음 | "결과 만료", 모델 요청 0회. 보존 기간 설정이 순서를 어기면 기동 거부 |
+| 제품 거부 접수 | 실행 항목과 요청 키 양쪽의 삭제 기한이 없어지고, 되돌림 완료 뒤 다시 붙는다 |
+| 호출 허가 | `RESERVED`가 아니거나 이미 허가된 실행은 모델 요청 0회. 허가된 실행에는 항상 `CALL#1`이 있다 |
+| 확정 명시 거부·결과 크기 초과 | `FAILED`, 토큰 보존, 차감 0, 원가 항목 1건 |
 
 완료 기준:
 
@@ -684,11 +734,12 @@ Owner가 정한 것(2026-12-22, 발효는 ADR 승인 절차를 따른다):
 | 항목 | 결정 |
 |---|---|
 | Commerce 첫 구현 범위 | 자격 부여·판정·만료·회수, 횟수 Quota, 예약·확정·해제, 내부 원가 기록, Shared AI 실행 상태 연동, 만료 예약 회수. Credit 원장·구독·결제·Webhook은 설계와 확장 계약만 유지 |
-| Shared AI 실행 위치 | ECS를 기본 목표로 확정하지 않는다. Identity와 분리된 전용 Lambda 후보를 우선 검토한다. ECS는 전환 기간 호환 환경 |
+| Shared AI 실행 위치 | ECS를 기본 목표로 확정하지 않는다. Identity와 분리된 전용 Lambda 후보를 우선 검토한다. ECS는 전환 기간 호환 환경(이 설계는 그 범위를 로컬·회귀 확인용으로 좁힌다) |
 | 호출 방식 | AWS SDK 직접 Invoke + 제품별 Lambda alias. Function URL 미채택. 설계 계약 승인이며 IAM·배포·구현 승인이 아니다 |
 | 서비스 간 인증 | IAM 서명(SigV4, AWS SDK Invoke가 쓰는 서명). 공유 비밀값 재사용 금지 |
 | 사용자 차감 | 결과 불명, 실행 실패, 결과 검증 실패는 차감하지 않는다. 원가는 따로 기록한다 |
 | 회수와 진행 중 실행 | 이미 시작된 모델 호출은 완료를 허용할 수 있다. 새 유료 단계나 모델 호출은 재확인 없이 시작하지 않는다 |
+| 재전송 | 같은 요청의 재전송은 발급 시각부터 24시간까지 허용한다. 지나면 새로 실행하지 않고 거절한다 |
 | 결과 보관 | 기본 재조회 기간 24시간. 질문 원문은 저장하지 않는다. 민감정보 제품은 더 엄격하게 |
 | 기존 초안 PR | Provider·스트리밍 초안(platform-services 6)은 보류. Finance 루프백 검증 초안(platform-services 70)은 v1 응답 회귀 기준으로 재사용. 닫기·강제 푸시·이력 재작성은 하지 않는다 |
 | 첫 기능 | Finance 일반 분석. 동기, 모델이 고르는 Tool 0개, 계정당 월간 Quota, 동시 실행 제한, 기본 비활성화 |
@@ -739,7 +790,7 @@ Owner가 정한 것(2026-12-22, 발효는 ADR 승인 절차를 따른다):
 ADR 후보:
 
 1. ADR-0028: Commerce 1단계 발효 범위(자격·횟수 기반 사용량 예약·원가 기록, 결제 제외)와 ADR-0017 유예의 부분 해제.
-2. ADR-0029: Shared AI 영속 실행 상태와 자동 재실행 금지, 실행 위치. ADR-0018의 constraints·§1·§7·§10·§12에 있는 같은 프로세스 전제만 고치는 Delta를 포함하며, shared-ai-architecture ADR-0005 §18·ADR-0006 §21과 같은 날 발효한다.
+2. ADR-0029: Shared AI 영속 실행 상태와 자동 재실행 금지, 실행 위치. ADR-0018의 constraints·§1·§7·§10·§11·§12·§15에 있는 같은 프로세스 전제만 고치는 Delta를 포함하며, shared-ai-architecture ADR-0005 §18·ADR-0006 §21과 같은 날 발효한다.
 
 상세 근거와 시험 목록은 이 저장소 밖의 비공개 작업 기록에 있으며 이 문서에는 옮기지 않는다. 이 문서의 결정이 정본이다.
 
@@ -768,21 +819,21 @@ ADR 후보:
 | 기록 | 보관 | 이유 |
 |---|---|---|
 | 결과 본문 | 확정 시각부터 기본 24시간. 제품이 더 짧게 지정할 수 있다 | 재조회용. 민감정보 제품은 더 엄격한 값을 쓴다 |
-| 요청 멱등 키, 실행 상태 | 정산이 끝나고 재전송 허용 기간이 지난 뒤 삭제 | 결과가 지워져도 같은 요청 번호가 새 실행을 만들면 안 된다 |
+| 요청 멱등 키, 실행 상태 | 정산이 끝난 뒤 각자의 보존 기간이 지나면 삭제. 요청 키는 24시간 + 허용 시계 오차 + T3보다 길게(§5.1 W3) | 결과가 지워져도 같은 요청 번호가 새 실행을 만들면 안 된다 |
 | 예약, 사용량, 원가 기록 | 정산·대사 기간 동안 보관. 결과 TTL과 무관 | 차감과 원가의 근거 |
 
 - 확정할 때 `result_expires_at`을 함께 저장한다. 읽을 때마다 이 값을 직접 검사해 지난 결과는 돌려주지 않는다. DynamoDB의 TTL 삭제는 시각을 보장하지 않으므로 삭제 여부에 기대지 않는다.
 - 정산이 밀려도 `result_expires_at`이 지나면 결과 항목(`RESULT`)을 지운다. 실행 상태와 정산 정보는 남긴다.
-- 실행 항목과 요청 키의 삭제 기한은 정산 완료(`DONE`) 기준이다. 요청 키는 재전송 허용 기간을 더해 실행 항목보다 먼저 지우지 않는다. 예약과 원가 기록은 대사 완료 기준이다. 정산 전 항목에는 삭제 기한이 없다.
+- 실행 항목과 요청 키의 삭제 기한은 정산 완료(`DONE`) 기준이다. 요청 키에는 보존 기간 W3를 붙이고 실행 항목의 기한보다 이르게 두지 않는다. 제품 거부를 접수하면 양쪽 기한을 없애고 되돌림이 끝나면 다시 붙인다(§9.5). 예약과 원가 기록은 대사 완료 기준이다. 정산 전 항목에는 삭제 기한이 없다.
 - 청구 기간의 대사를 마치면 원가 항목을 `reconciled_at`으로 마감한다. 금액을 정하지 못한 항목도 `UNSETTLED_UNKNOWN`을 유지한 채 마감하고, 그때부터 `<설정>` 기간 보존한다. 0으로 바꾸지 않는다. 대사 도구는 후속이다.
 - 예약은 `closed_at`이 속한 청구 기간의 대사를 마감한 때부터 같은 기간 보존한다. 원가 항목이 없는 예약과 닫힘 표식도 같다. 대사 도구가 생기기 전에는 운영자가 청구 기간 단위로 마감한다. 마감 방법이 정해지기 전에는 운영 접수를 켜지 않는다.
 - 정산이 필요 없는 종료(`REJECTED` 등)도 같은 쓰기로 `DONE`으로 끝내 TTL을 붙인다.
-- 결과가 지워진 뒤 같은 요청 번호가 오면 상태만 돌려주고 "결과 만료"로 답한다. 다시 실행하지 않는다.
+- 결과가 지워진 뒤 24시간 안에 같은 요청 번호가 오면 상태만 돌려주고 "결과 만료"로 답한다. 실행 항목까지 지워지고 요청 키만 있어도 "결과 만료"다. 24시간이 지났으면 `REQUEST_EXPIRED`다. 어느 경우에도 다시 실행하지 않는다.
 - 질문 원문은 저장하지 않는다. 요청 지문(해시)만 둔다.
 
 ### 14.4 서비스 인증과 사용자 권한 전파
 
-- §4에 적은 대로 둘을 분리한다. 제품이 넘기는 실행 맥락에는 계정, 테넌트, 제품, `skillId`, 요청 번호가 들어간다. 기능 키는 넘기지 않는다. Runtime이 `skillId`에서 찾고 호출자가 보낸 값은 쓰지 않는다.
+- §4에 적은 대로 둘을 분리한다. 제품이 넘기는 실행 맥락에는 계정, 테넌트, 제품, `skillId`, 요청 번호와 발급 시각이 들어간다. 기능 키는 넘기지 않는다. Runtime이 `skillId`에서 찾고 호출자가 보낸 값은 쓰지 않는다.
 - Shared AI Runtime 입구는 "이 입구(alias)가 이 제품의 입구인가"를 alias 고정표로 확인하고 `context.product`와 대조한다. 고정표 밖이거나 서로 다르면 거부한다. 호출자 인증과 허가는 IAM이 한다.
 - Commerce를 제품이 직접 부르는 경로의 호출자 확인 방식은 아직 정하지 않았다. 첫 범위에서는 그 경로를 열지 않으며, 정하기 전에는 Commerce 외부 API를 만들지 않는다.
 - 계정 상태와 제품 접근은 호출한 제품이 확인한다. 확인 결과를 믿는 범위는 그 서비스가 대리할 수 있는 제품까지다.
@@ -836,7 +887,7 @@ ADR 후보:
 | 해제 응답 유실 | Commerce는 `RELEASED`, 실행은 `PENDING_RELEASE` | 다시 부르면 "이미 닫힘"을 받고 `DONE`으로 표시한다 |
 | Commerce가 먼저 만료 처리 | 예약 `EXPIRED`, 실행은 정산 대기 | 정산·해제 호출이 "이미 닫힘"을 받는다. 실행은 `DONE`으로 표시하고, 성공 실행이었다면 대사 대상으로 남긴다 |
 
-- 회수기는 일정으로 도는 별도 Lambda다. 실행 환경이 ECS든 Lambda든 같은 경로다.
+- 회수기는 일정으로 도는 별도 Lambda다. 실행 환경과 무관하게 같은 경로다.
 - 회수기 자신이 죽어도 다음 주기에 같은 항목을 다시 집는다. 모든 쓰기가 조건부라 두 번 처리되지 않는다.
 - 동기 응답은 확정 쓰기가 성공한 뒤에만 결과를 돌려준다. 정산 완료는 기다리지 않는다.
 
