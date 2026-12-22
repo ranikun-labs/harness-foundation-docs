@@ -10253,3 +10253,28 @@ consequences: 출처 미확인 상태가 유지되는 동안 라이선스 근거
 affected_docs: []
 supersedes: []
 superseded_by: []
+
+
+
+---
+
+## DEC-번호 미정(RPL-578) — 2026-12-21 공통 Notification 저장소는 DynamoDB를 우선하고 Outbox는 저장소별로 둔다 (RPL-578, RPL-577)
+
+**Status:** accepted (Owner 방향 결정 2026-12-21). ADR-0027 자체는 Proposed다. 구현·AWS 리소스 생성·비밀값 생성·Producer 구현 승인이 아니다.
+**DEC 번호:** 미정. dev 병합 시 번호를 부여한다.
+**Owner / scope:** 공통 Notification 저장소 방향과 Outbox 발행 위치
+**Decision date:** 2026-12-21
+**Approval source:** ADR-0027 "Owner 결정 반영 (2026-12-21)" 절. 원 지시 링크는 확인 후 갱신한다 (UNKNOWN: 원 지시 링크 미확인).
+**Jira:** RPL-578 (Epic RPL-577, 하위 RPL-579·580·581·585·590)
+
+결정: Notification 저장소는 DynamoDB를 우선한다. PostgreSQL Producer는 자기 DB 트랜잭션과 로컬 Outbox를 쓰고, DynamoDB Producer는 TransactWriteItems와 Outbox 이벤트를 쓴다. 공통 전달은 SQS와 DLQ를 쓴다.
+
+근거: [ADR-0027](../adr/ADR-0027-shared-notification-outbox-and-dynamodb.md), [상세 설계](../architecture/backend-service-foundation/shared-notification-detailed-design.md).
+
+남는 게이트: 상세 설계 §16의 Owner 결정 5건(2, 3, 5, 11, 12)은 미결정이다. Gate 1 SQS Dev 생성, 비밀값 생성, Producer 구현은 기존 Gate를 그대로 유지한다.
+
+affected_docs:
+- docs/adr/ADR-0027-shared-notification-outbox-and-dynamodb.md
+- docs/architecture/backend-service-foundation/shared-notification-detailed-design.md
+supersedes: []
+superseded_by: []
