@@ -10123,7 +10123,7 @@ planned_supersession: "DEC-161 — ChatGPT 초기 지원 시점만 부분 대체
 **Status:** accepted_with_constraints (Owner 2026-12-22 승인). 이 시험 예외 한 건만 이 기록과 계약 개정의 dev 병합부터 효력이 있다. DEC-179의 일반 규칙(main 병합부터 발효)은 그대로다. 출시 완료, 배포 승인, 일반 공개 승인이 아니다.
 **Owner / scope:** 연결 해제 활성화 차단 전제(계약 §10.2.a P1–P4)의 DEV 시험 예외
 **Decision date:** 2026-12-22
-**Approval source:** 2026-12-22 Owner 조건부 승인(Main 세션 전달). 근거 링크: [RPL-447 코멘트 12352](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=12352). dev 병합부터 인정하는 승인은 같은 날 Owner 후속 결정(Main 세션 전달)이며 링크는 미기입이다.
+**Approval source:** 2026-12-22 Owner 조건부 승인(Main 세션 전달). 근거 링크: [RPL-447 코멘트 12352](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=12352). dev 병합부터 인정하는 승인은 같은 날 Owner 후속 결정(Main 세션 전달)이다. 근거 링크: [RPL-447 코멘트 12373](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=12373).
 Jira: RPL-447
 관련: DEC-179
 
