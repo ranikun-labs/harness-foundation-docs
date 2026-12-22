@@ -1600,7 +1600,7 @@ Self-hosted
 11. 정식 SessionBinding Identifier Schema
 12. Managed Memory 저장 모델
 13. Enterprise Self-hosted 배포 방식
-14. Public / Private Repository 최종 목록 — Public-first 방향·대상 4곳·순서는 확정(DEC-128, 2026-12-22). 저장소별 실제 공개는 최종 Owner 승인 대기
+14. Public / Private Repository 최종 목록 — Public-first 방향·대상 4곳·순서는 확정(DEC-128, 2026-12-22). design-system은 2026-12-22 public으로 전환됨. 나머지 저장소의 실제 공개는 저장소별 최종 Owner 승인 대기
 15. Product KPI 목표 수치
 
 미결정 사항을 구현자가 임의로 확정하지 않는다.
