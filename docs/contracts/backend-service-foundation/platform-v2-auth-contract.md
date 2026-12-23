@@ -2555,6 +2555,7 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | OAuth Lambda | snapshot-session-revocation | 없음 | 폐기 마커는 OAuth 가 다루지 않는다 |
 | MCP 리소스 Lambda | account-status | `GetItem`(ConsistentRead, `accountStatus`·`devAiAccess`·`mcpRevokedAfter` 판정 §3.10) | 쓰기·`Query`·`Scan` 금지 |
 | MCP 리소스 Lambda | oauth-state | `GetItem`(ConsistentRead, `AccessToken#`·`Grant#` 키만 사용) | 쓰기·`Query`·`Scan` 금지. 검증은 인덱스를 쓰지 않는다(§4.7) |
+| MCP 리소스 Lambda | 문서 허브 Lambda 의 `mcp` 별칭 1개. **제안 · 발효 전 · 기본 꺼짐(RPL-633)** | `lambda:InvokeFunction` 1개(리소스는 별칭 ARN 하나) | 웹용 진입점, 별칭 없는 함수, 다른 별칭과 버전, 그 밖의 함수와 Action 금지. 문서 허브 표에 직접 접근 금지 |
 | MCP 리소스 Lambda | 그 밖의 리소스 | 없음 | |
 | 폐기 Lambda | snapshot-session-revocation | `UpdateItem`(조건 `attribute_not_exists(serverRevokeState)`, 속성·ReturnValues 조건 §17.2.d) **하나뿐** | `GetItem`, `Query`, `Scan`, `DeleteItem` 금지(§9.6.1). `ttl` 쓰기 금지. 다른 테이블 모두 금지. `kms:Sign` 금지(§9.6.1) |
 | Snapshot 읽기 Lambda | account-status | `GetItem`(ConsistentRead). `dynamodb:Attributes` Null 가드(Null=false)와 허용 속성 `accountId`·`revokedAfter`(platform-infra PR 59 F2, M-19)를 **MUST** 로 권고(N2) | 쓰기·`Query`·`Scan` 금지. `kms:Sign` 금지(§7.1, §11). `GetItem` 은 `ProjectionExpression` 필수(§7.5 3단계) |
@@ -2564,6 +2565,7 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 
 매트릭스 검증 메모:
 - 쓰기 권한이 있는 역할은 Core, OAuth Lambda, 폐기 Lambda 셋뿐이다. 각 쓰기는 §3.5·§4.7·§9.6.1·§10.3 에서 정한 주체와 같다.
+- [제안 · 발효 전 · 기본 꺼짐 · RPL-633] 문서 허브 행이 발효하기 전에는 MCP 리소스 Lambda 에 호출 권한이 없다. 발효해도 이 역할에 DynamoDB 쓰기 권한은 생기지 않는다. 문서 저장은 허브 함수가 자기 역할로 한다. 허브가 받는 동작은 문서 허브 계약 §9.2 의 여섯 개로 제한한다.
 - 폐기 Lambda 가 계정 마커(`account-status`)에 쓸 수 없고 제품 세션·MCP grant 를 건드릴 수 없다는 §9.6.1 조건을 매트릭스가 만족한다.
 - `identity-handoff` 는 Core 가 쓰고 OAuth 가 소비한다. 서로 상대의 다른 Action 을 갖지 않는다(§10.3 권한 행).
 
