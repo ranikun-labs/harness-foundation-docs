@@ -2,7 +2,7 @@
 title: "공통 Notification은 저장소별 Outbox로 이벤트를 발행하고 Notification 저장소는 DynamoDB로 정한다"
 adr_id: "ADR-0027"
 document_status: in_review
-decision_status: accepted
+decision_status: proposed
 decision_scope: architecture
 owner: architecture
 authors: [claude]
@@ -22,8 +22,9 @@ constraints:
   - "업무 데이터와 Outbox를 서로 다른 저장소에 쓰는 Dual Write를 금지한다. Outbox는 Producer 자신의 저장소·트랜잭션에 둔다"
   - "Notification은 별도 MSA·별도 Database 제품을 만들지 않는다. DynamoDB는 DEC-093(V2 상태 저장소는 DynamoDB On-demand)의 방향을 따른다(해석 확인 필요, 상세 문서 결정 6 제안 기본값)"
   - "계정 정본은 복제하지 않고 발송 직전 Identity 내부 조회로 참조한다(DEC-093 계정 정본 복제 금지)(결정 12 승인, 2026-12-23)"
-  - "이메일 주소는 발송 직전 Identity 서비스 인증 조회로 얻고 저장하지 않는다(결정 12 승인). 계정 상태는 같은 조회의 응답으로 함께 확인한다. 별도 상태 조회 경로는 만들지 않는다. 계정 없음·탈퇴·비활성은 계약이 정한 명시적 응답 코드만 suppressed로 처리하고, 그 밖의 비정상 응답은 retry_wait와 알람이다"
+  - "이메일 주소는 발송 직전 Identity 서비스 인증 조회로 얻고 저장하지 않는다(결정 12 승인). 계정 상태는 모든 채널(이메일·Web Push)에서 발송 직전 계정 단위 조회로 확인한다. 이메일 주소는 이메일 채널에서만 같은 계약의 응답으로 추가로 받는다. Notification은 계정 상태도 주소도 저장하지 않는다. 별도 상태 조회 경로는 만들지 않는다. 계정 없음·탈퇴·비활성은 계약이 정한 명시적 응답 코드만 suppressed로 처리하고, 그 밖의 비정상 응답은 retry_wait와 알람이다"
   - "기존 SES는 재사용하며 인증 메일(OTP·가입 확인 등)은 이 경로로 이관하지 않는다"
+  - "필수 보안 알림과 인증 메일은 기존 계약을 유지한다(Owner 승인 원문). 이 경로에 넣지 않는다는 것은 설계 해석이며, 기존 발송 경로의 코드 존재는 UNKNOWN이다"
   - "상시 서버, 신규 NAT Gateway, ElastiCache, Kafka, 카테고리별 Queue를 도입하지 않는다"
   - "Aurora는 주력 운영 저장소가 아니며 상시 운영하지 않는다. 전환기 호환 경로(PostgreSQL Outbox)에서만 Scale-to-Zero를 전제로 보정 정책(상세 설계 §3)을 쓴다. 이 정책은 주력 설계와 분리한다"
   - "Notification 전달은 at-least-once이며 exactly-once를 주장하지 않는다"
@@ -83,7 +84,7 @@ We will:
 
 ```text
 document_status: in_review
-decision_status: accepted
+decision_status: proposed  # 승인 대기. 발효 기록 커밋에서 accepted로 바꾼다
 effective_from: null  # 병합 뒤 발효 기록 커밋에서 채운다
 implementation_status: not_started
 runtime_support_status: not_supported
@@ -116,7 +117,7 @@ product_release_status: not_released
 이 ADR은 아래가 끝나기 전까지 발효 근거가 아니다. 각 항목은 확정이 아니라 조건이다.
 
 - 최종 HEAD 독립 검수 PASS 기록(Writer 자체 검증은 독립 검수가 아니다)
-- 이 변경(distributed-consistency-policy §5 DynamoDB Outbox 추가 포함)의 병합과, 병합 뒤 발효 기록 커밋으로 `effective_from` 기록
+- 이 변경(distributed-consistency-policy §5 DynamoDB Outbox 추가 포함)의 병합과, 병합 뒤 발효 기록 커밋으로 `effective_from` 기록 및 `decision_status`를 `proposed`(승인 대기)에서 `accepted`로 바꾼다
 - ADR-0023 §8 예외(§4.4)에 대한 Owner 확인 대기를 해소한다. ADR-0023에는 상호 참조 주석만 추가했고 본문 정합 개정은 별도 PR이다. 이 확인 전에는 발효하지 않는다
 - 결정 11 중 계정 단위 평판 위험 수용을 Owner가 확인한다(O-14). 확인 전에는 그 부분을 승인으로 읽지 않는다
 - 발효 뒤 RPL-579·580·581·585·590 구현을 진행한다. Identity 계약 개정, IAM, Gate 1 SQS Dev 생성은 여전히 별도 선행 승인·Gate 대상이다
@@ -259,7 +260,7 @@ Producer 트랜잭션 + Outbox
 - 승인(2026-12-23): Inbox 보존 90일
 - 승인(2026-12-23): 일정 사실과 변경·취소의 정본은 Carelog가 소유하고, Notification은 발송 예약과 전달을 담당한다
 - 승인(2026-12-23): 알림 전용 발송 주소와 반송·불만 증가 시 자동 중단(기준 수치는 제안값). 계정 단위 평판 위험 수용은 미결(O-14)
-- 승인(2026-12-23): 이메일 주소는 저장하지 않고 발송 직전 Identity 서비스 인증 조회로 얻는다. 계정 상태는 같은 응답으로 함께 확인한다(결정 12)
+- 승인(2026-12-23): 이메일 주소는 저장하지 않고 발송 직전 Identity 서비스 인증 조회로 얻는다. 이메일 주소는 이메일 채널에서만 같은 응답으로 추가 수신하고, 계정 상태는 모든 채널에서 발송 직전 계정 단위 조회로 확인한다(결정 12)
 
 제안 기본값으로 둔 항목(결정 1·4·6·7·9·10·14)과 정본 개정 항목(분류 2)은 상세 설계 §14에서 처리한다. 큐 생성과 비밀값 생성은 기존 Gate가 그대로 적용된다.
 
