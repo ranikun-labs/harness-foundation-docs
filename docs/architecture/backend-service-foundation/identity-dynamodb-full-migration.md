@@ -401,7 +401,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 - dev의 변경을 에픽에 정기적으로 merge한다(후보: 주 1회 또는 dev 릴리스 전). 이것이 Drift를 줄인다. 에픽 브랜치는 rebase나 force push로 바꾸지 않는다(공유 브랜치 규칙).
 - dev를 합칠 때 다음 규칙을 유지한다. dev에서 새로 들어온 쓰기 경로에도 적용한다.
   - `legacyUnverified` 표식이 있는 이메일은 새 가입·이메일 인증 확인·계정 연결이 인수하지 않는다(매핑 명세 §1.3a).
-  - 계정 상태를 바꾸는 모든 쓰기는 옛 `updatedAtMicros`를 지운다(매핑 명세 §4.3).
+  - 계정 상태 항목의 `updatedAt`을 바꾸는 모든 쓰기는 옛 `updatedAtMicros`를 지운다(매핑 명세 §4.3).
   - 감사 기록 키는 공용 형식 `AUDIT#<10자리 epoch 초>#<uuid>`를 쓴다(`DynamoAuditKeys`, 매핑 명세 §1.6).
 - 에픽→dev 병합은 V0.1 출시 뒤 별도 승인이다.
 
