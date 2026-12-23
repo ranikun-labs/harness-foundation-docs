@@ -342,8 +342,7 @@
     {
       "id": "ADR-0027",
       "type": "adr",
-      "status": "draft",
-      "status_raw": "proposed",
+      "status": "accepted",
       "owner": "architecture",
       "supersedes": [],
       "superseded_by": [],

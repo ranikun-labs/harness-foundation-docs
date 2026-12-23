@@ -11454,3 +11454,9 @@ partial_supersedes:
   - DEC-128 (constraints의 "남은 상충 2건이 정리되기 전에는 기존 비공개 문서 방향을 바꾸지 않는다" 중 oh-my-ai `instructions/harness.md` 문구 1건만. 이 결정이 발효한 때부터 적용한다. D1·D2·D7에 대한 제약과 나머지는 유효)
 supersedes: []
 superseded_by: []
+
+## DEC-199 — 2026-12-23 공통 알림 설계(ADR-0027) Owner 결정 2·3·5·11·12를 승인하고, 서버리스 Epic을 RPL-639·640·641로 나눈다 (RPL-578, RPL-639, RPL-640, RPL-641)
+
+- 승인: 일반 이메일·Web Push 결과 불명 건은 자동 재발송하지 않는다(결정 2). Inbox 보존 90일(결정 3). 일정 사실과 변경·취소의 정본은 Carelog가 소유하고 Notification은 발송 예약과 전달을 담당한다(결정 5). 알림 전용 발송 주소와 반송·불만 증가 시 자동 중단을 적용한다(결정 11, 계정 단위 평판 위험 수용은 미결). 이메일 주소는 Notification에 저장하지 않고 발송 직전 Identity에서 조회한다(결정 12). 필수 보안 알림과 인증 메일의 기존 계약은 유지한다. 근거: ADR-0027, 상세 설계 `docs/architecture/backend-service-foundation/shared-notification-detailed-design.md`. Jira: RPL-578.
+- 서버리스 Epic 분리(2026-12-23 Owner 지시): RPL-639(도구), RPL-640(Finance), RPL-641(Carelog) Epic으로 나눈다. RPL-606은 RPL-641로, RPL-607은 RPL-640로 옮긴다. 확인 상태: 이 기록은 coordinator 전달로 작성했고 Jira 상태는 이 작업에서 조회하지 않았다.
+- 기록 출처 메모: 승인 원문은 coordinator 세션 전달이다. Owner 원문 링크는 확인 후 이 줄에 보강한다. 발효(ADR-0027 effective_from)는 병합과 발효 기록 뒤에만 생긴다.
