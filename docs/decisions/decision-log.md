@@ -9998,7 +9998,7 @@ Jira: RPL-559, RPL-564
 - 동의가 없거나 재동의가 필요하면 Finance 이용만 제한한다. 기존 계정과 다른 제품은 영향을 받지 않는다.
 - Finance 동의만으로 이용 권한을 주지 않는다. Dev AI 동의로 Finance 동의를 대체하지 않는다.
 - 공통 Identity는 제품별 동의 기록의 저장, 조회, 일관성을 맡는다. Finance는 약관 내용, 버전, 적용 시점, 제품별 이용 정책을 맡는다.
-- 만 14세 기준은 현행 법적 요건과 Finance 제품 정책을 나누어 검토한다. 지금은 Finance 제품 정책의 임시안이며 법적 의무로 확정하지 않는다.
+- 만 14세 연령 기준은 현행 법적 요건과 Finance 제품 정책을 구분해 검토한다. 미확인 기준을 확정된 법적 의무로 기록하지 않는다.
 
 DEC-190과의 관계: DEC-190은 Dev AI의 Google·이메일 가입 결정이며 그대로 둔다. 대체하지 않는다. Finance에서 만드는 공통 계정에는 이 결정을 적용한다.
 
@@ -10006,7 +10006,9 @@ DEC-190과의 관계: DEC-190은 Dev AI의 Google·이메일 가입 결정이며
 
 숨은 비용: Finance 약관에 동의하지 않은 공통 계정이 남을 수 있다. 정리 기준은 공통 계정의 기존 규칙을 따른다.
 
-미정: 공통 가입 조건에 연령 확인을 넣을지, Finance 연령 기준의 확정, 재동의를 거부한 이용자의 기록 처리 방법.
+작성 측 정리(Owner 결정 아님): 지금 정해진 공통 약관·연령 조건은 없다. 재동의가 필요한 기준 버전으로 유효성을 판정하는 방식, 저장 형식, 요청 처리 순서는 부록 R.5의 작성 측 제안이다.
+
+미정: 공통 가입 조건에 연령 확인을 넣을지, Finance 연령 기준(작성 측 임시안은 만 14세 이상), 연령 확인을 유효한 동의의 조건으로 요구할지, 재동의를 거부한 이용자의 기록 처리 방법.
 
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/service-boundaries.md, docs/architecture/backend-service-foundation/identity-dynamodb-full-migration.md, finance-harness-docs service-policy/finance-onboarding-and-identity-policy.md, finance-harness-docs service-policy/finance-privacy-and-marketing-gate.md]
 supersedes: []
