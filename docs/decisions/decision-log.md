@@ -10796,6 +10796,7 @@ Owner 원문:
 
 발효일 기록 절차 (작성 측 정리):
 
+- 기록(2026-12-23): 정식 발효일은 2026-12-23이다. 병합 시각과 Merge SHA는 DEC-194의 "발효 기록"에 적었다.
 - 별도로 승인된 main 승격에서 A1~A23 개정 내용이 포함된 계약이 병합되면, GitHub의 실제 병합 시각을 확인해 후속 기록 PR로 계약 머리, 승인 묶음, 계약 목록, 로드맵에 적는다. 그 전에는 예상 날짜를 적지 않는다.
 
 별도 확인:
@@ -10855,13 +10856,20 @@ Owner 원문 (발췌, Main 세션 전달분):
 
 - URL 1회용 연결값, 동의 변경 판정, 시계 판독, 주소별 요청 제한은 계약 머리의 검증 기록이 모두 채워진 뒤에만 발효한다. 그 전에는 main의 옛 문장이 유효하다. 기록은 고정 HEAD의 구현과 독립 검수로 채우며, 코드의 병합과 배포는 조건이 아니다. 2026-12-23에 네 묶음의 기록을 모두 채웠으므로 네 묶음은 main 병합 때 발효한다.
 - 서버와 화면 기록의 기준은 platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406`와 oh-my-ai-fe `e4702adc7099358e49379bba45b7b42ff8872370`이며, 둘 다 2026-12-23 독립 검수 MERGE_READY(gate)다.
-- 동의 확정과 폐기가 겹칠 때 동의 시각과 폐기 시각의 순서는 서버 시각 차이와 폐기 기록 지연의 합이 5초 이내라는 전제에서 성립한다. 실제 시각 차이는 측정하지 않았다(NOT_RUN). Owner가 수용한 것은 일정한 시계 오차를 직접 탐지하지 못한다는 위험이다. 5초 전제는 검수에서 더 정확히 정리한 조건이고 Owner 확인 전이며, main 병합 승인을 요청할 때 함께 알린다.
+- 동의 확정과 폐기가 겹칠 때 동의 시각과 폐기 시각의 순서는 서버 시각 차이와 폐기 기록 지연의 합이 5초 이내라는 전제에서 성립한다. 실제 시각 차이는 측정하지 않았다(NOT_RUN). Owner가 수용한 것은 일정한 시계 오차를 직접 탐지하지 못한다는 위험이다. 5초 전제는 검수에서 더 정확히 정리한 조건이다. main 병합을 요청할 때 Owner에게 알렸고 Owner가 PR #185를 병합했다. 5초 전제만 따로 승인한 기록은 없다.
 - 동의 변경 판정에 10초 여유를 더한 것은 Owner 조건(보장 약화 불가)에 맞추기 위한 Main 결정이다. RPL-447 코멘트 11621·11622의 "시계 오차 조건을 쓰지 않는다"를 이 판정에 한해 바꾼다. 거부를 늘리는 변경이다.
 - 10분 30회는 가입과 인증 메일 요청에 적용한다. 비밀번호 재설정 한도는 바꾸지 않는다.
 - "소비 뒤 URL 정리"는 성공했을 때 연결값이 없는 주소로 이동하는 것으로 읽는다. 실패하면 이동하지 않으며, 주소에 남는 값은 이미 소비됐거나 60초 안에 만료된다.
 - 100일을 넘은 계정은 막힌 이유를 매주 다시 확인한다.
 - 삭제 대장의 계정 번호는 마지막 삭제 뒤 40일 둔다. 100일 안에 지우고 복원이 없을 때 계정 번호가 사라지는 가장 늦은 날은 140일이다.
 - DEC-182와 DEC-183의 "작성자 제안" 값은 이번 승인에 따로 포함됐다고 보지 않는다.
+
+발효 기록 (작성 측, GitHub에서 확인한 사실):
+
+- [PR #184](https://github.com/ranikun-labs/harness-foundation-docs/pull/184): 2026-12-23T06:36:28Z에 dev 병합, `e2e9124fde4bee5df07887ef15d2f6d937c4461b`.
+- [PR #185](https://github.com/ranikun-labs/harness-foundation-docs/pull/185): 2026-12-23T06:36:30Z에 main 병합, `11bcd778709b808923294674f290b4a25a6db2aa`. 계약의 정식 발효 시각이다.
+- 병합된 계약과 승인 묶음은 검수한 HEAD(`c0c8cbf436931a1f3d64ac91d12f91ce0c250153`)의 내용과 같다.
+- 계약 머리의 "발효하지 않는다" 항목은 이 병합으로 발효하지 않았다. 서버 병합, 배포, 가입 활성화, 실제 계정 삭제는 각각 별도 승인이다.
 
 DEC-189와의 관계 (부분 대체):
 
@@ -10877,9 +10885,48 @@ DEC-182와의 관계 (대체 없음):
 - 보존 기간의 최종값과 법률 검토.
 - 실제 가입 활성화 시점.
 
-affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md, docs/decisions/decision-log.md]
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md, docs/contracts/backend-service-foundation/README.md, docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md, docs/decisions/decision-log.md]
 partial_supersedes:
   - DEC-189 (상태 행 삭제 상한만. 나머지는 유효)
+
+---
+
+## DEC-197 — V0.1은 최소 조건만 확인하고 실제 DEV에 열어 같은 날 확인하며, 문제가 있으면 그 기능을 바로 끈다 (RPL-557, RPL-446)
+
+**Status:** Owner가 인증 계약 부록 S를 main에 병합하면 결정 1~5의 승인과 발효가 함께 된다. 결정 6(Google)은 새 Owner 결정이 필요하며 병합만으로 승인되지 않는다. 병합 전에는 효력이 없다. 다르게 정하면 병합하지 않고 먼저 고친다.
+**Owner / scope:** Dev AI V0.1의 활성화 조건 (인증 계약 부록 S)
+**Decision date:** 부록 S가 main에 병합된 날
+**Approval source:** Owner의 main 병합. dev 병합은 승인이 아니다. 방향은 2026-12-23 Owner의 출시 전략 변경 결정이다(Main 세션 전달).
+Jira: RPL-557, RPL-446 (관련 RPL-447, RPL-448, RPL-450, RPL-619, RPL-631)
+관련: DEC-132, DEC-133, DEC-135, DEC-168, DEC-181, DEC-182, DEC-183, DEC-187, DEC-194
+
+해결할 문제: 모든 시험을 미리 끝내야 열 수 있어 DEV Open Beta가 실제 이용으로 넘어가지 못한다.
+
+방향: 일시적인 기능 오류, 화면 결함, 중단, 재배포는 감수한다. 인증 우회, 타인 계정 접근, 개인정보·토큰 유출, 복구할 수 없는 데이터 손실은 허용하지 않는다.
+
+결정:
+
+1. 여는 조건을 부록 S.3의 "켜기 전"과 "켠 직후"로 줄인다. 기존 시험 목록은 배포 커밋의 자동 시험으로 갈음하고, Snapshot의 조건은 Snapshot을 켜기 전으로 옮긴다.
+2. P1·P2의 잔여 위험을 V0.1에만 수용한다. 강제 상한의 확인이 조건이고 실측은 켠 뒤 1일과 7일에 한다. 실측 증거까지 확인한 뒤 수용한다는 같은 날 앞선 Owner 결정을 바꾼다.
+3. 지정 시험 계정은 공개 전에 실제 Claude로 연결해 시험한다(부록 S.5).
+4. 비밀번호 재설정의 실제 확인은 켠 직후에, 응답 시간 측정은 켠 뒤 7일 안에 한다.
+5. 복원 연습을 켠 뒤 30일 안에 한다. 준비 상태(2026-12-23): 핵심 표 4개의 시점 복구 35일과 삭제 방지 켜짐, 실제 복원 NOT_RUN, 복구 시간 UNKNOWN.
+6. **새 Owner 결정 필요.** Google을 전체 공개와 함께 켜고 켠 직후 Owner의 Google 계정으로 확인하며, 실패하면 끈다. 서버가 지정 계정만 미리 허용하는 제한 없이는 시험하지 않는다는 같은 날 앞선 Owner 결정을 바꾼다. 따로 승인한 기록이 남기 전에는 Google을 켜지 않고 이메일과 Claude를 먼저 연다.
+
+승인되지 않는 것: 시험 환경의 생성과 시험 시작, 배포, AWS 적용, 기능 활성화, 공개 가입, 계정 삭제. 각각 별도 승인이다.
+
+달라지는 보장은 부록 S.6에 있다. 매 요청의 토큰과 계정 상태 확인, PKCE, 이메일이 같다는 이유의 자동 연결 금지, 명시적 동의, 폐기한 토큰의 거부, 비밀값 보호는 약화하지 않는다.
+
+기존 결정과의 관계 (부록 S가 발효하면 부분 대체하고, 그 전에는 모두 그대로 유효하다):
+
+- DEC-132·DEC-133·DEC-135: 시험의 시점과 증거만 바꾼다.
+- DEC-181: 같은 커밋의 허용 목록 시험 결과를 연결 해제를 켜는 증거로 인정한다. 격리 조건과 `all`의 별도 승인은 유지한다.
+- DEC-187과 계약 M.7.6: 결정 6이 승인된 경우에만 실제 확인을 켠 직후로 옮긴다.
+- 부록 S.7에 적지 않은 본문 문장은 그대로 유효하다.
+
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
+supersedes: []
+superseded_by: []
 
 ---
 
