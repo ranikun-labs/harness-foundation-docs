@@ -10779,6 +10779,38 @@ partial_supersedes:
 
 ---
 
+## DEC-196 — 2026-12-23 저위험 업무 관리 계약은 main 병합 기록을 발효 근거로 써서 Owner 병합을 한 번으로 줄이는 방향에 동의하고, 개정은 아직 발효하지 않는다 (RPL-225)
+
+**Status:** 방향 동의(Owner 2026-12-23). 개정안은 `proposed`이고 발효일은 없다. 개정 발효, 발효 확인 코드 구현, `main` 병합의 승인이 아니다.
+**Owner / scope:** 되돌릴 수 있고 제품 동작에 영향이 없는 업무 관리 계약의 발효 절차
+**Decision date:** 2026-12-23
+**Approval source:** 2026-12-23 Owner 답변(Main 세션 전달). 이 결정에 해당하는 부분만 아래에 옮긴다.
+Jira: [RPL-225](https://ranikunlabs.atlassian.net/browse/RPL-225) (업무 관리 계약 확장과 발효 절차)
+관련: DEC-147
+
+해결할 문제: 발효 시각을 문서에 적는 기록 PR이 따로 필요해, 저위험 계약도 Owner가 `main`에 두 번 병합해야 한다.
+
+Owner 원문(`…`는 이 결정과 별개인 항목을 생략한 표시):
+
+> 다음 두 가지 개선 방향에 동의한다. 기존 이슈를 먼저 확인하고 계약 개정안을 준비해. 1. 저위험 업무 관리 계약은 main 병합 기록을 발효 근거로 사용하여 Owner 병합을 두 번에서 한 번으로 줄인다. … 기존 보안·인증·운영·Owner Gate는 유지한다. 필수 검증을 약화하지 않는다. 기존 계약의 임의 변경이나 소급 적용은 금지한다.
+
+결정:
+
+- 저위험 업무 관리 계약의 Owner 병합을 한 번으로 줄이는 방향에 동의한다.
+- 개정안을 준비한다. 내용은 [Portfolio Governance §11.2](../governance/portfolio-work-management-governance.md)에 제안으로 둔다.
+- 기존 보안·인증·운영·Owner Gate와 필수 검증은 유지한다. 기존 계약을 임의로 바꾸거나 소급 적용하지 않는다.
+
+아직 정하지 않은 것:
+
+- 개정안의 세부 내용 수락과 발효. 발효 전에는 기존 절차(병합 PR + 기록 PR)를 따른다.
+- 발효 확인 코드의 구현 위임.
+
+affected_docs: [docs/decisions/decision-log.md, docs/governance/portfolio-work-management-governance.md]
+supersedes: []
+superseded_by: []
+
+---
+
 ## DEC-번호 미정(RPL-450) — 2026-12-19 IP 단위 요청 제한 카운터는 Redis 가 아니라 DynamoDB identity 테이블에 둔다 (RPL-450)
 
 **Status:** 제안 (Main 기술 판단 2026-12-19, Owner 확인 전). 계약 발효·구현 승인·운영 반영이 아니다.
