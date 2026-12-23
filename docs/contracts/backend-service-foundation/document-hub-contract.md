@@ -6,7 +6,7 @@
 - Jira: RPL-633
 - Web API 정본: [document-hub-openapi.yaml](./document-hub-openapi.yaml)
 - AI 도구 입력·출력 정본: oh-my-ai [`contracts/document-hub-tools.schema.json`](https://github.com/ranikun-labs/oh-my-ai/blob/cde9cc8e82deaf9347c1879c5c31f3cdd32206d5/contracts/document-hub-tools.schema.json)
-- 대조한 코드: `ranikun-labs/platform-services@c6c3858bb7cb449dc484b582450379b6ab423f46`(`platform-core/document-hub`), DynamoDB 저장소는 `3e1aaecbad9db962e7a5d8ad70a3863c17be3de8`, 호출 제한은 `e3a1f4142ca25653c65ac7ff78f9e8d4bc4493b8`(PR 179), `ranikun-labs/oh-my-ai@cde9cc8e82deaf9347c1879c5c31f3cdd32206d5`
+- 대조한 코드: `ranikun-labs/platform-services@c6c3858bb7cb449dc484b582450379b6ab423f46`(`platform-core/document-hub`), DynamoDB 저장소는 `3e1aaecbad9db962e7a5d8ad70a3863c17be3de8`, 호출 제한은 `6f6931f3551e6863e60b5a1d7729259fb98fe70d`(PR 179), `ranikun-labs/oh-my-ai@cde9cc8e82deaf9347c1879c5c31f3cdd32206d5`
 - Implementation completed: No (부분 구현, §1.3)
 - Runtime supported: No
 - Product released: No
@@ -41,7 +41,8 @@
 | 계정별 호출 제한 | 코드 있음, 앱에 연결 안 됨 |
 | Web 요청·응답 처리 | 병합됨. 앱에 연결하지 않았고, 계정 확인의 기본값은 모두 거부다 |
 | AI 도구 6개의 계약과 처리기 | 병합됨. 서버에 등록하지 않았다 |
-| 실제 계정 확인, 허브의 AI 진입점 | 구현 전 |
+| 실제 계정 확인 | 구현 후보(platform-services PR 181). 기본 꺼짐, 활성화 전 |
+| 허브의 AI 진입점 | 구현 전 |
 | 새 권한과 동의, 계정 삭제 연결, 표와 실행 역할 | 구현 전 |
 
 "구현 전"인 부분에 적은 규칙은 앞으로의 구현이 지킬 목표다. MUST, MUST NOT은 발효한 뒤의 의무다.
@@ -391,7 +392,7 @@
 2. 계정 파티션을 끝까지 읽어 사용량 항목을 뺀 모든 항목을 지운다. 호출 횟수 기록은 다른 파티션에 있으므로 `RL#<accountId>#READ`, `RL#<accountId>#WEB_WRITE`, `RL#<accountId>#AI_CREATE` 세 파티션도 끝까지 읽어 지운다(MUST). `ttl` 삭제에 맡기지 않는다.
 3. 강한 일관 읽기로 네 파티션에 남은 항목이 없는지 확인한다. 계정 파티션의 `CLOSED` 항목은 5번까지 남긴다. 읽기 실패는 0건이 아니다.
 4. 결과를 삭제 대장에 남긴다. 제목이나 본문은 적지 않는다(MUST NOT).
-5. `CLOSED` 항목은 마지막에 지운다. 항목이 없으면 새 계정처럼 열린 상태로 보기 때문이다. 시점은 이미 발급된 접근 수단이 모두 만료된 뒤를 제안한다(DH-8).
+5. 이미 발급된 Access가 만료된 뒤 `RL#<accountId>#<종류>` 세 파티션을 한 번 더 지우고 남은 항목이 없는지 확인한다(MUST). 늦게 도착한 요청이 횟수 기록을 다시 만들 수 있기 때문이다. `CLOSED` 항목은 그 뒤 마지막에 지운다. 항목이 없으면 새 계정처럼 열린 상태로 보기 때문이다. 시점은 이미 발급된 접근 수단이 모두 만료된 뒤를 제안한다(DH-8).
 
 - 모르는 `type`을 만나면 지우지 않고 멈춘다(MUST).
 - 계정 단위 삭제는 삭제 전용 역할만 한다. 평소 실행 역할로는 하지 않는다.
