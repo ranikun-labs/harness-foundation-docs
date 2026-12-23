@@ -24,6 +24,7 @@
 - 변경 이력(2026-12-18, RPL-446, 발효 전): §0.1 개정 블록 우선순위 절을 추가했다. §10.2.c-6 분리 실패 응답을 403 `login_denied`(내부 판정 restartDenied)로 정정했다. A11 값(기본 10초·상한 30초)을 확정 표기했다. A20(§10.2.c-4 안전성 근거), A22·SES 계정 열거(§3.10.a 2단계)의 근거를 반영했다. 최종 발효는 하지 않았다.
 - 변경 이력(2026-12-18, RPL-557, 발효 전 · 구현 전): Dev AI Google 로그인·가입 계약을 부록 L 에 추가했다(버튼 하나로 가입과 로그인, email_verified 검증 시 SES 인증 생략, email_in_use 자동 연결 금지, 동의 진입값 복귀, 가입과 Beta 권한 분리, 키·쿠키·감사·설정). 기존 규범 문장은 바꾸지 않았다. 결정 기록 DEC-176.
 - 변경 이력(2026-12-22, RPL-559, Owner 결정): 저장소 전환 규칙 3건을 부록 M 에 추가했다. (1) 인증 근거 없는 이전 계정의 이메일 잠금 보호, (2) Finance 이용 자격의 저장 키와 판정, (3) 기존 세션·refresh 미이전과 재로그인 1회. §3.10·부록 L.4 에는 부록 M 을 가리키는 개정 표식만 더했고 기존 문구는 지우지 않았다. 발효는 `main` 병합 때다(DEC-179). 에픽 브랜치 안의 작업은 DEC-178 을 따르며, 계약 개정을 코드보다 먼저 반영한다
+- 변경 이력(2026-12-23, RPL-564, 발효 전 · 구현 전): 부록 M.2 에 회수된 계정의 이전 규칙을 더하고, Finance 가입·활성화·자격 부여 규칙을 M.4 로 추가했다. M.2 의 "가입과 함께 자격 부여" 문장은 M.4 가 대체한다. Owner 결정과 작성 측 규칙은 항목마다 구분해 적었다.
 - **발효 상태(DEC-170, 2026-12-18).** A1~A23 은 Owner 승인으로 발효됐다(발효 대상 내용 SHA c943f1e7…, PR #120 · 선행 #119). 본문의 '발효 전' 표식은 발효 상태로 읽는다. 원문 흔적은 남긴다. 발효 뒤 구현 PR 병합은 계약 병합 뒤 순서로 한다. 블록 안의 [제안]·[미결]·UNKNOWN·Owner 결정 대기 표기는 발효로 확정되지 않는다.
 - **개정 블록 효력 규칙.** `[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)]` 블록은 이 개정 PR 병합과 별도 Owner 발효 승인 전까지 효력이 없다(그때까지 기존 문구가 유효하다). 발효 뒤에는 같은 절의 기존 문구와 충돌하면 개정 블록이 우선하고, 기존 문구는 이력으로 남는다. 개정 블록은 다음 보안 불변식을 MUST NOT 약화한다: `ACTIVE`·`GRANTED` 일 때만 허용(행 없음·미지값·읽기 실패는 거부/503), 두 마커 단조 증가와 `iat`·생성 시각 ≤ 마커 거부, 회수·차단 우선, 동의 세대 결합, refresh 회전·재사용 시 family 폐기(grace 없음), ConsistentRead·fail-closed·캐시 금지, `sub = accountId`, 함수별 최소 권한과 세 권한(`kms:Sign`·Snapshot 데이터 읽기·`ses:SendEmail`) 분리
 - 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
@@ -720,7 +721,7 @@ UPDATE shared_signup
    - 같은 예약(같은 `applicationId`·`ticketHash`·`ticketExpiresAt`·`ownerEmail`)을 재시도하면 기존 세대·해시·만료를 그대로 돌려준다. 만료를 연장하지 않는다(MUST NOT).
    - 예약 확정이 불명확하면(응답 유실, 타임아웃, 읽기 불가) 성공을 반환하지 않는다. Beta 는 그 상태에서 티켓을 전달하지 않는다. 확정 여부는 같은 입력의 재호출로 재조회한다.
 3. `generation` 은 Beta 가 알고 있는 직전 세대(신규는 0)이며 Identity 가 조건 `generation=:g` 로 대조해 +1 한다(3.11.4). 응답의 세대가 정본이다.
-4. **입력 계약(R1-m02, D-5 승인 2026-12-14 Owner).** `reserveSignup` 의 입력은 `ownerEmail` 이다. Identity 가 정규화한 이메일로 `owner_hmac = HMAC-SHA256(키, 정규화한 이메일)` 를 계산해 저장한다(이메일 원문은 저장하지 않는다, MUST NOT). 정규화 규칙(MUST, RPL-562, Owner 위임 결정 Jira 코멘트 11866): ① 앞뒤 공백 제거(trim) → ② Unicode NFC → ③ 소문자화(`Locale.ROOT`). NFKC 결과가 NFC 결과와 다르면(전각·호환 문자 등) 잘못된 이메일로 거부한다. 이 규칙은 `owner_hmac` 계산과 DynamoDB `EMAIL#` 중복 판정 키에 같이 쓰며, JPA 경로와 같은 판정을 낸다. 정규화는 단일 진입점 한 곳에서만 수행한다. 이 규칙을 어떤 환경에 적용하기 전에 이미 저장된 `owner_hmac` 행이 있는지 확인한다(MUST). 행이 있거나 확인하지 못하면 처리 방법을 정하기 전에는 적용하지 않는다(매핑 명세 §4.1). HMAC 은 Identity 만 계산하고, 키는 Beta 와 공유하지 않는다(MUST NOT). 이 값은 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다(MUST NOT). `ticketHash` 는 SHA-256 의 소문자 hex 이며 입력은 티켓 원문의 utf8 바이트다. `ticketExpiresAt` 은 Beta 가 티켓 발급 시 정한 만료(24시간 이내)이며 Identity 가 `ticket_expires_at` 으로 저장한다. Identity 는 24시간을 넘는 값을 거절한다(MUST).
+4. **입력 계약(R1-m02, D-5 승인 2026-12-14 Owner).** `reserveSignup` 의 입력은 `ownerEmail` 이다. Identity 가 정규화한 이메일로 `owner_hmac = HMAC-SHA256(키, 정규화한 이메일)` 를 계산해 저장한다(이메일 원문은 저장하지 않는다, MUST NOT). 정규화 규칙(MUST, RPL-562, Owner 위임 결정 Jira 코멘트 11866): ① 앞뒤 공백 제거(trim) → ② Unicode NFC → ③ 소문자화(`Locale.ROOT`). NFKC 결과가 NFC 결과와 다르면(전각·호환 문자 등) 잘못된 이메일로 거부한다. 이 규칙은 `owner_hmac` 계산과 DynamoDB `EMAIL#` 중복 판정 키에 같이 쓰며, JPA 경로와 같은 판정을 낸다. 정규화는 단일 진입점 한 곳에서만 수행한다. [작성 측 안전 조건, PR 132 검수 반영. Owner 결정이 아니다] 이 규칙을 어떤 환경에 적용하기 전에 이미 저장된 `owner_hmac` 행이 있는지 확인한다(MUST). 집계부터 배포까지 가입 쓰기가 꺼져 있음을 확인한다(MUST). 행이 있거나 둘 중 하나라도 확인하지 못하면 처리 방법을 정하기 전에는 적용하지 않는다(매핑 명세 §4.1). HMAC 은 Identity 만 계산하고, 키는 Beta 와 공유하지 않는다(MUST NOT). 이 값은 소유권 결합에만 쓰고 인증 수단으로 쓰지 않는다(MUST NOT). `ticketHash` 는 SHA-256 의 소문자 hex 이며 입력은 티켓 원문의 utf8 바이트다. `ticketExpiresAt` 은 Beta 가 티켓 발급 시 정한 만료(24시간 이내)이며 Identity 가 `ticket_expires_at` 으로 저장한다. Identity 는 24시간을 넘는 값을 거절한다(MUST).
 5. Identity 는 **자기 행의** `ticket_hash`, `generation`, `ticket_expires_at` 만 대조한다. Identity 가 Beta API 를 호출하는 일은 없다(MUST NOT).
 6. `reserveSignup` 은 `IN_PROGRESS`·`COMPLETED` 행에 대해 거절한다.
 7. **가입 중계 조건(MUST, 2026-12-16 Owner 승인 설계 방향, RPL-464).**
@@ -3376,7 +3377,7 @@ flowchart LR
 
 ## 부록 M. 저장소 전환 규칙 — 이전 이메일 잠금·Finance 이용 자격·세션 (RPL-559, Owner 결정 2026-12-22)
 
-이 부록은 Aurora 의 기존 계정을 DynamoDB 로 옮길 때 지킬 규칙이다. 발효는 `main` 병합 때다(DEC-179). 에픽 브랜치 안의 작업은 DEC-178 을 따른다. 이 부록은 데이터 이전 실행, 전환(Cutover), 배포를 승인하지 않는다. 열별 매핑은 [매핑 명세](../../architecture/backend-service-foundation/identity-dynamodb-mapping-spec.md)가 정한다.
+이 부록은 Aurora 의 기존 계정을 DynamoDB 로 옮길 때 지킬 규칙이다. M.4 만 전환 뒤 새 Finance 가입의 규칙이다. 발효는 `main` 병합 때다(DEC-179). 에픽 브랜치 안의 작업은 DEC-178 을 따른다. 이 부록은 데이터 이전 실행, 전환(Cutover), 배포를 승인하지 않는다. 열별 매핑은 [매핑 명세](../../architecture/backend-service-foundation/identity-dynamodb-mapping-spec.md)가 정한다.
 
 ### M.1 인증 근거 없는 이전 계정의 이메일 잠금
 
@@ -3412,7 +3413,9 @@ flowchart LR
 - **판정(MUST).** 항목이 있고 `state` 가 정확히 `GRANTED` 일 때만 통과한다. 항목 없음, 속성 없음, `REVOKED`, 알 수 없는 값은 거부한다. ConsistentRead 로 읽고, 읽기에 실패하면 통과시키지 않는다(503).
 - 이 판정은 계정 상태 판정(§3.3)을 대신하지 않는다. 둘 다 통과해야 한다.
 - 쓰는 주체는 Identity 의 Use Case 뿐이다(§3.4). Finance 서비스는 이 항목을 직접 쓰지 않는다(MUST NOT).
-- Finance 가입에서 자격을 함께 부여할 때는 계정 생성과 같은 `TransactWriteItems` 에 넣고 `attribute_not_exists(pk)` 를 조건으로 건다.
+- [대체됨(RPL-564, 2026-12-23): M.4. 아래 원문은 이력이다] ~~Finance 가입에서 자격을 함께 부여할 때는 계정 생성과 같은 `TransactWriteItems` 에 넣고 `attribute_not_exists(pk)` 를 조건으로 건다.~~
+- [작성 측 안전 규칙, RPL-564 코멘트 12584] 이전하거나 재이전할 때, 회수 목록에 있고 해제 표시가 없는 계정의 Aurora Finance 자격 행은 `ENT#FINANCE_HARNESS` 항목에 `state = REVOKED`와 목록의 `revokedAt`으로 쓴다(MUST). `GRANTED`로 쓰거나 이 항목을 생략하지 않는다(MUST NOT). 나머지 속성은 이전 행의 규칙과 같다. `provider_subject`가 계정 UUID와 다른 행은 옮기지 않고 격리한다. Aurora 자격 행이 없는 계정에는 항목을 만들지 않고 건수로 보고한다.
+  - 이 문장은 기존 Aurora 자료를 옮길 때만 적용한다. 옮기지 않으면 적용할 일이 없다.
 - **회수 유지(MUST NOT).** 가입, 이전, 역변환, 재이전, 백업 복원(PITR 포함)의 어느 것도 회수된 자격을 되살리지 않는다. 다시 부여하는 길은 정식 재부여뿐이다.
   - 회수 목록을 Identity 테이블 밖에 보존한다(MUST). 재이전과 복원 때는 이 목록을 `GRANTED` 보다 먼저 적용한다(MUST). 목록이 없거나 완전한지 확인할 수 없으면 진행하지 않는다.
   - 쓰는 저장소를 Aurora 로 되돌리기 전에, 회수된 계정의 기존 Aurora 자격 행이 판정에 쓰이지 않음을 보장한다(MUST). 행 제거 또는 같은 효과의 차단으로 한다. 회수된 계정 중 Aurora 판정을 통과하는 계정이 0건이어야 롤백이 완료된 것이다.
@@ -3422,7 +3425,7 @@ flowchart LR
 - Finance 이용 자격의 정본은 Identity 이고 유료 기능 자격(상업 Entitlement)의 정본은 Commerce 이며, 둘은 서로 다른 정본이라 한쪽의 값으로 다른 쪽을 부여하거나 대신 판정하지 않는다.
 - Dev AI 이용 자격은 `account_status.devAiAccess` 그대로다(§3.10). `ENT#` 항목으로 Dev AI 를 판정하지 않는다.
 - **순서(MUST).** 이 계약 개정을 코드보다 먼저 반영한다. 에픽 브랜치 안에서도 순서는 같다(DEC-178).
-- 아직 정하지 않은 것: 새로 부여할 때의 `source` 값, 회수·재부여의 운영 절차. 구현 전에 정한다.
+- 새로 부여할 때의 조건과 `source` 값은 M.4 에 있다. 아직 정하지 않은 것: 회수·재부여의 운영 절차. 구현 전에 정한다.
 
 ### M.3 기존 세션·refresh
 
@@ -3430,3 +3433,40 @@ flowchart LR
 - 사용자는 전환 때 한 번 다시 로그인한다. 전환 전 refresh 토큰으로 온 갱신 요청은 거부하고 재로그인하게 한다.
 - 이미 DynamoDB 에서 발급한 Dev AI refresh 와 MCP refresh 는 이전 대상이 아니며 기존 수명 규칙을 따른다.
 - 이미 발급한 access 토큰의 수명과 서명 키 교체는 이 결정에 포함하지 않는다.
+
+### M.4 Finance 가입·활성화·자격 부여 (RPL-564, 2026-12-23)
+
+**해결할 문제.** 계정을 만든 것, 이메일을 확인한 것, Finance 를 쓸 수 있는 것은 서로 다른 사실이다. 셋을 나누어, 이용 권한은 부여 동작으로만 생기게 한다.
+
+**Owner 원문**(Main 세션 전달. 작성자는 원문 위치를 직접 확인하지 않았다):
+
+> 이메일 인증 후 활성화, 이용 자격 별도 부여 방향으로 기존 Identity 계약과 대조.
+
+> 가입·이메일 인증·로그인만으로 MCP 권한을 자동 부여하지 않는다.
+
+두 번째 문장 가운데 Dev AI 의 자격은 그 뒤 DEC-182(dev 기록)로 따로 정했다. Dev AI 가입 확인 경로에는 DEC-182 를 따르고, 이 절은 그 결정을 바꾸지 않는다.
+
+**적용 범위.** DynamoDB 저장소의 Finance 가입에 적용한다. 이 절은 구현 완료, 경로 개방, 배포를 승인하지 않는다.
+
+| 단계 | 규칙 | 출처 |
+|---|---|---|
+| 가입 | 계정을 `INACTIVE` 로 만든다(MUST). 원자성과 잠금은 §3.10 의 가입 원자성 규칙과 M.1 을 따른다. `ENT#FINANCE_HARNESS` 와 `devAiAccess` 를 쓰지 않는다(MUST NOT) | Owner 방향. 쓰기 방식은 기존 계약 |
+| 이메일 인증 | 확인이 끝나면 `INACTIVE → ACTIVE` 로 바꾼다. 전이는 §3.3 의 메서드 한 곳에서만 한다. Finance 자격과 Dev AI 자격을 만들거나 바꾸지 않는다(MUST NOT) | Owner 방향 |
+| 활성화 조건 | 인증 코드와 가입할 때 정한 비밀번호가 함께 맞아야 활성화한다(MUST). 하나라도 틀리면 상태를 바꾸지 않는다. 가입한 사람과 이메일 주인이 같은 사람인지 함께 확인하기 위해서다 | 작성 측 안전 규칙 |
+| 자격 부여 | 가입·인증·로그인과 분리된 별도 동작이다(MUST) | Owner 방향 |
+| 부여 조건 | 계정이 정확히 `ACTIVE` 이고 자격 항목이 없을 때만 `state = GRANTED`, `grantedAt`, `source = operator` 로 쓴다(MUST). 계정 상태 확인과 `attribute_not_exists(pk)` 를 한 번의 `TransactWriteItems` 조건으로 건다 | 작성 측 안전 규칙 |
+| 부여 거부 | 항목이 `REVOKED` 이거나 값을 알 수 없으면 거부한다. 회수 목록(M.2)에 해제 표시 없이 있거나 목록을 확인하지 못해도 거부한다(MUST). 이미 `GRANTED` 이면 아무것도 덮어쓰지 않는다 | 작성 측 안전 규칙 |
+
+- `ACTIVE` 여도 자격 항목이 없으면 Finance 이용은 거부된다(M.2 판정). 가입과 인증을 마친 것만으로 이용할 수 없다.
+- 회수된 계정을 다시 여는 일은 이 부여 규칙으로 하지 않는다. 정식 재부여 절차로만 하며, 그 절차는 아직 정하지 않았다.
+
+**남은 결정 (미정, 정한 것으로 읽지 않는다):**
+
+| # | 결정할 것 | 작성 측 추천 |
+|---|---|---|
+| O-24 | Finance 용 인증 코드 요청·확인 경로와 요청 형식 | 없음. 구현 전에 정한다 |
+| O-25 | Carelog 가입도 이메일 인증 뒤 활성화할지 | 없음 |
+| O-26 | Carelog 가입에서 이메일 유일성을 Identity 가 책임지는지 | Identity 가 책임진다. DynamoDB 저장소의 Carelog 가입을 켜기 전에 반드시 정한다 |
+| O-27 | 인증 메일 문구 | 없음 |
+
+번호는 [매핑 명세](../../architecture/backend-service-foundation/identity-dynamodb-mapping-spec.md) §6.1 의 번호다. 이 계약 §16 의 번호와 다르다.
