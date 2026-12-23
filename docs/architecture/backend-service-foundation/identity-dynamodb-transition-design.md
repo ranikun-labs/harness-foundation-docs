@@ -82,7 +82,7 @@ product_client (참조 데이터)
 
 | 엔터티 | 키 / 주요 컬럼 | 제약·불변식 | 기존 대응 |
 |---|---|---|---|
-| account | id uuid PK, status, primary_email(nullable), version bigint, revoked_after timestamptz, mcp_revoked_after timestamptz, created_at, updated_at | status ∈ {INACTIVE, ACTIVE, SUSPENDED, WITHDRAWN}; WITHDRAWN 종단; id 재사용 금지; 마커 단조 증가; version 단조 증가 | V1·V4 + account-status 사본 속성 |
+| account | id uuid PK, status, primary_email(nullable), version bigint, revoked_after timestamptz, mcp_revoked_after timestamptz, created_at, updated_at | status ∈ {INACTIVE, ACTIVE, SUSPENDED, WITHDRAWN}; WITHDRAWN 종단; id 재사용 금지(인증 계약 부록 N.1 의 번호 생성 규칙); 마커 단조 증가; version 단조 증가 | V1·V4 + account-status 사본 속성 |
 | password_credential | account_id PK/FK, login_id UNIQUE, password_hash, credential_revision bigint | revision 단조 증가(V3 트리거) | V1·V3 |
 | **email_ownership** | email_normalized PK, account_id UNIQUE FK, verified_at nullable | 정규화 이메일당 계정 1개. 계정당 1개 | 신규(V1은 primary_email 컬럼만, UNIQUE 없음) |
 | **email_verification** | id PK, account_id FK, email_normalized, code_hash, expires_at, consumed_at, attempts | 1회 소비, 만료는 시각 판정 | 신규 |
@@ -95,7 +95,7 @@ product_client (참조 데이터)
 | product_client | client_id PK, product, channel, enabled | 정규식·enum CHECK | V1 |
 | carelog_registration_operation | operation_key PK, account_id UNIQUE | Carelog 등록 멱등 | V3 (Carelog 경로 유지 시에만) |
 
-보존 정책(초안): account는 WITHDRAWN 후에도 id 재사용 방지용 묘비(tombstone) 영구 보존, 개인정보 필드는 탈퇴 정책 확정 시 파기(ADR-0024 탈퇴 정책 Proposed와 연동, RPL-535 백업 재활성 방지). refresh_token 소비 기록은 family 절대 수명(90일)+계약 O-2(10초) 이상. audit_event 보존 기간은 UNKNOWN(Owner 결정 아님, 운영 기본 1년 제안).
+보존 정책(초안): account 의 WITHDRAWN 묘비는 인증 계약 부록 N 의 하한과 상한에 따라 삭제한다, 개인정보 필드는 탈퇴 정책 확정 시 파기(ADR-0024 탈퇴 정책 Proposed와 연동, RPL-535 백업 재활성 방지). refresh_token 소비 기록은 family 절대 수명(90일)+계약 O-2(10초) 이상. audit_event 보존 기간은 UNKNOWN(Owner 결정 아님, 운영 기본 1년 제안).
 
 ## 4. DynamoDB 물리 모델 및 접근 패턴
 
