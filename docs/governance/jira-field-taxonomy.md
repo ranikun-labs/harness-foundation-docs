@@ -2,9 +2,13 @@
 title: Ranikun Labs Jira Field Taxonomy and AI CRUD Gate
 version: "1.0"
 document_status: accepted
-extension_status: proposed
-extension_effective_from: null
+extension_status: effective
+extension_effective_from: "2026-12-23T15:36:51+09:00"
 extension_types: [Bug]
+extension_activation_pr: 181
+extension_activation_merge_commit_sha: "e0c7a39a757596bff60fa64bb703dfdf6d1d831f"
+extension_activation_merged_at: "2026-12-23T15:36:51+09:00"
+extension_activation_record_pr: 182
 subtask_extension_status: proposed
 subtask_extension_effective_from: null
 decision_status: accepted
@@ -215,7 +219,7 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 
 ## 8. 적용 Gate와 전환기 Read/Write SSOT (F2)
 
-**적용 우선순위:** §8.3 상태: Task는 EFFECTIVE (2026-12-14T15:31:30+09:00, RPL-208, DEC-147 유지). 버그·하위 작업 확장은 제안, 미발효, 발효일 없음(아래 확장 개정 절). Closure PR 병합 시각부터 기록 커밋 병합 전까지 생성·변경된 이슈는 v1.3(§8.1) 기준으로 확정하며, v1.4/§8.3으로 재분류·소급 적용하지 않는다. 채택·발효 후 §8.3 범위의 신규 일반 RPL Task에는 §8.3 생성·권위 계약이 우선한다. 기존 Migration·Origin·격리 이슈와 다른 유형 및 고위험 변경에는 각 기존 계약을 유지한다.
+**적용 우선순위:** §8.3 상태: Task는 EFFECTIVE (2026-12-14T15:31:30+09:00, RPL-208, DEC-147 유지). 버그 확장은 EFFECTIVE (2026-12-23T15:36:51+09:00, RPL-225, DEC-195). 하위 작업 확장은 제안, 미발효, 발효일 없음(아래 확장 개정 절). Closure PR 병합 시각부터 기록 커밋 병합 전까지 생성·변경된 이슈는 v1.3(§8.1) 기준으로 확정하며, v1.4/§8.3으로 재분류·소급 적용하지 않는다. 채택·발효 후 §8.3 범위의 신규 일반 RPL Task에는 §8.3 생성·권위 계약이 우선한다. 기존 Migration·Origin·격리 이슈와 다른 유형 및 고위험 변경에는 각 기존 계약을 유지한다.
 
 ### 8.0 경량 G2/G3 실행 경로 (Fast Track)
 
@@ -306,20 +310,20 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 
 **검증·복구:** 발효 후 처음 생성되는 일반 Task는 생성·재조회, 병렬·중복·응답 유실 처리 결과를 생성 보고에 남긴다. 소비처 판정·생성 중단 복구의 별도 시험은 소비처 활성화 전에 수행한다. 정책 발효가 Jira Admin 변경을 승인하지 않는다. 기존 Legacy·완료 이슈의 이력과 권위, UNKNOWN_ORIGIN 격리, G4 별도 승인 및 고위험 변경 통제는 유지한다. 신규 일반 Task의 Target을 자동 Legacy로 바꾸지 않는다.
 
-### 8.3-X 확장 개정 (RPL-225): 버그·하위 작업 — 제안, 미발효, 발효일 없음
+### 8.3-X 확장 개정 (RPL-225): 버그 EFFECTIVE (2026-12-23T15:36:51+09:00) · 하위 작업 제안, 미발효
 
-**상태:** 하위 작업은 제안이다. 버그는 Owner가 2026-12-23 계약 방향을 수락했으나 아직 발효되지 않았다. 둘 다 발효일 없음. Owner 승인·`main` 병합·발효 기록 전에는 효력이 없다. 결정 기록은 [DEC-194](../decisions/decision-log.md)다. 이 확장 개정은 위 §8.3의 Task 발효 기록(DEC-147, v1.4)을 바꾸지 않는다. 버그와 하위 작업은 따로 발효한다. 하위 작업의 미결 사항은 버그 발효를 막지 않고, 버그 발효는 하위 작업을 발효시키지 않는다. 하네스는 frontmatter의 `effective_from`이 아니라 아래 유형별 값으로 확장 발효를 판정한다.
+**상태:** 하위 작업은 제안이다. 버그는 Owner가 2026-12-23 계약 방향을 수락했고 2026-12-23T15:36:51+09:00에 발효했다. 하위 작업은 Owner 승인·`main` 병합·발효 기록 전에는 효력이 없다. 결정 기록은 [DEC-195](../decisions/decision-log.md)다. 이 확장 개정은 위 §8.3의 Task 발효 기록(DEC-147, v1.4)을 바꾸지 않는다. 버그와 하위 작업은 따로 발효한다. 하위 작업의 미결 사항은 버그 발효를 막지 않고, 버그 발효는 하위 작업을 발효시키지 않는다. 하네스는 frontmatter의 `effective_from`이 아니라 아래 유형별 값으로 확장 발효를 판정한다.
 
 | 유형 | 상태 필드 | 발효일 필드 | 현재 값 |
 |---|---|---|---|
-| 버그 (`extension_types`에 적힌 유형) | `extension_status` | `extension_effective_from` | `proposed` · `null` |
+| 버그 (`extension_types`에 적힌 유형) | `extension_status` | `extension_effective_from` | `effective` · `2026-12-23T15:36:51+09:00` |
 | 하위 작업 | `subtask_extension_status` | `subtask_extension_effective_from` | `proposed` · `null` |
 
-상태가 `effective`이고 발효일이 현재 이전인 유형만 발효된 것이다. 필드가 없거나 다른 값이면 미발효로 본다. 확장 발효 전에는 버그·하위 작업도 기존 승인 절차를 따른다. 확장 개정 발효 후에도 대상은 아래 허용 유형 목록에 한정한다.
+상태가 `effective`이고 발효일이 현재 이전인 유형만 발효된 것이다. 필드가 없거나 다른 값이면 미발효로 본다. 버그는 발효 기록 PR 병합 뒤 새로 만드는 것부터 이 절을 따른다. 하위 작업은 발효 전까지 기존 승인 절차를 따른다. 확장 개정 발효 후에도 대상은 아래 허용 유형 목록에 한정한다.
 
 **허용 유형(발효 후):** 작업(Task, TypeId 10010, 기존 §8.3), 버그(Bug, TypeId 10012). 하위 작업(Sub-task, TypeId 10008 — Portfolio Governance §7.2 인용, 생성 전 재확인)은 아래 스키마 제안(미발효)을 따르며, 별도 발효 전에는 실효 없음이고 기존 승인 절차를 따른다. 에픽·기능·리서치는 대상이 아니다.
 
-**버그 규칙(제안, 미발효):**
+**버그 규칙(발효):**
 - **유형 확인:** TypeId 10012는 2026-12-23 생성된 RPL-634에서 확인한 값이다. 생성할 때마다 실제 Create Metadata로 이름과 ID를 다시 확인하고, 다르면 만들지 않는다.
 - **§8.3 준용:** 권한·우선순위, 생성 차단 경계, 요청 ID 중복 차단, Create 1회, 반환 키 재조회, 일반 Task 예외, 신규 분류 판정, 검증·복구를 그대로 따른다. 신규 버그 생성에 한해 §8.3의 "일반 Task"와 "Task 유형"을 버그(10012)로 읽는다. 고위험 변경과 기존 Migration·Origin·격리·Legacy·완료 이슈에는 버그라도 기존 계약을 그대로 적용한다. 버그 생성 화면에 Target 필드가 없거나 Legacy 필수 필드가 남아 있으면 `BLOCKED`다.
 - **시작일(`customfield_10015`)은 필수다.** 사용자가 준 값을 쓴다. 없으면 등록 요청일을 쓴다.
@@ -353,16 +357,16 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 **미결(Owner 확인):**
 1. 하위 작업의 부모 분류 상속 가능 여부: **메타데이터 확인 필요**(실제 Subtask Create 메타데이터와 정본 계약으로 확인 전 UNKNOWN). 확인 전 하위 작업은 실효 없음. Owner 방향(분류 필드를 강제로 넣지 않고 부모 검증)은 확정됐다.
 2. 에픽 포함 여부(이번 확장에서 제외).
-3. 버그의 발효: 계약 방향과 `main` 문서 PR 2개의 준비는 2026-12-23 Owner가 승인했다(1회 한정 예외). 두 PR의 실제 `main` 병합과 발효는 기존 Owner Gate에 남아 있다. Foundation 전체 `main` 승격은 계속 보류다.
-4. oh-my-ai 구현 측 `standing_scope` 승인 근거(B 시험)는 이 확장 개정 발효 기록 전까지 버그 유형을 허용하지 않는다.
+3. 버그의 발효: 계약 방향과 `main` 문서 PR 2개의 준비는 2026-12-23 Owner가 승인했다(1회 한정 예외). 두 PR이 Owner Gate를 거쳐 `main`에 병합돼 2026-12-23T15:36:51+09:00에 발효했다. Foundation 전체 `main` 승격은 계속 보류다.
+4. oh-my-ai 구현 측 `standing_scope` 승인 근거(B 시험)는 버그 유형을 아직 허용하지 않는다. 계약은 발효했지만 구현은 별도 위임 대상이다. 구현 전까지 도구는 Product·Component가 필수인 버그 생성을 막고, 버그는 기존 예외 승인 절차로 만든다.
 
-**함께 바꾼 상위 문장:** 이 개정은 Portfolio Governance §11·§11.1, AI Session Governance §8, 이 문서 §9에 "발효된 확장 버그"를 넣었다. 이 말은 `extension_status`가 `effective`로 기록된 뒤의 버그만 뜻한다. 기록 전에는 해당하는 버그가 없으므로 이 문장들은 버그 생성 절차를 바꾸지 않는다.
+**함께 바꾼 상위 문장:** 이 개정은 Portfolio Governance §11·§11.1, AI Session Governance §8, 이 문서 §9에 "발효된 확장 버그"를 넣었다. 이 말은 `extension_status`가 `effective`로 기록된 뒤의 버그만 뜻한다. 발효 기록은 2026-12-23T15:36:51+09:00이다.
 
 Portfolio Governance §7.2의 버그 자동 완료 제외는 바꾸지 않는다.
 
 **버그 발효 순서:** 앞 단계가 끝나야 다음으로 간다.
-1. **Owner 수락(2026-12-23 완료):** Owner가 버그 계약 방향을 수락하고, 발효 PR과 기록 PR의 준비를 1회 한정 예외로 승인했다. 수락은 발효가 아니다. 결정 기록은 DEC-194다.
-2. **`main` 병합(발효 PR):** 이 확장 개정, 위 상위 문장, 결정 기록을 `main`에 병합한다. 상태는 `proposed`·`null`이므로 이 병합만으로는 발효되지 않는다.
+1. **Owner 수락(2026-12-23 완료):** Owner가 버그 계약 방향을 수락하고, 발효 PR과 기록 PR의 준비를 1회 한정 예외로 승인했다. 수락은 발효가 아니다. 결정 기록은 DEC-195다.
+2. **`main` 병합(발효 PR):** 이 확장 개정, 위 상위 문장, 결정 기록을 `main`에 병합한다. 상태는 `proposed`·`null`이므로 이 병합만으로는 발효되지 않는다. PR #181로 완료했다. 안내한 방식은 Merge Commit이었으나 Rebase로 병합됐고, 내용 차이는 없다.
 3. **발효 기록(기록 PR):** `extension_status: effective`, `extension_effective_from: <발효 PR 병합 시각>`을 적고 이 절과 §8의 "미발효" 문구를 버그에 한해 맞춰 `main`에 병합한다. 병합 시각은 병합 뒤에만 알 수 있어 PR이 따로 필요하므로, 예외 승인은 두 PR을 모두 포함해야 한다. 기록 PR 병합 전에 만든 버그는 기존 절차로 확정하고 소급 적용하지 않는다.
 4. 두 PR의 내용을 `dev`에도 맞춘다. 하위 작업 필드는 전 과정에서 바꾸지 않는다.
 
