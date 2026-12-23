@@ -235,7 +235,7 @@ Owner가 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 �
 
 #### 3.11.2 "보존할 데이터 없음" 확인 절차
 
-두 제품은 출시 전 단계다. 보존 대상 데이터의 유무는 아래 절차로 판정한다.
+보존 대상 데이터의 유무는 아래 절차로 판정한다.
 
 1. 환경과 데이터베이스마다 따로 확인한다. 한 곳의 결과를 다른 곳에 쓰지 않는다.
 2. Owner 승인을 받은 읽기 전용 조회로 표별 건수를 센다. 개인정보와 행의 값은 출력하지 않는다.
@@ -267,6 +267,7 @@ Owner가 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 �
 |---|---|
 | 기술 | Aurora를 쓰는 곳을 서비스별로 모두 확인했다. Core, Finance, Carelog, 배포와 운영 작업을 포함한다. 확인한 곳이 모두 새 저장소로 바뀌었고, Aurora 연결과 쓰기가 0임을 관찰했다 |
 | 기술 | Carelog 계정 표 5개(`platform_accounts`, `password_credentials`, `external_identities`, `refresh_token`, `product_clients`)를 쓰는 경로가 없다 |
+| 기술 | Carelog `users`의 로그인·계정 연결 열 처리 방법을 정했고, 새 제품 저장소로 로그인 정보를 옮기지 않는다 |
 | 데이터 | §3.11.2의 확인이 환경별로 끝났다. 보존할 데이터가 있으면 이전과 대조가 끝났다. UNKNOWN이 없다 |
 | 복구 | 새 저장소의 백업에서 실제로 복원해 확인했다. Aurora의 마지막 스냅샷도 복원해 확인했다. 스냅샷 보관 기간이 정해졌다(O-N) |
 | 승인 | 정확한 변경 계획과 검증 결과를 냈고, 별도 Owner 승인을 받았다 |
@@ -298,6 +299,8 @@ Owner가 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 �
 | Core DB 읽기 전용 점검 | platform-infra `environments/dev/release/platform/core-db-readonly-check.tf` |
 | Aurora 구성을 확인하는 계획 검사 | platform-infra `.github/scripts/plan_destroy_gate.sh` |
 | 배포 워크플로의 마이그레이션 게이트 | platform-services, finance-harness-be, carelog-be의 DEV 배포 워크플로 |
+| 배포 전 Flyway 비활성 검사. Gateway를 뺀 작업 정의에 `SPRING_FLYWAY_ENABLED=false`가 명시돼 있지 않으면 배포를 막는다 | platform-infra `.github/workflows/dev-ecs-release.yml` |
+| Dev AI 권한 도구에 넘기는 Aurora 접속값(주소, 데이터베이스 이름). 도구 구성을 켜면 필수 입력이다 | platform-infra `environments/dev/platform/devai-grant-operator.tf` |
 | Dev AI 권한 도구의 JPA 모드 | platform-services `platform-core/dev-ai-grant-cli`. DynamoDB 모드는 Aurora에 연결하지 않는다 |
 
 UNKNOWN: DEV에서 실제로 쓰는 스위치 값, 실제로 적용된 Flyway 버전, 표별 행 수.
@@ -311,6 +314,7 @@ UNKNOWN: DEV에서 실제로 쓰는 스위치 값, 실제로 적용된 Flyway �
 5. JPA와 Flyway 코드를 지운다.
 6. 되돌리기 기한이 지난 뒤 Aurora를 제거한다.
 
+- Dev AI 권한 도구의 Aurora 접속값은 3에서, Flyway 비활성 검사는 3과 4에서 함께 바꾼다. 작업 정의에서 Flyway 설정만 먼저 빼면 이 검사가 배포를 막는다. 접속값을 빼기 전에 도구의 JPA 모드를 더 쓰지 않는지 확인한다.
 - 실제 환경을 바꾸는 단계와 배포 보호 장치를 빼는 단계는 각각 별도 Owner 승인이다.
 - 3~5를 하면 Aurora로 되돌리기가 어려워진다. 되돌리는 방법이 Aurora라면 기한이 지나기 전에 5를 하지 않는다.
 - 세 서비스가 한 클러스터를 함께 쓴다. Finance를 먼저 끝내도 Core나 Carelog가 남아 있으면 클러스터를 제거할 수 없다.
@@ -320,7 +324,7 @@ UNKNOWN: DEV에서 실제로 쓰는 스위치 값, 실제로 적용된 Flyway �
 - Core V4~V6: 실제 적용 상태를 읽기 전용으로 확인하기 전에는 적용하지 않는다(HOLD). 확인한 뒤에도 적용은 별도 Owner 승인이다. 배포 보호 장치는 그대로 둔다.
 - Dev AI 인증은 Identity Lambda와 DynamoDB로 동작한다(§3.1). Core 배포와 V4~V6 적용을 Dev AI 출시의 선행 조건으로 두지 않는다.
 - 이 전환 작업은 Dev AI 출시 작업과 저장소, 브랜치, 배포 범위를 나눈다.
-- 에픽 → dev 병합 시점(DEC-178)은 DEC-192로 자동으로 바뀌지 않는다. 앞당길지는 남은 Owner 결정이다.
+- 에픽 → dev 병합 시점(DEC-178)은 DEC-192로 자동으로 바뀌지 않는다. 앞당길지는 남은 Owner 결정이다. 이 시점이 정해지기 전에는 Carelog 계정 표 제거를 끝낼 수 없다. 계정 표를 대신할 플랫폼 Identity 전환이 이 에픽에 있기 때문이다. DEC-171의 시점도 그대로다.
 
 #### 3.11.7 하지 않는 것
 
