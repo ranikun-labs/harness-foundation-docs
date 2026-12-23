@@ -540,7 +540,7 @@ Canonical Reference를 포함해야 한다. Confluence가 ADR, Contract, Jira
 
 ## 11. Jira Taxonomy Rollout Plan (정책 승인·실행 분리)
 
-**경량 실행 경로(승인 전 제안):** 소규모 RPL의 **소량·단일 Writer·직렬 실행·Owner 감독형 수동 작업 또는 Owner 승인형 AI Jira Writer 작업**에 의한 G2 이전·G3 Create에서는 [Taxonomy §8.0](jira-field-taxonomy.md)에 따라 별도 Registry 서비스 대신 **단일 버전 관리 CSV/JSON 대장, 사전 Snapshot, Jira Changelog, 저장 후 전수 검증**을 사용한다. 필드 Required/Default 조정·지원 유형·시험 Create·권위 전환·Rollback 검증은 유지한다. **이번 문서 PR 병합과 실제 Jira Write/G3 Cutover 승인은 별개**이며, RPL-111 계약 변경·완료 76건 Backfill·G4 Legacy 삭제는 범위 밖이다. 무인·동시·복수 Writer·대량 Create는 승인·발효된 일반 RPL Task 경로를 제외하고 Taxonomy §8.1의 강화 계약을 따른다. 승인·발효된 일반 RPL Task만 Taxonomy §8.3을 따른다. §8.3은 이 v1.4 개정으로 채택되며 v1.4와 함께 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효한다(§11.1). 현재 상태는 EFFECTIVE(2026-12-14T15:31:30+09:00)다. Closure 병합~기록 PR 병합 사이 생성·변경 이슈는 v1.3 확정.
+**경량 실행 경로(승인 전 제안):** 소규모 RPL의 **소량·단일 Writer·직렬 실행·Owner 감독형 수동 작업 또는 Owner 승인형 AI Jira Writer 작업**에 의한 G2 이전·G3 Create에서는 [Taxonomy §8.0](jira-field-taxonomy.md)에 따라 별도 Registry 서비스 대신 **단일 버전 관리 CSV/JSON 대장, 사전 Snapshot, Jira Changelog, 저장 후 전수 검증**을 사용한다. 필드 Required/Default 조정·지원 유형·시험 Create·권위 전환·Rollback 검증은 유지한다. **이번 문서 PR 병합과 실제 Jira Write/G3 Cutover 승인은 별개**이며, RPL-111 계약 변경·완료 76건 Backfill·G4 Legacy 삭제는 범위 밖이다. 무인·동시·복수 Writer·대량 Create는 승인·발효된 일반 RPL Task와 발효된 확장 버그 경로를 제외하고 Taxonomy §8.1의 강화 계약을 따른다. 승인·발효된 일반 RPL Task는 Taxonomy §8.3을, 발효된 확장 버그는 §8.3-X를 따른다. §8.3은 이 v1.4 개정으로 채택되며 v1.4와 함께 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효한다(§11.1). 현재 상태는 EFFECTIVE(2026-12-14T15:31:30+09:00)다. Closure 병합~기록 PR 병합 사이 생성·변경 이슈는 v1.3 확정.
 
 **2026-10-15 정책 발효 시점의 역사적 상태:** Owner 정책 승인·main 병합 완료(2026-10-15 15:03 KST) / 당시 Jira Admin·이슈 데이터 미변경.
 
@@ -558,14 +558,14 @@ Canonical Reference를 포함해야 한다. Confluence가 ADR, Contract, Jira
   유지한다. 준비·검증 중에는 해당 Issue의 분류 쓰기를 `frozen`으로 제한하며,
   Comment·Transition 등 비분류 작업에는 영향을 주지 않는다.
 - **G3 Active Issues**: 기존 Issue는 **개별 Migration Manifest의 Cutover 승인·검증**
-  후에만 Target 권위다. 승인·발효된 일반 RPL Task를 제외한 신규 `Target Create` Issue는 유형별 승인된 Create 경로에서
+  후에만 Target 권위다. 승인·발효된 일반 RPL Task와 발효된 확장 버그를 제외한 신규 `Target Create` Issue는 유형별 승인된 Create 경로에서
   생성된 뒤 [Taxonomy §8.1](jira-field-taxonomy.md)에 따라 **Create Intent →
   IssueKey 연결 → Target 저장값 재조회 → 개별 Origin Manifest `create_ready`/
   `ReadAuthority=target` 초기화**를 마쳐야 Target 권위다.
   신규 Create 활성화 전에 Legacy required/default 정리·신규 필드/옵션 검증뿐 아니라
   **Origin Registry, Writer/Reader·Board/Automation 경로와 격리 시험**을 검증하고
   별도 승인한다. 동일 유형의 Legacy/Target 신규 Create는 동시 활성화하지 않는다.
-  승인·발효된 일반 RPL Task의 신규 권위는 Taxonomy §8.3의 최초 생성 식별자·유일성·사이트/프로젝트/유형·저장값 및 기존 Origin 충돌 검증을 따른다. §8.3 발효 전에는 기존 §8.1을 따른다.
+  승인·발효된 일반 RPL Task의 신규 권위는 Taxonomy §8.3의 최초 생성 식별자·유일성·사이트/프로젝트/유형·저장값 및 기존 Origin 충돌 검증을 따른다. §8.3 발효 전에는 기존 §8.1을 따른다. 발효된 확장 버그의 신규 권위는 Taxonomy §8.3-X를 따르고, 확장 발효 전에는 기존 승인 절차를 따른다.
   유형별 Rollback은 미래 Create 경로만 변경하며 기존 Target-created 이슈의 권위를
   자동 Legacy로 되돌리지 않는다.
 - **G4 Cleanup**: 이력·권한·자동화 검증 후에만 레거시 필드 비활성화/삭제를 별도 결정.
@@ -573,7 +573,7 @@ Canonical Reference를 포함해야 한다. Confluence가 ADR, Contract, Jira
 **전환기 SSOT:** **기존 Legacy Issue의 이전**은 [Taxonomy §8](jira-field-taxonomy.md)의
 개별 Migration Manifest가 승인·재조회 검증된 뒤 `Phase=cutover`·
 `ReadAuthority=target`으로 전환될 때만 Target 권위다. **새로운 Target Create
-Issue는 승인·발효된 일반 RPL Task의 §8.3을 제외하고 §8.1의 생성 출처·검증·개별 권위 초기화(`Origin=target_create`,
+Issue는 승인·발효된 일반 RPL Task의 §8.3과 발효된 확장 버그의 §8.3-X를 제외하고 §8.1의 생성 출처·검증·개별 권위 초기화(`Origin=target_create`,
 `Phase=create_ready`)로 구분한다.** 등록 대기·실패·누락·출처가 불명확한 신규
 이슈를 Legacy 권위로 대체하지 않고 `UNKNOWN_ORIGIN`으로 분류 Read/Write 및
 분류 집계를 중단한다. 검증된 기존 미이전 Legacy 이슈만 Legacy 권위이고 임의
@@ -598,18 +598,18 @@ Update는 신규 필드/옵션 미존재만으로 막지 않는다. 정책 또�
 
 | 구분 | v1.3 (§8.1 적용) | v1.4 (§8.3 적용, 수락·병합·발효 기록 후 발효) |
 |---|---|---|
-| 대상 | 모든 신규 Target Create | RPL 신규 **일반 Task(10010)** 만. 다른 유형·Migration·격리 이슈·고위험 변경은 기존 계약 유지 |
+| 대상 | 모든 신규 Target Create | RPL 신규 **일반 Task(10010)**, 그리고 확장 발효 후 **버그(10012, Taxonomy §8.3-X)** 만. 다른 유형·Migration·격리 이슈·고위험 변경은 기존 계약 유지 |
 | 생성 근거 | 기간제 Activation·생성 전용 Writer | 권한 있는 사용자의 명확한 등록 요청 또는 Owner 승인 상시 범위. READ-ONLY·PLAN·REV 제한이 우선 |
 | 절차 | Create Intent → IssueKey 연결 → 재조회 → 개별 Origin Manifest 초기화 | 중복 확인 → Create Metadata·권한 확인 → **Create 1회** → 반환 키로 재조회(사이트·프로젝트·유형·Target 값) |
 | 직렬화 | 프로젝트 전체 직렬 | 서로 다른 업무는 병렬 가능. 같은 요청만 요청 ID로 중복 제출 차단 |
 | 외부 원장 | 티켓별 Git Intent/Origin 원장 | 의무 아님 |
 | 실패 처리 | — | 불명확한 응답·재조회 실패는 `possibly_applied / not_verified`로 보류. 검색 0건만으로 다시 Create하지 않는다 |
 
-**생성 차단 경계(v1.4 결정):** Task(10010)에 대해 Target Product·Component 필드가 실제 Create Metadata에 노출되지 않거나 허용 옵션이 없을 때, Legacy 필수 필드·기본값 해제 등 G1·G3 전환 조건이 끝나지 않았을 때, 또는 필수값을 확정할 수 없을 때는 **생성하지 않고 막는다**(`BLOCKED` 보고). Legacy Create로 우회하거나, 필드를 빼고 일부만 저장하거나, Legacy·Target에 함께 쓰지 않는다. 다른 유형의 전환이 끝나지 않은 경우도 같다.
+**생성 차단 경계(v1.4 결정):** Task(10010)에 대해 Target Product·Component 필드가 실제 Create Metadata에 노출되지 않거나 허용 옵션이 없을 때, Legacy 필수 필드·기본값 해제 등 G1·G3 전환 조건이 끝나지 않았을 때, 또는 필수값을 확정할 수 없을 때는 **생성하지 않고 막는다**(`BLOCKED` 보고). Legacy Create로 우회하거나, 필드를 빼고 일부만 저장하거나, Legacy·Target에 함께 쓰지 않는다. 다른 유형의 전환이 끝나지 않은 경우도 같다. 발효된 확장 버그(10012)에도 같은 경계를 적용하며, 시작일과 본문 필수 항목은 Taxonomy §8.3-X를 따른다.
 
-**분류 권위 판정(v1.4 결정):** Taxonomy §8.3의 Jira 측 생성 식별자(Short Text 후보)는 아직 **NOT_VERIFIED**다. v1.4는 이것을 발효 선행조건으로 두지 않는다. 대신 **Create 응답 키 + 즉시 재조회 결과(사이트·프로젝트·Task 유형·Target 값)와 기존 Migration/Origin/격리 기록과의 충돌 없음**이 생성 보고에 남은 경우 해당 Task의 Target 값을 분류 권위로 읽는다. 사후 입력·복제·유형 변경·근거를 입증할 수 없는 티켓은 자동 인정하지 않는다. Jira 측 식별자는 Board·Filter·Automation 같은 소비처에서 출처를 기계적으로 가려야 할 때의 후속 강화 항목이다.
+**분류 권위 판정(v1.4 결정):** Taxonomy §8.3의 Jira 측 생성 식별자(Short Text 후보)는 아직 **NOT_VERIFIED**다. v1.4는 이것을 발효 선행조건으로 두지 않는다. 대신 **Create 응답 키 + 즉시 재조회 결과(사이트·프로젝트·Task 유형·Target 값)와 기존 Migration/Origin/격리 기록과의 충돌 없음**이 생성 보고에 남은 경우 해당 Task의 Target 값을 분류 권위로 읽는다. 발효된 확장 버그는 유형을 버그(10012)로 확인해 같은 방식으로 판정한다. 사후 입력·복제·유형 변경·근거를 입증할 수 없는 티켓은 자동 인정하지 않는다. Jira 측 식별자는 Board·Filter·Automation 같은 소비처에서 출처를 기계적으로 가려야 할 때의 후속 강화 항목이다.
 
-**발효 범위:** §8.3은 v1.4와 같이 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효한다. 그 전까지(병합 직후~Closure 전 포함) 기존 §8.1을 적용한다. 별도 Pilot은 발효 선행조건이 아니며, 처음 생성되는 일반 Task들은 위 재조회 규칙으로 검증한다. Jira Admin 설정 변경·Required/Default 조정·기존 이슈 권위 변경은 포함하지 않는다.
+**발효 범위:** §8.3은 v1.4와 같이 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효한다. 그 전까지(병합 직후~Closure 전 포함) 기존 §8.1을 적용한다. 별도 Pilot은 발효 선행조건이 아니며, 처음 생성되는 일반 Task들은 위 재조회 규칙으로 검증한다. Jira Admin 설정 변경·Required/Default 조정·기존 이슈 권위 변경은 포함하지 않는다. 버그 확장은 v1.4 발효에 포함되지 않으며 Taxonomy §8.3-X의 별도 발효 기록을 따른다.
 
 ### 11.2 저위험 업무 관리 계약의 단일 병합 발효 — 제안, 미발효, 발효일 없음 (RPL-225)
 
