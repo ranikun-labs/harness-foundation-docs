@@ -4,7 +4,9 @@ version: "1.0"
 document_status: accepted
 extension_status: proposed
 extension_effective_from: null
-extension_types: [Bug, Sub-task]
+extension_types: [Bug]
+subtask_extension_status: proposed
+subtask_extension_effective_from: null
 decision_status: accepted
 owner_approval_status: approved
 owner_approval_ref: docs/governance/jira-governance-owner-approval-2026-10-15.md
@@ -306,9 +308,28 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 
 ### 8.3-X 확장 개정 (RPL-225): 버그·하위 작업 — 제안, 미발효, 발효일 없음
 
-**상태:** 제안. 발효일 없음. Owner 승인·`main` 병합·발효 기록 전에는 효력이 없다. DEC 번호는 병합 시 부여한다. 이 확장 개정은 위 §8.3의 Task 발효 기록(DEC-147, v1.4)을 바꾸지 않는다. 하네스는 frontmatter의 `effective_from`이 아니라 `extension_status`(`effective`일 때만 확장 발효)와 `extension_effective_from`으로 확장 발효를 판정한다. 두 값이 `proposed`·`null`인 동안 버그·하위 작업 확장은 발효되지 않는다. 확장 발효 전에는 버그·하위 작업도 기존 승인 절차를 따른다. 확장 개정 발효 후에도 대상은 아래 허용 유형 목록에 한정한다.
+**상태:** 제안. 발효일 없음. Owner 승인·`main` 병합·발효 기록 전에는 효력이 없다. DEC 번호는 병합 시 부여한다. 이 확장 개정은 위 §8.3의 Task 발효 기록(DEC-147, v1.4)을 바꾸지 않는다. 버그와 하위 작업은 따로 발효한다. 하위 작업의 미결 사항은 버그 발효를 막지 않고, 버그 발효는 하위 작업을 발효시키지 않는다. 하네스는 frontmatter의 `effective_from`이 아니라 아래 유형별 값으로 확장 발효를 판정한다.
 
-**허용 유형(발효 후):** 작업(Task, TypeId 10010), 버그(Bug). 버그는 유형만 바꿔 §8.3의 나머지 규칙(생성 차단 경계, 요청 ID 중복 차단, 신규 분류 판정)을 준용한다. 하위 작업(Sub-task, TypeId 10008 — Portfolio Governance §7.2 인용, 생성 전 재확인)은 아래 스키마 제안(미발효)을 따르며, 발효 전에는 실효 없음이고 기존 승인 절차를 따른다. 에픽·기능·리서치는 대상이 아니다.
+| 유형 | 상태 필드 | 발효일 필드 | 현재 값 |
+|---|---|---|---|
+| 버그 (`extension_types`에 적힌 유형) | `extension_status` | `extension_effective_from` | `proposed` · `null` |
+| 하위 작업 | `subtask_extension_status` | `subtask_extension_effective_from` | `proposed` · `null` |
+
+상태가 `effective`이고 발효일이 현재 이전인 유형만 발효된 것이다. 필드가 없거나 다른 값이면 미발효로 본다. 확장 발효 전에는 버그·하위 작업도 기존 승인 절차를 따른다. 확장 개정 발효 후에도 대상은 아래 허용 유형 목록에 한정한다.
+
+**허용 유형(발효 후):** 작업(Task, TypeId 10010, 기존 §8.3), 버그(Bug, TypeId 10012). 하위 작업(Sub-task, TypeId 10008 — Portfolio Governance §7.2 인용, 생성 전 재확인)은 아래 스키마 제안(미발효)을 따르며, 별도 발효 전에는 실효 없음이고 기존 승인 절차를 따른다. 에픽·기능·리서치는 대상이 아니다.
+
+**버그 규칙(제안, 미발효):**
+- **유형 확인:** TypeId 10012는 2026-12-23 생성된 RPL-634에서 확인한 값이다. 생성할 때마다 실제 Create Metadata로 이름과 ID를 다시 확인하고, 다르면 만들지 않는다.
+- **§8.3 준용:** 권한·우선순위, 생성 차단 경계, 요청 ID 중복 차단, Create 1회, 반환 키 재조회, 신규 분류 판정을 그대로 따른다. §8.3의 "Task 유형"은 버그(10012)로 읽는다. 버그 생성 화면에 Target 필드가 없거나 Legacy 필수 필드가 남아 있으면 `BLOCKED`다.
+- **시작일(`customfield_10015`)은 필수다.** 사용자가 준 값을 쓴다. 없으면 등록 요청일을 쓴다.
+  - 등록 요청일은 해당 버그의 요청 ID를 처음 확정한 날짜(Asia/Seoul)다. 요청 기록에 함께 남기고, 재시도·재전달 때 다시 계산하지 않는다.
+  - 생성 보고에 값과 근거(`사용자 지정` 또는 `등록 요청일`)를 적고, 재조회에서 저장값이 같은지 확인한다.
+  - 등록 요청일은 업무를 접수한 날이다. 버그 발생일이나 수정 착수일로 해석하지 않으며, 그런 날짜를 추정해 넣지 않는다. 요청일을 기록으로 확인할 수 없으면 `BLOCKED`다.
+  - 이유: 요청일은 기록으로 확인되는 사실이라 §8.3의 "날짜를 지어내지 않는다"를 지키면서, 날짜만 묻는 승인 왕복을 없앤다. 대신 실제 착수일과 다를 수 있다.
+- **그 밖의 필수 필드:** 기한·담당자 등 이 절에 채우는 규칙이 없는 필수 필드는 사용자 값이 없으면 추측하지 않고 `BLOCKED`로 보고한다.
+- **본문 필수 3항목:** 현재 동작, 기대 동작, 재현 조건. 하나라도 없으면 만들지 않고 빠진 항목을 묻는다. 승인만으로 이 조건을 면제하지 않는다. 항상 재현되지 않으면 관찰한 조건과 그 사실을 적는다.
+- **보안 취약점:** 공격 방법, 영향받는 경로, 비밀값 같은 상세는 공개 저장소·PR·커밋·생성 보고 등 공개 기록에 적지 않는다. 티켓의 공개 범위를 확인할 수 없으면 공개로 본다. 상세 없이 필수 3항목을 채울 수 없으면 만들지 않고 Owner에게 비공개 기록 위치를 묻는다.
 
 **하위 작업 스키마 제안(미발효):** 하위 작업 Create에는 분류 필드(Product·Component·Concern)를 보내지 않는다. 대신 (a) Parent 키가 필수이고, 재조회로 존재·RPL 프로젝트·열린 상태·하위 작업을 가질 수 있는 유형인지 확인한다. (b) 부모가 Owner가 지시한 업무 범위(제품) 안인지 확인한다. (c) 분류 권위는 부모의 것을 따르며, 하위 작업 자체는 분류 권위를 주장하지 않는다. (d) 생성 후 재조회에서 Parent 일치를 확인한다. 부모 분류를 필드로 상속 저장할 수 있는지는 실제 Create 메타데이터 확인 전까지 **UNKNOWN**이다. §5.1의 Subtask 분류 필드 미노출과 모순되지 않도록 이 제안은 필드 상속을 가정하지 않는다.
 
@@ -317,21 +338,60 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 - (b) 그 지시된 업무 범위 안이다.
 - (c) 중복 검색에서 동일 업무가 없다. 있으면 재사용한다. 유사하거나 불명확하면 중단하고 Owner에게 묻는다.
 - (d) 실제 Create 메타데이터로 필수 필드·허용값·계정 권한을 확인한다.
-- (e) 하위 작업은 Parent 필수. (확장 조건 대상 밖이므로 위 미결 결정 전에는 적용하지 않는다.)
+- (e) 하위 작업은 Parent 필수. (확장 조건 대상 밖이므로 하위 작업이 별도로 발효되기 전에는 적용하지 않는다.)
 - (f) Create는 1회 호출하고, 반환 키로 사이트·프로젝트·유형·Target 저장값을 재조회한다.
 - (g) 실패·불명확 응답·GET 실패는 재생성하지 않고 possibly_applied / not_verified로 보류해 사람이 판단한다.
-- (h) 근거를 인용할 수 없거나 조건 하나라도 불충족이면 기존 Owner 승인 질문으로 되돌아간다.
+- (h) 근거를 인용할 수 없거나 조건 하나라도 불충족이면 기존 Owner 승인 질문으로 되돌아간다. 버그 규칙이 `BLOCKED` 또는 생성 금지로 정한 경우는 승인 질문으로 우회하지 않는다.
 
 **권한 비확대:** 신규 Create만 허용한다. Jira 임의 수정·삭제·전환·Done 처리, 병합·배포·Governance 승인, Jira Admin 변경, 코드 작업권을 부여하지 않는다.
 
 **미결(Owner 확인):**
 1. 하위 작업의 부모 분류 상속 가능 여부: **메타데이터 확인 필요**(실제 Subtask Create 메타데이터와 정본 계약으로 확인 전 UNKNOWN). 확인 전 하위 작업은 실효 없음. Owner 방향(분류 필드를 강제로 넣지 않고 부모 검증)은 확정됐다.
 2. 에픽 포함 여부(이번 확장에서 제외).
-3. 발효 시 함께 개정해야 하는 상위 문서(이번 커밋에서 본문 미변경, 발효 PR에서 개정):
-   - `docs/governance/portfolio-work-management-governance.md` 566·574·599·606·608행(검수 지정 행 번호, 발효 시 재확인)
-   - `docs/governance/ai-session-governance.md` 265행(검수 지정 행 번호, 발효 시 재확인)
+3. 버그 발효 여부와 시점, `main` 예외 PR 허용 여부(아래 발효 순서).
 4. oh-my-ai 구현 측 `standing_scope` 승인 근거(B 시험)는 이 확장 개정 발효 기록 전까지 버그 유형을 허용하지 않는다.
 
+**발효 PR에서 바꿀 문장(버그만, 지금은 효력 없음):** 아래 문서의 본문은 이 제안에서 바꾸지 않는다. "발효된 확장 버그"는 `extension_status`가 `effective`로 기록된 뒤의 버그만 뜻한다. 행 번호는 2026-12-23 기준이며 발효 PR에서 문장으로 다시 찾는다.
+
+| 파일(`docs/governance/`) | 현재 문장 | 바꿀 문장 |
+|---|---|---|
+| `portfolio-work-management-governance.md` 541행 | 승인·발효된 일반 RPL Task 경로를 제외하고 | 승인·발효된 일반 RPL Task와 발효된 확장 버그 경로를 제외하고 |
+| `portfolio-work-management-governance.md` 541행 | 승인·발효된 일반 RPL Task만 Taxonomy §8.3을 따른다. | 승인·발효된 일반 RPL Task는 Taxonomy §8.3을, 발효된 확장 버그는 §8.3-X를 따른다. |
+| `portfolio-work-management-governance.md` 559행 | 승인·발효된 일반 RPL Task를 제외한 신규 `Target Create` Issue는 | 승인·발효된 일반 RPL Task와 발효된 확장 버그를 제외한 신규 `Target Create` Issue는 |
+| `portfolio-work-management-governance.md` 566행 | §8.3 발효 전에는 기존 §8.1을 따른다. | §8.3 발효 전에는 기존 §8.1을 따른다. 발효된 확장 버그의 신규 권위는 Taxonomy §8.3-X를 따르고, 확장 발효 전에는 기존 승인 절차를 따른다. |
+| `portfolio-work-management-governance.md` 574행 | Issue는 승인·발효된 일반 RPL Task의 §8.3을 제외하고 | Issue는 승인·발효된 일반 RPL Task의 §8.3과 발효된 확장 버그의 §8.3-X를 제외하고 |
+| `portfolio-work-management-governance.md` 599행 | RPL 신규 **일반 Task(10010)** 만. | RPL 신규 **일반 Task(10010)**, 그리고 확장 발효 후 **버그(10012, Taxonomy §8.3-X)** 만. |
+| `portfolio-work-management-governance.md` 606행 | 다른 유형의 전환이 끝나지 않은 경우도 같다. | 다른 유형의 전환이 끝나지 않은 경우도 같다. 발효된 확장 버그(10012)에도 같은 경계를 적용하며, 시작일과 본문 필수 항목은 Taxonomy §8.3-X를 따른다. |
+| `portfolio-work-management-governance.md` 608행 | 해당 Task의 Target 값을 분류 권위로 읽는다. | 해당 Task의 Target 값을 분류 권위로 읽는다. 발효된 확장 버그는 유형을 버그(10012)로 확인해 같은 방식으로 판정한다. |
+| `portfolio-work-management-governance.md` 610행 | 기존 이슈 권위 변경은 포함하지 않는다. | 기존 이슈 권위 변경은 포함하지 않는다. 버그 확장은 v1.4 발효에 포함되지 않으며 Taxonomy §8.3-X의 별도 발효 기록을 따른다. |
+| `ai-session-governance.md` 265행 | 일반 RPL Task 등록은 승인·발효된 Taxonomy §8.3의 별도 생성 권한을 따른다. | 일반 RPL Task 등록은 승인·발효된 Taxonomy §8.3의, 발효된 확장 버그 등록은 §8.3-X의 별도 생성 권한을 따른다. |
+
+Portfolio Governance 476행의 버그 자동 완료 제외는 바꾸지 않는다.
+
+**버그 발효 순서:** 앞 단계가 끝나야 다음으로 간다.
+1. **Owner 수락:** 이 절의 버그 규칙과 위 문안을 수락하고 결정 기록(DEC)을 남긴다. `main` 전체 승격이 보류 중이면 이 개정만 올리는 예외 PR도 함께 승인받는다.
+2. **`main` 병합(발효 PR):** `main`에서 새로 딴 브랜치에 이 확장 개정(이 파일의 frontmatter 필드와 §8의 연결 문구 포함)과 위 표의 문장만 반영한다. Portfolio Governance는 `dev` 파일을 통째로 옮기지 않는다(관련 없는 변경이 섞인다). 이때 상태는 `proposed`·`null`로 둔다.
+3. **발효 기록(기록 PR):** `extension_status: effective`, `extension_effective_from: <발효 PR 병합 시각>`을 적고 이 절과 §8의 "미발효" 문구를 버그에 한해 맞춰 `main`에 병합한다. 병합 시각은 병합 뒤에만 알 수 있어 PR이 따로 필요하므로, 예외 승인은 두 PR을 모두 포함해야 한다. 기록 PR 병합 전에 만든 버그는 기존 절차로 확정하고 소급 적용하지 않는다.
+4. 두 PR의 내용을 `dev`에도 맞춘다. 하위 작업 필드는 전 과정에서 바꾸지 않는다.
+
+**되돌리기:** `extension_status`를 `suspended`로 바꾸는 PR을 `main`에 병합한다. 새 버그는 기존 승인 절차로 돌아간다. `extension_effective_from`과 이미 만든 버그의 분류 권위는 보존하고 Legacy로 바꾸지 않는다. 급하면 문서 병합을 기다리지 않고 상시 범위 근거를 철회해 자동 생성을 먼저 멈춘다.
+
+**oh-my-ai 구현 범위(별도 승인 대상, 이 문서가 구현을 승인하지 않는다):**
+
+| 파일 | 할 일 |
+|---|---|
+| `scripts/lib/jira-ticket-create-workflow.mjs` | 유형별 확장 발효 증거(상태·발효일·docs `main` SHA·경로) 입력과 검증. §8.3 경로와 상시 범위 판정에 버그(10012) 추가. 시작일 값·근거 검증과 전송, 요청 기록 보존. 본문 3항목 확인. 재조회에서 유형·시작일 대조 |
+| `scripts/lib/jira-ticket-runtime-entry.mjs` | 위 입력이 진입점에서 전달되는지 확인하고 필요하면 연결 |
+| `skills/jira-ticket/SKILL.md`, `skills/jira-ticket/templates/mcp-create-preview.md` | 버그 경로, 시작일 근거 표시 |
+| `instructions/execution-policy.md`, `instructions/harness.md` | 버그 대상 조건 문구. 생성물은 `make instructions`로 재생성 |
+| `scripts/test-jira-ticket-task83-path.mjs`, `scripts/test-jira-ticket-standing-scope-task.mjs`, `scripts/test-jira-ticket-runtime-protocol.mjs` | 아래 시험 |
+
+시험 항목:
+- 발효 증거가 없음·`proposed`·`suspended`·발효일 미래이면 차단. 버그만 발효돼도 하위 작업은 차단. Task 발효 증거로 버그를 통과시키지 않음.
+- 유형 ID 불일치, Target 필드 없음, Legacy 필수 필드 잔존, 규칙 없는 필수 필드이면 차단.
+- 시작일: 사용자 값 우선, 없으면 등록 요청일, 자정을 넘긴 재시도에도 같은 값, 근거 없으면 차단, 재조회 불일치면 보류.
+- 본문 3항목 중 하나라도 없으면 차단. 같은 요청 ID는 Create 1회. 응답 유실 시 재생성 없음.
+- 기존 Task 경로 시험이 그대로 통과.
 
 ## 9. AI 세션에서 짧게 참조하는 규칙
 
