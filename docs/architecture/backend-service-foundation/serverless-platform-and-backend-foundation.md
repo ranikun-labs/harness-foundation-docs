@@ -273,13 +273,56 @@ Owner가 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 �
 
 - Carelog에는 DEC-188의 제거 조건 6개도 있다. 그 6개는 아직 제안이며 Owner 확인을 기다린다.
 
-#### 3.11.5 Core와 Dev AI의 경계
+#### 3.11.5 Aurora 의존성 목록과 제거 순서
+
+2026-12-23에 각 저장소의 `origin/dev`를 검색하고 읽어 정리했다. 실행 환경은 조회하지 않았다. 제거를 계획할 때 다시 대조한다.
+
+기준 커밋: platform-services `088dbe9`, finance-harness-be `2ed9f87`, carelog-be `fceb927`, platform-infra `5d68c5b`.
+
+| 대상 | 스키마와 표 | 초기화 데이터 | DynamoDB 전환 상태(코드) |
+|---|---|---|---|
+| Core / Identity | Flyway V1~V6, 표 7개: `platform_accounts`, `password_credentials`, `external_identities`, `refresh_token`, `product_clients`, `carelog_registration_operation`, `shared_signup` | V1의 `product_clients` 2건 | `platform.identity.store` 기본값은 `jpa`. Lambda 프로필은 `dynamodb`이고 데이터소스와 Flyway를 구성하지 않는다 |
+| Finance | Flyway V1~V5, 표 6개: `journals`, `investment_journals`, `study_journals`, `study_open_questions`, `journal_idempotency_records`, `journal_retrospectives` | 없음 | 저널 저장소 기본값은 PostgreSQL. DynamoDB 스위치는 켜야만 동작한다 |
+| Carelog 제품 표 | Flyway V1~V11 중 표 7개: `users`, `relations`, `relation_journals`, `journal_templates`, `customer_events`, `idempotency_records`, `external_manager_projection_receipts` | 없음 | 일지 템플릿만 DynamoDB 구현과 스위치가 있다. 기본값은 `jpa` |
+| Carelog 계정 표 | 같은 Flyway의 표 5개(§3.11.4) | V6의 `product_clients` 2건 | 없음. 플랫폼 Identity 연결로 대체한다 |
+
+- Carelog V3은 초기화 데이터가 아니다. 이미 있던 `users` 행으로 계정 표를 채우는 이전 코드다. 그 결과로 생긴 행은 §3.11.1에 따라 나눈다.
+- Flyway 이력 표(`flyway_schema_history`)도 서비스마다 생긴다. 위 표 수에는 넣지 않았다.
+
+| 배포·운영 의존 | 위치(platform-infra는 별도 표시) |
+|---|---|
+| Aurora 클러스터, 인스턴스, 서브넷 그룹, DB 보안 그룹. 삭제 방지 켜짐 | platform-infra `environments/dev/shared/main.tf` |
+| Core ECS의 데이터소스 설정 | platform-infra `environments/dev/platform/services.tf`, `dev-dual-auth.tf` |
+| Finance·Carelog ECS의 데이터소스 설정 | platform-infra `environments/dev/finance/main.tf`, `environments/dev/carelog/main.tf` |
+| Carelog 마이그레이션 작업, 적용 전 스냅샷, 적용 기준 SHA | platform-infra `environments/dev/release/carelog/`, `environments/dev/release-boundaries/main.tf` |
+| Core DB 읽기 전용 점검 | platform-infra `environments/dev/release/platform/core-db-readonly-check.tf` |
+| Aurora 구성을 확인하는 계획 검사 | platform-infra `.github/scripts/plan_destroy_gate.sh` |
+| 배포 워크플로의 마이그레이션 게이트 | platform-services, finance-harness-be, carelog-be의 DEV 배포 워크플로 |
+| Dev AI 권한 도구의 JPA 모드 | platform-services `platform-core/dev-ai-grant-cli`. DynamoDB 모드는 Aurora에 연결하지 않는다 |
+
+UNKNOWN: DEV에서 실제로 쓰는 스위치 값, 실제로 적용된 Flyway 버전, 표별 행 수.
+
+제거 순서 (작성 측 제안):
+
+1. 제품별로 코드를 전환하고 검증한다.
+2. 전환 승인을 받고 전환한다.
+3. 배포 정의에서 DB 설정을 뺀다.
+4. 마이그레이션 게이트와 작업을 뺀다.
+5. JPA와 Flyway 코드를 지운다.
+6. 되돌리기 기한이 지난 뒤 Aurora를 제거한다.
+
+- 실제 환경을 바꾸는 단계와 배포 보호 장치를 빼는 단계는 각각 별도 Owner 승인이다.
+- 3~5를 하면 Aurora로 되돌리기가 어려워진다. 되돌리는 방법이 Aurora라면 기한이 지나기 전에 5를 하지 않는다.
+- 세 서비스가 한 클러스터를 함께 쓴다. Finance를 먼저 끝내도 Core나 Carelog가 남아 있으면 클러스터를 제거할 수 없다.
+
+#### 3.11.6 Core와 Dev AI의 경계
 
 - Core V4~V6: 실제 적용 상태를 읽기 전용으로 확인하기 전에는 적용하지 않는다(HOLD). 확인한 뒤에도 적용은 별도 Owner 승인이다. 배포 보호 장치는 그대로 둔다.
 - Dev AI 인증은 Identity Lambda와 DynamoDB로 동작한다(§3.1). Core 배포와 V4~V6 적용을 Dev AI 출시의 선행 조건으로 두지 않는다.
 - 이 전환 작업은 Dev AI 출시 작업과 저장소, 브랜치, 배포 범위를 나눈다.
+- 에픽 → dev 병합 시점(DEC-178)은 DEC-192로 자동으로 바뀌지 않는다. 앞당길지는 남은 Owner 결정이다.
 
-#### 3.11.6 하지 않는 것
+#### 3.11.7 하지 않는 것
 
 - ADR-0027은 dev에만 있고 발효 전이다. 발효 전에는 제품 앱을 Outbox·알림에 연결하지 않는다.
 - AWS Apply, DB Cutover, 데이터 삭제, Aurora 제거는 이 절로 승인되지 않는다.
