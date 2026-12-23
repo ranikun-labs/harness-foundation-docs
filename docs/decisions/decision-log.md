@@ -6270,9 +6270,9 @@ Jira: https://ranikunlabs.atlassian.net/browse/RPL-208
 
 ---
 
-## DEC-194 — Jira 버그 생성을 건별 예외 승인 없는 정식 경로로 지원하는 계약 방향을 수락한다 (RPL-225)
+## DEC-195 — Jira 버그 생성을 건별 예외 승인 없는 정식 경로로 지원하는 계약 방향을 수락한다 (RPL-225)
 
-**Status:** accepted_with_constraints (방향 수락. 발효 아님)
+**Status:** accepted_with_constraints (방향 수락 2026-12-23, 발효 2026-12-23T15:36:51+09:00)
 **Owner / scope:** governance / RPL 신규 버그(Bug, TypeId 10012) 생성 계약(Taxonomy §8.3-X)
 **Decision date:** 2026-12-23
 **Approval source:** Owner 결정, 2026-12-23, 세션 대화. 원문:
@@ -6287,8 +6287,11 @@ Jira: https://ranikunlabs.atlassian.net/browse/RPL-208
 
 결정: 정상적인 개발 업무에서 발견한 결함을 건별 예외 승인 없이 추적할 수 있도록, Taxonomy §8.3-X의 버그 생성 계약 방향을 수락한다.
 
-constraints: 이 기록과 발효 PR의 `main` 병합은 발효가 아니다. 발효 PR 병합 뒤 기록 PR이 `extension_status: effective`와 실제 병합 시각을 적어 `main`에 병합돼야 발효한다. 그 전에는 버그도 기존 승인 절차를 따른다.
+constraints: 이 기록과 발효 PR의 `main` 병합은 발효가 아니다. 발효 PR 병합 뒤 기록 PR이 `extension_status: effective`와 실제 병합 시각을 적어 `main`에 병합돼야 발효한다. 그 전에는 버그도 기존 승인 절차를 따른다. 발효 기록: 2026-12-23T15:36:51+09:00, 발효 PR #181.
 constraints: 하위 작업 확장은 수락·발효 대상이 아니며 제안 상태로 남는다. 기존 이슈를 소급 재분류하지 않는다. DEC-147의 Task 발효는 바뀌지 않는다.
+constraints: 발효 기록 PR #182가 `main`에 병합되기 전에는 발효하지 않는다. 그 전에 만든 버그는 기존 절차로 확정하고 소급 적용하지 않는다.
+번호: PR #181에는 DEC-194로 병합됐다. 인증 계약 결정(PR #184)이 같은 번호를 써서 DEC-195로 바꿨다. 결정 내용은 같다.
+편차: PR #181은 안내한 Merge Commit이 아니라 Rebase로 병합됐다. 내용 차이는 없다.
 affected_docs: [docs/governance/jira-field-taxonomy.md, docs/governance/portfolio-work-management-governance.md, docs/governance/ai-session-governance.md]
 supersedes: []
 superseded_by: []
