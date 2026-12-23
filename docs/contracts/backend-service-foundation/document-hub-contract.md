@@ -6,7 +6,7 @@
 - Jira: RPL-633
 - Web API 정본: [document-hub-openapi.yaml](./document-hub-openapi.yaml)
 - AI 도구 입력·출력 정본: oh-my-ai [`contracts/document-hub-tools.schema.json`](https://github.com/ranikun-labs/oh-my-ai/blob/cde9cc8e82deaf9347c1879c5c31f3cdd32206d5/contracts/document-hub-tools.schema.json)
-- 대조한 코드: `ranikun-labs/platform-services@c6c3858bb7cb449dc484b582450379b6ab423f46`(`platform-core/document-hub`), `ranikun-labs/oh-my-ai@cde9cc8e82deaf9347c1879c5c31f3cdd32206d5`
+- 대조한 코드: `ranikun-labs/platform-services@c6c3858bb7cb449dc484b582450379b6ab423f46`(`platform-core/document-hub`), DynamoDB 저장소는 `3e1aaecbad9db962e7a5d8ad70a3863c17be3de8`, 호출 제한은 `e3a1f4142ca25653c65ac7ff78f9e8d4bc4493b8`(PR 179), `ranikun-labs/oh-my-ai@cde9cc8e82deaf9347c1879c5c31f3cdd32206d5`
 - Implementation completed: No (부분 구현, §1.3)
 - Runtime supported: No
 - Product released: No
@@ -37,10 +37,11 @@
 | 부분 | 상태 |
 |---|---|
 | 도메인 규칙, 서비스, 저장 포트와 포트 계약 시험 | 병합됨 |
-| DynamoDB 항목 형식과 읽기 부품 | 병합됨 |
+| DynamoDB 저장소(항목 형식, 읽기, 쓰기 거래) | 병합됨. 앱에 연결하지 않았다 |
+| 계정별 호출 제한 | 코드 있음, 앱에 연결 안 됨 |
 | Web 요청·응답 처리 | 병합됨. 앱에 연결하지 않았고, 계정 확인의 기본값은 모두 거부다 |
 | AI 도구 6개의 계약과 처리기 | 병합됨. 서버에 등록하지 않았다 |
-| DynamoDB 쓰기 거래, 실제 계정 확인, 호출 제한, 허브의 AI 진입점 | 구현 전 |
+| 실제 계정 확인, 허브의 AI 진입점 | 구현 전 |
 | 새 권한과 동의, 계정 삭제 연결, 표와 실행 역할 | 구현 전 |
 
 "구현 전"인 부분에 적은 규칙은 앞으로의 구현이 지킬 목표다. MUST, MUST NOT은 발효한 뒤의 의무다.
@@ -114,9 +115,17 @@
 - 중복 요청의 동작 이름은 `category.create`와 `document.create`다.
 - 해시는 값마다 4바이트 길이를 앞에 붙여 이은 바이트의 SHA-256(소문자 16진수)이다. 키에 이용자 글을 원문으로 넣지 않는다.
 - `nameHash`는 지금 잡고 있는 이름 항목의 해시다. 이름을 바꾸거나 지울 때는 이름에서 다시 계산하지 않고 이 값을 쓴다(MUST). 정규화 규칙이 바뀌어도 이전 이름이 잡힌 채 남지 않게 하기 위해서다.
-- `limitBytes`는 저장 형식에만 있다. 아직 용량 판정과 사용량 표시에 반영되지 않으며 저장하는 기능도 없다. 개별 한도를 주려면 먼저 두 곳에 모두 반영한다(MUST).
+- `limitBytes`가 있으면 용량 판정과 사용량 표시에 모두 그 값을 쓴다(MUST). 없으면 서버 설정값을 쓴다. 이 값을 저장하는 기능은 아직 없다.
 
-호출 제한 기록은 제안 단계이며 코드에 없다. `pk = RL#<accountId>#<종류>`, `sk = <시간 구간>`, 속성 `count`, `ttl`을 제안한다.
+**호출 횟수 기록**(코드 있음, 앱에 연결 안 됨). 계정 항목과 다른 파티션에 둔다.
+
+| 속성 | 값 |
+|---|---|
+| `pk` | `RL#<accountId>#<종류>`. 종류는 `READ`, `WEB_WRITE`, `AI_CREATE` 세 가지다 |
+| `sk` | `MINUTE#<구간 시작>` 또는 `DAY#<구간 시작>`. 구간 시작은 epoch 초다 |
+| `type`, `schemaVersion` | `RL`, 1 |
+| `count` | 그 구간에서 센 횟수 |
+| `ttl` | 구간 끝 + 60초(epoch 초). 청소에만 쓴다 |
 
 **본문을 나눠 저장하는 이유.** 목록과 검색이 본문을 읽지 않게 하기 위해서다. 본문을 다른 저장소에 두면 한 거래로 묶을 수 없어 쓰지 않는다.
 
@@ -205,13 +214,15 @@
 | Web 요청 본문 | 640KiB(655,360바이트) | 문서는 `DOCUMENT_TOO_LARGE`, 카테고리는 `INVALID_REQUEST` | 고정값 있음 |
 | 멱등 기록 보관 | 24시간 | 새 요청으로 본다 | 고정값 있음 |
 | AI의 같은 내용 확인 | 10분 | 새 문서로 본다 | 고정값 있음 |
-| 읽기 호출 | 계정당 분당 60회 | `RATE_LIMITED` | 없음 |
-| 웹 쓰기 | 계정당 분당 20회, 하루 500회 | `RATE_LIMITED` | 없음 |
-| AI 생성 | 계정당 분당 10회, 하루 100회 | `RATE_LIMITED` | 없음 |
+| 읽기 호출(웹과 AI 합산) | 계정당 분당 60회 | `RATE_LIMITED` | 코드 있음, 앱에 연결 안 됨 |
+| 웹 쓰기 | 계정당 분당 20회, 하루 500회 | `RATE_LIMITED` | 코드 있음, 앱에 연결 안 됨 |
+| AI 생성 | 계정당 분당 10회, 하루 100회 | `RATE_LIMITED` | 코드 있음, 앱에 연결 안 됨 |
 
 - 용량, 개수, 본문 크기는 설정값이다. 값을 바꿔도 데이터 형식은 바뀌지 않는다.
 - 카테고리 한도를 100개보다 크게 하려면 AI 도구 계약을 먼저 바꾼다(MUST). `document_hub_category_list`의 응답은 100개까지다. 본문 한도 102,400바이트도 도구 계약에 고정돼 있어 바꿀 때 함께 바꾼다.
 - 문서 한도를 크게 올릴 때는 GSI 없이 계정의 문서 정보를 모두 읽는 방식(§3.3, §6)을 다시 검토한다.
+- 호출 횟수의 구간은 UTC의 분과 날짜에 맞춘다. 하루 한도는 한국 시각 오전 9시에 다시 시작한다.
+- 호출 횟수는 계정을 확인한 뒤, 입력을 읽기 전에 센다(MUST). 형식이 틀린 요청도 한 번으로 센다.
 - 호출 횟수를 기록하지 못하면 읽기와 쓰기 모두 503이다(MUST). 세지 못한 요청을 통과시키지 않는다.
 
 **사용량 표시.** 퍼센트는 내림한다. 한도에 닿기 전에는 99까지만 나온다. 응답에는 바이트 값을 넣지 않는다.
@@ -269,7 +280,7 @@
 | 404 | `CATEGORY_NOT_FOUND`, `DOCUMENT_NOT_FOUND` |
 | 409 | `VERSION_CONFLICT`, `CATEGORY_NAME_CONFLICT`, `CATEGORY_NOT_EMPTY`, `CATEGORY_LIMIT_REACHED`, `DOCUMENT_LIMIT_REACHED`, `STORAGE_QUOTA_EXCEEDED`, `IDEMPOTENCY_KEY_REUSED` |
 | 413 | `DOCUMENT_TOO_LARGE` |
-| 429 | `RATE_LIMITED`와 `Retry-After`(구현 전) |
+| 429 | `RATE_LIMITED`와 `Retry-After`(다시 보낼 때까지 기다릴 초). 코드 있음, 앱에 연결 안 됨 |
 | 503 | `TEMPORARILY_UNAVAILABLE`. 예상하지 못한 오류도 여기에 든다 |
 
 503을 받은 쓰기는 반영됐는지 알 수 없다. 생성은 같은 키로, 수정과 삭제는 같은 버전으로 다시 보낸다.
@@ -377,8 +388,8 @@
 인증 계약 부록 N의 탈퇴 절차에 문서 허브를 더하는 제안이다. 부록 N의 개정은 별도 변경으로 하며, 그 전에는 허브를 열지 않는다(MUST NOT).
 
 1. 사용량의 `status`를 `CLOSED`로 바꾼다. 항목이 없으면 `CLOSED`로 만든다. 진행 중이던 저장은 거래 조건에서 실패한다.
-2. 계정 파티션을 끝까지 읽어 사용량 항목을 뺀 모든 항목을 지운다. 호출 제한 기록도 지운다.
-3. 강한 일관 읽기로 남은 항목이 없는지 확인한다. 읽기 실패는 0건이 아니다.
+2. 계정 파티션을 끝까지 읽어 사용량 항목을 뺀 모든 항목을 지운다. 호출 횟수 기록은 다른 파티션에 있으므로 `RL#<accountId>#READ`, `RL#<accountId>#WEB_WRITE`, `RL#<accountId>#AI_CREATE` 세 파티션도 끝까지 읽어 지운다(MUST). `ttl` 삭제에 맡기지 않는다.
+3. 강한 일관 읽기로 네 파티션에 남은 항목이 없는지 확인한다. 계정 파티션의 `CLOSED` 항목은 5번까지 남긴다. 읽기 실패는 0건이 아니다.
 4. 결과를 삭제 대장에 남긴다. 제목이나 본문은 적지 않는다(MUST NOT).
 5. `CLOSED` 항목은 마지막에 지운다. 항목이 없으면 새 계정처럼 열린 상태로 보기 때문이다. 시점은 이미 발급된 접근 수단이 모두 만료된 뒤를 제안한다(DH-8).
 

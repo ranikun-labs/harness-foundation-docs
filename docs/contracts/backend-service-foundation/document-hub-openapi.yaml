@@ -15,7 +15,7 @@ info:
     - 요청 본문은 `application/json`만 받는다. 다른 형식도 400이다.
     - 글자 수는 코드 포인트로 센다. 이름, 제목, 검색어의 길이는 앞뒤 공백을 뺀 뒤의 값이다.
     - AI 연결(MCP) 토큰은 이 API에서 쓸 수 없다.
-    - 429는 계약에만 있고 구현 전이다.
+    - 429는 코드가 있지만 앱에 연결되지 않았다. 형식이 틀린 요청도 횟수에 든다.
 servers:
   - url: /
 security:
@@ -452,7 +452,7 @@ components:
       description: DOCUMENT_TOO_LARGE. 본문이 한도를 넘었거나 요청 전체가 640KiB를 넘었다
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     RateLimited:
-      description: RATE_LIMITED (구현 전)
+      description: RATE_LIMITED. Retry-After는 다시 보낼 때까지 기다릴 초다
       headers:
         Retry-After: { schema: { type: integer, minimum: 1 } }
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
