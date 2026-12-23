@@ -6977,6 +6977,7 @@ constraints: 하위 작업 확장은 수락·발효 대상이 아니며 제안 �
 constraints: 발효 기록 PR #182가 `main`에 병합되기 전에는 발효하지 않는다. 그 전에 만든 버그는 기존 절차로 확정하고 소급 적용하지 않는다.
 번호: PR #181에는 DEC-194로 병합됐다. 인증 계약 결정(PR #184)이 같은 번호를 써서 DEC-195로 바꿨다. 결정 내용은 같다.
 편차: PR #181은 안내한 Merge Commit이 아니라 Rebase로 병합됐다. 내용 차이는 없다.
+구현 상태: 도구 구현은 [oh-my-ai PR #752](https://github.com/ranikun-labs/oh-my-ai/pull/752)로 oh-my-ai `dev`에 들어갔다. 설치본은 업데이트가 필요하고, 실제 버그 1건 확인은 `NOT_RUN`이다.
 affected_docs: [docs/governance/jira-field-taxonomy.md, docs/governance/portfolio-work-management-governance.md, docs/governance/ai-session-governance.md]
 supersedes: []
 superseded_by: []
