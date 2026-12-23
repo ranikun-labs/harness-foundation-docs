@@ -2,7 +2,7 @@
 
 - Status: Draft (설계 초안. 계약 개정 아님. 구현·배포·Migration·Cutover 승인 아님)
 - Revision: 2 (2026-12-19, RPL-559 보강: §8 데이터 모델·API 호환·공통 userId·기존 계정·이전 계획·DoD·통합 검증·출시 후 체크리스트. 모두 후보·추천이며 결정 아님)
-- Owner 결정 반영(2026-12-22): O-7·O-12와 Finance 이용 자격 키(G-10)를 확정했다. 규범은 [인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 M이다. 나머지 항목은 그대로 후보·추천이다.
+- Owner 결정 반영(2026-12-22): O-7·O-12와 Finance 이용 자격 키(G-10)를 확정했다. 규범은 [인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 R이다. 나머지 항목은 그대로 후보·추천이다.
 - Epic: RPL-559 (단계 1: 현황·갭·전환 설계 초안). 상위 전략: [DEC-151](../../decisions/decision-log.md), [ADR-0025](../../adr/ADR-0025-relational-first-dynamodb-first-runtime.md)
 - 관련 설계: [identity-dynamodb-transition-design.md](identity-dynamodb-transition-design.md) (2026-12-17, 통합 설계). 이 문서는 그 설계를 코드 수준에서 검증하고 빠진 갭과 구현 단위를 채운다. 중복 서술은 하지 않는다.
 - 근거 코드 기준: `ranikun-labs/platform-services` `origin/dev` **711993de** (`platform-core/identity`). 통합 설계의 조사 기준(717cd68)보다 새 커밋이다. 그 사이 RPL-557(Google 로그인), RPL-446(Dev AI 잠금·이메일 인증)이 반영됐다.
@@ -79,7 +79,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | G-7 | 비밀번호 변경 | Aurora `password_credentials`, `credential_revision` (F3) | `ACCT#<id>/CRED#PASSWORD` 조건부 Update(`credentialRevision` 조건). 세션 회수 마커 동반 | 변경 후 기존 세션 회수 | 중간. Dynamo 구현 없음 |
 | G-8 | 제품 클라이언트 검증 | Aurora `product_clients`(시드 2행) | 설정 항목(예: `PRODUCT#CLIENT/<clientId>` 또는 설정 파일). 읽기 전용 | `client_id` 형식, product·channel 허용값 | 낮음. 키 형식과 시드 이전 방법 결정 필요 |
 | G-9 | Carelog 가입 saga | Aurora `carelog_registration_operation`(상태 PENDING/COMPLETED/CONFLICT) | 가입 예약 항목 + 완료 조건부 Update. 외부 Carelog 호출 전후 상태 | 한 계정당 예약 1개. 충돌은 CONFLICT로 고정 | 높음. Carelog 제품 데이터 의존(F14). 범위 결정 전 착수 불가 |
-| G-10 | Finance 참조 가입 | Aurora 계정 + 가입 여부(F11) | `ACCT#<id>/ENT#FINANCE_HARNESS`(확정 2026-12-22, 계약 부록 M.2) | `GRANTED`일 때만 통과. 가입·이전 재실행이 회수된 자격을 되살리지 않음. 계정 상태 ACTIVE 조건 | 높음. Finance 제품 DB와 정합성 |
+| G-10 | Finance 참조 가입 | Aurora 계정 + 가입 여부(F11) | `ACCT#<id>/ENT#FINANCE_HARNESS`(확정 2026-12-22, 계약 부록 R.2) | `GRANTED`일 때만 통과. 가입·이전 재실행이 회수된 자격을 되살리지 않음. 계정 상태 ACTIVE 조건 | 높음. Finance 제품 DB와 정합성 |
 | G-11 | 공유 가입(멱등·재발급·세대) | Aurora `shared_signup` + JDBC (F12, 계약 §3.11) | `SIGNUP#<applicationId>/APP`(통합 설계 §4.2). 세대·해시·HMAC 조건부 Update | 멱등. 세대 단조. 계정 ID 유일 | 높음. 계약 §3.11 TBD 항목 다수(계약 §3.11.9) |
 | G-12 | 로그아웃 차단 | Redis blacklist(F6) | `revokedAfter` 마커 + family `revokedAt` (계약 §9 순서) | 마커 쓰기 성공 후 세션 폐기. 셋 다 성공해야 성공 | 중간. Redis 지속성 UNKNOWN(계약 U-4) |
 | G-13 | 실행 진입점(Lambda 호스트) | dev 소스에 없음. `PlatformCoreLambdaHandler`는 `docs/poc/RPL-536/phase2/RESULT.md`에만 언급 | Identity Lambda 핸들러, SnapStart 초기화 훅 | 기동 시 DB 연결 없이 완료 | 높음. 단계 2 전제 조건 |
@@ -118,12 +118,12 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | O-4 | 이메일 유일성 정책을 일반 계정에도 적용할지 | 적용(EMAIL# 잠금). 중복 데이터는 이관 전 정리 | 기존 계정의 중복 이메일 허용 |
 | O-5 | 일반 로그인에 실패 잠금을 넣을지 | 넣는다(Dev AI와 동일 정책). 응답 하한 포함 | 기존 일반 로그인 동작 유지 |
 | O-6 | 로그인 응답의 Carelog 클레임 호출을 유지할지 | Identity 범위에서는 유지하고 "Carelog ECS 의존"을 명시 예외로 둔다 | 인증 경로의 완전 독립 |
-| O-7 | 기존 사용자의 refresh 세션 이전 방식 | **확정(Owner 2026-12-22)**: 옮기지 않고 전환 때 한 번 다시 로그인한다. 통합 설계 D-6과 같음(계약 부록 M.3) | 무중단 세션 유지 |
+| O-7 | 기존 사용자의 refresh 세션 이전 방식 | **확정(Owner 2026-12-22)**: 옮기지 않고 전환 때 한 번 다시 로그인한다. 통합 설계 D-6과 같음(계약 부록 R.3) | 무중단 세션 유지 |
 | O-8 | Kakao·비밀번호 변경·제품 클라이언트 이전의 단계 배치 | U-7·U-8을 단계 2 안에 두되 PR 분리 | 한 번에 전부 옮기기 |
 | O-9 | `DynamoGrantPendingAdapter`(DEC-176 폐기 대상) 삭제 시점 | U-11로 별도 정리 | 즉시 삭제의 단순함 |
 | O-10 | Aurora 데이터 보존 기간과 Cutover 롤백 기준 | 통합 설계 §12 S5 Owner Gate 그대로 | — |
 | O-11 | "기존 Upstash" 위치(통합 설계 D-5) | Owner가 위치 1줄 제공 | — |
-| O-12 | 이전 계정의 이메일 잠금에 인증 근거가 없을 때 처리 | **확정(Owner 2026-12-22)**: `legacyUnverified` 표식으로 보호한다. 계약 부록 M.1의 선행 조건이 먼저이고, 재인증 흐름은 전환 전에 확정한다(계약 부록 M.1). 임의로 `verifiedAt`을 채우지 않는다 | 검사가 준비될 때까지 이전 실행 지연 |
+| O-12 | 이전 계정의 이메일 잠금에 인증 근거가 없을 때 처리 | **확정(Owner 2026-12-22)**: `legacyUnverified` 표식으로 보호한다. 계약 부록 R.1의 선행 조건이 먼저이고, 재인증 흐름은 전환 전에 확정한다(계약 부록 R.1). 임의로 `verifiedAt`을 채우지 않는다 | 검사가 준비될 때까지 이전 실행 지연 |
 
 ### 5.2 UNKNOWN (추측하지 않음)
 
@@ -176,7 +176,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | 이메일 유일성 | `EMAIL#<HMAC(normalized)>` | `OWNER` | 생성 시 조건부 쓰기(HMAC 방향은 DEC-167) | Identity |
 | 외부 계정 | `EXT#<provider>#<subject>` | `OWNER` + 역참조 `ACCT#<id>`/`EXT#...` | provider·subject 조회 | Identity |
 | 계정 상태·자격·폐기 마커 | `accountId`(기존 `account-status` 키) | — | ConsistentRead, 조건부 쓰기 | Identity (IAM 분리 유지) |
-| 제품 이용 자격 | `ACCT#<accountId>` | `ENT#<product>`. Finance는 `ENT#FINANCE_HARNESS`(확정, 계약 부록 M.2). Dev AI 자격은 계정 상태 항목에 그대로 둔다 | 계정별 목록 | Identity Use Case만 |
+| 제품 이용 자격 | `ACCT#<accountId>` | `ENT#<product>`. Finance는 `ENT#FINANCE_HARNESS`(확정, 계약 부록 R.2). Dev AI 자격은 계정 상태 항목에 그대로 둔다 | 계정별 목록 | Identity Use Case만 |
 | refresh 세션 | `RT#<sha256(token)>` / `ACCT#<id>` | `TOKEN` / `RFAM#<familyId>` | 토큰 해시 조회, family 조회 | Identity |
 | 가입 멱등 | `SIGNUP#<applicationId>` | `APP` | 멱등 키 조회·조건부 갱신 | Identity |
 | 제품 가입 saga(Carelog) | `REG#CARELOG#<key>` | `OP` | 예약·완료·충돌 상태 전이 | Identity |
@@ -214,7 +214,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 
 통합 방안(후보):
 - **A (추천)**: 계정 UUID를 유일 userId로 유지한다. Aurora UUID를 그대로 DynamoDB 키로 쓴다(재키잉 없음, 기존 토큰 `sub` 그대로 유효). 근거: 세 경로가 이미 같은 값을 쓴다. 버리는 것: 제품별 불투명 ID 분리(추가 보안 이득이 있으나 기존 `sub` 호환을 깬다).
-- **B (추천 보조)**: 제품 연결 매핑 항목 `ACCT#<accountId>`/`PRODUCT_LINK#<product>`에 `organizationId`·`publicId` 같은 제품 측 식별자를 속성으로 둔다. 이용 자격은 넣지 않는다(계약 부록 M.2). Carelog ID를 키로 쓰지 않는다. 버리는 것: 제품 ID로 바로 조회하는 능력(필요하면 GSI 후보로 나중에 추가).
+- **B (추천 보조)**: 제품 연결 매핑 항목 `ACCT#<accountId>`/`PRODUCT_LINK#<product>`에 `organizationId`·`publicId` 같은 제품 측 식별자를 속성으로 둔다. 이용 자격은 넣지 않는다(계약 부록 R.2). Carelog ID를 키로 쓰지 않는다. 버리는 것: 제품 ID로 바로 조회하는 능력(필요하면 GSI 후보로 나중에 추가).
 - **C (비추천, 후보에서 제외)**: 제품별 opaque `sub`. 기존 `sub`가 바뀌어 모든 제품 검증과 토큰 호환이 깨진다.
 
 중복 계정 위험: Dev AI 계정(Dynamo)과 일반 계정(Aurora)이 같은 사람에게 따로 생겼을 수 있다. 판정 키는 이메일 HMAC이다. 병합 정책은 Owner 결정이다(UNK-1). 자동 병합은 후보로도 추천하지 않는다.
@@ -227,7 +227,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | 로그인 ID | 그대로 이관 | `V1` `password_credentials_login_id_key UNIQUE` | 없음. 대소문자 정규화 차이는 확인 필요(UNK-3 계열) |
 | 이메일 | 그대로 이관 + HMAC 인덱스 생성 | `PlatformAccountEntity.java:44`, Aurora에는 유일 제약이 없다 | 중복 이메일이 있으면 이관 전에 정리 필요(UNK-1). 이전 계정의 `verifiedAt`·`pendingExpiresAt` 규칙은 아래 §8.5 M2 필수 항목 |
 | Access JWT | 서명 키를 그대로 쓰면 만료까지 유효 | `IdentityJwtProperties.secretKey`(`IdentityJwtProperties.java:12`) | 서명 키 교체 시 전원 재로그인. 키 교체는 별도 결정 |
-| Refresh JWT(일반) | 옮기지 않음(확정, O-7) | 계약 부록 M.3 | 전원 전환 때 재로그인 1회. 이유: 원문 이관 자체가 노출 위험이다 |
+| Refresh JWT(일반) | 옮기지 않음(확정, O-7) | 계약 부록 R.3 | 전원 전환 때 재로그인 1회. 이유: 원문 이관 자체가 노출 위험이다 |
 | Dev AI refresh | 해당 없음 | Dynamo 원래 형식(무작위 토큰, 해시 저장) | 없음 |
 | 계정 상태 | 1:1 매핑 후보 | `V4` `ACTIVE·INACTIVE·SUSPENDED·WITHDRAWN`, `V5` `dev_ai_access GRANTED·REVOKED` | 없음. `INACTIVE` 의미는 **UNK**(계약 U-8) |
 | Carelog 가입 기록 | 미정. 추천은 옮기지 않음(매핑 명세 O-22) | `carelog_registration_operation`(V3) | `PENDING`이 있으면 전환 중단. 이관 중 쓰기 금지 |
@@ -258,7 +258,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 **흐름(후보)**
 1. M0 동결 조건(Owner 결정 O-10): Confluence 03은 상시 dual-write와 CDC를 제외했다. 따라서 Cutover 때는 짧은 쓰기 정지(아래 "쓰기 정지 전체 목록")나, 정지 후 `updated_at` 기준 변경분 재추출 중 하나가 필요하다.
 2. M1 Export: Aurora identity 스키마에 읽기 전용 역할로 스냅샷을 뜬다. 원본의 실제 스키마 버전(V3~V6)을 기록하고, 없는 열과 테이블은 매핑 명세 §1.1a 규칙으로 읽는다. `refresh_token`은 추출하지 않는다(O-7). 덤프 파일은 비밀로 취급한다.
-3. M2 Mapping: 버전 붙은 매핑 명세를 둔다. 항목은 source 테이블·컬럼, target 키, 타입·정밀도(`timestamp(6) with time zone` → epoch 초 Number(내림)와 `<속성>Micros` Number, 매핑 명세 §4.3), null·기본값, tenant, 관계·카디널리티, 삭제·tombstone(WITHDRAWN 등), 충돌 규칙, 알 수 없는 필드, 재시도 키다. **이메일 잠금 항목의 `verifiedAt`·`pendingExpiresAt` 처리 규칙은 필수 항목이다.** 이전 계정에 인증 근거(검증 시각)가 없으면 `verifiedAt`을 임의로 채우지 않는다. 이 경우 `legacyUnverified` 표식을 쓴다(O-12 확정, 계약 부록 M.1). 변환 불능·중복·고아 레코드는 **격리 목록**에 둔다. 조용히 버리지 않는다.
+3. M2 Mapping: 버전 붙은 매핑 명세를 둔다. 항목은 source 테이블·컬럼, target 키, 타입·정밀도(`timestamp(6) with time zone` → epoch 초 Number(내림)와 `<속성>Micros` Number, 매핑 명세 §4.3), null·기본값, tenant, 관계·카디널리티, 삭제·tombstone(WITHDRAWN 등), 충돌 규칙, 알 수 없는 필드, 재시도 키다. **이메일 잠금 항목의 `verifiedAt`·`pendingExpiresAt` 처리 규칙은 필수 항목이다.** 이전 계정에 인증 근거(검증 시각)가 없으면 `verifiedAt`을 임의로 채우지 않는다. 이 경우 `legacyUnverified` 표식을 쓴다(O-12 확정, 계약 부록 R.1). 변환 불능·중복·고아 레코드는 **격리 목록**에 둔다. 조용히 버리지 않는다.
 4. M3 Staging 적재: 운영 테이블과 분리된 staging 테이블에 idempotent 조건부 쓰기(`attribute_not_exists` 또는 버전 조건). 테이블별 키셋 체크포인트로 재시작한다.
 5. M4 검증(아래 체크리스트). 실패하면 M3부터 재실행한다.
 6. M5 역변환 round-trip: DynamoDB → 역 Export → 역 Mapping → Aurora staging → 같은 체크섬인지 확인한다. Cutover 후 새로 생긴 쓰기도 역변환할 수 있어야 한다(03 요구). 빈 Aurora에 넣는 경우와 기존 행을 갱신하는 경우를 모두 확인하고, 두 경우 모두 비밀번호 `credential_revision`이 일치해야 한다.
@@ -287,7 +287,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 - 건수: 테이블 그룹별 행 수 = 항목 수(예외 격리 목록 제외).
 - 키 집합 동일성: 계정 UUID, 로그인 ID, 이메일 HMAC 집합.
 - 유일성·관계: 이메일·로그인 ID 중복 0. 자격·상태·세션이 계정 UUID에 연결됨.
-- 이메일 잠금 보호: 이메일 가입과 Google 가입이 이전된 이메일 잠금을 가져가지 못하고, 이메일 인증 확인도 그 잠금을 거부함(계약 부록 M.1).
+- 이메일 잠금 보호: 이메일 가입과 Google 가입이 이전된 이메일 잠금을 가져가지 못하고, 이메일 인증 확인도 그 잠금을 거부함(계약 부록 R.1).
 - 회수 유지: 이전 → 회수 → 역변환 → 재이전 뒤에도 회수된 Finance 자격이 거부됨(매핑 명세 §1.2b·§5).
 - 시각: UTC 기준으로 epoch 초와 마이크로초를 각각 비교(매핑 명세 §4.3).
 - tenant 격리: 제품 연결 항목의 `organizationId`가 원본과 같음.
@@ -304,7 +304,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
   1. 쓰기를 멈춘다. 범위는 위 "쓰기 정지 전체 목록"과 같다.
   2. 미완료 회수(`REVOKE_PENDING#` 항목이 있고 `resolvedAt`이 없음)가 0건인지 확인한다. 남아 있으면 회수를 끝낸다. 끝내지 못하면 되돌리지 않는다.
   3. DynamoDB를 역변환해 Aurora에 반영한다. 역변환 뒤에 미완료 회수가 발견되면 회수를 끝낸 뒤 다시 역변환한다. 이미 Aurora에 있던 비밀번호 행을 갱신한 경우에도 `credential_revision`이 DynamoDB 값과 같은지 확인한다. V3 트리거가 해시 변경 때 이 값을 스스로 올리기 때문이다.
-  4. 전환 이전의 Aurora 세션을 전부 무효화한다. 전환 뒤 DynamoDB 세션도 Aurora로 옮기지 않는다. 사용자는 다시 로그인한다(계약 부록 M.3과 같은 원칙).
+  4. 전환 이전의 Aurora 세션을 전부 무효화한다. 전환 뒤 DynamoDB 세션도 Aurora로 옮기지 않는다. 사용자는 다시 로그인한다(계약 부록 R.3과 같은 원칙).
   5. 판정을 대조한다. DynamoDB 판정이 거부하는 모든 계정 중 되돌린 뒤 Aurora에서 통과하는 계정이 0건이어야 한다.
      - 대상 판정은 계정 상태, Dev AI 자격, Finance 자격이다.
      - 거부에는 차단·비활성·회수뿐 아니라 상태 행 없음, 자격 항목 없음, 알 수 없는 값, 미완료 회수도 포함한다.
@@ -315,7 +315,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
   - Aurora identity 스키마와 데이터가 보관 중이다(M7 제거 전). 보관 기간은 미정이다(O-10).
   - Aurora에 V4·V5가 적용돼 있다(통합 설계 §7.4).
   - 미완료 회수(`REVOKE_PENDING#`)가 0건이다.
-  - 테이블 밖 회수 목록이 있고 완전함이 확인됐다(계약 부록 M.2).
+  - 테이블 밖 회수 목록이 있고 완전함이 확인됐다(계약 부록 R.2).
   - Aurora에 담을 곳이 없는 데이터를 어떻게 할지 정해져 있다. 비밀번호 없는 계정(O-20)과 V6이 없을 때의 공유 가입 항목이 해당한다.
   - 격리 계정을 어떻게 처리할지 정해져 있다(매핑 명세 O-23).
 - 되돌릴 때 유실되는 값:
@@ -341,13 +341,13 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | 새로 만든 상태 테이블에 이미 있는 행 | 두 마커를 현재 시각 + O-2로 올린다. 기존 값이 더 크면 기존 값을 둔다 | 하나라도 없으면 올리기가 끝나지 않은 것이다. 거부한다 |
 | 새로 만든 상태 테이블에서, 계정과 상태 행을 같은 트랜잭션으로 처음 만드는 행 | 두 마커를 0으로 함께 쓴다. 새 계정이라 이전 토큰이 있을 수 없다. 0은 "규칙대로 썼고 회수한 적 없음"이라는 뜻이다 | 두 마커 중 하나라도 없으면 거부한다. 0과 속성 없음은 다르다 |
 | 새로 만든 상태 테이블에서, 이미 있던 계정에 나중에 만드는 행 | 행을 만드는 같은 조건부 쓰기에서 두 마커를 현재 시각 + O-2로 함께 쓴다 | 두 마커 중 하나라도 없으면 거부한다 |
-| Aurora에서 다시 옮기는 이메일 잠금 | `legacyUnverified = true`를 쓴다. `verifiedAt`·`pendingExpiresAt`은 쓰지 않는다(계약 부록 M.1) | 표식이 없거나 두 속성과 함께 있으면 중단한다 |
+| Aurora에서 다시 옮기는 이메일 잠금 | `legacyUnverified = true`를 쓴다. `verifiedAt`·`pendingExpiresAt`은 쓰지 않는다(계약 부록 R.1) | 표식이 없거나 두 속성과 함께 있으면 중단한다 |
 | DynamoDB에 남아 있던 이메일 잠금 | 덮어쓰지 않는다 | 다시 옮길 잠금과 다르면 중단한다. 인증을 마친 잠금을 이어 쓸지는 미정이다 |
 
 - 위 표의 거부는 재전환 도구와 트래픽을 열기 전 점검에 적용한다. 실행 중 판정은 바꾸지 않고 인증 계약(§3.3·§3.10, 재조정은 §3.6)을 따른다.
 - 마커 0은 계약의 비교식과 맞는다. 생성 시각이 마커보다 커야 통과하므로 0이면 이 항은 항상 참이다.
 - 상태 행은 `version`·`accountStatus`·`devAiAccess`를 비교한다. 다르면 덮어쓰지 않고 격리한다(매핑 명세 §4.2). 마커는 비교하지 않고 기존 값을 유지한다.
-- 다시 전환하기 전에 이전 DynamoDB 세션을 모두 무효화한다. 사용자는 다시 로그인한다(계약 부록 M.3과 같은 방향).
+- 다시 전환하기 전에 이전 DynamoDB 세션을 모두 무효화한다. 사용자는 다시 로그인한다(계약 부록 R.3과 같은 방향).
 - 표식을 추정해서 채우지 않는다. 계정이 만들어진 시각이나 상태 값만으로 회수 여부를 판단하지 않는다.
 - 상태 테이블을 보존했는지, 새로 만들었는지와 만든 시각을 전환 기록에 남긴다. 기록이 없으면 "확인 안 됨"이다.
 - 전환 전 필수: 위 규칙이 행을 만드는 모든 경로와 재전환 도구에 반영되고, 표식이 없거나 모호한 합성 데이터가 거부되는 시험을 통과해야 한다. 끝나기 전에는 상태 테이블을 새로 만드는 방식으로 되돌리거나 다시 전환하지 않는다.

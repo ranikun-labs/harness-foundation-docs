@@ -1,6 +1,6 @@
 # 공통 Identity DynamoDB 이전 매핑 명세 초안 (RPL-559 V-01)
 
-- Status: Draft 후보 (RPL-559 V-01). 구현·Migration 승인 아님. O-12·O-16·O-19는 Owner 결정(2026-12-22)으로 확정했고, 규범은 [인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 M이다.
+- Status: Draft 후보 (RPL-559 V-01). 구현·Migration 승인 아님. O-12·O-16·O-19는 Owner 결정(2026-12-22)으로 확정했고, 규범은 [인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 R이다.
 - 상위 설계: [identity-dynamodb-full-migration.md](identity-dynamodb-full-migration.md) §8.1(데이터 모델)·§8.3(공통 userId)·§8.4(기존 계정·토큰)·§8.5(이전 계획)·§8.6 V-01.
 - 근거 기준: `ranikun-labs/platform-services` `epic/RPL-559-identity-dynamodb` 최신화본 **7b60c7156485c6c8e569a0ab4470e081d4853730**(이전 기준 `origin/dev` 711993d를 대체). 코드 줄 번호는 모두 이 커밋 기준이다.
 - 경로 약칭: Aurora 원천 `V1`~`V6`은 `platform-core/identity/src/main/resources/db/migration/`의 파일이다. `adapter/`·`application/`·`core/`·`migration/`은 `platform-core/identity/src/main/java/com/ranikunlabs/platform/identity/` 아래 경로다. 경로 없이 적은 `Dynamo*.java`는 `adapter/dynamodb/`에 있다.
@@ -92,7 +92,7 @@ provider 값에 따라 행의 뜻과 대상 키가 다르다.
 
 ### 1.2b Finance 이용 자격 (`ENT#FINANCE_HARNESS`, O-19 확정)
 
-규범은 [인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 M.2다. 계약 개정을 코드보다 먼저 반영한다. 발효는 `main` 병합 때이고(DEC-179), 에픽 안 작업은 DEC-178을 따른다.
+규범은 [인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 R.2다. 계약 개정을 코드보다 먼저 반영한다. 발효는 `main` 병합 때이고(DEC-179), 에픽 안 작업은 DEC-178을 따른다.
 
 | 대상 속성 | 이전 값 | 비고 |
 |---|---|---|
@@ -109,14 +109,14 @@ provider 값에 따라 행의 뜻과 대상 키가 다르다.
 
 - 위 표는 회수되지 않은 계정의 이전 값이다. 회수된 계정은 아래 규칙을 따른다.
 
-**회수된 계정의 이전 행** (작성 측 안전 규칙, RPL-564 코멘트 12584. 규범은 계약 부록 M.2)
+**회수된 계정의 이전 행** (작성 측 안전 규칙, RPL-564 코멘트 12584. 규범은 계약 부록 R.2)
 
 > 이전하거나 재이전할 때, 회수 목록에 있고 해제 표시가 없는 계정의 Aurora Finance 자격 행은 `ENT#FINANCE_HARNESS` 항목에 `state = REVOKED`와 목록의 `revokedAt`으로 쓴다(MUST). `GRANTED`로 쓰거나 이 항목을 생략하지 않는다(MUST NOT). 나머지 속성은 이전 행의 규칙과 같다. `provider_subject`가 계정 UUID와 다른 행은 옮기지 않고 격리한다. Aurora 자격 행이 없는 계정에는 항목을 만들지 않고 건수로 보고한다.
 
 - "나머지 속성"은 `grantedAt`과 `source`다. 값은 위 표와 같다.
 - 기존 자료를 옮기지 않으면 적용할 일이 없다.
 
-**이전이 아닌 새 자격** (규범은 계약 부록 M.4)
+**이전이 아닌 새 자격** (규범은 계약 부록 R.4)
 
 | 항목 | 값 | 출처 |
 |---|---|---|
@@ -146,7 +146,7 @@ provider 값에 따라 행의 뜻과 대상 키가 다르다.
 
 #### 1.3a 이전 잠금의 소유자 유지 규칙 (선행 조건)
 
-규범은 [인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 M.1이다(O-12 확정).
+규범은 [인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 R.1이다(O-12 확정).
 
 - Aurora에는 이메일 인증 여부 열이 없다. 그래서 이전 잠금은 `verifiedAt`과 `pendingExpiresAt` 없이 `legacyUnverified=true` 표식으로만 쓴다. 변환기가 이렇게 쓴다(`migration/IdentityItemConverter.java:182-186`).
 - 이메일 가입과 Google 가입은 모두 쓰기 조건에서 표식을 확인한다. 표식이 있으면 잠금의 소유자를 바꾸지 않는다.
@@ -159,7 +159,7 @@ provider 값에 따라 행의 뜻과 대상 키가 다르다.
 
 ### 1.4 refresh 세션 (옮기지 않음, O-16 확정)
 
-기존 세션과 refresh는 옮기지 않는다. 전환 때 한 번 다시 로그인한다([인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 M.3). 아래 표는 옮기지 않는 열의 목록이다.
+기존 세션과 refresh는 옮기지 않는다. 전환 때 한 번 다시 로그인한다([인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 R.3). 아래 표는 옮기지 않는 열의 목록이다.
 
 기준 커밋에는 refresh 저장 형식이 두 가지다. 두 형식 모두 원문 대신 SHA-256만 저장한다.
 
@@ -383,7 +383,7 @@ DynamoDB에는 트리거와 CHECK가 없다. 같은 보장은 조건부 쓰기�
 | O-22 (신규) | 완료·충돌 상태인 Carelog 가입 기록(이름·이메일·로그인 ID 포함)을 옮길지와 보존 기간 (§1.5b) | 옮기지 않는다. 재요청 확인에 필요한 기간은 먼저 정한다 | 전체 이력을 새 저장소에 남기는 것 |
 | O-23 (신규) | 격리 계정이 남아 있을 때의 전환 조건. (가) 격리 0건이어야 전환한다 (나) 격리 목록을 Owner가 계정별로 확인하고, 롤백 대조에서 따로 처리한다 | (가). 격리 계정은 DynamoDB에 없고 Aurora에만 있어서, 남겨 두면 역변환 대조가 실패로 끝난다 | 격리 계정을 남긴 채 먼저 전환하는 일정 |
 
-O-24~O-29는 RPL-564에서 나온 새 가입의 미결 항목이다(계약 부록 M.4). 추천이 없으면 "없음"으로 적는다.
+O-24~O-29는 RPL-564에서 나온 새 가입의 미결 항목이다(계약 부록 R.4). 추천이 없으면 "없음"으로 적는다.
 
 | # | 결정 | 추천 | 정할 시점 |
 |---|---|---|---|
@@ -400,9 +400,9 @@ O-24~O-29는 RPL-564에서 나온 새 가입의 미결 항목이다(계약 부�
 |---|---|---|---|
 | O-14 | 시각은 epoch 초 숫자. 원본 마이크로초는 보조 속성에 보존 | RPL-561(`DynamoAccountProfileMapper.java:60,102-113`), RPL-565(`migration/IdentityItemConverter.java:39-43`) | 에픽 코드 반영 |
 | O-15 | 이메일은 trim → NFC → 소문자, NFKC 결과가 다르면 거부 | RPL-562, platform-services PR 115, harness-foundation-docs PR 132 | 규칙은 정해졌고 두 PR은 에픽에 병합됨. 배포 전에 저장된 `owner_hmac` 행을 확인한다(§4.1) |
-| O-12 | 인증 근거 없는 이전 계정의 이메일 잠금은 `legacyUnverified` 표식으로 보호한다. 선행 조건은 세 경로(이메일 가입·Google 가입·이메일 인증 확인)의 검사 반영과 출처 기준 확정(DEC-182)이고, 그 전에는 이전 잠금을 쓰지 않는다. 재인증 흐름은 전환 전에 확정한다(§1.3a) | Owner 결정 2026-12-22, 계약 부록 M.1 | 규칙 확정. 선행 조건 충족은 이전 실행 전에 확인한다. 재인증 흐름은 UNK-J |
-| O-16 | 기존 세션·refresh는 옮기지 않고 전환 때 한 번 다시 로그인한다(§1.4, 설계 O-7과 같은 항목) | Owner 결정 2026-12-22, 계약 부록 M.3 | 확정 |
-| O-19 | Finance 이용 자격은 `ACCT#<id>` / `ENT#FINANCE_HARNESS`에 둔다. 속성은 `state`·`grantedAt`·`revokedAt`·`source`(§1.2b) | Owner 결정 2026-12-22, 계약 부록 M.2 | 확정. 계약 개정을 코드보다 먼저 반영. 새로 부여할 때의 규칙은 계약 부록 M.4(RPL-564) |
+| O-12 | 인증 근거 없는 이전 계정의 이메일 잠금은 `legacyUnverified` 표식으로 보호한다. 선행 조건은 세 경로(이메일 가입·Google 가입·이메일 인증 확인)의 검사 반영과 출처 기준 확정(DEC-182)이고, 그 전에는 이전 잠금을 쓰지 않는다. 재인증 흐름은 전환 전에 확정한다(§1.3a) | Owner 결정 2026-12-22, 계약 부록 R.1 | 규칙 확정. 선행 조건 충족은 이전 실행 전에 확인한다. 재인증 흐름은 UNK-J |
+| O-16 | 기존 세션·refresh는 옮기지 않고 전환 때 한 번 다시 로그인한다(§1.4, 설계 O-7과 같은 항목) | Owner 결정 2026-12-22, 계약 부록 R.3 | 확정 |
+| O-19 | Finance 이용 자격은 `ACCT#<id>` / `ENT#FINANCE_HARNESS`에 둔다. 속성은 `state`·`grantedAt`·`revokedAt`·`source`(§1.2b) | Owner 결정 2026-12-22, 계약 부록 R.2 | 확정. 계약 개정을 코드보다 먼저 반영. 새로 부여할 때의 규칙은 계약 부록 R.4(RPL-564) |
 
 ### 6.2 UNKNOWN (추측하지 않음)
 
