@@ -10766,6 +10766,7 @@ Owner 원문:
 
 발효일 기록 절차 (작성 측 정리):
 
+- 기록(2026-12-23): 정식 발효일은 2026-12-23이다. 병합 시각과 Merge SHA는 DEC-194의 "발효 기록"에 적었다.
 - 별도로 승인된 main 승격에서 A1~A23 개정 내용이 포함된 계약이 병합되면, GitHub의 실제 병합 시각을 확인해 후속 기록 PR로 계약 머리, 승인 묶음, 계약 목록, 로드맵에 적는다. 그 전에는 예상 날짜를 적지 않는다.
 
 별도 확인:
@@ -10825,13 +10826,20 @@ Owner 원문 (발췌, Main 세션 전달분):
 
 - URL 1회용 연결값, 동의 변경 판정, 시계 판독, 주소별 요청 제한은 계약 머리의 검증 기록이 모두 채워진 뒤에만 발효한다. 그 전에는 main의 옛 문장이 유효하다. 기록은 고정 HEAD의 구현과 독립 검수로 채우며, 코드의 병합과 배포는 조건이 아니다. 2026-12-23에 네 묶음의 기록을 모두 채웠으므로 네 묶음은 main 병합 때 발효한다.
 - 서버와 화면 기록의 기준은 platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406`와 oh-my-ai-fe `e4702adc7099358e49379bba45b7b42ff8872370`이며, 둘 다 2026-12-23 독립 검수 MERGE_READY(gate)다.
-- 동의 확정과 폐기가 겹칠 때 동의 시각과 폐기 시각의 순서는 서버 시각 차이와 폐기 기록 지연의 합이 5초 이내라는 전제에서 성립한다. 실제 시각 차이는 측정하지 않았다(NOT_RUN). Owner가 수용한 것은 일정한 시계 오차를 직접 탐지하지 못한다는 위험이다. 5초 전제는 검수에서 더 정확히 정리한 조건이고 Owner 확인 전이며, main 병합 승인을 요청할 때 함께 알린다.
+- 동의 확정과 폐기가 겹칠 때 동의 시각과 폐기 시각의 순서는 서버 시각 차이와 폐기 기록 지연의 합이 5초 이내라는 전제에서 성립한다. 실제 시각 차이는 측정하지 않았다(NOT_RUN). Owner가 수용한 것은 일정한 시계 오차를 직접 탐지하지 못한다는 위험이다. 5초 전제는 검수에서 더 정확히 정리한 조건이다. main 병합을 요청할 때 Owner에게 알렸고 Owner가 PR #185를 병합했다. 5초 전제만 따로 승인한 기록은 없다.
 - 동의 변경 판정에 10초 여유를 더한 것은 Owner 조건(보장 약화 불가)에 맞추기 위한 Main 결정이다. RPL-447 코멘트 11621·11622의 "시계 오차 조건을 쓰지 않는다"를 이 판정에 한해 바꾼다. 거부를 늘리는 변경이다.
 - 10분 30회는 가입과 인증 메일 요청에 적용한다. 비밀번호 재설정 한도는 바꾸지 않는다.
 - "소비 뒤 URL 정리"는 성공했을 때 연결값이 없는 주소로 이동하는 것으로 읽는다. 실패하면 이동하지 않으며, 주소에 남는 값은 이미 소비됐거나 60초 안에 만료된다.
 - 100일을 넘은 계정은 막힌 이유를 매주 다시 확인한다.
 - 삭제 대장의 계정 번호는 마지막 삭제 뒤 40일 둔다. 100일 안에 지우고 복원이 없을 때 계정 번호가 사라지는 가장 늦은 날은 140일이다.
 - DEC-182와 DEC-183의 "작성자 제안" 값은 이번 승인에 따로 포함됐다고 보지 않는다.
+
+발효 기록 (작성 측, GitHub에서 확인한 사실):
+
+- [PR #184](https://github.com/ranikun-labs/harness-foundation-docs/pull/184): 2026-12-23T06:36:28Z에 dev 병합, `e2e9124fde4bee5df07887ef15d2f6d937c4461b`.
+- [PR #185](https://github.com/ranikun-labs/harness-foundation-docs/pull/185): 2026-12-23T06:36:30Z에 main 병합, `11bcd778709b808923294674f290b4a25a6db2aa`. 계약의 정식 발효 시각이다.
+- 병합된 계약과 승인 묶음은 검수한 HEAD(`c0c8cbf436931a1f3d64ac91d12f91ce0c250153`)의 내용과 같다.
+- 계약 머리의 "발효하지 않는다" 항목은 이 병합으로 발효하지 않았다. 서버 병합, 배포, 가입 활성화, 실제 계정 삭제는 각각 별도 승인이다.
 
 DEC-189와의 관계 (부분 대체):
 
@@ -10847,7 +10855,7 @@ DEC-182와의 관계 (대체 없음):
 - 보존 기간의 최종값과 법률 검토.
 - 실제 가입 활성화 시점.
 
-affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md, docs/decisions/decision-log.md]
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md, docs/contracts/backend-service-foundation/README.md, docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md, docs/decisions/decision-log.md]
 partial_supersedes:
   - DEC-189 (상태 행 삭제 상한만. 나머지는 유효)
 

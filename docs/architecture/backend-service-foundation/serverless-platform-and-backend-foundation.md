@@ -18,7 +18,7 @@
 | [ADR-0025 Relational-first Design, DynamoDB-first Runtime](../../adr/ADR-0025-relational-first-dynamodb-first-runtime.md) | `proposed` / `accepted_with_constraints` (정책 방향만) | 데이터 전략 전제(§2). 이 문서는 ADR을 바꾸지 않는다 |
 | [Identity DynamoDB 전환 통합 설계](./identity-dynamodb-transition-design.md) | Proposed (dev) | Identity 세부 설계. 이 문서는 전략 층만 다룬다 |
 | [AWS v2 최적화 로드맵](./aws-v2-optimization-roadmap.md) | dev 기준 문서 | 비용·배치 비교 원본. 기준 구성에 drift 있음(X6) |
-| [Platform v2 인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) | dev 기준 계약 | §3.2 DynamoDB 원천 개정 블록은 2026-12-18 Owner가 승인했다(DEC-170). **정식 발효 전**이며 `main` 병합 때 발효한다. 그때까지 DEV 구현·시험 근거로만 쓴다(DEC-193, §2 표 참조) |
+| [Platform v2 인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) | dev 기준 계약 | §3.2 DynamoDB 원천 개정 블록은 2026-12-18 Owner가 승인했다(DEC-170). 2026-12-23 `main` 병합으로 **정식 발효**했다(DEC-193, §2 표 참조) |
 | [Identity 전환 현황·갭 분석 (LM, PR #127)](https://github.com/ranikun-labs/harness-foundation-docs/pull/127) | **미병합** (base `epic/RPL-559-identity-dynamodb`, open) | 논리 모델 초안. dev 링크로 쓰지 않는다 |
 | Identity DynamoDB 전체 이관 문서 (`identity-dynamodb-full-migration.md`) | **에픽 브랜치에만 있음** (`epic/RPL-559-identity-dynamodb`) | dev에 없음. 근거 인용만 하고 링크하지 않는다 |
 | platform-services PR #112 (RPL-561) | **미병합** (base `epic/RPL-559-identity-dynamodb`, open) | DynamoDB 계정 상태 포트 판정 동등성 시험. 근거 후보 |
@@ -64,7 +64,7 @@ Owner가 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 �
 | 범용 Converter, 자체 ORM, 영구 dual-write, AOP 가로채기 금지 | ADR-0025 §3 (:58) | 확인 |
 | ADR 상태 proposed / accepted_with_constraints (정책 방향만) | ADR-0025 머리말 (:4-6) | 확인 |
 | Identity 인증 정본 DynamoDB, 기존 userId·인증·인가 계약 유지 | ADR-0025 §2 항목 4 (:53) | 확인 |
-| 인증 계약 §3.2 원천 = DynamoDB `account_status` | 계약 §3.2 개정 블록 (:160-163, 발효 표기 `발효(DEC-170, 2026-12-18)`), 활성 규칙 §0.1 (:57-60) | **Owner 승인 확인, 정식 발효 전(DEC-193)**. 문서 확인(dev 10e63fe): 블록 헤더가 발효로 표기되고("Owner 승인, 정식 발효 전"으로 읽는다) §0.1이 발효 뒤 개정 블록 우선을 정한다. 본문 :156 Aurora 문구는 이력으로 남아 있다. DEC-170은 dev decision-log :6766에 accepted로 있고, activation-bundle §2.1(:41, A1)이 개정 블록 묶음을 발효 대상으로 든다. 개정 블록 안 `[제안]`·`[미결]` 항목은 발효 미확정(계약 :26) |
+| 인증 계약 §3.2 원천 = DynamoDB `account_status` | 계약 §3.2 개정 블록 (:160-163, 발효 표기 `발효(DEC-170, 2026-12-18)`), 활성 규칙 §0.1 (:57-60) | **Owner 승인 확인, 2026-12-23 정식 발효(DEC-193)**. 문서 확인(dev 10e63fe): 블록 헤더가 발효로 표기되고("2026-12-18 Owner 승인, 2026-12-23 정식 발효"로 읽는다) §0.1이 발효 뒤 개정 블록 우선을 정한다. 본문 :156 Aurora 문구는 이력으로 남아 있다. DEC-170은 dev decision-log :6766에 accepted로 있고, activation-bundle §2.1(:41, A1)이 개정 블록 묶음을 발효 대상으로 든다. 개정 블록 안 `[제안]`·`[미결]` 항목은 발효 미확정(계약 :26) |
 | Mapper는 Adapter 내부 | transition-design §5 항목 5 (:190) | 확인 |
 | 포트 계약 테스트는 추상 테스트 1개 + JPA·DynamoDB Local 구현 | transition-design §5 항목 4 (:189) | 확인. dev는 빈 기반 클래스(X4). EPIC 0024b34는 `AccountStatusLedgerPortContractTest`에 JPA·DynamoDB 구현 2개가 있고 CI 필수다(§4.10) |
 | OAuth·MCP Lambda는 Node, Consent 쓰기 주체는 OAuth Lambda 하나 | transition-design §6.3 (:234-238) | 확인 |
@@ -119,7 +119,7 @@ Owner가 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 �
 
 ```text
 [현재] ─▶ ① Identity (RPL-559, S1 Slice)
-           │  └ 선행: 계약 §3.2 Owner 승인 확인 완료(DEC-170, DEV 근거. 정식 발효는 main 병합 때, DEC-193), Identity 포트 TCK
+           │  └ 선행: 계약 §3.2 Owner 승인 확인 완료(DEC-170. 2026-12-23 정식 발효, DEC-193), Identity 포트 TCK
            ├─▶ ② Finance 저널 (M4 측정 Gate 통과 후)
            │      └ 선행: Finance 포트 + JPA 동등성 100%
            ├─▶ ③ Gateway → API GW + Lambda authorizer
@@ -647,7 +647,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 | X2 | transition-design §7 (:261) | "손실 없이 왕복" | 마이크로초·HMAC 단방향 손실 존재 → "초 정규화 후 동일" | transition-design PR |
 | X3 | LM (PR #127) 292행 | 문장 잘림 | 완결 문장 | PR #127 작성자 |
 | X4 | transition-design §5 (:189) | TCK 추상 테스트 설계 | 실제는 빈 기반 클래스 | transition-design PR 또는 구현 PR |
-| X5 | 계약 §3.2 본문 :156 및 원문 :306, :310 | Owner 승인(DEC-170) 뒤에도 Aurora 정본 문구가 이력 없이 남아 있음 | Owner 승인, 정식 발효 전(DEC-193). 본문 잔존 문구는 이력 표기 정리 대상 (DEV 구현·시험에서는 개정 블록이 우선) | 계약 PR (표기 정리만) |
+| X5 | 계약 §3.2 본문 :156 및 원문 :306, :310 | Owner 승인(DEC-170) 뒤에도 Aurora 정본 문구가 이력 없이 남아 있음 | Owner 승인, 2026-12-23 정식 발효(DEC-193). 본문 잔존 문구는 이력 표기 정리 대상 (개정 블록이 우선) | 계약 PR (표기 정리만) |
 | X6 | aws-v2-optimization-roadmap (:19-21) | 4개 EC2 + RDS 구성 | 실제 DEV는 ECS Fargate + Aurora SV2 + Lambda | 로드맵 PR |
 | X7 | Carelog 외부 투영 (`ExternalManagerProjectionService.java` :47, V9 마이그레이션) | publicId와 accountId 구분 | PRODUCT_LINK 생성 규칙이 external_account_id 경로를 포함해야 함 (UNK-10, full-migration 에픽 브랜치) | Identity 설계 PR |
 | X8 | platform-infra `environments/dev/shared/variables.tf` :49 (NAT 기본값 `true`) | 같은 저장소 CI 설정(`dev-terraform-plan/action.yml` :26-29, :126-127)은 NAT-free 강제 | 코드 기본값과 CI 강제 불일치 | platform-infra PR (Owner 확인 후 기본값 정정) |
@@ -679,7 +679,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 
 | ID | 항목 | 확인 방법 |
 |---|---|---|
-| U-1 | DEV 근거로는 닫힘: DEC-170(2026-12-18 Owner 승인)이 §3.2 개정 블록을 포함함. 정식 발효는 `main` 병합 때이며 아직 전이다(DEC-193)(dev 계약 :160, activation-bundle §2.1 :41). 잔여: 개정 블록 안 `[제안]`·`[미결]` 항목은 발효 미확정(계약 :26) | 해당 항목별 Owner 결정 |
+| U-1 | 닫힘: DEC-170(2026-12-18 Owner 승인)이 §3.2 개정 블록을 포함하고, 2026-12-23 `main` 병합으로 정식 발효함(DEC-193)(dev 계약 :160, activation-bundle §2.1 :41). 잔여: 개정 블록 안 `[제안]`·`[미결]` 항목은 발효 미확정(계약 :26) | 해당 항목별 Owner 결정 |
 | U-2 | 닫힘(부분): finance-harness-be 34be0ef에서 `@Scheduled`·`@Async` 0건. 잔여: Spring 외 스케줄러 | 잔여 항목 조사 |
 | U-3 | 라이브 NAT 상태. 코드 기본값은 `true`(platform-infra `environments/dev/shared/variables.tf` :49)이고 CI는 NAT-free를 강제한다(§3.1). 라이브는 미확인 | 운영 세션 읽기 조회(계정 식별자 인용 금지) |
 | U-4 | Finance 저널 질문 수 상한 | 제품 요구 확인 |
