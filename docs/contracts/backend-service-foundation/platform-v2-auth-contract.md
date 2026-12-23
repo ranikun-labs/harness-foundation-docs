@@ -59,10 +59,10 @@
       | 원자적 1회 소비 | oh-my-ai `ba0df16b` `oauth-handoff-detail` "두 소비가 동시에 시작하면 하나만 fulfilled, 하나는 rejected다", `oauth-identity-bridge` "소비됨: 두 번째 소비는 거부이고 성공 응답과 구분되지 않는다" |
       | 기존 브라우저와 인증 거래에 결합 | oh-my-ai `ba0df16b` `oauth-identity-bridge` "결합값 또는 clientId가 다르면 거부다", `oauth-g1-step2` "uid 불일치", "다른 사용자" |
       | Access Token, Refresh Token 을 URL 로 전달하지 않음 | oh-my-ai `ba0df16b` `oauth-g3-login-start` "(e) 인가 시작부터 토큰 발급과 갱신 뒤 재연결까지 모든 이동 주소에 Access·Refresh Token이 없다". oh-my-ai-fe `704846dc` `consent-wire.test.tsx`(콜백 주소는 `nonce` 하나만 싣는다) |
-      | Referrer 와 로그로 새지 않음 | oh-my-ai `ba0df16b` `oauth-g3-login-start` "(c)(d)"와 "(c) 조립 실패와 응답 시간 초과도 같은 헤더를 낸다"(성공과 실패 모두 `no-store`·`no-referrer`, 콘솔과 응답에 원문 없음). 접근 로그에 쿼리가 기록되지 않는 설정임을 확인했다(DEV, 2026-12-23 읽기 전용, Main 세션 전달). 실제 콜백 뒤 재점검은 배포 확인 항목이다 |
+      | Referrer 와 로그로 새지 않음 | oh-my-ai `ba0df16b` `oauth-g3-login-start` "(c)(d)"와 "(c) 조립 실패와 응답 시간 초과도 같은 헤더를 낸다"(성공과 실패 모두 `no-store`·`no-referrer`, 콘솔과 응답에 원문 없음). 접근 로그의 쿼리 기록 여부: PASS, DEV, 2026-12-23. 실제 콜백 뒤 재점검은 배포 확인 항목이다 |
       | 소비한 뒤 URL 정리(성공하면 303 으로 이동) | oh-my-ai `ba0df16b` `oauth-g3-login-start` "콜백 → 로그인 완료 → 동의 → code까지 이어진다"(nonce 없는 주소로 303). 실패하면 이동하지 않는다. 그때 주소에 남는 값은 이미 소비됐거나 60초 안에 만료된다 |
       | 탈취, 재사용, 다른 브라우저 사용을 거부 | oh-my-ai `ba0df16b` `oauth-g3-login-start` "(a) 같은 브라우저가 유효한 쿠키를 그대로 두고 콜백을 다시 부르면 재사용으로 거부된다", "(b) 자기 로그인 거래와 쿠키를 가진 다른 브라우저의 요청은 거부되고, 값은 소비되지 않아 원래 브라우저가 쓸 수 있다" |
-      | 구현 고정 HEAD 의 독립 검수 | MERGE_READY(gate), 2026-12-23, oh-my-ai `ba0df16b28290f4439e4acd48ec158cdb282927d` |
+      | 구현 고정 HEAD 의 독립 검수 | oh-my-ai [#724](https://github.com/ranikun-labs/oh-my-ai/pull/724), HEAD `ba0df16b28290f4439e4acd48ec158cdb282927d`, 독립 검수 MERGE_READY(gate) 2026-12-23. CI: PR checks |
 
       - 접근 로그를 켤 때는 쿼리를 남기지 않는 형식을 써야 한다(MUST).
       - 배포 확인 항목: 실제 연결 시험 뒤 서버 로그에 nonce 가 없는지 다시 점검한다. 발효 조건은 아니다.
@@ -72,7 +72,7 @@
       | 조건 | 검증 기록 |
       |---|---|
       | 10초 여유를 넣은 판정의 구현과 경계값 시험(고정 HEAD) | oh-my-ai `ba0df16b` `oauth-rpl447-b-pq-account-switch` "표식이 시작 …ms면 …" 경계 5건(−10,001ms 허용, −10,000·−9,999·0·+1ms 거부), "앞선 읽기가 늦어져도 표식은 쓰기 직전 시각이다: 새 동의" |
-      | 그 구현의 독립 검수 | MERGE_READY(gate), 2026-12-23, oh-my-ai `ba0df16b28290f4439e4acd48ec158cdb282927d` |
+      | 그 구현의 독립 검수 | oh-my-ai [#724](https://github.com/ranikun-labs/oh-my-ai/pull/724), HEAD `ba0df16b28290f4439e4acd48ec158cdb282927d`, 독립 검수 MERGE_READY(gate) 2026-12-23. CI: PR checks |
 
       - 성립 조건: 서버 사이의 시각 차이와 쓰기 전송 지연의 합이 10초 이내여야 한다. 넘으면 이 판정이 그만큼 어긋날 수 있다(남은 위험).
 
@@ -101,9 +101,9 @@
       | 남는 차이에 대한 Owner 확인 | Owner 조건부 승인 2026-12-23([RPL-557 코멘트 12666](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12666), Main 세션 전달) |
       | 역행, 급변(요청 안의 불연속), 판독 실패의 거부: OAuth 쪽 구현(고정 HEAD) | oh-my-ai `ba0df16b` `oauth-clock-sync`, `oauth-g1-callback` "콜백은 소비 전과 동의 기록 직전에 시계 판독을 확인한다", `oauth-g3-login-start` "인가 시작 기록도 시계 판독을 따른다" |
       | 역행, 급변, 판독 실패의 거부: Core 의 동의 확정 구현(고정 HEAD) | 대기 |
-      | 토큰 만료, 폐기, 동의 시각의 안전성 검증: OAuth 쪽 | oh-my-ai `ba0df16b` 동의 시각은 10초 미래까지 허용하고 11초는 거부(`oauth-g1-consent-bound`), 해제 표식은 해제 시각 + 10초(`oauth-disconnect` "consentedAt = :d는 폐기, :d + 1은 보존"), 1회용 연결값은 만료와 같은 초면 거부(`oauth-identity-bridge`) |
+      | 토큰 만료, 폐기, 동의 시각의 안전성 검증: OAuth 쪽 | oh-my-ai `ba0df16b` 동의 시각은 10초 미래까지 허용하고 11초는 거부(`oauth-g1-consent-bound`), 해제 표식은 해제 시각 + 10초(`oauth-disconnect` "consentedAt = :d는 폐기, :d + 1은 보존"), 1회용 연결값은 만료와 같은 초면 거부(`oauth-identity-bridge`), refresh 는 `oauth-harden` "유휴 30일이 지난 RT는 회전 없이 거부되고 grant가 폐기된다"와 "iiat 기준 절대 90일을 넘은 RT는 회전 시점과 무관하게 거부된다", access 는 `oauth-verify` "만료(서버 시계 기준)면 401" |
       | 토큰 만료, 폐기, 동의 시각의 안전성 검증: Core 쪽 | 대기 |
-      | OAuth 쪽 구현의 독립 검수 | MERGE_READY(gate), 2026-12-23, oh-my-ai `ba0df16b28290f4439e4acd48ec158cdb282927d` |
+      | OAuth 쪽 구현의 독립 검수 | oh-my-ai [#724](https://github.com/ranikun-labs/oh-my-ai/pull/724), HEAD `ba0df16b28290f4439e4acd48ec158cdb282927d`, 독립 검수 MERGE_READY(gate) 2026-12-23. CI: PR checks |
       | Core 쪽 구현의 독립 검수 | 대기 |
 
     - **IP 단위 요청 제한.** §2.1·§11 의 RPL-450 블록과 §11 첫 줄, §12 U-1 의 Dev AI 진입 경로 문장. 발효해도 다음 조건을 지킨다.
@@ -117,7 +117,7 @@
       | 신뢰할 수 있는 클라이언트 주소 판별 | PASS. API Gateway `requestContext` 의 `sourceIp` 만 쓴다. 독립 검증 2026-12-23, platform-services `324c4172`·`6d6f68cf` |
       | 헤더 위조로 우회되지 않음 | PASS. 헤더 11종을 위조해도 계수 칸이 바뀌지 않는다. 같은 검증. Lambda 진입 코드 시험이며 실제 네트워크 시험은 아니다(`ApiGatewayIpRateLimitTest`) |
       | 저장이나 계수에 실패하면 거부 | PASS. 같은 검증 |
-      | 프록시 경계 | PASS. DEV, 2026-12-23 읽기 전용 확인(Main 세션 전달). 진입 도메인은 DNS 전용으로 API Gateway 에 바로 연결되고, 사용자 지정 도메인은 REGIONAL 이며 기본 execute-api 주소와 Function URL 로는 들어올 수 없다. 연동은 AWS_PROXY payload 1.0 이고 파라미터를 바꿔 쓰지 않는다. 다른 환경은 공개하기 전에 따로 확인하고 환경 이름과 날짜를 여기에 더한다 |
+      | 프록시 경계(DNS 연결, 진입 도메인, 우회 진입 주소, 연동 형식, 파라미터 변경 여부) | PASS, DEV, 2026-12-23. 다른 환경은 공개하기 전에 따로 확인하고 환경 이름과 날짜를 여기에 더한다 |
       | 가입과 인증 메일 요청 10분 30회의 구현(고정 HEAD) | 대기 |
       | 정상 이용자 오차단, 429 응답과 재시도 가능 시간 안내 | 대기 |
       | 위 구현 고정 HEAD 의 독립 검수 | 대기 |
@@ -417,7 +417,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 > **[개정 RPL-446 · DEC-182 · 2026-12-22 Owner 결정 · 발효는 main 병합 때(DEC-179)] Open Beta 기본 이용 자격 (이 절의 현재 규칙).** Dev AI 는 Open Beta 다. 일반 사용자는 회원가입 → 이메일 인증 → 로그인 → MCP 이용을 운영자 승인 없이 할 수 있어야 한다. 이 절에서 이 블록과 충돌하는 문장(DEC-176 대체 메모와 Private Beta 전제 포함)은 이력으로 읽는다. 발효 시점의 DEV 시험 예외는 DEC-182 의 "Owner 병합 때 확인할 항목"이며, 확인 전에는 main 병합부터다.
 > - **적용 단계(MUST).** 단계는 이미 있는 Dev AI 가입 전용 스위치(`PLATFORM_IDENTITY_DEVAIAUTH_SIGNUPENABLED`, RPL-450)로 나눈다. 새 허용 목록이나 기본 부여 전용 스위치는 두지 않는다.
->   - **일반 공개(④b) 전.** 신규 가입 스위치를 꺼 두고 DEV 시험을 하는 동안만 켠다. 값이 없으면 켜짐이 기본이므로 `false` 를 명시하고 실제 적용을 확인한다. 시험 직후 다시 끈다.
+>   - **일반 공개(④b) 전.** 신규 가입 스위치를 꺼 두고 DEV 시험을 하는 동안만 켠다. 값이 없으면 켜짐이 기본이므로 `false` 를 명시하고 실제 적용을 확인한다. 시험 직후 다시 끈다. 다만 공개 조건을 충족하고 Owner 가 상시 개방을 승인해 켠 때부터는 일반 공개(④b)이며, 시험이 끝났다는 이유로 끄지 않는다. 임시로 켰다 끄는 시험은 필수 절차가 아니다.
 >   - **시험 뒤 대조.** 스위치를 꺼도 이미 보낸 인증 코드는 수명 안에서 확인할 수 있고, 그때도 `GRANTED` 가 된다. 그래서 끈 뒤 코드 수명이 지난 다음 `GRANTED` 계정 목록을 시험 계정과 대조하고, 모르는 계정은 회수한다. ④a 활성화 직전과 L-3 직전의 목록 대조(DEC-133)도 그대로 한다.
 >   - **남은 위험.** 시험 창 동안 외부 가입이 섞일 수 있다. 섞인 계정은 회수 전까지 이용할 수 있다. 대조와 회수는 사후 조치이며 이를 미리 막지 못한다.
 >   - **일반 공개(④b) 뒤.** 인증을 마친 모든 Dev AI 일반 가입자에게 적용한다. 개별 사용자 승인은 없다. 공개 조건(L-3, RPL-450, RPL-619, Owner 의 공개 승인)은 그대로다.
@@ -2145,7 +2145,7 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 > **[개정 RPL-450 · 2026-12-19 · 발효 전] §11 IP 단위 요청 제한 계약 (Dev AI 인증 API).** 위 "RPL-450 에 위임" 항목의 세부 계약이다.
 > - 위 RPL-446 줄의 "Redis 두 용도"는 §2.1 개정 RPL-450 에 따라 (b) 하나로 읽는다(발효 전).
 > - **클라이언트 IP 출처.** 제한 키의 IP 는 API Gateway `requestContext` 의 `sourceIp` 만 신뢰한다(HTTP API payload 1.0 MUST, 2.0 금지). `X-Forwarded-For` 등 클라이언트가 보낼 수 있는 헤더는 무시한다(위조 가능). `requestContext.identity` 가 없으면(payload 2.0·Function URL) aws-serverless-java-container 3.0.6 이 `127.0.0.1` 을 돌려주므로 역시 단일 버킷이 된다. `sourceIp` 를 해석할 수 없으면 단일 `unknown` 버킷으로 계수한다(fail-closed). 두 경우 모두 우회가 아니라 전체 요청의 429 위험이므로, lambda 프로필은 이 설정 오류를 503 으로 거부한다(SHOULD).
-> - **진입 경로 전제(MUST).** Dev AI 인증의 진입 호스트는 기존 `api.devai` API Gateway HTTP API 사용자 지정 도메인이다(호스트 유지로 Cookie·CORS 계약 유지). Dev AI 인증 경로는 이 API Gateway HTTP API → Identity Lambda(AWS_PROXY, payload 1.0, 정확 경로만 등록, `{proxy+}` 금지) 직결이며 Gateway(SCG)·ECS 를 거치지 않는다. Cloudflare Tunnel 은 이 API Gateway 뒤의 기존 HTTP_PROXY origin 이며 앞단이 아니므로, `api.devai` 레코드를 DNS 전용으로 두어도 Tunnel origin 경로와 공존한다. 현재 `api.devai` 레코드의 프록시 상태는 UNKNOWN 이며, DNS 전용 확인이 IP 제한 활성화의 선행 조건이다. 기존 ECS 경로는 Dev AI 공개 경로를 Gateway가 401로 막으므로(AuthPublicRequestMatcher 공개 목록에 없음) Rollback 대상 경로가 아니다. Rollback 은 Dev AI 인증 기능 플래그 끄기로 정의한다. 앞단 프록시(Cloudflare 프록시 등)를 API Gateway 앞에 도입하면 신뢰 경계와 클라이언트 IP 판별을 다시 검증한 뒤 적용한다(MUST, Owner 2026-12-23, RPL-557). 다시 검증하지 않으면 `sourceIp` 는 프록시 주소가 되어 모든 사용자가 한 버킷을 공유한다. 이때는 정상 사용자가 대량 429 를 받거나 제한이 무력화된다. 진입 경로 구성이 확인되기 전에는 이 제한을 운영에 켜지 않는다(확인 전까지 UNKNOWN).
+> - **진입 경로 전제(MUST).** Dev AI 인증의 진입 호스트는 기존 `api.devai` API Gateway HTTP API 사용자 지정 도메인이다(호스트 유지로 Cookie·CORS 계약 유지). Dev AI 인증 경로는 이 API Gateway HTTP API → Identity Lambda(AWS_PROXY, payload 1.0, 정확 경로만 등록, `{proxy+}` 금지) 직결이며 Gateway(SCG)·ECS 를 거치지 않는다. Cloudflare Tunnel 은 이 API Gateway 뒤의 기존 HTTP_PROXY origin 이며 앞단이 아니므로, `api.devai` 레코드를 DNS 전용으로 두어도 Tunnel origin 경로와 공존한다. 프록시 상태의 환경별 확인 결과는 머리의 표를 따르며, DNS 전용 확인이 IP 제한 활성화의 선행 조건이다. 기존 ECS 경로는 Dev AI 공개 경로를 Gateway가 401로 막으므로(AuthPublicRequestMatcher 공개 목록에 없음) Rollback 대상 경로가 아니다. Rollback 은 Dev AI 인증 기능 플래그 끄기로 정의한다. 앞단 프록시(Cloudflare 프록시 등)를 API Gateway 앞에 도입하면 신뢰 경계와 클라이언트 IP 판별을 다시 검증한 뒤 적용한다(MUST, Owner 2026-12-23, RPL-557). 다시 검증하지 않으면 `sourceIp` 는 프록시 주소가 되어 모든 사용자가 한 버킷을 공유한다. 이때는 정상 사용자가 대량 429 를 받거나 제한이 무력화된다. 진입 경로 구성이 확인되기 전에는 이 제한을 운영에 켜지 않는다(확인 전까지 UNKNOWN).
 > - **응답 계약.** 제한 초과는 `429`, 헤더 `Retry-After`(초, 창 끝까지 남은 시간, 최소 1), 본문 `{"error":"RATE_LIMITED"}`. 계정 존재 여부·한도 값·남은 횟수는 응답하지 않는다. 카운터 저장소 장애는 `503` 으로 fail-closed 한다(요청을 통과시키지 않는다).
 > - **429 구분.** 이 429 는 IP 단위다. 가입 응답 형식(2차) 항목의 "429 는 쓰지 않는다"는 계정·이메일 단위 제한에 대한 규칙이며, 이 IP 제한과 별개다. 서로 충돌하지 않는다.
 > - **버킷과 기본 한도.** 설정으로 바꿀 수 있는 기본값이며 계약 고정값이 아니다. 모두 고정 창이다.
@@ -4008,7 +4008,7 @@ Google 시험은 로그인 결과와 연결 동의 결과를 따로 판정한다
 |---|---|---|
 | 91일 | 동의 재사용 8시간 + Grant·refresh 절대 수명 90일 + O-2 10초 = 90일 8시간 10초를 날 단위로 올림 | 탈퇴한 계정은 W2 부터 상태 행으로 거부되고, 행을 지운 뒤에는 행 없음으로 거부된다. 91일은 이 "행 없음 거부"가 실패해도 옛 연결이 모두 만료돼 있게 하고, 남은 연결 기록과 폐기 재처리를 끝까지 확인하는 기간이다(이중 방어) |
 | 100일 | 91일 + 확인과 재시도 여유 9일 | 최소 보안 기록과 상태 행을 지워야 하는 마지막 날이다. 백업 35일은 더하지 않는다. 복원하면 서비스를 열기 전에 삭제를 다시 적용하기 때문이다(N.5) |
-| 140일 | 100일 + 삭제 대장의 계정 번호 40일 | 계정 번호가 처리 기록에서 사라지는 가장 늦은 날이다. 대장 번호는 마지막 삭제 뒤 40일 둔다. 상태 행을 91일에 지우면 131일이다 |
+| 140일 | 100일 + 삭제 대장의 계정 번호 40일 | 100일 안에 지우고 복원이 없을 때 계정 번호가 처리 기록에서 사라지는 가장 늦은 날이다. 대장 번호는 마지막 삭제 뒤 40일 둔다. 상태 행을 91일에 지우면 131일이다 |
 
 - **35일과 40일.** 마지막 삭제 뒤에도 최대 35일 동안은 지운 정보가 든 백업으로 복원할 수 있다. 그때 무엇을 다시 지울지 알려면 대장의 계정 번호가 그보다 오래 있어야 한다. 40일은 35일에 여유 5일을 더한 값이다. 35일보다 짧게 두지 않는다(MUST NOT). 복원해서 다시 지웠으면 그날부터 다시 센다.
 - **100일을 넘으면(MUST).** Owner 에게 알린다. 막힌 이유를 매주 다시 확인하고, 이유가 풀리는 날 바로 지운다. 그때까지 접근 차단을 유지한다. 기존 단계별 재시도와 `RevokeRetry` 계약을 그대로 쓰며 새 재시도 장치는 만들지 않는다. 막힌 이유가 남아 있으면 100일이 지났다는 이유만으로 지우지 않는다(MUST NOT).
