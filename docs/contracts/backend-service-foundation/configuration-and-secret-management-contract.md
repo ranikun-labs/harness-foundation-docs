@@ -16,7 +16,7 @@
 |---|---|---|
 | 확정 (기존 결정 유지) | DEC-118: OAuth 기동 키는 SSM SecureString에 고정 보관, 값 없으면 기동 실패 | 확정 |
 | 확정 (구현·실사용 확인) | RPL-387: Carelog 적용 SHA를 SSM String에 둔다(배포 역할 읽기·쓰기 1개 ARN) | 확정 |
-| 확정 (Owner 전략) | 일반 설정은 SSM Standard String, 일반 비밀은 SSM Standard SecureString, 자동 교체 비밀은 Secrets Manager | 전략 방향, 발효 전 |
+| 전략 방향 (Owner 지시, 계약 발효 전) | 일반 설정은 SSM Standard String, 일반 비밀은 SSM Standard SecureString, 자동 교체 비밀은 Secrets Manager | DEC-201, 발효 전 |
 | 제안 | 경로 규칙, 읽기 계약, 교체 절차, IAM·KMS 규칙, Drift 검증, 서비스별 순서 | 제안 |
 | 미정 (Owner 결정 필요) | VPC Lambda의 SSM 접근 경로(IPv6 경로 검증 결과에 따라), VAPID 키 저장소 충돌, Lambda 캐시 TTL 값 | 미정 |
 
@@ -60,6 +60,13 @@
 
 ## 4. 읽기 계약
 
+### 4.0 값이 새는 경로 (금지)
+
+- Lambda 환경 변수: 파라미터 이름(참조)만 둘 수 있다. 값을 환경 변수에 넣지 않는다.
+- 실패 로그와 예외 메시지: 파라미터 이름만. 값, 길이, 앞뒤 문자 금지.
+- Terraform plan·apply 출력: SecureString은 Terraform이 읽지 않으므로 값이 나올 경로가 없어야 한다. 비밀이 아닌 String의 값은 plan 출력에 나올 수 있으므로 `sensitive`로 표시한다.
+- 운영자가 값을 넣을 때: 셸 기록(history), 명령 인자, 화면 출력에 남기지 않는다. 입력은 표준 입력(stdin)이나 권한을 제한한 임시 파일로만 받고, 쓴 뒤 즉시 지운다.
+
 ### 4.1 공통
 
 - 필수 값이 없거나, 빈 값이거나, placeholder(`REPLACE_ME` 등)이면 기동을 실패시킨다.
@@ -69,13 +76,14 @@
 ### 4.2 ECS
 
 - 시작할 때 1회 주입한다. 값이 바뀌면 새 배포(새 태스크)로 반영한다.
-- 기존 ECS 모듈은 SSM과 Secrets Manager ARN을 모두 받고 `ssm:GetParameters`를 허용한다 [구현 사실: platform-infra `modules/ecs-service/main.tf:93-104, :173`]. Cloudflare 토큰 검사는 Secrets Manager 주소만 받으므로 바꿔야 한다(14절 구현 조각).
+- 공통 모듈 `modules/ecs-service`는 SSM과 Secrets Manager ARN을 모두 받고 `ssm:GetParameters`를 허용한다 [구현 사실: platform-infra `modules/ecs-service/main.tf:93-104, :173`]. 주입과 권한은 이미 SSM을 받는다.
+- Secrets Manager 주소만 받도록 검사하는 위치는 SSM 주소도 받도록 바꾼다 (platform-infra origin/dev `6c386a7` 기준, Main 확인): `modules/ecs-service/variables.tf:63`(cloudflared), `environments/dev/platform/variables.tf:209`, `environments/dev/finance/variables.tf:33, :75, :97`, `environments/dev/carelog/variables.tf:83`, `modules/product-lambda/variables.tf:171`.
 
 ### 4.3 Lambda
 
 - 콜드 스타트 때 1회 읽고 메모리에 캐시한다. 요청마다 읽지 않는다.
 - TTL: 자동 교체되는 값(Secrets Manager 관리 교체)에만 둔다. 추천 값은 300초다. 이 300초 동안 옛 비밀번호가 실패하는 구간이 생길 수 있다. 인증 실패(DB 인증 오류 등)가 나면 캐시를 버리고 1회만 다시 읽은 뒤 요청을 재시도한다. 1회 재읽기 뒤에도 실패하면 실패로 응답한다.
-  - 구분: 이미 열린 DB 연결은 비밀번호 교체의 영향을 받지 않는다. 교체 실패 구간은 새 연결을 만들 때 생긴다. 연결 풀 재생성은 재읽기 성공 뒤에만 한다. 근거는 Lambda 확장의 기본 TTL이 300초라는 점이다 [Lambda 확장 기본 TTL 300초: 공식 URL 미확인, UNKNOWN. 구현 전 시험에서 확인]. SSM 일반 값과 비밀은 TTL 없이 배포로만 바꾼다. 값 변경은 새 배포 또는 새 버전으로 반영한다.
+  - 구분: PostgreSQL에서 이미 열린 연결은 일반적으로 비밀번호 교체의 영향을 받지 않는다. 이는 PostgreSQL의 일반 동작이며 이 프로젝트에서는 미검증이다. 교체 실패 구간은 새 연결을 만들 때 생긴다. 연결 풀 재생성은 재읽기 성공 뒤에만 한다. 근거는 Lambda 확장의 기본 TTL이 300초라는 점이다 [근거: https://docs.aws.amazon.com/systems-manager/latest/userguide/ps-integration-lambda-extensions.html , 기본 300초, 범위 0~300초로 확인됨]. SSM 일반 값과 비밀은 TTL 없이 배포로만 바꾼다. 값 변경은 새 배포 또는 새 버전으로 반영한다.
 - JSON 키 선택은 Secrets Manager 문법이다. SSM은 값 하나당 파라미터 하나를 쓴다. 여러 값은 `GetParameters`로 한 번에 읽는다. 한 번에 읽을 수 있는 이름 개수 한도(10개)는 AWS 공식 문서로 확인이 필요하다. 확인하지 못하면 UNKNOWN이고, 한도를 넘으면 여러 번 나눠 읽는다.
 - 읽기 실패는 기동 실패다. 콜드 스타트 중 일시 실패를 재시도하는 횟수는 2회 이하(추천)이고, 그 뒤에도 실패하면 기동을 실패시킨다.
 
@@ -94,7 +102,7 @@
 | DB 비밀번호 | 필요(계정 두 개) | 연결 풀을 끊지 않고 바꾼다 | 대체 계정에 새 비밀번호를 설정하고 서비스를 전환한 뒤 옛 계정을 바꾼다 |
 | 외부 API 키 | 보통 불필요 | 제공자 설정이 바로 반영된다 | 새 키 발급, 배포, 옛 키 폐기 |
 
-- SnapStart 함수: 초기화 때 읽은 비밀은 스냅샷에 남고, 새 버전을 게시하기 전까지 옛 값이 유지될 수 있다. 따라서 SnapStart 함수는 복원 뒤 첫 사용 때 읽는다(초기화 단계에서 비밀을 읽지 않는다). 교체 절차는 새 버전 게시와 확인을 거친 뒤 alias를 옮긴다. 제품 Lambda는 현재 SnapStart가 꺼져 있다(제품 인프라 문서 기준). 켜기 전에 이 규칙을 시험한다.
+- SnapStart 함수: 5절 규칙을 따른다(4.3과 같은 기준). 초기화 때 읽은 비밀은 스냅샷에 남고, 새 버전을 게시하기 전까지 옛 값이 유지될 수 있다. 따라서 SnapStart 함수는 복원 뒤 첫 사용 때 읽는다(초기화 단계에서 비밀을 읽지 않는다). 교체 절차는 새 버전 게시와 확인을 거친 뒤 alias를 옮긴다. 제품 Lambda는 현재 SnapStart가 꺼져 있다(제품 인프라 문서 기준). 켜기 전에 이 규칙을 시험한다.
 - **규칙 (비밀):** SecureString은 Terraform이 리소스로도 data source로도 읽지 않는다. 파라미터와 값은 운영 절차(운영자 역할의 CLI, 값 입력은 표준 입력이나 비밀 저장 도구)로 만든다. Terraform은 이름으로 조립한 ARN 참조와 IAM 정책만 관리한다. 이 구성은 Core DB 점검 구성의 선례를 따른다.
 - **규칙 (비밀이 아닌 String, 예: 적용 SHA):** Terraform 리소스로 만들 수 있다. 값이 state에 평문으로 남는다는 점을 감수한다. 파라미터는 placeholder로 만들고 `lifecycle { ignore_changes = [value] }`로 이후 값 변경을 무시한다. 이 방식은 비밀이 아닌 값에만 허용한다. 그래도 refresh 때 실제 값이 state로 읽혀 들어올 수 있다는 점을 전제로 한다.
 - **대안 (미확인):** write-only 인자로 값을 state에 남기지 않는 방식은 이 저장소가 쓰는 Terraform 버전과 provider 버전에서 지원되는지 확인하기 전까지 UNKNOWN이다. 확인 전에는 쓰지 않는다.
@@ -138,9 +146,9 @@
 
 ### 9.1 실패 동작 (구현 사실)
 
-- 공통 배포 워크플로는 SSM을 지정하면 Variable을 무시한다. SSM이 실패하거나, 값이 비거나, 0이거나, 형식이 틀리면 배포를 중단한다 [구현 사실: platform-services dev-ecs-release.yml:33-34, :143, :181-186].
-- Variable fallback은 구현돼 있지 않다. Variable 경로는 빈 값·0·조상 아님이면 배포를 건너뛰고 성공으로 표시한다 [구현 사실: 같은 파일 :187-205]. 이 동작은 위험하므로 계약 발효 전에 정리한다.
-- Core와 Finance 배포는 Variable을 쓴다 [구현 사실: platform-services dev-ecs-release.yml:179, :189, dev-release.yml:74, :85-87]. 고정 커밋에는 SSM 입력이 없다.
+- 공통 배포 워크플로(platform-infra `.github/workflows/dev-ecs-release.yml`)는 SSM을 지정하면 Variable을 무시한다. SSM이 실패하거나, 값이 비거나, 0이거나, 형식이 틀리면 배포를 중단한다 [구현 사실: platform-infra `.github/workflows/dev-ecs-release.yml:33-34, :143, :181-186`].
+- Variable fallback은 구현돼 있지 않다. Variable 경로는 빈 값·0·조상 아님이면 배포를 건너뛰고 성공으로 표시한다 [구현 사실: platform-infra `.github/workflows/dev-ecs-release.yml:187-205`]. 이 동작은 위험하므로 계약 발효 전에 정리한다.
+- 호출부: Core와 Finance 배포는 Variable을 쓴다 [구현 사실, 호출부 저장소: platform-services `.github/workflows/dev-ecs-release.yml:179, :189`, Finance 저장소 `dev-release.yml:74, :85-87`]. 고정 커밋에는 SSM 입력이 없다.
 
 ### 9.2 Core·Finance 전환 순서
 
@@ -213,7 +221,7 @@
 
 1. 계약 발효 결정(Owner)과 DEC-201 기록.
 2. 설정 목록 파일 형식과 CI 검사 스크립트(8절). 첫 대상은 복제된 표 이름과 발급자 주소.
-3. ECS 모듈: Cloudflare 토큰 검사가 Secrets Manager 주소만 받는 제한을 풀고, SSM 값도 받게 한다. 실패 동작 정리(9.1).
+3. platform-infra: 4.2절의 Secrets Manager 전용 검사 위치 여섯 곳을 SSM 주소도 받게 바꾼다. 실패 동작 정리(9.1).
 4. plan 역할 이름 목록 갱신 절차를 먼저 적용한 뒤 파라미터 리소스 추가(6절 제약).
 5. Lambda 읽기 코드: 콜드 스타트 1회 읽기, 캐시, 기동 실패 규칙(4.3). Finance 첫 대상.
 6. VPC 경로 검증(7절). 결과에 따라 엔드포인트 결정.
