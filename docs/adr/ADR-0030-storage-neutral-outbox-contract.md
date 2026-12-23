@@ -127,6 +127,8 @@ product_release_status: not_released
 | 관측 | `OutboxRelayRunner.java:84-86` `RunSummary.stalled()`. `DynamoOutboxAdapter.java:95-120` `OutboxObserver` |
 | 조회 상한 | `DynamoOutboxAdapter.java:197-202` 상한이 샤드 수 + 1 이상 |
 
+I-12는 현재 코드가 만족하지 않는다. 첫 발행 시도 시각 P가 Outbox 기록에 없고, 소비자 보존 기간 D를 정하는 코드도 모듈 밖에 없다(§7.2).
+
 ### 7.2 부족한 것(정본 요구와 차이)
 
 | 요구 | 현재 상태 | 근거 |
@@ -134,6 +136,7 @@ product_release_status: not_released
 | RDB 릴레이 | **없다. 새 구현이 필요하다.** `OutboxRelayPort` 구현은 InMemory와 DynamoDB뿐이다. 지시 원문의 "기존 폴링 릴레이 재사용"은 코드로 확인되지 않았다 | `foundation-outbox`의 구현 목록. carelog-be·finance-harness-be origin/dev에 Outbox 코드가 없다(carelog는 docs 문서에만, finance는 README에만 언급) |
 | Streams 빠른 경로 | 없다. 설계(ADR-0027 §4.2)에만 있다 | `platform-core/foundation-outbox/**`와 `foundation-dynamo/**`에 Streams 사용 코드가 없다. README "열린 질문"의 샤드 수 항목이 설계 미결로만 적었다 |
 | 발행 확정분 TTL | 없다. 발행 완료 때 `due_at`·`gsi_pk`·`gsi_sk`를 지우고 `published_at`(문자열)만 쓴다. TTL 속성은 없다 | `DynamoOutboxAdapter.java:416-424`(`markPublished`). README "열린 질문"(상세 설계 §4.7 E-1과 같은 문제) |
+| 재발행 기한 판정 근거 | 없다. 첫 발행 시도 시각 P가 Outbox 기록에 없어 R + Q ≤ P + D를 판정할 수 없다. 기존 `attempt`는 횟수일 뿐 시각이 아니다 | `DynamoOutboxAdapter.java:416-424`와 임대 쓰기(README "상태와 전이"의 attempt 정의) |
 | 집합체 순서 | 없다. `OutboxEvent`에 `aggregate_version`이 없다. 순서는 힌트뿐이다 | `OutboxEvent.java:22`. README "보장하지 않는 것"(전역 순서) |
 | 소비자 멱등성·ProcessedEvent 보존 | 모듈 밖 책임이다. 모듈은 소비자에게 요구만 적는다. Notification 소비자 코드는 platform-services에 없다 | README "보장하지 않는 것"·"보장" |
 | DEAD 보존과 재처리 기간 | 보존 기간과 정리 절차가 미정이다 | README "열린 질문"(DEAD 건의 보존 기간과 재처리 절차) |
@@ -142,10 +145,14 @@ product_release_status: not_released
 
 - DynamoDB Streams 보존 24시간 확인: `https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html`. 문서에 "stores this information in a log for up to 24 hours"와 "removed automatically after 24 hours"가 있다.
 - TransactWriteItems 항목 수 100개, 총 요청 4 MB 확인: `https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactWriteItems.html`. 문서에 "Maximum number of 100 items"와 "exceed 4 MB"가 있다. 4 MB는 요청 자체에 적용된다.
-- 두 URL은 각각 한 번씩만 확인했다. 실패하지 않아 UNKNOWN으로 두지 않았다.
+- SQS 표준 큐의 DLQ 보존 기준(확인): `https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html`. 표준 큐의 만료는 항상 원래 enqueue 시각 기준이다. DLQ로 옮겨도 enqueue 시각은 바뀌지 않는다. 예: 원래 큐에서 1일, DLQ 보존 4일이면 DLQ에서 3일 뒤 삭제된다. 따라서 메시지 하나의 전체 생존 시간은 DLQ 보존 기간을 넘지 않는다. 수신 큐 보존 4일을 더하지 않는다. FIFO는 이동 때 시각이 재설정되지만 이 문서는 표준 큐만 쓴다.
+- SQS redrive 보존 재설정(확인): `https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-configure-dead-letter-queue-redrive.html`. redrive 작업은 보존 기간을 재설정하고, 재전달되는 메시지는 새 메시지로 본다. 따라서 redrive를 재발행 R로 보고 같은 식(R + 14 ≤ P + D)을 적용한다. 별도 창을 더하지 않는다.
+- 위 두 URL은 각각 한 번씩 확인했다. 실패하지 않았다.
+- 산식 결과(추천 값): Q = 14일(DLQ 보존), D = 30일, 여유 2일 → 재발행 허용 기한 = P + 30 − 14 − 2 = P + 14일.
 
 ### 7.4 확인하지 못한 것(UNKNOWN)
 
+- 상세 설계 §6.3의 ProcessedEvent 16일(수신 4일 + DLQ 14일 + 여유 2일)은 산식이 틀렸다(합은 20일이다). 또 DEAD 재처리를 포함하지 않는다. 발효 때 상세 설계를 함께 고친다(§11, §13). 이번 PR에서는 상세 설계를 바꾸지 않는다.
 - TTL 삭제 지연 폭: AWS 수치를 확인하지 않았다(UNKNOWN). 설계 문서의 "지연될 수 있다" 서술만 따른다.
 - 서버리스 실행 비용: 단가 UNKNOWN.
 - RDB 폴링 실행을 Lambda로 둘지 Worker로 둘지: 결정하지 않았다(UNKNOWN, Owner 결정 4).
@@ -160,11 +167,11 @@ product_release_status: not_released
 2. **쓰기 중지 창**: 업무 쓰기를 막는 시간 구간이다. 창 시작·끝 시각, 막히는 쓰기 API 목록, 사용자가 보는 응답(재시도 안내)을 Runbook에 적는다. 창 길이는 측정 전 UNKNOWN이다.
 3. **완료 조건(모두 충족해야 새 쓰기를 연다)**:
    - 옛 저장소 미발행 수 = 0
-   - 유효 임대 수 = 0. 확인 시각이 최대 임대 시간 이전이면 최대 임대 시간이 지난 뒤 다시 센다
+   - 유효 임대 수 = 0. 확인 시각이 최대 임대 시간 이전이면 최대 임대 시간이 지난 뒤 다시 센다. 임대를 세기 전에 옛 릴레이가 새 임대를 받지 못하게 멈춘다(claim 중지 설정을 먼저 적용하고, 진행 중인 임대가 만료될 때까지 기다린다)
    - DEAD 목록 처리 결정 완료. 건별로 재처리·보류·폐기 중 하나를 기록한다. 재처리는 I-12 조건을 따른다
 4. **롤백 절차**:
    - 새 쓰기 시작 전: 창을 닫고 쓰기를 옛 저장소로 되돌린다. 옛 저장소 상태는 그대로다.
-   - 새 쓰기 시작 후: 옛 저장소로 되돌리지 않는다. 역방향 복제는 중복 기록과 Dual Write 위반(I-1)을 만들므로 금지한다. 새 저장소 쪽 발행 장애는 전진 복구로 처리한다.
+   - 새 쓰기 시작 후: 옛 저장소로 되돌리지 않는다. 역방향 복제는 중복 기록과 Dual Write 위반(I-1)을 만들므로 금지한다. 새 저장소 쪽 발행 장애는 전진 복구로 처리한다. 이 상태에서 할 수 있는 일은 전진 복구뿐이다(§9 위험).
 5. **새 저장소에서 생긴 미발행분**: 새 저장소의 릴레이가 같은 규칙(§3, §6)으로 집는다. 옛 저장소에서 옮긴 `event_id`와 겹치면 내용 지문 비교로 충돌을 거부한다.
 6. **dual-run은 추천하지 않는다**: 같은 업무 변경이 두 곳에 기록되면 Dual Write 금지(I-1)와 충돌한다.
 7. **전환 뒤 검증**: 옛 저장소 미발행 0, DEAD 처리 기록 완료, 소비자 중복 흡수 확인.
@@ -177,6 +184,8 @@ product_release_status: not_released
 - 정기 보정 주기가 지연 상한을 정한다. 주기를 짧게 하면 읽기 비용이 늘고, 길게 하면 알림이 늦는다.
 - 발행 확정 기록의 보존 기간은 감사·재현 요구와 I-12에 따라 달라진다. 짧으면 재생이 줄고, 길면 저장 비용이 늘며 ProcessedEvent 보존도 함께 늘려야 한다.
 - 상시 실행을 금지하면 실행 간격만큼 지연이 생긴다. 이 지연은 측정하지 않았다(NOT_RUN).
+- 새 쓰기 시작 뒤에는 전진 복구만 가능하다. 새 저장소에서 발행이 실패해도 옛 저장소로 되돌리면 그 사이 쓴 업무 변경이 옛 저장소에 없어 유실 또는 중복이 생긴다. 그래서 전환 전 검증(§8.3, §8.7)과 전환 창 길이 승인이 중요하다(N-3).
+- 소비자 보존 기간 D를 늘리면 ProcessedEvent 저장 비용이 늘고, 재발행 허용 기한(P + D − Q − 여유)도 함께 길어진다.
 
 ## 10. 추천 1개와 Owner가 정할 것
 
@@ -186,13 +195,13 @@ Owner가 정할 것(결정 목록):
 
 1. Streams 빠른 경로를 Notification에만 쓸지, 다른 DynamoDB Producer에도 열지(추천: Notification에만, 측정 뒤 확장)
 2. 정기 보정 주기(제안 10분, Streams 보존 24시간보다 짧아야 함)
-3. 발행 확정 기록의 보존 기간(제안 7일, ADR-0027 §4.6). 이 값을 바꾸면 I-12의 재전달 가능 기간도 함께 다시 계산한다
+3. 발행 확정 기록의 보존 기간(제안 7일, ADR-0027 §4.6). 이 값은 발행 확정 행의 재생 가능 기간만 정한다. I-12의 D와는 별개다. 재생 필요가 생기면 §8 전환과 DEAD 재처리의 기간 판정에 먼저 넣는다
 4. RDB 릴레이 실행 방식(Lambda 주기 실행 또는 Worker + JPA, ADR-0023 §8 적용 여부)
 5. 집합체 순서 정책: 이벤트 유형마다 상태 전체형인지 변화분형인지 분류하고, 변화분형의 보류 상한(건수·시간)을 정할 것
 6. 앞 버전 DEAD 때 상태 전체형 이벤트를 최신 버전으로 적용할지, 변화분형 이벤트의 정본 재조회 경로를 둘지
 7. 저장소 전환의 쓰기 중지 창 길이와 업무 영향 승인, 완료 조건(§8.3) 승인
-8. DEAD 보존 기간과 건별 재처리·폐기 승인 절차(§6, I-12)
-9. ProcessedEvent 보존 기간을 16일로 맞출지, 유형별 2차 멱등 키를 둘지. 추천: 16일을 기본으로 하고, 16일 뒤 재처리가 필요한 유형만 2차 키를 요구한다
+8. DEAD 재처리 허용 기한(추천: P + 14일, I-12의 산식 D = 30일, Q = 14일, 여유 2일)과 기한 밖 건의 처리(2차 멱등 키 근거가 있는 유형만 재처리, 나머지는 사람 확인), 건별 폐기 승인 절차
+9. 소비자 중복 기록 보존 기간 D를 30일로 할지(추천: 30일, 상세 설계 §6.3의 16일은 발효 때 고친다), 유형별 2차 멱등 키를 둘지. 추천: D = 30일로 두고, 허용 기한 밖 재처리가 필요한 유형만 2차 키를 요구한다
 10. ADR-0023 §8 Notification 한정 예외(ADR-0027 §4.4)를 일반 규칙으로 넓힐지. 추천: 넓히지 않고 Owner 확인 대기 상태를 유지한다
 
 ## 11. ADR-0023 §8·ADR-0027과의 관계
@@ -201,6 +210,7 @@ Owner가 정할 것(결정 목록):
 - ADR-0027 §4.4는 알림 파이프라인에 한정한 명시 예외(Owner 확인 대기)를 둔다. 이 문서는 그 예외를 일반화하지 않는다. 일반화는 §10의 결정 10이다.
 - ADR-0027의 Notification 설계(Streams 빠른 경로 + 10분 보정, 발행 확정 7일)는 이 문서의 불변식에 맞는다.
 - ADR-0027 §7과 DEC-199: 외부 발송의 unknown_outcome 자동 재발송 금지는 이 문서의 I-11과 §6에서 그대로 따른다.
+- 발효 때 함께 고칠 항목(이번 PR에서는 상세 설계를 바꾸지 않는다): 상세 설계 §6.3의 ProcessedEvent 16일과 §11.1 설명을 I-12의 산식(D, 추천 30일)으로 바꾼다. 16일은 큐 안 재전달만 다룬 값이며 산술도 맞지 않는다(4 + 14 + 2 = 20).
 - ADR-0029의 "결과를 모르는 실행은 자동 재실행하지 않는다" 원칙은 §6 결과 불명 처리와 같은 방향이다.
 
 ## 12. 구현 조각과 시험 목록
@@ -233,6 +243,7 @@ Owner가 정할 것(결정 목록):
 ## 13. 열린 설계 항목
 
 - UNKNOWN: TTL 삭제 지연의 수치(AWS 재확인 안 함)
+- UNKNOWN: redrive 이후 메시지 시각의 세부 동작은 redrive 문서의 보존 재설정 문구로만 확인했다. 실제 큐 시험은 하지 않았다(NOT_RUN)
 - UNKNOWN: 실제 부하와 보정 조회 비용(측정 없음, NOT_RUN)
 - UNKNOWN: RDB 실행 주체와 비용(결정 4)
 - UNKNOWN: 쓰기 중지 창의 실제 길이(측정 없음)
