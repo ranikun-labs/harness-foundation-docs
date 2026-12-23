@@ -20,7 +20,7 @@
 | 제안 | 경로 규칙, 읽기 계약, 교체 절차, IAM·KMS 규칙, Drift 검증, 서비스별 순서 | 제안 |
 | 미정 (Owner 결정 필요) | VPC Lambda의 SSM 접근 경로(IPv6 경로 검증 결과에 따라), VAPID 키 저장소 충돌, Lambda 캐시 TTL 값 | 미정 |
 
-충돌: 공통 알림 설계는 VAPID 개인키를 Secrets Manager에 두기로 한다 [docs/architecture/backend-service-foundation/shared-notification-detailed-design.md:664]. Owner 전략(SSM 기본)과 다르다. 이 계약은 Notification을 처음부터 새 계약으로 적용하되, VAPID는 자동 교체가 필요한지 판단한 뒤 Owner가 정한다(14절 결정 4).
+충돌: 공통 알림 설계는 VAPID 개인키를 Secrets Manager에 두기로 한다 [docs/architecture/backend-service-foundation/shared-notification-detailed-design.md:664]. Owner 전략(SSM 기본)과 다르다. 이 계약은 Notification을 처음부터 새 계약으로 적용하되, VAPID는 자동 교체가 필요한지 판단한 뒤 Owner가 정한다(13절 결정 4).
 
 ## 2. 분류와 단일 정본
 
@@ -43,7 +43,7 @@
 2. 둘 이상의 서비스가 공유하는가?
 3. 비밀인가?
 
-예외 제안: 코드와 함께 버전 관리되는 비밀이 아닌 값이 한 서비스에서만 쓰이면 Terraform 환경 변수로 둔다. Owner 기본값(일반 설정은 SSM String)과 다른 점이므로 Owner 결정 항목이다(14절 결정 1).
+예외 제안: 코드와 함께 버전 관리되는 비밀이 아닌 값이 한 서비스에서만 쓰이면 Terraform 환경 변수로 둔다. Owner 기본값(일반 설정은 SSM String)과 다른 점이므로 Owner 결정 항목이다(13절 결정 1).
 
 ## 3. 경로 규칙
 
@@ -79,6 +79,8 @@
 - 시작할 때 1회 주입한다. 값이 바뀌면 새 배포(새 태스크)로 반영한다.
 - 공통 모듈 `modules/ecs-service`는 SSM과 Secrets Manager ARN을 모두 받고 `ssm:GetParameters`를 허용한다 [구현 사실: platform-infra `modules/ecs-service/main.tf:93-104, :173`]. 주입과 권한은 이미 SSM을 받는다.
 - Secrets Manager 주소만 받도록 검사하는 위치는 SSM 주소도 받도록 바꾼다 (platform-infra origin/dev `6c386a7` 기준, Main 확인): `modules/ecs-service/variables.tf:63`(cloudflared), `environments/dev/platform/variables.tf:209`, `environments/dev/finance/variables.tf:33, :75, :97`, `environments/dev/carelog/variables.tf:83`, `modules/product-lambda/variables.tf:171`.
+- 위 목록 밖에 Secrets Manager 전용 검사가 더 있다(platform-infra origin/dev 기준, 확인 완료): `environments/dev/finance-bootstrap/variables.tf:47`(실행 비밀 목록), `environments/dev/release/carelog/variables.tf:72`(마이그레이션 비밀 이름 패턴), `environments/dev/platform/devai-grant-operator.tf:97`(이메일 HMAC 비밀). 이 세 곳은 용도를 확인한 뒤 SSM 허용 여부를 정한다(13절 결정 9). `environments/dev/finance/variables.tf:97`(공용 DB 관리 비밀)은 Secrets Manager 전용으로 둘지 같이 확인한다(13절 결정 9).
+- 이미 SSM을 허용하는 곳(변경 없음): `environments/dev/carelog/variables.tf:129`(runtime.secrets, Secrets Manager 또는 SSM ARN), `modules/product-lambda/variables.tf:189-190`(보호 참조, SSM ARN은 #key 없이 허용).
 
 ### 4.3 Lambda
 
@@ -87,11 +89,18 @@
     - Secrets Manager: `<secret ARN>[#<key>]`. `#key`는 선택이다. 생략하면 비밀 문자열 전체를 쓴다. `#key`가 있으면 JSON 비밀에서 그 키 하나를 고른다.
     - SSM SecureString: `arn:aws:ssm:<region>:<account>:parameter/ranikun/<env>/<service>/<key>` (`#key`는 쓸 수 없다. SecureString만 허용).
   - 읽기:
-    - SSM 참조만 `GetParameters`로 묶어 읽는다. 공식 API 문서([API_GetParameters](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParameters.html))의 `Names` 설명은 "names or Amazon Resource Names (ARNs)"라고 적는다. 따라서 이름 또는 ARN을 받을 수 있다. 응답은 알파벳 순서로 오므로 응답과 참조를 위치가 아니라 이름으로 정확히 대응시켜야 한다. 같은 문서의 `Names` 배열 크기는 최소 1개, 최대 10개다. 10개를 넘으면 나눠 읽는다.
+    - SSM 참조만 `GetParameters`로 묶어 읽는다. 공식 API 문서([API_GetParameters](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParameters.html))의 `Names` 설명은 "names or Amazon Resource Names (ARNs)"라고 적는다. `Names` 배열 크기는 최소 1개, 최대 10개다. 10개를 넘으면 나눠 읽는다. 응답은 알파벳 순서로 오므로 위치로 대응시키지 않는다.
+      - 요청: `WithDecryption=true`를 반드시 쓴다. 요청 항목은 참조 문자열 그대로의 ARN이다(이름으로 요청하지 않는다).
+      - 대조 기준은 ARN 하나로 정한다(이름 기준은 쓰지 않는다. 계정이 다른 같은 이름의 값이 섞이지 않게 하기 위해서다). 응답에 요청 ARN과 같은 ARN의 파라미터가 없으면 기동을 중단한다.
+      - `Type`이 `SecureString`이 아니면 기동을 중단한다.
+      - `InvalidParameters`가 비어 있지 않으면 기동을 중단한다.
+      - 오류 문구는 속성 이름과 다음 사유 문구만 쓴다: `parameter invalid or not found`(InvalidParameters에 있음), `missing in response or ARN differs`(응답에 없거나 ARN이 다름), `parameter is not a SecureString`(Type 불일치). 이 세 문구는 finance 구현(`611856206c`)과 같다. carelog·infra 구현 문구는 확인하지 못했다(15절).
+      - 구현과 문서가 다른 점: 현재 구현은 ARN 기준으로 맞춘다(finance `611856206c`). 이 문서의 기준과 같다. 다른 구현이 나오면 문서를 기준으로 고친다.
     - Secrets Manager 참조는 `GetSecretValue`로 읽는다. 같은 비밀은 `#key`가 달라도 한 번만 조회하고, 키별로 값을 꺼낸다.
   - 누락, 빈 값, placeholder 중 하나라도 있으면 기동을 실패시킨다. 오류에는 속성 이름만 쓴다. 참조 값, 파라미터 값, 값의 길이는 쓰지 않는다.
   - `APP_PROTECTED_VALUE_REFS` 자체에 비밀을 넣지 않는다. 참조는 위치 정보이므로 환경 변수에 둘 수 있다.
-  - SnapStart 함수는 5절 규칙을 따른다(4.3과 같은 기준).
+  - SnapStart 함수의 읽기 시점은 5절의 SnapStart 규칙을 따른다.
+  - 일반 설정(SSM String), 공용 경로(`/ranikun/<env>/shared/<key>`), 예외 경로(`/dev/platform/*`)는 이번 계약의 Lambda 읽기 범위 밖이다. 이유: 현재 `modules/product-lambda`의 SSM 읽기 권한은 보호 참조(SecureString ARN)만 허용한다(platform-infra `37044cf3`, `main.tf:58-63`). String 읽기 권한과 공용 경로 권한이 없다. Lambda 일반 설정은 지금 Terraform 환경 변수로 둔다(2.2절 예외 제안). 읽기 형식이 필요해지면 13절 결정 10번으로 올린다. 그때의 기준: 이름 목록에 있는 정확한 경로만, 값 형식은 String으로 확인, 와일드카드 금지.
 
 - 콜드 스타트 때 1회 읽고 메모리에 캐시한다. 요청마다 읽지 않는다.
 - TTL: 자동 교체되는 값(Secrets Manager 관리 교체)에만 둔다. 추천 값은 300초다. 이 300초 동안 옛 비밀번호가 실패하는 구간이 생길 수 있다. 인증 실패(DB 인증 오류 등)가 나면 캐시를 버리고 1회만 다시 읽은 뒤 요청을 재시도한다. 1회 재읽기 뒤에도 실패하면 실패로 응답한다.
@@ -123,9 +132,9 @@
 | DB 비밀번호 | 필요(계정 두 개) | 연결 풀을 끊지 않고 바꾼다 | 대체 계정에 새 비밀번호를 설정하고 서비스를 전환한 뒤 옛 계정을 바꾼다 |
 | 외부 API 키 | 보통 불필요 | 제공자 설정이 바로 반영된다 | 새 키 발급, 배포, 옛 키 폐기 |
 
-- SnapStart 함수: 5절 규칙을 따른다(4.3과 같은 기준). 초기화 때 읽은 비밀은 스냅샷에 남고, 새 버전을 게시하기 전까지 옛 값이 유지될 수 있다. 따라서 SnapStart 함수는 복원 뒤 첫 사용 때 읽는다(초기화 단계에서 비밀을 읽지 않는다). 교체 절차는 새 버전 게시와 확인을 거친 뒤 alias를 옮긴다. 제품 Lambda는 현재 SnapStart가 꺼져 있다(제품 인프라 문서 기준). 켜기 전에 이 규칙을 시험한다.
+- SnapStart 함수: 초기화 때 읽은 비밀은 스냅샷에 남고, 새 버전을 게시하기 전까지 옛 값이 유지될 수 있다. 따라서 SnapStart 함수는 복원 뒤 첫 사용 때 읽는다(초기화 단계에서 비밀을 읽지 않는다). 교체 절차는 새 버전 게시와 확인을 거친 뒤 alias를 옮긴다. 제품 Lambda는 현재 SnapStart가 꺼져 있다(제품 인프라 문서 기준). 켜기 전에 이 규칙을 시험한다.
 - **규칙 (비밀):** SecureString은 Terraform이 리소스로도 data source로도 읽지 않는다. 파라미터와 값은 운영 절차(운영자 역할의 CLI, 값 입력은 표준 입력이나 비밀 저장 도구)로 만든다. Terraform은 이름으로 조립한 ARN 참조와 IAM 정책만 관리한다. 이 구성은 Core DB 점검 구성의 선례를 따른다.
-- **규칙 (비밀이 아닌 String, 예: 적용 SHA):** Terraform 리소스로 만들 수 있다. 값이 state에 평문으로 남는다는 점을 감수한다. 파라미터는 placeholder로 만들고 `lifecycle { ignore_changes = [value] }`로 이후 값 변경을 무시한다. 이 방식은 비밀이 아닌 값에만 허용한다. 그래도 refresh 때 실제 값이 state로 읽혀 들어올 수 있다는 점을 전제로 한다.
+- **규칙 (비밀이 아닌 String, 예: 적용 SHA):** DEC-201 원문("Terraform은 리소스, 참조, IAM을 관리하고 값은 state에 넣지 않는다")을 기준으로 한다. 값은 운영 절차로 만들고 Terraform은 이름, 참조, IAM만 관리한다. placeholder와 `lifecycle { ignore_changes = [value] }`로 Terraform이 값을 만드는 방식은 값이 state에 남으므로 이 계약에서 쓰지 않는다. 이 방식을 허용할지는 13절 결정 8번으로 올린다.
 - **대안 (미확인):** write-only 인자로 값을 state에 남기지 않는 방식은 이 저장소가 쓰는 Terraform 버전과 provider 버전에서 지원되는지 확인하기 전까지 UNKNOWN이다. 확인 전에는 쓰지 않는다.
 - 값 변경 기록은 운영자 절차 기록에 남긴다. 기록에는 값을 쓰지 않는다.
 - 키가 노출됐다고 의심되면 즉시 교체하고 옛 값을 폐기한다. 함께 받는 기간이 있는 값은 기간을 짧게 줄인다.
@@ -152,11 +161,11 @@
 
 ## 8. Drift와 필수 값 검증
 
-- 정본: 설정 목록 파일 1개(이름, 분류, 서비스, 필수 여부, 빈 값 금지 여부). 저장 위치는 각 저장소의 설정 디렉터리다.
+- 정본: 설정 목록 파일 1개(8.1절의 여덟 필드). 저장 위치는 각 저장소의 설정 디렉터리다.
 
 ### 8.1 설정 목록 파일 최소 형식 (제안)
 
-필드는 일곱 개로 고정한다.
+필드는 여덟 개로 고정한다.
 
 | 필드 | 값 | 예 |
 |---|---|---|
@@ -167,6 +176,7 @@
 | `source_kind` | `ssm-string`, `ssm-securestring`, `secrets-manager`, `github-variable`, `terraform-env` | `ssm-string` |
 | `required` | `true` 또는 `false` (빈 값 금지 여부는 required와 같다) | `true` |
 | `copies` | 이 이름을 복제해 둔 파일 경로 목록(저장소 상대 경로) | `["infra/env/dev/example/variables.tf"]` |
+| `readers` | 이 값을 읽는 서비스 이름 목록. 공용 경로 값은 readers가 비면 검사 실패 | `["example-service"]` |
 
 금지: 값, 계정 번호, 실제 ARN의 계정 부분, 호스트 주소의 실제 값. 예시 파일에도 실제 값을 쓰지 않는다.
 
@@ -178,6 +188,7 @@
   source_kind: ssm-string
   required: true
   copies: ["infra/env/dev/example/variables.tf"]
+  readers: ["example-service"]
 - name: example-db-password
   class: secret
   service: example-service
@@ -185,6 +196,7 @@
   source_kind: ssm-securestring
   required: true
   copies: []
+  readers: ["example-service"]
 - name: example-app-version
   class: deploy-metadata
   service: example-service
@@ -192,13 +204,14 @@
   source_kind: ssm-string
   required: false
   copies: []
+  readers: ["deploy-workflow"]
 ```
 
 - CI는 다음 셋을 목록과 대조한다.
   1. 코드의 필수 이름(읽는 곳)
   2. Terraform 참조(파라미터 리소스와 참조 이름)
   3. Cloudflare 빌드 필수 값(웹 빌드 변수)
-- 불일치 종류: 목록에 있는데 코드가 안 읽음, 코드가 읽는데 목록에 없음, 참조가 없음, 목록에 필수인데 참조가 빈 값. 불일치가 있으면 CI를 실패시킨다.
+- 불일치 종류: 목록에 있는데 코드가 안 읽음, 코드가 읽는데 목록에 없음, 참조가 없음, 목록에 필수인데 참조가 빈 값, 공용 값인데 readers가 비어 있음. 불일치가 있으면 CI를 실패시킨다.
 - 첫 대상: 여러 곳에 복제된 표 이름과 발급자 주소(예: 발급자 주소가 여러 함수와 웹에 복제됨). 복제 목록을 한 곳으로 모은다.
 - 새 프레임워크는 만들지 않는다. 기존 CI에 검사 스크립트 한 개를 더한다.
 - 존재 확인은 값 없이 이름 메타데이터로만 한다(파라미터 목록 조회처럼 값을 반환하지 않는 호출). CI와 기동 검사 모두 값을 읽지 않는다. 값이 비었는지, placeholder인지는 서비스 기동 때 값을 읽은 뒤 검사한다(4.1).
@@ -214,7 +227,7 @@
 
 ### 9.2 Core·Finance 전환 순서
 
-1. 파라미터와 권한을 준비한다. SecureString 값은 운영 절차로 넣고(Terraform 밖), 비밀이 아닌 String은 placeholder로 만든다. 배포는 아직 옛 Variable을 쓴다.
+1. 파라미터와 권한을 준비한다. SecureString 값은 운영 절차로 넣고(Terraform 밖), 비밀이 아닌 String의 생성 방식은 13절 결정 8번에 따른다. 배포는 아직 옛 Variable을 쓴다.
 2. 실제 DB 적용 사실을 먼저 확인한다. 확인한 뒤에만 값을 기록한다.
    - Core: V4~V6 적용은 보류 중이다. 적용하기 전에는 값을 기록하지 않는다.
    - Finance: 실제 V1~V5 적용을 확인한 뒤에만 값을 기록한다.
@@ -276,14 +289,17 @@
 5. 기존 예외 경로: `/dev/platform/*` 형식을 지금 옮길지. 추천: 옮기지 않고 기존 예외로 등록한다. 옮길 때는 3절 절차를 따른다.
 6. Dev AI 전환 시점: 합의 뒤 어느 시점에 할지. 추천: 마지막 서비스로 둔다. Dev AI 담당과 날짜를 합의한 뒤에만 한다.
 7. 값 목록 정본 위치: 각 저장소의 설정 디렉터리 또는 이 계약 저장소. 추천: 각 제품 저장소에 두고 이 계약 저장소는 규칙만 둔다.
+8. 비밀이 아닌 String의 state 저장: Terraform으로 값을 만들어 state에 남길지. DEC-201 원문은 값을 state에 넣지 않는다. 추천: 허용하지 않는다. 값은 운영 절차로 만들고 Terraform은 이름, 참조, IAM만 관리한다. 버리는 것: Terraform만으로 끝나는 편의와 값 drift 감지(값 변경은 운영 절차 기록으로 남긴다).
+9. Secrets Manager 전용 검사 위치 4곳(`finance-bootstrap/variables.tf:47`, `release/carelog/variables.tf:72`, `platform/devai-grant-operator.tf:97`, `finance/variables.tf:97`)의 SSM 허용 여부. 추천: 용도별로 확인해 SSM이 맞는 곳만 연다. 공용 DB 관리 비밀은 Secrets Manager 전용으로 둔다. 버리는 것: 한 번에 모든 위치를 바꾸는 단순함.
+10. Lambda 일반 설정(SSM String)과 공용 경로 읽기: 추천: 이번 계약 범위 밖으로 두고 필요가 생기면 별도 설계한다(String 읽기 권한과 공용 경로 권한 추가 포함). 버리는 것: 공용 값을 Lambda에서 바로 읽는 편의.
 
 ## 14. 구현 조각 (순서)
 
-이전 PR(Finance #91, Carelog #117, infra #145)은 Secrets Manager ARN을 Lambda에 전달하는 변경이다. 이 PR들이 병합된 뒤 SSM 주소를 더한다.
+구현 근거 PR(Finance #92 `611856206c`, Carelog #118 `059c54ec59`, infra #149 `37044cf3`)은 Lambda 보호 참조에 Secrets Manager ARN과 SSM 참조를 받게 하는 변경이다. Carelog `059c54ec59`는 로컬 저장소에서 찾지 못해 내용 대조를 NOT_RUN으로 둔다(15절). 이 PR들이 병합된 뒤 SSM 주소를 더한다.
 
-1. 계약 발효 결정(Owner)과 DEC-201 기록.
+1. 계약 발효 결정(Owner, 13절 결정 1~10)과 발효 DEC 기록 한 줄. DEC-201은 전략 방향 상태로 이미 기록돼 있다.
 2. 설정 목록 파일 형식과 CI 검사 스크립트(8절). 첫 대상은 복제된 표 이름과 발급자 주소.
-3. platform-infra: 4.2절의 Secrets Manager 전용 검사 위치 일곱 곳(파일 다섯 개)을 SSM 주소도 받게 바꾼다. 실패 동작 정리(9.1).
+3. platform-infra: 4.2절의 Secrets Manager 전용 검사 위치(목록 7곳과 추가 확인 4곳, 13절 결정 9)를 용도별로 SSM 주소도 받게 바꾼다. 실패 동작 정리(9.1).
 4. plan 역할 이름 목록 갱신 절차를 먼저 적용한 뒤 파라미터 리소스 추가(6절 제약).
 5. Lambda 읽기 코드: 콜드 스타트 1회 읽기, 캐시, 기동 실패 규칙(4.3). Finance 첫 대상.
 6. VPC 경로 검증(7절). 결과에 따라 엔드포인트 결정.
@@ -292,12 +308,12 @@
 
 ## 15. 확인하지 못한 것 (UNKNOWN)
 
-- GetParameters 이름 개수 한도 10개와 이름·ARN 입력 가능 여부: 공식 문서 확인됨(4.3 참조).
 - CloudTrail 기록 세부(보존, 값 노출 여부): 위 URL 확인 결과 UNKNOWN.
 - IPv6 egress-only 경로의 실제 동작(미검증).
 - Lambda 콜드 시작 실측(내부 조사의 0.5초는 로컬 근사, DEV 재측정 필요).
 - Java 확장과 SSM 읽기의 영향(미확인).
 - Carelog 인증서 묶음 크기(4KB 한도 대비, 값을 읽어야 알 수 있음).
+- Carelog 구현 커밋 `059c54ec59`와 carelog·infra 오류 문구의 내용 대조: 로컬 저장소에서 찾지 못해 NOT_RUN.
 - EC2 대상 서비스 목록.
 - GitHub Variables와 Secrets의 현재 목록(UNKNOWN).
 - 2026-12-15·12-21 논의 기록은 찾지 못했다.
