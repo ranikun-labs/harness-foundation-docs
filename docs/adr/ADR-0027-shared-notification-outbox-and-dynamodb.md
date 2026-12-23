@@ -118,9 +118,10 @@ product_release_status: not_released
 
 - 최종 HEAD 독립 검수 PASS 기록(Writer 자체 검증은 독립 검수가 아니다)
 - 이 변경(distributed-consistency-policy §5 DynamoDB Outbox 추가 포함)의 병합과, 병합 뒤 발효 기록 커밋으로 `effective_from` 기록 및 `decision_status`를 `proposed`(승인 대기)에서 `accepted`로 바꾼다
-- ADR-0023 §8 예외(§4.4)에 대한 Owner 확인 대기를 해소한다. ADR-0023에는 상호 참조 주석만 추가했고 본문 정합 개정은 별도 PR이다. 이 확인 전에는 발효하지 않는다
+- ADR-0023 §8 예외(§4.4)는 Owner가 2026-12-24에 Shared Notification 한정으로 승인했다(DEC-208, 충족). ADR-0023에는 상호 참조 주석만 있고 본문은 바꾸지 않는다
 - 결정 11 중 계정 단위 평판 위험 수용을 Owner가 확인한다(O-14). 확인 전에는 그 부분을 승인으로 읽지 않는다
 - 발효 뒤 RPL-579·580·581·585·590 구현을 진행한다. Identity 계약 개정, IAM, Gate 1 SQS Dev 생성은 여전히 별도 선행 승인·Gate 대상이다
+- 2026-12-24 점검: 위 조건 가운데 ADR-0023 §8 예외는 충족이다. 독립 검수 PASS 기록, 이 변경의 main 반영, O-14(계정 단위 SES 평판 위험 수용)는 미충족이다. 따라서 이 ADR은 아직 발효하지 않는다(decision_status: proposed 유지, effective_from null)
 
 ## 3. Context
 
@@ -194,7 +195,7 @@ Producer 트랜잭션 + Outbox
 
 - Consumer와 Dispatch는 Lambda를 우선한다.
 - 상시 서버, 상시 Worker, ECS 상시 Task는 도입하지 않는다.
-- ADR-0023 §8의 "내부 Job = Spring Boot Application Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)에 적용하지 않는다. 이 ADR의 명시적 예외다(제안값, Owner 확인 대기). 근거: 공통 Outbox 모듈이 이미 DynamoDB Adapter와 실행기로 이 방식이다.
+- ADR-0023 §8의 "내부 Job = Spring Boot Application Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)에 적용하지 않는다. 이 ADR의 명시적 예외다(2026-12-24 Owner 승인, DEC-208, Shared Notification 한정). 근거: 공통 Outbox 모듈이 이미 DynamoDB Adapter와 실행기로 이 방식이다.
 - 주력 경로(DynamoDB)의 Lambda는 VPC 밖에서 돌며 VPC 고정비가 없다.
 - 전환기 Aurora Relay의 접근 방식은 A·B·C 중 C(Producer 앱 안 보정)가 제안 기본값이다. SQS Interface Endpoint 고정비는 방식 A에서 생긴다(상세 설계 §3.9, Drift D6).
 
@@ -245,7 +246,7 @@ Producer 트랜잭션 + Outbox
 | ADR-0015 §7.6 | 확장 | Outbox를 모든 Event에 강제하지 않는 원칙을 그대로 따른다. 알림 Producer는 Criticality 분류에 따라 Outbox를 쓴다 |
 | ADR-0020 | 확장 | Producer Outbox를 Producer Schema에 둔다는 원칙을 DynamoDB Producer에도 같은 소유권으로 확장한다. 대체하지 않는다 |
 | ADR-0021 §6.9 | 확장 | Producer-owned Outbox 원칙을 알림 Producer에 적용한다. Shared Audit 의미와 Ledger는 변경하지 않는다 |
-| ADR-0023 | 확장, 단 §8 실행 모델은 예외 | §8의 "내부 Job = Spring Boot Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)에 적용하지 않는다. §4.4의 명시적 예외(제안값, Owner 확인 대기)로 처리한다. ADR-0023에는 상호 참조 주석만 추가했고 본문 정합 개정은 후속 PR이다. SQS Provider·DLQ 계약은 그대로 적용. Gate 1 Dev Queue 생성은 별도 승인 대상이다 |
+| ADR-0023 | 확장, 단 §8 실행 모델은 예외 | §8의 "내부 Job = Spring Boot Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)에 적용하지 않는다. §4.4의 명시적 예외(2026-12-24 Owner 승인, DEC-208)로 처리한다. ADR-0023에는 상호 참조 주석만 추가했고 본문 정합 개정은 후속 PR이다. SQS Provider·DLQ 계약은 그대로 적용. Gate 1 Dev Queue 생성은 별도 승인 대상이다 |
 | DEC-093 (V2 상태 저장소 DynamoDB, 계정 정본 복제 금지) | 준수 | 계정 정본을 복제하지 않는다. 발송 직전 Identity 내부 조회(참조)로 확인한다(결정 12 승인, 2026-12-23. 연락처 사본 금지 해석은 확인 필요) |
 | ADR-0025 (dev 반영, document_status proposed, decision_status accepted_with_constraints) | 재검토 조건 | 설계는 DynamoDB 중심 방향과 같은 방향이다. 이 방향이 바뀌면 재검토한다. 발효 여부에 의존하지 않는다 |
 | ADR-0026 (dev 반영, document_status proposed, decision_status accepted_with_constraints) | 재검토 조건 | Carelog·Finance의 Aurora 유지 여부가 바뀌면 Producer Outbox 위치를 재검토한다 |
