@@ -77,7 +77,7 @@ source_inputs:
 | H2. 목록 밖 파일(다른 세션의 dirty 파일)을 PR에 섞지 않음 (Git / GitHub 작업 원칙) | 6 (상시 문서) | `.github/PULL_REQUEST_TEMPLATE.md` 체크박스만 있음 | 약속뿐 | 보통 | 층 2: PR 변경 파일 목록과 본문 목록 대조 |
 | H3. 하네스 산출물 등록 cascade (`MINE.md` 등, 하네스 용어 cascade) | 2 (CI) + 3 (스크립트, 수동) | 스킬 등록은 H1의 `validate-source`가 `MINE.md`를 다시 만들어 불일치를 막는다. 스킬이 아닌 산출물은 `scripts/cascade-check.sh`가 검사하지만 CI·훅·`setup.sh`에서 호출하지 않는다 (수동 실행) | 일부 | 보통 | 층 2: baseline workflow 또는 pre-commit에 `cascade-check.sh` 연결 |
 | S1. 비밀값·credentials 커밋 금지 (Execution Policy, 보안) | 1 (`.gitignore`) + 2 | `.gitignore`: `.env`, `*.credentials.json`, `profiles/local/` 등 파일 이름 기반. 파일 내용 secret 스캔 workflow 없음 | 일부 | 높음 | 층 2: secret 스캔 CI 추가 (도구·정책 결정 필요) |
-| S2. 민감정보가 든 문서(가격 전략·AI 원가 목표·매출 계획 등 비공개 사업 정보, 비공개 결정, 개인 정책, 고객 정보)를 공개 저장소에 커밋 금지 (문서 산출물 추적 정책, 아래 "S2 기준의 발효 조건") | 6 (상시 문서) | `.gitignore`에 `docs/strategy/`, `docs/internal/`, `docs/roadmap-private/`만 있음. 가격·사업 문서 패턴 없음. 내용 검사 없음 | 약속뿐 | 높음 | 층 1: pre-commit 경로 차단 또는 층 2: 금칙 경로·문구 검사 |
+| S2. 내부 계획·가격·비공개 결정을 공개 저장소에 커밋 금지 (문서 산출물 추적 정책). DEC-198 발효와 `harness.md` 변경 뒤 민감정보 기준으로 전환 예정(아래 "S2 기준의 발효 조건") | 6 (상시 문서) | `.gitignore`에 `docs/strategy/`, `docs/internal/`, `docs/roadmap-private/`만 있음. 가격·사업 문서 패턴 없음. 내용 검사 없음 | 약속뿐 | 높음 | 층 1: pre-commit 경로 차단 또는 층 2: 금칙 경로·문구 검사 |
 | S3. 파괴적 명령은 승인 없이 실행 금지 (Execution Policy) | 6 (상시 문서) | `.claude/settings.json` deny는 git push·merge 명령만 있음. `rm -rf`, `git reset --hard` 등 차단 없음. 실행 확인은 런타임 권한 기본값에 의존 | 약속뿐 | 높음 | 층 1: PreToolUse 훅에서 파괴적 명령 패턴을 승인 전 차단 (티켓 필요) |
 | O1. 승인 없는 고비용 모델로 대체 금지 (모델 정책, F4·역할 격리) | 2 (CI) | `.github/workflows/rpl-116-agent-manifest-guard.yml`, `scripts/lib/agent-manifest-guard.mjs`. 모델 정책 검사는 `requireModelPolicy`를 명시할 때만 켜진다(기본 꺼짐). 실제 런타임 모델은 검증 불가라고 주석에 적혀 있음 | 일부 | 보통 | 층 2: 정책 검사를 기본 활성화 (RPL-116 범위) |
 | O2. 결과가 불명확하면 자동 재시도 금지, Writer 종료 시 Resume 또는 BLOCKED (F4·역할 격리) | 3 (스크립트) + 5 (스킬) | Codex Writer 실행기 `scripts/cross-runtime-codex-run.mjs`: 실패 기록이 중단·재검토 상태이거나 기록을 읽지 못하면 실행 전에 거부한다. Claude 하위 에이전트의 재시도를 막는 장치는 찾지 못했고 `adaptive-goal-closure` 스킬 절차를 따른다 | 일부 | 보통 | Claude 위임 경로에도 재시도 상한과 중단 조건 추가 |
@@ -89,9 +89,9 @@ source_inputs:
 
 ### S2 기준의 발효 조건
 
-S2의 민감정보 기준은 [결정 기록](../decisions/decision-log.md)의 DEC-198을 따른다. 일반 로드맵과 기술 설계는 민감정보가 없으면 공개할 수 있다는 기준이다.
+S2가 전환할 민감정보 기준은 [결정 기록](../decisions/decision-log.md)의 DEC-198에 있다. 일반 로드맵과 기술 설계는 민감정보가 없으면 공개할 수 있다는 기준이다.
 
-- 아직 발효 전이다. DEC-198과 DEC-128의 2026-12-22 확정본이 모두 `main`에 반영돼야 효력이 생긴다. `dev` 병합은 발효가 아니다.
+- 이 기준은 DEC-198과 DEC-128의 2026-12-22 확정본, 두 기록이 모두 `main`에 있을 때만 효력이 있다. `dev` 병합은 발효가 아니다.
 - 발효한 뒤에도 oh-my-ai `instructions/harness.md`의 문구가 바뀌기 전에는, 내부 계획 문서를 종류째로 커밋하지 않는 기존 문구를 따른다.
 - 기본 ignore, 검수, Owner 확인은 그대로다. S2의 상태(약속뿐)와 위험도도 바뀌지 않는다.
 
@@ -108,7 +108,7 @@ S2의 민감정보 기준은 [결정 기록](../decisions/decision-log.md)의 DE
 
 | 순위 | 규칙 | 위험도 | 옮길 층 | 연결 |
 |---|---|---|---|---|
-| 1 | S2. 민감정보가 든 문서의 공개 커밋 금지 | 높음 | 층 1 pre-commit 경로 차단 + 층 2 금칙 경로 검사 | 티켓 미정 |
+| 1 | S2. 내부 계획·가격 정보의 공개 커밋 금지 (DEC-198 발효와 `harness.md` 변경 뒤 민감정보 기준으로 전환 예정) | 높음 | 층 1 pre-commit 경로 차단 + 층 2 금칙 경로 검사 | 티켓 미정 |
 | 2 | S3. 파괴적 명령의 승인 없는 실행 | 높음 | 층 1 PreToolUse 훅: 파괴적 명령 패턴 차단 | 티켓 미정 |
 | 3 | H2. 목록 밖 파일을 PR에 섞지 않음 | 보통 | 층 2: PR 변경 파일 목록과 본문 목록 대조 | 티켓 미정 |
 | 4 | C5. AI가 새 세션을 직접 만들지 않음 | 보통 | 층 4: 세션 생성 도구 제한 | 티켓 미정 |
