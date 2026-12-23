@@ -10476,6 +10476,87 @@ partial_supersedes:
 
 ---
 
+## DEC-188 — 2026-12-23 Finance 저널과 Carelog 제품 데이터를 DynamoDB로 옮기는 설계를 승인하고, Carelog 계정 표를 PostgreSQL에 두는 것은 임시 단계로 정한다 (RPL-566)
+
+**Status:** accepted_with_constraints (설계 방향, Owner 2026-12-23 승인). 구현 완료, 코드 병합, 배포, 데이터 전환, 비용 절감을 뜻하지 않는다. AWS Apply, DB 전환(Cutover), 실제 데이터 삭제, 운영 배포는 승인하지 않았다.
+**Owner / scope:** 전 서비스 서버리스 전환 중 Finance 저널, Carelog 제품 데이터, Identity 제품 연결 순서, Core V4~V6 보류
+**Decision date:** 2026-12-23
+**Approval source:** 2026-12-23 Owner 결정(Capability Main 세션 입력, Main 세션 전달). 아래 결정 문장은 전달된 요지이며 Owner 원문 인용이 아니다. 티켓: [RPL-566](https://ranikunlabs.atlassian.net/browse/RPL-566) (전 서비스 서버리스 전환).
+Jira: RPL-566 (관련 RPL-607, RPL-424, RPL-564, RPL-548)
+관련: DEC-108, DEC-117, DEC-151, DEC-171, DEC-178, DEC-185, DEC-186, "DEC-번호 미정 — 2026-12-20 장기 목표"(RPL-566)
+
+해결할 문제: 장기 목표는 모든 서비스를 Lambda와 DynamoDB로 옮기는 것이다. 제품별로 무엇을 먼저 옮기고, 무엇을 임시로 남기고, 언제 Aurora를 없앨 수 있는지가 정해져 있지 않았다.
+
+결정:
+
+1. **Finance 저널**
+   - DynamoDB 전환 설계를 승인한다. 기존 DEV 설정을 다시 쓴다.
+   - 쓰기 상한 100, AWS 소유 키, 35일 복구, 삭제 방지는 아직 확정이 아니다. 처리량, 비용, 복구 요구와 대조한 뒤 확정한다.
+2. **Carelog 제품 데이터**
+   - DynamoDB 전환과 Carelog 전용 암호화 키 사용을 승인한다.
+   - 계정 표 5개를 PostgreSQL에 두는 것은 임시 단계다. 최종 목표는 Aurora 제거다.
+   - 실고객 0건 확인만으로 기존 데이터를 지우지 않는다. 이전의 "0건이면 비운다" 제안은 채택하지 않는다.
+3. **Identity 제품 연결**
+   - Finance를 먼저 연결하고 Carelog를 다음에 연결한다(설계 문서의 O-2).
+   - 로그인 때 Carelog 클레임 호출은 유지한다(설계 문서의 O-6 추천안. 같은 추천안 묶음으로 승인).
+   - 에픽 → dev 승인 경계는 그대로 둔다.
+4. **Core V4~V6**
+   - 적용은 계속 보류하고 배포 보호 장치를 유지한다.
+   - Dev AI 최초 실사용을 Core 배포에 묶지 않는다.
+
+Carelog의 Aurora 최종 제거 조건 (모두 충족해야 한다):
+
+- Identity의 Carelog 연결이 끝났다.
+- 기존 로컬 매니저 이전이 끝났다.
+- 인증 요청이 모두 플랫폼으로 간다.
+- 관찰 기간이 지났다.
+- 백업이 있고, 복원되는 것을 확인했다.
+- 별도 Owner 승인을 받았다.
+
+승인하지 않은 것:
+
+- AWS Apply.
+- DB 전환(Cutover).
+- 실제 데이터 삭제.
+- 운영 배포.
+
+DEC-151과의 관계 (부분 대체):
+
+- 대체: "Finance·Carelog는 당분간 Aurora 유지" 중 Finance 저널과 Carelog 제품 데이터의 목표 저장소. DynamoDB 전환을 설계 방향으로 한다.
+- 유지: 실제 전환 전까지 두 제품의 운영은 Aurora 그대로다. Finance 저널 밖의 영역은 이 기록이 정하지 않는다. DEC-151의 나머지 항목도 그대로다.
+
+DEC-171과의 관계 (부분 대체):
+
+- 대체: "Aurora PostgreSQL은 제품별 비즈니스 데이터 중심으로 유지한다" 중 Finance 저널과 Carelog 제품 데이터의 목표 저장소.
+- 유지: 실제 전환 전까지의 운영 기준, 회원 데이터 정본 통합, 공통 Identity 방향.
+
+DEC-108·DEC-117과의 관계 (대체 없음):
+
+- 두 기록의 KMS 키 개수는 Platform V2 인증 범위의 결정이다. 그 범위의 키는 Snapshot용 1개로 유지한다.
+- Carelog 전용 키는 Carelog 제품 데이터용이다. 플랫폼 인증 키와 별도이고, 그 개수에 넣지 않는다.
+
+그 밖의 관계:
+
+- 2026-12-20 장기 목표 기록(RPL-566)을 제품별로 구체화한다. "실제 전환·복구 검증 전 제거 금지"는 그대로다.
+- DEC-178의 에픽 → dev 별도 승인과 DEC-186의 병합 경계는 바뀌지 않는다.
+- ADR-0025와 ADR-0026의 본문, 상태, 발효 조건은 바꾸지 않는다.
+
+결정하지 않은 것:
+
+- Finance 저널 설정 네 가지의 확정 값.
+- Carelog의 암호화 대상 범위와 키 관리 방식.
+- 관찰 기간의 길이, 전환 일정, 제거 일정.
+- V4~V6의 적용 시점과 방식.
+
+위 O-2와 O-6은 Identity 전체 이관 문서의 번호다. 인증 계약의 O-2·O-6과 다른 항목이다. 이 문서는 에픽 브랜치 `epic/RPL-559-identity-dynamodb`에 있고 dev에는 아직 없다. 그래서 링크하지 않는다.
+
+affected_docs: [docs/decisions/decision-log.md]
+partial_supersedes:
+  - DEC-151 (Finance 저널과 Carelog 제품 데이터의 목표 저장소만. 실제 전환 전 운영은 유지)
+  - DEC-171 (Finance 저널과 Carelog 제품 데이터의 목표 저장소만. 나머지는 유효)
+
+---
+
 ## DEC-번호 미정(RPL-450) — 2026-12-19 IP 단위 요청 제한 카운터는 Redis 가 아니라 DynamoDB identity 테이블에 둔다 (RPL-450)
 
 **Status:** 제안 (Main 기술 판단 2026-12-19, Owner 확인 전). 계약 발효·구현 승인·운영 반영이 아니다.
