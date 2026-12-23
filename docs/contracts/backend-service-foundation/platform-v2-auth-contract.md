@@ -2419,6 +2419,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | `accountId`(S), `clientId`(S), `resource`(S), `scope`(S) | S | §4.7 레코드 필드. 토큰 레코드에 둔다 |
 | `grantId`(S) | S | 토큰 레코드에 있다. Grant 레코드에는 없다. `grantId-index` 의 키. `RevokeRetry` 표식에는 두지 않는다(M-10 해소, 2026-12-10). 표식이 이 인덱스에 섞여 정리 질의에 걸리지 않도록 같은 값을 `retryGrantId`(S)로 쓴다 |
 | `retryGrantId`(S), `attempts`(N), `nextAt`(N), `lastError`(S), `stuckLoggedAt`(N), `createdAt`(N) | S·N | `RevokeRetry` 표식 전용. 다른 레코드에는 두지 않는다. `attempts`: 정리 실패 횟수. `nextAt`: 다음 재시도 시각(서버 시계 epoch 초). `lastError`: 마지막 실패의 분류 코드(원문·토큰 값 금지). `stuckLoggedAt`: `revoke_retry_stuck` 로그를 남긴 시각(§17.2.c 확정 규칙, 한 번만 남기는 기준). `createdAt`: 표식 생성 시각(서버 시계, 추적용. ttl 계산에 쓰지 않는다) |
+| `cleanupAfter`(S) (RevokeRetry) | S | `RevokeRetry` 표식 전용. sparse(선택). 토큰 정리가 한 번에 끝나지 않을 때 마지막으로 본 토큰 레코드의 `pk`(해시이며 원문이 아니다). 다음 실행이 그 뒤부터 이어서 정리한다. Grant 폐기가 확정된 뒤의 정리에만 쓰고 폐기나 토큰 유효성 판정에는 쓰지 않는다. 정리가 끝나면 표식과 함께 사라진다. 폐기 순서와 보장은 바뀌지 않는다(RPL-448) |
 | `payload`(M) | M | oidc-provider 페이로드. `jti` 는 원문을 저장하지 않고 해시로 치환한다(§4.7) |
 | `issuedAt`(N), `expiresAt`(N) | N | 서버 시계 epoch 초. 판정은 이 값으로 한다(§4.7 검증 2·3단계) |
 | `consumed`(N) | N | 소비 시각. sparse |
