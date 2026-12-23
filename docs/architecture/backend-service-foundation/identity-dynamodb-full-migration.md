@@ -77,7 +77,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | G-5 | 로그인 잠금(실패 횟수 제한) | Aurora에 없음(`IdentityCredentialAdapter.java:40-56`에 카운터 없음). Dev AI는 `LOGINFAIL` 카운터 있음 | `ACCT#<id>/LOGINFAIL`, 익명 카운터 키(HMAC) | 존재 여부 누설 방지 응답 하한 | 중간. 일반 경로에 잠금을 넣으면 동작 변화. 빼면 Dev AI와 불일치 |
 | G-6 | 외부 계정(Kakao) | Aurora `external_identities` UNIQUE(provider, subject) | `EXT#<provider>#<subject>/OWNER` + 역참조 `ACCT#<id>/EXT#...` | provider·subject 유일. 계정 존재 조건 | 중간. Google은 이미 있음 |
 | G-7 | 비밀번호 변경 | Aurora `password_credentials`, `credential_revision` (F3) | `ACCT#<id>/CRED#PASSWORD` 조건부 Update(`credentialRevision` 조건). 세션 회수 마커 동반 | 변경 후 기존 세션 회수 | 중간. Dynamo 구현 없음 |
-| G-8 | 제품 클라이언트 검증 | Aurora `product_clients`(시드 2행) | 설정 항목(예: `PRODUCT#CLIENT/<clientId>` 또는 설정 파일). 읽기 전용 | `client_id` 형식, product·channel 허용값 | 낮음. 키 형식과 시드 이전 방법 결정 필요 |
+| G-8 | 제품 클라이언트 검증 | Aurora `product_clients`(시드 2행) | 없음. 코드에 정한 목록을 쓰고 저장하지 않는다([매핑 명세](identity-dynamodb-mapping-spec.md) §1.5a) | `client_id` 형식, product·channel 허용값 | 낮음. 전환 전에 실제 행과 코드 목록을 비교한다 |
 | G-9 | Carelog 가입 saga | Aurora `carelog_registration_operation`(상태 PENDING/COMPLETED/CONFLICT) | 가입 예약 항목 + 완료 조건부 Update. 외부 Carelog 호출 전후 상태 | 한 계정당 예약 1개. 충돌은 CONFLICT로 고정 | 높음. Carelog 제품 데이터 의존(F14). 범위 결정 전 착수 불가 |
 | G-10 | Finance 참조 가입 | Aurora 계정 + 가입 여부(F11) | `ACCT#<id>/ENT#FINANCE_HARNESS`(확정 2026-12-22, 계약 부록 R.2) | `GRANTED`일 때만 통과. 가입·이전 재실행이 회수된 자격을 되살리지 않음. 계정 상태 ACTIVE 조건 | 높음. Finance 제품 DB와 정합성 |
 | G-11 | 공유 가입(멱등·재발급·세대) | Aurora `shared_signup` + JDBC (F12, 계약 §3.11) | `SIGNUP#<applicationId>/APP`(통합 설계 §4.2). 세대·해시·HMAC 조건부 Update | 멱등. 세대 단조. 계정 ID 유일 | 높음. 계약 §3.11 TBD 항목 다수(계약 §3.11.9) |
@@ -99,7 +99,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | U-5 | 자격 확인·잠금 일반 경로 연결 + 응답 하한 | O-5 | 없는 ID와 틀린 비밀번호의 응답 형태 동일. 실패 카운터 상한 후 잠금 |
 | U-6 | 로그아웃·차단 경로: 마커 기반 회수, Redis blacklist 대체 | O-3 | 계약 §9 순서 시험. 차단 후 refresh 거부 |
 | U-7 | Kakao 외부 계정 Dynamo 어댑터 + 비밀번호 변경 Dynamo 어댑터 | O-8 | EXT# 유일성, 역참조 일치. 비밀번호 변경 시 세션 회수 |
-| U-8 | 제품 클라이언트 설정 이전과 Carelog·Finance·shared signup 가입 흐름 | O-2, O-6, O-8 | 범위 결정에 따라 개별 PR. 각 흐름의 계약 시험 통과 |
+| U-8 | 제품 클라이언트를 코드 목록으로 확인(저장하지 않음, 매핑 명세 §1.5a)과 Carelog·Finance·shared signup 가입 흐름 | O-2, O-6, O-8 | 범위 결정에 따라 개별 PR. 각 흐름의 계약 시험 통과 |
 | U-9 | JPA↔Dynamo 포트 동등성 시험(`IdentityPortContractTest` 확장) | U-1 이후 | 같은 입력에 같은 판정. 불일치 0 |
 | U-10 | Identity Lambda 진입점(G-13)과 SnapStart 초기화 | O-1 | 콜드 기동이 DB 연결 없이 완료. 측정은 실제 인증 API 기준(통합 설계 §12.1) |
 | U-11 | 죽은 코드 정리(`DynamoGrantPendingAdapter` 등) | O-9 | 미배선 확인 후 삭제. 별도 PR |
@@ -180,7 +180,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | refresh 세션 | `RT#<sha256(token)>` / `ACCT#<id>` | `TOKEN` / `RFAM#<familyId>` | 토큰 해시 조회, family 조회 | Identity |
 | 가입 멱등 | `SIGNUP#<applicationId>` | `APP` | 멱등 키 조회·조건부 갱신 | Identity |
 | 제품 가입 saga(Carelog) | `REG#CARELOG#<key>` | `OP` | 예약·완료·충돌 상태 전이 | Identity |
-| 제품 클라이언트 설정 | `PRODUCT_CLIENT#<clientId>` | `CONFIG` | 클라이언트 ID 조회(읽기 전용) | 운영 설정(배포 절차) |
+| 제품 클라이언트 | 항목 없음 | — | 코드에 정한 목록에서 확인한다. 저장하지 않는다(매핑 명세 §1.5a) | 코드 변경(검수와 배포) |
 | 감사 | `ACCT#<accountId>` | `AUDIT#<iso>#<id>` | 계정별 시간순 | Identity |
 
 - 기존 Dev AI 테이블 재사용 여부(후보): `dev-platform-identity`(이름은 통합 설계 §4.2 기준이며 코드에는 런타임 주입만 있다. `DevAiAuthProperties.java:101` `identity-table`, UNK-7) 재사용을 추천한다. 그룹을 키 prefix로 나누고 writer는 Identity Lambda 하나로 둔다.
@@ -242,7 +242,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 - 환경(DEV, PROD)마다 따로 센다. 한 환경의 결과를 다른 환경에 쓰지 않는다.
 - 원본 스키마 버전을 먼저 기록한다(매핑 명세 §1.1a).
 - 세는 대상은 `platform_accounts`, `password_credentials`, `external_identities`(provider별), `carelog_registration_operation`(상태별), `shared_signup`(상태별, 테이블이 있을 때)이다.
-- `refresh_token`은 옮기지 않으므로 이전 대상으로 세지 않는다. `product_clients`의 기본 행은 설정 이전(T-08a)으로 따로 처리한다.
+- `refresh_token`은 옮기지 않으므로 이전 대상으로 세지 않는다. `product_clients`도 코드에 정한 목록을 쓰므로 옮기지 않고 세지 않는다. 대신 실제 행을 코드 목록과 비교한다(T-08a, 매핑 명세 §1.5a).
 - 출력은 건수만이다. 이메일·로그인 ID·해시 같은 값은 출력하지 않는다.
 
 | 집계 결과 | 다음 행동 |
@@ -371,7 +371,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | T-05 (U-5) | 자격 확인·잠금 연결 | platform-services | 응답 하한, 실패 카운터 | 없는 ID와 틀린 비번 응답 동일, 상한 후 잠금 | T-01, O-5 | 구현 가능 |
 | T-06 (U-6) | 로그아웃·차단 마커 | platform-services, Gateway | 마커 기반 회수 + Gateway 블랙리스트 호환. Finance Gateway 검증 경로(`FinanceReferenceJwtVerifierTest.kt:203`)를 범위에 포함 | 계약 §9 순서 시험. Gateway 검사 경로 변경 후에만 Redis 제거 | O-3, UNK-5 | Gateway 변경 Owner 확인 |
 | T-07 (U-7) | Kakao·비밀번호 변경 Dynamo 어댑터 | platform-services | `EXT#`, `CRED#` 갱신 | 유일성·역참조 일치, 변경 시 세션 회수 | T-01, O-8 | 구현 가능 |
-| T-08a (U-8a) | 제품 클라이언트 설정 이전 | platform-services, platform-infra | 시드 2행을 설정 항목으로 | 검증 함수 결과 동일 | O-8 | 설정 변경은 Owner Gate |
+| T-08a (U-8a) | 제품 클라이언트를 코드 목록으로 확인 | platform-services | 코드에 정한 목록을 쓰고 저장하지 않는다(매핑 명세 §1.5a) | 검증 함수 결과 동일. 실제 행과 코드 목록의 차이 0 | O-8 | 실제 행 조회는 Owner 승인 후 |
 | T-08b (U-8b) | Finance 가입 연결 | platform-services, finance 저장소 | Finance 가입 흐름 | Finance 계약 시험 PASS | O-2 | Owner 결정 후 |
 | T-08c (U-8c) | Carelog 가입 saga·shared signup | platform-services, carelog-be | saga 상태 전이, 멱등 | 상태 3종 시험 PASS | O-2, O-6 | Owner 결정 후 |
 | T-09 (U-9) | JPA↔Dynamo 포트 동등성 시험 | platform-services | `IdentityPortContractTest` 확장 | 같은 입력 같은 판정, 불일치 0 | T-01 이후 | 구현 가능 |

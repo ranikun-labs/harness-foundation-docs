@@ -255,7 +255,7 @@ Upstash를 인증 정본으로 쓰지 않는다. **주의: 저장소 어디에�
 | external_identities | `EXT#…/OWNER` + 역참조 | (provider, subject) 유일 |
 | refresh_token | **이전하지 않음** | 평문 단일 세션 → 폐기. 전환 시 재로그인 1회 |
 | shared_signup | `SIGNUP#` | 진행 중(IN_PROGRESS) 항목 존재 시 Cutover 연기. V6 전 원본에는 테이블이 없다 |
-| product_clients | 설정 파일 또는 `CLIENT#` 항목 | 참조 데이터 |
+| product_clients | **이전하지 않음**. 코드에 정한 목록을 쓰고 저장하지 않는다(매핑 명세 §1.5a) | 참조 데이터. 전환 전에 실제 행과 코드 목록을 비교한다 |
 | carelog_registration_operation | **미정**. 추천은 이전하지 않음(매핑 명세 §1.5b, O-22) | `PENDING`이 있으면 전환 중단 |
 
 역전환(DynamoDB → PostgreSQL): 같은 Mapper의 역방향. 계정 ID·상태·version·Dev AI 자격·비밀번호 해시와 revision·외부 계정 연결은 왕복 대상이다. 기존 행을 갱신하는 경로에서도 비밀번호 revision이 일치하는지 확인한다. 다만 이메일 원문 표기, 이메일 인증 표식처럼 되돌릴 수 없는 값이 있다. 회수 마커는 Aurora로 옮길 수 없으므로, 되돌린 뒤에도 `account_status` 테이블과 두 마커를 지우거나 낮추지 않는다. 전체 목록은 [상세 설계](identity-dynamodb-full-migration.md) §8.5 Rollback을 따른다. refresh family는 폐기한다(재로그인). 왕복 테스트를 계약 테스트에 포함한다.
