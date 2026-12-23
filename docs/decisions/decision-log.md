@@ -10563,6 +10563,68 @@ partial_supersedes:
 
 ---
 
+## DEC-192 — 2026-12-23 Finance·Carelog의 DynamoDB 전환을 Dev AI 출시 뒤로 미루지 않고, 출시 전에 저장소 구조와 Identity 의존성을 정리한다 (RPL-566)
+
+**Status:** accepted_with_constraints (우선순위와 전환 원칙, Owner 2026-12-23 결정). 발효는 main 병합 때다(DEC-179). 구현 완료나 실행 승인이 아니다. AWS Apply, DB Cutover, 데이터 삭제, Aurora 제거는 승인하지 않았다.
+**Owner / scope:** Finance·Carelog 저장소 전환의 시점과 원칙, Carelog 계정 표의 최종 제거 범위
+**Decision date:** 2026-12-23
+**Approval source:** 2026-12-23 Owner 결정(Main 세션 전달). 우선순위 결정의 원문은 [RPL-566](https://ranikunlabs.atlassian.net/browse/RPL-566) (전 서비스 서버리스 전환)에 둔다. 아래 전환 원칙과 실행 승인 문장은 전달받은 원문 그대로다.
+Jira: RPL-566
+관련: DEC-151, DEC-171, DEC-178, DEC-179, DEC-186, DEC-188, ADR-0026, ADR-0027
+
+해결할 문제: 두 제품은 출시 전 단계다. 저장소 구조와 로그인 의존을 출시 뒤에 바꾸면 더 어렵다. 전환 시점과, 옮길 데이터가 없을 때 무엇을 생략할 수 있는지를 정해야 한다.
+
+결정:
+
+- 데이터 이전 위험을 이유로 Finance·Carelog의 DynamoDB 전환을 Dev AI 출시 뒤로 미루지 않는다.
+- 출시 전에 저장소 구조와 Identity 의존성을 정리하는 쪽으로 우선순위를 바꾼다.
+- 보존 대상 데이터가 있는지는 이 기록으로 단정하지 않는다. 확인 절차로 판정한다.
+
+전환 원칙 (Owner 원문):
+
+> 1. 실제 DB 데이터와 시스템 초기화 데이터를 구분한다.
+> 2. 보존할 데이터가 없음을 확인하면 불필요한 Migration 프로그램은 만들지 않는다.
+> 3. 기존 PostgreSQL과 DynamoDB를 장기간 이중 운영하는 과설계를 피한다.
+> 4. 신규 저장소 기준으로 기능·인증·권한·암호화·복구 계약을 검증한다.
+> 5. Carelog 계정 표 5개도 최종 PostgreSQL 제거 범위에 포함해 설계한다.
+> 6. Core를 포함한 모든 Aurora 의존성을 확인한다.
+> 7. Dev AI 출시 작업을 차단하지 않도록 저장소·브랜치·배포 범위를 분리한다.
+> 8. 비용 절감보다 출시 전 운영 구조 단순화와 Cold Start 개선을 목표로 한다.
+
+실행 승인 (Owner 원문):
+
+> 실제 AWS Apply, DB Cutover, 데이터 삭제, Aurora 제거는 정확한 변경 계획과 검증 결과를 제출한 뒤 별도 Owner 승인으로 실행한다.
+
+앞선 지시와의 관계:
+
+- 전환을 Dev AI 출시 뒤로 미룬다는 앞선 지시는 이 결정이 대체한다. 두 지시가 다르면 뒤에 한 이 결정을 따른다.
+
+DEC-188과의 관계 (부분 대체):
+
+- 바뀐 것: DEC-188에서 제안이던 "계정 표 5개를 PostgreSQL에 두는 것은 최종 구조가 아니다"는 이제 Owner 결정이다. 계정 표 5개는 최종 PostgreSQL 제거 설계 범위에 들어간다.
+- 그대로인 것: Aurora 최종 제거 조건 6개는 여전히 제안이다(Owner 확인 대기).
+- 그대로인 것: "고객 데이터 유무를 확인한 것만으로 기존 데이터를 삭제하지 않는다". 보존할 데이터가 없다는 확인은 이전 프로그램을 만들지 않는 근거이지 삭제 승인이 아니다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- DEC-178의 `epic/RPL-559-identity-dynamodb` → dev 병합 조건(V0.1 출시 이후 별도 승인)과 Identity의 Cutover 시점.
+- DEC-188의 Core V4~V6 적용 보류와 M4 측정 Gate.
+- 2026-12-20 장기 목표 기록의 "실제 전환·복구 검증 전 제거 금지".
+- ADR-0027은 발효 전이다. 발효 전에는 제품 앱을 Outbox·알림에 연결하지 않는다.
+
+결정하지 않은 것:
+
+- 실제 전환일과 Aurora 제거 일정.
+- Aurora 최종 제거 조건 6개의 확정.
+
+세부 기준: [출시 전 전환 기준](../architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md) §3.11
+
+affected_docs: [docs/decisions/decision-log.md, docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md]
+partial_supersedes:
+  - DEC-188 (Carelog 계정 표 5개의 최종 위치를 제안·미결정으로 둔 부분만. 제거 조건 6개는 제안 그대로)
+
+---
+
 ## DEC-번호 미정(RPL-450) — 2026-12-19 IP 단위 요청 제한 카운터는 Redis 가 아니라 DynamoDB identity 테이블에 둔다 (RPL-450)
 
 **Status:** 제안 (Main 기술 판단 2026-12-19, Owner 확인 전). 계약 발효·구현 승인·운영 반영이 아니다.
