@@ -11464,3 +11464,22 @@ superseded_by: []
 ## DEC-200 — 2026-12-23 서버리스 Epic을 RPL-639·640·641로 나눈다 (RPL-606→641, RPL-607→640)
 
 - RPL-639(도구), RPL-640(Finance), RPL-641(Carelog) Epic으로 나눈다. RPL-606은 RPL-641로, RPL-607은 RPL-640로 옮긴다(출처: 2026-12-23 Owner가 Platform Main 세션에 직접 지시).
+
+## DEC-201 — 2026-12-24 설정과 비밀은 SSM을 기본으로 하고 자동 교체 비밀만 Secrets Manager에 둔다 (RPL-636, 전략 방향)
+
+**Status:** strategy direction (계약 발효 아님). 설정·비밀 관리 계약은 Proposed 상태이며 발효와 AWS 변경은 별도 Owner 승인을 따른다.
+**Owner / scope:** 공통 설정·비밀 저장소 전략 (ECS·Lambda·EC2 전 서비스)
+**Decision date:** 2026-12-24
+**Approval source:** Owner 직접 지시 2026-12-24 (RPL-636 코디네이터 세션 전달). 이전 논의(2026-12-15·12-21)의 기록은 저장소·Jira·Confluence에서 찾지 못했다.
+**Document review:** 독립 검수 NOT_RUN (계약 제안 PR 단계).
+
+결정 (전략 방향):
+
+- 일반 설정은 SSM Standard String, 일반 비밀은 SSM Standard SecureString을 우선한다.
+- 자동 교체가 필요한 비밀(예: RDS 관리 비밀번호)은 Secrets Manager에 둔다.
+- 경로는 `/ranikun/<env>/<service>/<key>`, 공용 값은 `/ranikun/<env>/shared/<key>`로 나눈다.
+- Terraform은 리소스, 참조, IAM을 관리하고 값은 state에 넣지 않는다.
+- CI/CD는 필수 설정, Drift, Migration SHA를 검증한다.
+- 계약 문서: [configuration-and-secret-management-contract.md](../contracts/backend-service-foundation/configuration-and-secret-management-contract.md). 추천안과 미정 항목(VPC Lambda 경로, VAPID 저장소, Lambda TTL)은 그 문서 13절의 Owner 결정 목록에 있다.
+- 기존 결정 DEC-118(OAuth 키 SSM SecureString)은 그대로 유지한다.
+
