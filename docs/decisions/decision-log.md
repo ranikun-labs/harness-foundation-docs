@@ -11470,7 +11470,7 @@ superseded_by: []
 **Status:** strategy direction (계약 발효 아님). 설정·비밀 관리 계약은 Proposed 상태이며 발효와 AWS 변경은 별도 Owner 승인을 따른다.
 **Owner / scope:** 공통 설정·비밀 저장소 전략 (ECS·Lambda·EC2 전 서비스)
 **Decision date:** 2026-12-24
-**Approval source:** Owner 직접 지시 2026-12-24 (RPL-636 코디네이터 세션 전달). 이전 논의(2026-12-15·12-21)의 기록은 저장소·Jira·Confluence에서 찾지 못했다.
+**Approval source:** Owner 직접 지시 2026-12-24, Jira RPL-636 코멘트 12839. 이전 논의(2026-12-15·12-21)의 기록은 저장소·Jira·Confluence에서 찾지 못했다.
 **Document review:** 독립 검수 NOT_RUN (계약 제안 PR 단계).
 
 결정 (전략 방향):
