@@ -95,7 +95,7 @@ product_client (참조 데이터)
 | product_client | client_id PK, product, channel, enabled | 정규식·enum CHECK | V1 |
 | carelog_registration_operation | operation_key PK, account_id UNIQUE | Carelog 등록 멱등 | V3 (Carelog 경로 유지 시에만) |
 
-보존 정책(초안): account는 WITHDRAWN 후에도 id 재사용 방지용 묘비(tombstone) 영구 보존, 개인정보 필드는 탈퇴 정책 확정 시 파기(ADR-0024 탈퇴 정책 Proposed와 연동, RPL-535 백업 재활성 방지). refresh_token 소비 기록은 family 절대 수명(90일)+계약 O-2(10초) 이상. audit_event 보존 기간은 UNKNOWN(Owner 결정 아님, 운영 기본 1년 제안).
+보존 정책(초안): account는 WITHDRAWN 후에도 id 재사용 방지용 묘비(tombstone) 영구 보존, 개인정보 필드는 탈퇴 정책 확정 시 파기(ADR-0024 탈퇴 정책 Proposed와 연동, RPL-535 백업 재활성 방지). refresh_token 소비 기록은 family 절대 수명(90일)+계약 O-2(10초) 이상. audit_event 보존 기간은 UNKNOWN(Owner 결정 아님, 운영 기본 1년 제안). [Proposed · RPL-626] 묘비를 정해진 기간 뒤 삭제하는 제안은 [인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 N 이다. 발효 전에는 이 정책이 유효하다.
 
 ## 4. DynamoDB 물리 모델 및 접근 패턴
 
