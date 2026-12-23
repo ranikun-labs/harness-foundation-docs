@@ -11397,12 +11397,21 @@ Owner 원문:
 적용 방법(Owner 원문에 없는 운영 해석이다. `main` 병합 때 Owner가 함께 확인한다):
 
 - 한 문서에 섞여 있으면 민감한 부분을 비공개 위치로 분리한다. 판단이 애매하면 비공개로 두고 Owner에게 묻는다.
-- 다른 문서의 "내부 계획 공개 금지"는 민감정보가 든 계획을 공개하지 말라는 뜻으로 읽는다. 문서 종류를 통째로 금지한 문구는 그 문서의 변경 절차로 고친다. 고치기 전에는 더 엄격한 기존 문구를 따른다.
+- 다른 문서의 "내부 계획 공개 금지" 같은 문구는 바꾸기 전까지 표현과 관계없이 더 엄격한 기존 문구를 그대로 따른다. 문구는 그 문서의 변경 절차로 바꾸며, 그때의 목표 기준이 민감정보 포함 여부다.
 
-DEC-128에 남은 상충 2건의 처리:
+DEC-128에 남은 상충 2건의 처리(Owner 원문에 없는 해석이다. `main` 병합 때 Owner가 함께 확인한다):
 
-- oh-my-ai `instructions/harness.md`의 내부 계획 문서 금지: 이 결정이 발효하면 DEC-128이 기다리던 Owner 재결정으로 본다. 실제 문구는 발효 뒤 oh-my-ai의 별도 PR로 바꾼다.
-- oh-my-ai `docs/architecture/remote-harness-server.md` D1·D2·D7: 이 결정은 다루지 않는다. Owner 재결정 대기로 남는다. 문서 문구가 아니라 저장소 공개 여부의 문제이므로 위 항목과 나눠 처리한다.
+DEC-128은 남은 상충 2건이 모두 정리되기 전에는 oh-my-ai의 기존 비공개 문서 방향을 바꾸지 말라고 한다. 이 결정은 그 제약을 아래 첫째 항목의 문서 문구 1건에 한해 부분 해제한다.
+
+- oh-my-ai `instructions/harness.md`의 내부 계획 문서 금지(부분 해제): 이 결정이 발효하면 DEC-128이 기다리던 Owner 재결정으로 본다. D1·D2·D7을 기다리지 않고 문구를 바꿀 수 있다. 실제 문구는 발효 뒤 oh-my-ai의 별도 PR로 바꾼다.
+- oh-my-ai `docs/architecture/remote-harness-server.md` D1·D2·D7(제약 유지): 이 결정은 다루지 않는다. DEC-128의 제약을 그대로 적용하며 Owner 재결정 대기로 남는다. 문서 문구가 아니라 저장소 공개 여부의 문제이므로 위 항목과 나눠 처리한다.
+
+이 저장소 안의 더 엄격한 조항:
+
+- `README.md` §26(Public Candidate): 공개 후보도 실제 공개 전에 별도 Review가 필요하다.
+- `README.md` §27(Private): 비공개 V2·V3 우선순위, 핵심 IP 구현 방식, 내부 Risk 평가, 미채택 Product Option 등을 비공개로 둔다.
+- `docs/architecture/repository-service-boundaries.md` §12.2(Private Planning Repository): 미공개 V2·V3 Roadmap, 비공개 Product Priority, 핵심 IP 구현 상세, 내부 위험 평가 등을 비공개로 둔다.
+- 세 조항은 이 결정보다 더 엄격하므로 그대로 유지한다. 이 결정의 "일반 로드맵·기술 설계"는 위 항목을 공개해도 된다는 뜻이 아니다. 바꾸려면 별도 변경 절차를 따른다.
 
 발효:
 
@@ -11425,7 +11434,9 @@ constraints:
 
 consequences: 문서마다 민감정보가 있는지 사람이나 AI가 판단해야 한다. 내용을 자동으로 검사하는 장치는 확인되지 않아 잘못 판단하면 그대로 공개될 수 있다. 각 저장소의 문구가 바뀌기 전까지는 문서마다 표현이 다르다.
 affected_docs:
-- docs/governance/harness-enforcement-map.md (S2 행, 이 변경에서 발효 조건과 함께 수정)
+- docs/governance/harness-enforcement-map.md (S2 행, 이 변경에서 기존 규칙 이름을 두고 전환 예정과 발효 조건을 추가)
+- README.md §26·§27 (더 엄격하므로 유지, 이 변경에서는 미수정)
+- docs/architecture/repository-service-boundaries.md §12.2 (더 엄격하므로 유지, 이 변경에서는 미수정)
 - oh-my-ai `instructions/harness.md`, `docs/harness/source-of-truth.md` (발효 뒤 별도 변경)
 - design-system `packages/react-ui/PUBLISHING.md` §13 (DEC-128에 이미 적힌 후속, 이 변경에서는 미수정)
 supersedes: []
