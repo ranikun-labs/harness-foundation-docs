@@ -359,6 +359,8 @@ Jira **원격 쓰기**(Create, Update, Transition, Comment, Link, Bulk)가 예�
 2. 에픽 포함 여부(이번 확장에서 제외).
 3. 버그의 발효: 계약 방향과 `main` 문서 PR 2개의 준비는 2026-12-23 Owner가 승인했다(1회 한정 예외). 두 PR이 Owner Gate를 거쳐 `main`에 병합돼 2026-12-23T15:36:51+09:00에 발효했다. Foundation 전체 `main` 승격은 계속 보류다.
 4. oh-my-ai 구현 측 `standing_scope` 승인 근거(B 시험)는 버그 유형을 아직 허용하지 않는다. 계약은 발효했지만 구현은 별도 위임 대상이다. 구현 전까지 도구는 Product·Component가 필수인 버그 생성을 막고, 버그는 기존 예외 승인 절차로 만든다.
+   - **구현 상태 갱신:** 위 문장은 구현 전 기록이다. 도구 구현은 [oh-my-ai PR #752](https://github.com/ranikun-labs/oh-my-ai/pull/752)로 oh-my-ai `dev`에 들어갔다. 이미 설치된 도구는 업데이트해야 이 구현을 쓴다. 실제 버그 1건으로 하는 확인은 `NOT_RUN`이다.
+   - 도구는 이 문서의 발효 시각과 기록 PR #182의 병합 시각(2026-12-23T06:58:42Z)이 모두 지난 요청만 받는다.
 
 **함께 바꾼 상위 문장:** 이 개정은 Portfolio Governance §11·§11.1, AI Session Governance §8, 이 문서 §9에 "발효된 확장 버그"를 넣었다. 이 말은 `extension_status`가 `effective`로 기록된 뒤의 버그만 뜻한다. 발효 기록은 2026-12-23T15:36:51+09:00이다.
 
@@ -373,6 +375,8 @@ Portfolio Governance §7.2의 버그 자동 완료 제외는 바꾸지 않는다
 **되돌리기:** `extension_status`를 `suspended`로 바꾸는 PR을 `main`에 병합한다. 새 버그는 기존 승인 절차로 돌아간다. `extension_effective_from`과 이미 만든 버그의 분류 권위는 보존하고 Legacy로 바꾸지 않는다. 급하면 문서 병합을 기다리지 않고 상시 범위 근거를 철회해 자동 생성을 먼저 멈춘다.
 
 **oh-my-ai 구현 범위(버그 계약 발효 뒤 별도로 위임한다. 이 문서가 구현을 승인하지 않는다):**
+
+구현 상태: [oh-my-ai PR #752](https://github.com/ranikun-labs/oh-my-ai/pull/752)로 oh-my-ai `dev`에 들어갔다. 실제 버그 1건 확인은 `NOT_RUN`이다. 아래는 위임할 때의 범위 기록이다.
 
 | 파일 | 할 일 |
 |---|---|
