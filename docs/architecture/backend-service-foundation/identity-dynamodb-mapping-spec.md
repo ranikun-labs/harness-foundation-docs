@@ -14,7 +14,7 @@
 - `external_identities`에는 소셜 로그인 연결만 있는 것이 아니다. Finance 이용 자격(`provider='finance-reference'`)도 이 테이블에 있다. provider별로 대상이 다르다(§1.2a).
 - 현재 변환기는 provider가 `google`인 행만 변환한다. Finance·Kakao 행과 비밀번호 없는 계정은 거부한다. 이런 행이 있으면 전체 이전을 끝낼 수 없다. Finance 행의 대상은 정해졌고(O-19) 변환 코드가 남았다. 나머지는 O-20, UNK-K다.
 - 시각은 epoch 초 숫자로 쓴다(RPL-561). 원본 마이크로초는 버리지 않고 `createdAtMicros`·`updatedAtMicros`·`linkedAtMicros`에 보존한다(RPL-565).
-- 이메일 정규화 규칙은 정해졌다(RPL-562). trim → NFC → 소문자이고, NFKC 결과가 다르면 거부한다. 거부 조건을 넣는 코드·계약 PR은 아직 병합 전이다(§4.1).
+- 이메일 정규화 규칙은 정해졌다(RPL-562). trim → NFC → 소문자이고, NFKC 결과가 다르면 거부한다. 거부 조건을 넣는 코드와 계약은 에픽 브랜치에 병합됐다. dev 병합과 배포는 아직이다(§4.1).
 - 이메일 잠금 키는 `<keyId>#HMAC` 형식만 쓴다. 평문 `EMAIL#` 키는 만들지 않는다.
 - 이전 계정의 이메일 잠금은 `legacyUnverified` 표식으로 보호한다(O-12 확정). §1.3a의 선행 조건이 모두 갖춰지기 전에는 이전 잠금을 쓰지 않는다.
 - 기존 세션과 refresh는 옮기지 않는다. 전환 때 한 번 다시 로그인한다(O-16 확정).
@@ -255,16 +255,23 @@ provider 값에 따라 행의 뜻과 대상 키가 다르다.
 
 | 항목 | 기준 커밋의 코드 (근거) | 정해진 규칙·남은 일 |
 |---|---|---|
-| 런타임 키 생성 | trim + NFC + 소문자 (`DynamoAccountRegistrationAdapter.java:147-149`, `core/DevAiEmail.java:25`). NFKC 거부는 **아직 없다** | platform-services PR 115가 거부를 넣고 `DevAiEmail.normalize` 하나로 모은다. 2026-12-22 확인 시 **병합 전** |
-| 계약 문구 | 이 브랜치의 계약 §3.11.7에 있다(harness-foundation-docs PR 132를 합침) | PR 132의 에픽 병합이 남았다. 2026-12-22 확인 시 **병합 전** |
-| 변환기 | `DevAiEmail.normalize`를 그대로 쓴다(`migration/IdentityItemConverter.java:85,131`) | PR 115가 병합되면 거부도 함께 적용된다. 거부된 이메일의 계정은 만들지 않고 목록으로 보고한다 |
-| 공유 가입 소유자 해시 | NFKC + strip + 소문자 (`application/signup/OwnerBindingHasher.java:51`) | PR 115가 같은 규칙으로 바꾼다. 기존 `owner_hmac` 값과의 일치 여부는 행 존재 확인(설계 UNK-8) 뒤에 판단한다 |
+| 런타임 키 생성 | trim + NFC + 소문자 (`DynamoAccountRegistrationAdapter.java:147-149`, `core/DevAiEmail.java:25`). NFKC 거부는 기준 커밋에 없었다 | platform-services PR 115가 거부를 넣고 `DevAiEmail.normalize` 하나로 모았다. 에픽에 병합됨(`fb42e1c`, 2026-12-23 확인) |
+| 계약 문구 | 계약 §3.11.7의 4번에 있다 | harness-foundation-docs PR 132가 에픽에 병합됨(2026-12-23 확인) |
+| 변환기 | `DevAiEmail.normalize`를 그대로 쓴다(`migration/IdentityItemConverter.java:85,131`) | PR 115 병합으로 거부도 함께 적용된다. 거부된 이메일의 계정은 만들지 않고 목록으로 보고한다 |
+| 공유 가입 소유자 해시 | NFKC + strip + 소문자 (`application/signup/OwnerBindingHasher.java:51`) | PR 115가 같은 규칙으로 바꿨다. 이미 저장된 `owner_hmac`은 옛 규칙으로 계산됐을 수 있다. 새 규칙을 적용하기 전에 아래 "적용 전 확인"을 한다 |
 | Finance 가입 | trim + 소문자. NFC 없음 (`application/FinanceReferenceSignupService.java:43`) | PR 115 범위에 없다. 이미 저장된 값은 이전할 때 위 규칙으로 정규화한다 |
 | HMAC 입력 | `"email-index\0" + 정규화 이메일` (`adapter/devai/HmacEmailIndexKeyer.java:31`) | 그대로 |
 | 키 형식 | `<keyId>#<hex>` | 그대로. `keyId`를 이전 실행 기록에 남긴다 |
 | 키 버전 교체 | 교체 시 기존 `EMAIL#` 항목을 전부 재계산해야 한다. 혼합 상태에서는 중복 검사가 빠진다 | 교체는 이전과 분리된 별도 절차. 이전 중 교체 금지 |
 
-순서(추천): PR 115와 PR 132가 병합된 뒤에 이전 도구를 실행한다. 그 전에 만든 키에는 거부 조건이 빠져 있을 수 있다.
+적용 전 확인(`owner_hmac`): 새 정규화 규칙이 든 코드를 어떤 환경에 배포하기 전에, 그 환경에 이미 저장된 `owner_hmac` 행이 있는지 먼저 센다.
+
+- 세는 대상은 Aurora `shared_signup`과, 이미 쓰고 있다면 DynamoDB `SIGNUP#` 항목이다. Owner 승인을 받은 읽기 전용 집계로 건수만 출력한다(설계 UNK-8).
+- 0건이면 새 규칙을 적용할 수 있다.
+- 1건 이상이면 멈춘다. 이 행에는 이메일 원문이 없고 `owner_hmac`은 바꿀 수 없어서 다시 계산할 수 없다. 규칙에 따라 값이 달라지는 이메일은 소유권 대조에 실패할 수 있다. 처리 방법을 정한 뒤 진행한다.
+- 세지 못했으면 UNKNOWN이다. 0건으로 보지 않는다.
+
+순서(추천): PR 115의 변경이 든 코드로만 이전 도구를 실행한다. 그 전 코드로 만든 키에는 거부 조건이 빠져 있을 수 있다.
 
 ### 4.2 고유 제약의 Dynamo 표현
 
@@ -357,7 +364,7 @@ DynamoDB에는 트리거와 CHECK가 없다. 같은 보장은 조건부 쓰기�
 | # | 정해진 내용 | 근거 | 상태 |
 |---|---|---|---|
 | O-14 | 시각은 epoch 초 숫자. 원본 마이크로초는 보조 속성에 보존 | RPL-561(`DynamoAccountProfileMapper.java:60,102-113`), RPL-565(`migration/IdentityItemConverter.java:39-43`) | 에픽 코드 반영 |
-| O-15 | 이메일은 trim → NFC → 소문자, NFKC 결과가 다르면 거부 | RPL-562, platform-services PR 115, harness-foundation-docs PR 132 | 규칙은 정해짐. 두 PR은 병합 전 |
+| O-15 | 이메일은 trim → NFC → 소문자, NFKC 결과가 다르면 거부 | RPL-562, platform-services PR 115, harness-foundation-docs PR 132 | 규칙은 정해졌고 두 PR은 에픽에 병합됨. 배포 전에 저장된 `owner_hmac` 행을 확인한다(§4.1) |
 | O-12 | 인증 근거 없는 이전 계정의 이메일 잠금은 `legacyUnverified` 표식으로 보호한다. 선행 조건은 세 경로(이메일 가입·Google 가입·이메일 인증 확인)의 검사 반영과 출처 기준 확정(DEC-182)이고, 그 전에는 이전 잠금을 쓰지 않는다. 재인증 흐름은 전환 전에 확정한다(§1.3a) | Owner 결정 2026-12-22, 계약 부록 M.1 | 규칙 확정. 선행 조건 충족은 이전 실행 전에 확인한다. 재인증 흐름은 UNK-J |
 | O-16 | 기존 세션·refresh는 옮기지 않고 전환 때 한 번 다시 로그인한다(§1.4, 설계 O-7과 같은 항목) | Owner 결정 2026-12-22, 계약 부록 M.3 | 확정 |
 | O-19 | Finance 이용 자격은 `ACCT#<id>` / `ENT#FINANCE_HARNESS`에 둔다. 속성은 `state`·`grantedAt`·`revokedAt`·`source`(§1.2b) | Owner 결정 2026-12-22, 계약 부록 M.2 | 확정. 계약 개정을 코드보다 먼저 반영 |
