@@ -36,8 +36,11 @@ owner_acceptance_ref: "https://ranikunlabs.atlassian.net/browse/RPL-208"
 supersedes_draft_pr: 54
 primary_jira: RPL-208
 implementation_status: not_started
-single_merge_activation_status: proposed # §11.2 제안 전용. 이 문서의 effective_from과 별개
-single_merge_activation_effective_from: null
+single_merge_activation_status: effective # §11.2 전용. 이 문서의 effective_from과 별개
+single_merge_activation_effective_from: "2026-12-23T17:08:51+09:00"
+single_merge_activation_pr: 198
+single_merge_activation_merge_commit_sha: "e3cd4234061843edfe8fc849ea0dd7e81a3a1f41"
+single_merge_activation_merged_at: "2026-12-23T17:08:51+09:00"
 owner: governance
 authors:
   - codex
@@ -611,9 +614,9 @@ Update는 신규 필드/옵션 미존재만으로 막지 않는다. 정책 또�
 
 **발효 범위:** §8.3은 v1.4와 같이 Owner 수락 + `main` 병합 + 발효 기록(활성화 Closure의 `effective_from`)이 모두 끝나야 발효한다. 그 전까지(병합 직후~Closure 전 포함) 기존 §8.1을 적용한다. 별도 Pilot은 발효 선행조건이 아니며, 처음 생성되는 일반 Task들은 위 재조회 규칙으로 검증한다. Jira Admin 설정 변경·Required/Default 조정·기존 이슈 권위 변경은 포함하지 않는다. 버그 확장은 v1.4 발효에 포함되지 않으며 Taxonomy §8.3-X의 별도 발효 기록을 따른다.
 
-### 11.2 저위험 업무 관리 계약의 단일 병합 발효 — 제안, 미발효, 발효일 없음 (RPL-225)
+### 11.2 저위험 업무 관리 계약의 단일 병합 발효 — EFFECTIVE (2026-12-23T17:08:51+09:00) (RPL-225)
 
-> **이 절이 발효하기 전에는 기존 절차(병합 PR + 기록 PR)를 따른다.** 상태는 `proposed`, 발효일은 `null`이다. Owner는 2026-12-23 방향에 동의하고, 기존 권한 범위 안의 Jira 티켓 자동 생성 계약도 조건부로 포함하기로 했다([DEC-196](../decisions/decision-log.md)). 이 결정은 발효가 아니다. 이 절이 `dev`나 `main`에 병합돼도 그것만으로 발효하지 않는다.
+> **상태:** `effective`, 발효 시각은 2026-12-23T17:08:51+09:00(PR #198의 `main` 병합 시각)이다. 이 발효 기록이 `main`에 병합돼야 효력이 생긴다. 그 병합 전에 연 계약 PR에는 적용하지 않으며 기존 절차(병합 PR + 기록 PR)를 따른다. Owner는 2026-12-23 방향에 동의하고, 기존 권한 범위 안의 Jira 티켓 자동 생성 계약도 조건부로 포함하기로 했다([DEC-196](../decisions/decision-log.md)). 세부 내용의 수락 근거도 DEC-196에 있다.
 
 **목적:** 병합 시각은 병합 뒤에만 알 수 있다. 그래서 지금은 그 시각을 적는 기록 PR까지 Owner가 `main`에 두 번 병합한다. 저위험 업무 관리 계약에 한해 GitHub의 `main` 병합 기록을 발효 근거로 써서 한 번으로 줄인다. [ADR-0023 §10.3](../adr/ADR-0023-sqs-messaging-and-environment-isolation.md)이 GitHub `merged_at`을 근거로 쓴 선례다. 다만 그때도 기록 PR의 검수와 병합은 따로 요구했다.
 
@@ -656,7 +659,7 @@ Update는 신규 필드/옵션 미존재만으로 막지 않는다. 정책 또�
 
 **비용:** 실수로 병합하면 바로 효력이 생긴다. 기록 PR이 주던 완충이 없어져 되돌림 PR이 필요하다. 네트워크가 없어 확인 항목을 확인할 수 없으면 미발효로 본다. 감사용 기록이 `main`에 있어도 발효 근거가 아니다.
 
-**적용 시점:** 이 절이 발효한 뒤 새로 여는 계약 PR부터다. PR #181·#182(버그 계약)와 이미 발효된 계약에는 적용하지 않는다. 이 절 자체는 기존 절차(Owner 수락, `main` 병합 PR, 기록 PR)로 발효한다.
+**적용 시점:** 이 절의 발효 기록이 `main`에 병합된 뒤 새로 여는 계약 PR부터다. PR #181·#182(버그 계약)와 이미 발효된 계약에는 적용하지 않는다. 이 절 자체는 기존 절차(Owner 수락, `main` 병합 PR, 기록 PR)로 발효한다.
 
 **새 이슈 유형:** 하위 작업처럼 아직 자동 생성이 허용되지 않은 유형을 새로 여는 계약은 Owner 결정(2026-12-23)의 기존 허용 유형 준수·접근 범위 확대 제외에 따라 두 단계를 따른다. 바꾸려면 새 Owner 결정이 필요하다.
 
