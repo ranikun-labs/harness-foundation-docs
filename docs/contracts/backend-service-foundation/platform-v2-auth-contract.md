@@ -3375,7 +3375,9 @@ flowchart LR
 | 키 행 | 부록 L.5, identity-dynamodb-transition-design.md §4.2 |
 | 결정 기록 | docs/decisions/decision-log.md DEC-176 (근거: RPL-557 코멘트 11760·11761, RPL-446 코멘트 11764) |
 
-## 부록 M. 저장소 전환 규칙 — 이전 이메일 잠금·Finance 이용 자격·세션 (RPL-559, Owner 결정 2026-12-22)
+## 부록 M. 저장소 전환 규칙 — 이전 이메일 잠금·Finance 이용 자격·세션 (RPL-559, RPL-564)
+
+출처: M.1~M.3 의 방향은 Owner 결정(2026-12-22)이다. 작성 측이 더한 규칙은 항목마다 표시한다. M.4 의 출처는 M.4 표에 있다.
 
 이 부록은 Aurora 의 기존 계정을 DynamoDB 로 옮길 때 지킬 규칙이다. M.4 만 전환 뒤 새 Finance 가입의 규칙이다. 발효는 `main` 병합 때다(DEC-179). 에픽 브랜치 안의 작업은 DEC-178 을 따른다. 이 부록은 데이터 이전 실행, 전환(Cutover), 배포를 승인하지 않는다. 열별 매핑은 [매핑 명세](../../architecture/backend-service-foundation/identity-dynamodb-mapping-spec.md)가 정한다.
 
@@ -3415,6 +3417,7 @@ flowchart LR
 - 쓰는 주체는 Identity 의 Use Case 뿐이다(§3.4). Finance 서비스는 이 항목을 직접 쓰지 않는다(MUST NOT).
 - [대체됨(RPL-564, 2026-12-23): M.4. 아래 원문은 이력이다] ~~Finance 가입에서 자격을 함께 부여할 때는 계정 생성과 같은 `TransactWriteItems` 에 넣고 `attribute_not_exists(pk)` 를 조건으로 건다.~~
 - [작성 측 안전 규칙, RPL-564 코멘트 12584] 이전하거나 재이전할 때, 회수 목록에 있고 해제 표시가 없는 계정의 Aurora Finance 자격 행은 `ENT#FINANCE_HARNESS` 항목에 `state = REVOKED`와 목록의 `revokedAt`으로 쓴다(MUST). `GRANTED`로 쓰거나 이 항목을 생략하지 않는다(MUST NOT). 나머지 속성은 이전 행의 규칙과 같다. `provider_subject`가 계정 UUID와 다른 행은 옮기지 않고 격리한다. Aurora 자격 행이 없는 계정에는 항목을 만들지 않고 건수로 보고한다.
+  - "나머지 속성"은 `grantedAt`(= `created_at`)과 `source`(= `finance-reference`)다.
   - 이 문장은 기존 Aurora 자료를 옮길 때만 적용한다. 옮기지 않으면 적용할 일이 없다.
 - **회수 유지(MUST NOT).** 가입, 이전, 역변환, 재이전, 백업 복원(PITR 포함)의 어느 것도 회수된 자격을 되살리지 않는다. 다시 부여하는 길은 정식 재부여뿐이다.
   - 회수 목록을 Identity 테이블 밖에 보존한다(MUST). 재이전과 복원 때는 이 목록을 `GRANTED` 보다 먼저 적용한다(MUST). 목록이 없거나 완전한지 확인할 수 없으면 진행하지 않는다.
@@ -3468,5 +3471,7 @@ flowchart LR
 | O-25 | Carelog 가입도 이메일 인증 뒤 활성화할지 | 없음 |
 | O-26 | Carelog 가입에서 이메일 유일성을 Identity 가 책임지는지 | Identity 가 책임진다. DynamoDB 저장소의 Carelog 가입을 켜기 전에 반드시 정한다 |
 | O-27 | 인증 메일 문구 | 없음 |
+| O-28 | 회수 목록의 보관 위치, 완전성 확인 방법, 조회 방법. 이전·복원·롤백이 한 번도 없던 환경을 확인된 빈 목록으로 볼 수 있는지도 함께 정한다 | 빈 목록으로 보는 안을 제안한다(확정 아님). 부여 동작을 켜기 전에 반드시 정한다 |
+| O-29 | 인증하지 않은 가입이 만료된 뒤 로그인 ID 잠금(`LOGIN#`)을 넘겨받는 방법 | 이메일 잠금과 같은 조건으로, 같은 트랜잭션에서 넘겨받는다. Finance 가입 경로를 열기 전에 반드시 정한다 |
 
 번호는 [매핑 명세](../../architecture/backend-service-foundation/identity-dynamodb-mapping-spec.md) §6.1 의 번호다. 이 계약 §16 의 번호와 다르다.
