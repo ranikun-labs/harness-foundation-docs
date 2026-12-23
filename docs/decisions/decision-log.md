@@ -11407,10 +11407,17 @@ DEC-128은 남은 상충 2건이 모두 정리되기 전에는 oh-my-ai의 기�
 - `dev` 병합은 발효가 아니다. 이 결정과 DEC-128의 2026-12-22 확정본이 모두 `main`에 반영된 때 효력이 생긴다.
 - 2026-12-23 확인 기준으로 `main`의 DEC-128은 아직 `proposed`이고, 확정본은 `dev`에만 있다. DEC-148과 DEC-179도 `dev`에만 있다.
 
+finance-harness-docs의 기존 문서(Owner 결정 2026-12-23, 기록: [Jira RPL-393 코멘트 12776](https://ranikunlabs.atlassian.net/browse/RPL-393?focusedCommentId=12776)):
+
+- Owner가 finance-harness-docs 저장소와 그 안의 기존 문서의 공개를 허용했다. 그대로 유지한다.
+- 비공개 이전, 공개본 제거, 저장소 비공개 전환, Git 이력 수정은 하지 않는다.
+- 일반적인 민감정보 보호 정책은 유지한다.
+- 해석(Owner 원문에 없다. `main` 병합 때 Owner가 함께 확인한다): 이 허용은 이 기준의 완화가 아니다. 다른 저장소나 앞으로 새로 생기는 민감정보에 자동으로 적용되지 않는다.
+
 이 결정이 다루지 않는 것:
 
 - 저장소 공개 범위(visibility) 변경. DEC-128대로 저장소별 최종 Owner 승인이 필요하다.
-- 이미 공개된 문서의 처리.
+- 이미 공개된 문서의 처리. 단, finance-harness-docs의 기존 문서는 위 절의 Owner 결정을 따른다.
 - Git 이력 재작성.
 - `main` 승격과 다른 저장소 문서의 변경 승인.
 
@@ -11428,5 +11435,7 @@ affected_docs:
 - docs/architecture/repository-service-boundaries.md §12.2 (더 엄격하므로 유지, 이 변경에서는 미수정)
 - oh-my-ai `instructions/harness.md`, `docs/harness/source-of-truth.md` (발효 뒤 별도 변경)
 - design-system `packages/react-ui/PUBLISHING.md` §13 (DEC-128에 이미 적힌 후속, 이 변경에서는 미수정)
+partial_supersedes:
+  - DEC-128 (constraints의 "남은 상충 2건이 정리되기 전에는 기존 비공개 문서 방향을 바꾸지 않는다" 중 oh-my-ai `instructions/harness.md` 문구 1건만. 이 결정이 발효한 때부터 적용한다. D1·D2·D7에 대한 제약과 나머지는 유효)
 supersedes: []
 superseded_by: []
