@@ -10476,32 +10476,33 @@ partial_supersedes:
 
 ---
 
-## DEC-188 — 2026-12-23 Finance 저널과 Carelog 제품 데이터를 DynamoDB로 옮기는 설계 방향을 승인하고, Identity 제품 연결은 Finance부터 한다 (RPL-566)
+## DEC-188 — 2026-12-23 Finance(현재 PostgreSQL을 쓰는 저널과 회고)와 Carelog 제품 데이터를 DynamoDB로 옮기는 설계 방향을 승인하고, Identity 제품 연결은 Finance부터 한다 (RPL-566)
 
-**Status:** accepted_with_constraints (설계 방향, Owner 2026-12-23 승인). 구현 완료, 코드 병합, 배포, 데이터 전환, 비용 절감을 뜻하지 않는다. AWS Apply, DB 전환(Cutover), 실제 데이터 삭제, 운영 배포는 승인하지 않았다.
-**Owner / scope:** 전 서비스 서버리스 전환 중 Finance 저널, Carelog 제품 데이터, Identity 제품 연결 순서, Core V4~V6 보류
+**Status:** accepted_with_constraints (설계 방향, Owner 2026-12-23 승인). 발효는 main 병합 때다(DEC-179). 구현 완료, 코드 병합, 배포, 데이터 전환, 비용 절감을 뜻하지 않는다. AWS Apply, DB 전환(Cutover), 실제 데이터 삭제, 운영 배포는 승인하지 않았다.
+**Owner / scope:** 전 서비스 서버리스 전환 중 Finance(현재 PostgreSQL을 쓰는 저널과 회고), Carelog 제품 데이터, Identity 제품 연결 순서, Core V4~V6 보류
 **Decision date:** 2026-12-23
 **Approval source:** 2026-12-23 Owner 결정. 원문: [RPL-566 코멘트 12562](https://ranikunlabs.atlassian.net/browse/RPL-566?focusedCommentId=12562) (전 서비스 서버리스 전환). "결정"은 원문을 정리한 것이고, "제안"은 Owner가 아직 확인하지 않은 작성 측 안이다.
 Jira: RPL-566 (관련 RPL-607, RPL-424, RPL-564, RPL-548)
-관련: DEC-108, DEC-117, DEC-151, DEC-171, DEC-178, DEC-185, DEC-186, "DEC-번호 미정 — 2026-12-20 장기 목표"(RPL-566)
+관련: DEC-108, DEC-117, DEC-151, DEC-171, DEC-178, DEC-179, DEC-185, DEC-186, "DEC-번호 미정 — 2026-12-20 장기 목표"(RPL-566)
 
 해결할 문제: 장기 목표는 모든 서비스를 Lambda와 DynamoDB로 옮기는 것이다. 제품별로 무엇을 먼저 옮기고, 실제 실행 승인과 설계 승인을 어떻게 나누는지가 정해져 있지 않았다.
 
 결정:
 
-1. **Finance 저널**
+1. **Finance(현재 PostgreSQL을 쓰는 저널과 회고)**
    - DynamoDB 전환 설계를 승인한다. 기존 DEV 설정을 다시 쓴다.
    - 쓰기 상한 100, AWS 소유 키, 35일 복구, 삭제 방지는 아직 확정이 아니다. 처리량, 비용, 복구 요구와 대조한 뒤 확정한다.
 2. **Carelog 제품 데이터**
    - DynamoDB 전환과 Carelog 전용 암호화 키 사용을 승인한다.
    - 고객 이름·메모·일정·일지의 암호화 범위와 검색·조회·수정·삭제 영향을 검토한다.
-   - 계정 표 5개를 PostgreSQL에 두는 것이 임시 단계인지 최종 구조인지 명확히 한다. Aurora 완전 제거 목표와 충돌하면 최종 제거 조건과 후속 전환 계획을 제시한다. 이 요구에 대한 답은 아래 "제안"이다.
-   - 실고객 0건 확인만으로 기존 데이터를 삭제하지 않는다.
+   - 계정 표 5개(`platform_accounts`, `password_credentials`, `external_identities`, `refresh_token`, `product_clients`)를 PostgreSQL에 두는 것이 임시 단계인지 최종 구조인지 명확히 한다. Aurora 완전 제거 목표와 충돌하면 최종 제거 조건과 후속 전환 계획을 제시한다. 이 요구에 대한 답은 아래 "제안"이다.
+   - 고객 데이터 유무를 확인한 것만으로 기존 데이터를 삭제하지 않는다.
 3. **Identity 제품 연결**
-   - Finance를 먼저 연결하고 Carelog를 다음에 연결한다(설계 문서의 O-2).
+   - Finance를 먼저 연결하고 Carelog를 다음에 연결한다. 설계 문서 O-2의 범위 질문 중 제품 연결 순서만 정한다. 별도 epic으로 할지는 정하지 않았다.
    - 에픽 → dev 승인 경계는 그대로 둔다.
 4. **Core V4~V6**
    - 적용은 계속 보류하고 배포 보호 장치를 유지한다.
+   - 실제 DB Migration 상태를 읽기 전용으로 확인하고 전환 및 롤백에 필요한 변경을 구분한다.
    - Dev AI 최초 실사용을 Core 배포에 묶지 않는다.
 
 제안 (Owner 확인 대기. 결정이 아니다):
@@ -10524,12 +10525,12 @@ Jira: RPL-566 (관련 RPL-607, RPL-424, RPL-564, RPL-548)
 
 DEC-151과의 관계 (부분 대체):
 
-- 대체: "Finance·Carelog는 당분간 Aurora 유지" 중 Finance 저널과 Carelog 제품 데이터의 목표 저장소. DynamoDB 전환을 설계 방향으로 한다.
-- 유지: 실제 전환 전까지 두 제품의 운영은 Aurora 그대로다. Finance 저널 밖의 영역은 이 기록이 정하지 않는다. DEC-151의 나머지 항목도 그대로다.
+- 대체: "Finance·Carelog는 당분간 Aurora 유지" 중 Finance(현재 PostgreSQL을 쓰는 저널과 회고)와 Carelog 제품 데이터의 목표 저장소. DynamoDB 전환을 설계 방향으로 한다.
+- 유지: 실제 전환 전까지 두 제품의 운영은 Aurora 그대로다. 현재 PostgreSQL을 쓰는 다른 Finance 영역은 없다. DEC-151의 나머지 항목도 그대로다.
 
 DEC-171과의 관계 (부분 대체):
 
-- 대체: "Aurora PostgreSQL은 제품별 비즈니스 데이터 중심으로 유지한다" 중 Finance 저널과 Carelog 제품 데이터의 목표 저장소.
+- 대체: "Aurora PostgreSQL은 제품별 비즈니스 데이터 중심으로 유지한다" 중 Finance(현재 PostgreSQL을 쓰는 저널과 회고)와 Carelog 제품 데이터의 목표 저장소.
 - 유지: 실제 전환 전까지의 운영 기준, 회원 데이터 정본 통합, 공통 Identity 방향.
 
 DEC-108·DEC-117과의 관계 (대체 없음):
@@ -10540,12 +10541,13 @@ DEC-108·DEC-117과의 관계 (대체 없음):
 그 밖의 관계:
 
 - 2026-12-20 장기 목표 기록(RPL-566)을 제품별로 구체화한다. "실제 전환·복구 검증 전 제거 금지"는 그대로다.
+- [공통 서버리스 설계 문서](../architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md)의 M4 측정 Gate는 그대로 유지한다.
 - DEC-178의 에픽 → dev 별도 승인과 DEC-186의 병합 경계는 바뀌지 않는다.
 - ADR-0025와 ADR-0026의 본문, 상태, 발효 조건은 바꾸지 않는다.
 
 결정하지 않은 것:
 
-- Finance 저널 설정 네 가지의 확정 값.
+- 위 Finance 설정 네 가지의 확정 값.
 - Carelog의 암호화 대상 범위와 키 관리 방식. 위 검토 뒤에 정한다.
 - Carelog 계정 표의 최종 위치와 Aurora 최종 제거 조건. 위 제안을 Owner가 확인한 뒤에 정한다.
 - 로그인 때 Carelog 클레임 호출을 유지할지(설계 문서의 O-6). 추천안은 유지다. Owner 원문에 별도 언급이 없고, 이 기록에 추천안을 바꾸는 결정은 없다.
@@ -10556,8 +10558,8 @@ DEC-108·DEC-117과의 관계 (대체 없음):
 
 affected_docs: [docs/decisions/decision-log.md]
 partial_supersedes:
-  - DEC-151 (Finance 저널과 Carelog 제품 데이터의 목표 저장소만. 실제 전환 전 운영은 유지)
-  - DEC-171 (Finance 저널과 Carelog 제품 데이터의 목표 저장소만. 나머지는 유효)
+  - DEC-151 (Finance(현재 PostgreSQL을 쓰는 저널과 회고)와 Carelog 제품 데이터의 목표 저장소만. 실제 전환 전 운영은 유지)
+  - DEC-171 (Finance(현재 PostgreSQL을 쓰는 저널과 회고)와 Carelog 제품 데이터의 목표 저장소만. 나머지는 유효)
 
 ---
 
