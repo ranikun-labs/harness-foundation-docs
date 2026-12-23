@@ -84,9 +84,11 @@
 
 - 참조 형식 계약: 환경 변수 `APP_PROTECTED_VALUE_REFS`는 JSON 객체 `{"<Spring 속성>": "<참조>"}`이다.
   - 참조는 둘 중 하나다.
-    - Secrets Manager: `<secret ARN>#<key>` (JSON 비밀에서 키 하나를 고른다. 이 계약에서는 Secrets Manager 참조만 `#key`를 쓴다).
+    - Secrets Manager: `<secret ARN>[#<key>]`. `#key`는 선택이다. 생략하면 비밀 문자열 전체를 쓴다. `#key`가 있으면 JSON 비밀에서 그 키 하나를 고른다.
     - SSM SecureString: `arn:aws:ssm:<region>:<account>:parameter/ranikun/<env>/<service>/<key>` (`#key`는 쓸 수 없다. SecureString만 허용).
-  - 읽기: 같은 종류의 참조는 `GetParameters`로 묶어 한 번에 읽는다. 한 번의 한도를 넘으면 나눠 읽는다(한도 확인은 UNKNOWN, 4.3의 한도 항목).
+  - 읽기:
+    - SSM 참조만 `GetParameters`로 묶어 읽는다. 공식 API 문서([API_GetParameters](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParameters.html))의 `Names` 설명은 "names or Amazon Resource Names (ARNs)"라고 적는다. 따라서 이름 또는 ARN을 받을 수 있다. 응답은 알파벳 순서로 오므로 응답과 참조를 위치가 아니라 이름으로 정확히 대응시켜야 한다. 같은 문서의 `Names` 배열 크기는 최소 1개, 최대 10개다. 10개를 넘으면 나눠 읽는다.
+    - Secrets Manager 참조는 `GetSecretValue`로 읽는다. 같은 비밀은 `#key`가 달라도 한 번만 조회하고, 키별로 값을 꺼낸다.
   - 누락, 빈 값, placeholder 중 하나라도 있으면 기동을 실패시킨다. 오류에는 속성 이름만 쓴다. 참조 값, 파라미터 값, 값의 길이는 쓰지 않는다.
   - `APP_PROTECTED_VALUE_REFS` 자체에 비밀을 넣지 않는다. 참조는 위치 정보이므로 환경 변수에 둘 수 있다.
   - SnapStart 함수는 5절 규칙을 따른다(4.3과 같은 기준).
@@ -94,7 +96,7 @@
 - 콜드 스타트 때 1회 읽고 메모리에 캐시한다. 요청마다 읽지 않는다.
 - TTL: 자동 교체되는 값(Secrets Manager 관리 교체)에만 둔다. 추천 값은 300초다. 이 300초 동안 옛 비밀번호가 실패하는 구간이 생길 수 있다. 인증 실패(DB 인증 오류 등)가 나면 캐시를 버리고 1회만 다시 읽은 뒤 요청을 재시도한다. 1회 재읽기 뒤에도 실패하면 실패로 응답한다.
   - 구분: PostgreSQL에서 이미 열린 연결은 일반적으로 비밀번호 교체의 영향을 받지 않는다. 이는 PostgreSQL의 일반 동작이며 이 프로젝트에서는 미검증이다. 교체 실패 구간은 새 연결을 만들 때 생긴다. 연결 풀 재생성은 재읽기 성공 뒤에만 한다. 근거는 Lambda 확장의 기본 TTL이 300초라는 점이다 [근거: https://docs.aws.amazon.com/systems-manager/latest/userguide/ps-integration-lambda-extensions.html , 기본 300초, 범위 0~300초로 확인됨]. SSM 일반 값과 비밀은 TTL 없이 배포로만 바꾼다. 값 변경은 새 배포 또는 새 버전으로 반영한다.
-- JSON 키 선택은 Secrets Manager 문법이다. SSM은 값 하나당 파라미터 하나를 쓴다. 여러 값은 `GetParameters`로 한 번에 읽는다. 한 번에 읽을 수 있는 이름 개수 한도(10개)는 AWS 공식 문서로 확인이 필요하다. 확인하지 못하면 UNKNOWN이고, 한도를 넘으면 여러 번 나눠 읽는다.
+- JSON 키 선택은 Secrets Manager 문법이다. SSM은 값 하나당 파라미터 하나를 쓴다. 여러 SSM 값은 `GetParameters`로 한 번에 읽는다(한도 10개, 4.3 참조). 한도를 넘으면 여러 번 나눠 읽는다.
 - 읽기 실패는 기동 실패다. 콜드 스타트 중 일시 실패를 재시도하는 횟수는 2회 이하(추천)이고, 그 뒤에도 실패하면 기동을 실패시킨다.
 
 ### 4.4 EC2
@@ -281,7 +283,7 @@
 
 ## 15. 확인하지 못한 것 (UNKNOWN)
 
-- GetParameters 한 번에 읽는 이름 개수 한도 10개: https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParameters.html 를 HTTP 200으로 열었지만 한도 문구를 본문에서 확인하지 못했다. UNKNOWN 유지(한도를 넘으면 나눠 읽는다는 4.3 규칙은 그대로).
+- GetParameters 이름 개수 한도 10개와 이름·ARN 입력 가능 여부: 공식 문서 확인됨(4.3 참조).
 - CloudTrail 기록 세부(보존, 값 노출 여부): 위 URL 확인 결과 UNKNOWN.
 - IPv6 egress-only 경로의 실제 동작(미검증).
 - Lambda 콜드 시작 실측(내부 조사의 0.5초는 로컬 근사, DEV 재측정 필요).
