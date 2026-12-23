@@ -4,7 +4,7 @@
 - Scope: ECS·Lambda·EC2 서비스 전부의 일반 설정, 비밀, 자동 교체 비밀, 빌드 고정 공개 값, 배포 메타데이터, 배포 권한 값
 - Canonical owner: `harness-foundation-docs`
 - Jira: RPL-636 (에픽 RPL-174 아래)
-- Owner 전략 지시: 2026-12-24 직접 지시. 결정 기록 DEC-201 (상태: 전략 방향, 계약 발효 아님)
+- Owner 전략 지시: 2026-12-24 (KST) 직접 지시. 결정 기록 DEC-201 (상태: 전략 방향, 계약 발효 아님)
 - 근거 조회: 2026-12-23 origin/dev 기준 구현 사실, 내부 단가·조사 메모(읽기만, 이 문서에 옮기지 않음). AWS 공식 문서 URL은 각 항목에 적는다. 메모의 실제 이름 목록과 계정 정보는 이 문서에 옮기지 않는다.
 - 기록하지 못한 것: 2026-12-15·12-21 논의 기록은 저장소·Jira·Confluence에서 찾지 못했다. 그 논의 결과는 근거로 쓰지 않는다.
 
@@ -66,6 +66,7 @@
 - 실패 로그와 예외 메시지: 파라미터 이름만. 값, 길이, 앞뒤 문자 금지.
 - Terraform plan·apply 출력: SecureString은 Terraform이 읽지 않으므로 값이 나올 경로가 없어야 한다. 비밀이 아닌 String의 값은 plan 출력에 나올 수 있으므로 `sensitive`로 표시한다.
 - 운영자가 값을 넣을 때: 셸 기록(history), 명령 인자, 화면 출력에 남기지 않는다. 입력은 표준 입력(stdin)이나 권한을 제한한 임시 파일로만 받고, 쓴 뒤 즉시 지운다.
+- ECS 작업 정의: 비밀 값은 `secrets`(`valueFrom`) 주입으로만 앱에 들어간다. 작업 정의의 평문 `environment`에는 비밀을 넣지 않는다. 비밀은 로그, 응답, 설정 덤프(actuator 등)로 내보내지 않는다.
 
 ### 4.1 공통
 
@@ -80,6 +81,15 @@
 - Secrets Manager 주소만 받도록 검사하는 위치는 SSM 주소도 받도록 바꾼다 (platform-infra origin/dev `6c386a7` 기준, Main 확인): `modules/ecs-service/variables.tf:63`(cloudflared), `environments/dev/platform/variables.tf:209`, `environments/dev/finance/variables.tf:33, :75, :97`, `environments/dev/carelog/variables.tf:83`, `modules/product-lambda/variables.tf:171`.
 
 ### 4.3 Lambda
+
+- 참조 형식 계약: 환경 변수 `APP_PROTECTED_VALUE_REFS`는 JSON 객체 `{"<Spring 속성>": "<참조>"}`이다.
+  - 참조는 둘 중 하나다.
+    - Secrets Manager: `<secret ARN>#<key>` (JSON 비밀에서 키 하나를 고른다. 이 계약에서는 Secrets Manager 참조만 `#key`를 쓴다).
+    - SSM SecureString: `arn:aws:ssm:<region>:<account>:parameter/ranikun/<env>/<service>/<key>` (`#key`는 쓸 수 없다. SecureString만 허용).
+  - 읽기: 같은 종류의 참조는 `GetParameters`로 묶어 한 번에 읽는다. 한 번의 한도를 넘으면 나눠 읽는다(한도 확인은 UNKNOWN, 4.3의 한도 항목).
+  - 누락, 빈 값, placeholder 중 하나라도 있으면 기동을 실패시킨다. 오류에는 속성 이름만 쓴다. 참조 값, 파라미터 값, 값의 길이는 쓰지 않는다.
+  - `APP_PROTECTED_VALUE_REFS` 자체에 비밀을 넣지 않는다. 참조는 위치 정보이므로 환경 변수에 둘 수 있다.
+  - SnapStart 함수는 5절 규칙을 따른다(4.3과 같은 기준).
 
 - 콜드 스타트 때 1회 읽고 메모리에 캐시한다. 요청마다 읽지 않는다.
 - TTL: 자동 교체되는 값(Secrets Manager 관리 교체)에만 둔다. 추천 값은 300초다. 이 300초 동안 옛 비밀번호가 실패하는 구간이 생길 수 있다. 인증 실패(DB 인증 오류 등)가 나면 캐시를 버리고 1회만 다시 읽은 뒤 요청을 재시도한다. 1회 재읽기 뒤에도 실패하면 실패로 응답한다.
@@ -132,6 +142,47 @@
 ## 8. Drift와 필수 값 검증
 
 - 정본: 설정 목록 파일 1개(이름, 분류, 서비스, 필수 여부, 빈 값 금지 여부). 저장 위치는 각 저장소의 설정 디렉터리다.
+
+### 8.1 설정 목록 파일 최소 형식 (제안)
+
+필드는 일곱 개로 고정한다.
+
+| 필드 | 값 | 예 |
+|---|---|---|
+| `name` | 파라미터 이름의 `<key>` 부분 또는 속성 이름 | `example-issuer-url` |
+| `class` | `general-setting`, `secret`, `auto-rotated-secret`, `build-public`, `deploy-metadata`, `deploy-permission` | `general-setting` |
+| `service` | 서비스 이름 | `example-service` |
+| `env` | `dev` 또는 `prod` | `dev` |
+| `source_kind` | `ssm-string`, `ssm-securestring`, `secrets-manager`, `github-variable`, `terraform-env` | `ssm-string` |
+| `required` | `true` 또는 `false` (빈 값 금지 여부는 required와 같다) | `true` |
+| `copies` | 이 이름을 복제해 둔 파일 경로 목록(저장소 상대 경로) | `["infra/env/dev/example/variables.tf"]` |
+
+금지: 값, 계정 번호, 실제 ARN의 계정 부분, 호스트 주소의 실제 값. 예시 파일에도 실제 값을 쓰지 않는다.
+
+```yaml
+- name: example-issuer-url
+  class: general-setting
+  service: example-service
+  env: dev
+  source_kind: ssm-string
+  required: true
+  copies: ["infra/env/dev/example/variables.tf"]
+- name: example-db-password
+  class: secret
+  service: example-service
+  env: dev
+  source_kind: ssm-securestring
+  required: true
+  copies: []
+- name: example-app-version
+  class: deploy-metadata
+  service: example-service
+  env: dev
+  source_kind: ssm-string
+  required: false
+  copies: []
+```
+
 - CI는 다음 셋을 목록과 대조한다.
   1. 코드의 필수 이름(읽는 곳)
   2. Terraform 참조(파라미터 리소스와 참조 이름)
@@ -221,7 +272,7 @@
 
 1. 계약 발효 결정(Owner)과 DEC-201 기록.
 2. 설정 목록 파일 형식과 CI 검사 스크립트(8절). 첫 대상은 복제된 표 이름과 발급자 주소.
-3. platform-infra: 4.2절의 Secrets Manager 전용 검사 위치 여섯 곳을 SSM 주소도 받게 바꾼다. 실패 동작 정리(9.1).
+3. platform-infra: 4.2절의 Secrets Manager 전용 검사 위치 일곱 곳(파일 다섯 개)을 SSM 주소도 받게 바꾼다. 실패 동작 정리(9.1).
 4. plan 역할 이름 목록 갱신 절차를 먼저 적용한 뒤 파라미터 리소스 추가(6절 제약).
 5. Lambda 읽기 코드: 콜드 스타트 1회 읽기, 캐시, 기동 실패 규칙(4.3). Finance 첫 대상.
 6. VPC 경로 검증(7절). 결과에 따라 엔드포인트 결정.
