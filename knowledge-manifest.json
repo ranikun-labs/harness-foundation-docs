@@ -342,7 +342,8 @@
     {
       "id": "ADR-0027",
       "type": "adr",
-      "status": "accepted",
+      "status": "draft",
+      "status_raw": "in_review",
       "owner": "architecture",
       "supersedes": [],
       "superseded_by": [],

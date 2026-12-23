@@ -11455,8 +11455,12 @@ partial_supersedes:
 supersedes: []
 superseded_by: []
 
-## DEC-199 — 2026-12-23 공통 알림 설계(ADR-0027) Owner 결정 2·3·5·11·12를 승인하고, 서버리스 Epic을 RPL-639·640·641로 나눈다 (RPL-578, RPL-639, RPL-640, RPL-641)
+## DEC-199 — 2026-12-23 공통 알림 설계(ADR-0027) Owner 결정 2·3·5·11·12를 승인한다 (RPL-578)
 
-- 승인: 일반 이메일·Web Push 결과 불명 건은 자동 재발송하지 않는다(결정 2). Inbox 보존 90일(결정 3). 일정 사실과 변경·취소의 정본은 Carelog가 소유하고 Notification은 발송 예약과 전달을 담당한다(결정 5). 알림 전용 발송 주소와 반송·불만 증가 시 자동 중단을 적용한다(결정 11, 계정 단위 평판 위험 수용은 미결). 이메일 주소는 Notification에 저장하지 않고 발송 직전 Identity에서 조회한다(결정 12). 필수 보안 알림과 인증 메일의 기존 계약은 유지한다. 근거: ADR-0027, 상세 설계 `docs/architecture/backend-service-foundation/shared-notification-detailed-design.md`. Jira: RPL-578.
-- 서버리스 Epic 분리(2026-12-23 Owner 지시): RPL-639(도구), RPL-640(Finance), RPL-641(Carelog) Epic으로 나눈다. RPL-606은 RPL-641로, RPL-607은 RPL-640로 옮긴다. 확인 상태: 이 기록은 coordinator 전달로 작성했고 Jira 상태는 이 작업에서 조회하지 않았다.
-- 기록 출처 메모: 승인 원문은 coordinator 세션 전달이다. Owner 원문 링크는 확인 후 이 줄에 보강한다. 발효(ADR-0027 effective_from)는 병합과 발효 기록 뒤에만 생긴다.
+- 승인: 일반 이메일·Web Push 결과 불명 건은 자동 재발송하지 않는다(결정 2). Inbox 보존 90일(결정 3). 일정 사실과 변경·취소의 정본은 Carelog가 소유하고 Notification은 발송 예약과 전달을 담당한다(결정 5). 알림 전용 발송 주소와 반송·불만 증가 시 자동 중단을 적용한다(결정 11). 이메일 주소는 저장하지 않고 발송 직전 Identity 서비스 인증 조회로 얻으며, 계정 상태는 같은 응답으로 함께 확인한다(결정 12). 필수 보안 알림과 인증 메일은 이 경로에 넣지 않고 기존 Identity 발송 경로를 유지한다.
+- 미승인 범위: 자동 중단 기준 수치는 제안값이다. 계정 단위 평판 위험 수용은 미결(O-14). ADR-0023 §8 예외는 Owner 확인 대기다.
+- 출처: 2026-12-23 Owner가 Platform Main 세션에 직접 지시(공개 링크 없는 대화 기록). 근거: ADR-0027, 상세 설계 `docs/architecture/backend-service-foundation/shared-notification-detailed-design.md`. Jira: RPL-578.
+
+## DEC-200 — 2026-12-23 서버리스 Epic을 RPL-639·640·641로 나눈다 (RPL-606→641, RPL-607→640)
+
+- RPL-639(도구), RPL-640(Finance), RPL-641(Carelog) Epic으로 나눈다. RPL-606은 RPL-641로, RPL-607은 RPL-640로 옮긴다(출처: 2026-12-23 Owner가 Platform Main 세션에 직접 지시).

@@ -164,7 +164,7 @@ Directly publishing to a broker before or after an unrelated database commit is 
 
 ### 5.0 DynamoDB Producer Outbox
 
-Added by ADR-0027 (approved 2026-12-23, RPL-578). Applies to Producers whose state store is DynamoDB.
+Scope: notification Producers only (ADR-0027, RPL-578). Not a general rule for all DynamoDB Producers; global adoption is not decided here.
 
 - The domain item and the outbox item are written in one `TransactWriteItems` call. The outbox item lives in the Producer's own table (no dual write).
 - Recording, lease, retry, and DEAD handling reuse the shared module `foundation-outbox` (RPL-599, merged in platform-services dev `537dca2`).
