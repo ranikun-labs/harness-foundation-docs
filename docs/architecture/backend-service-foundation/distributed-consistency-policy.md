@@ -162,6 +162,15 @@ Requirements:
 
 Directly publishing to a broker before or after an unrelated database commit is not sufficient for critical state propagation.
 
+### 5.0 DynamoDB Producer Outbox
+
+Added by ADR-0027 (approved 2026-12-23, RPL-578). Applies to Producers whose state store is DynamoDB.
+
+- The domain item and the outbox item are written in one `TransactWriteItems` call. The outbox item lives in the Producer's own table (no dual write).
+- Recording, lease, retry, and DEAD handling reuse the shared module `foundation-outbox` (RPL-599, merged in platform-services dev `537dca2`).
+- DynamoDB Streams wakes the relay as a fast path. A due-index sweep (10 minutes) recovers missed items. A stuck head item can delay other items in the same shard; the relay exposes `stalled()` for this case.
+- Retention and replay follow the same requirements listed below (deterministic event ID, lease, bounded retry, monitoring, retention, replay).
+
 ### 5.1 Event criticality governance
 
 The publishing service's Domain Owner must classify event criticality before
