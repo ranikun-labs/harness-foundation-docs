@@ -5,6 +5,7 @@
 - Canonical owner: `harness-foundation-docs`
 - 이 문서는 신규 저장소 생성, 패키지 게시, 라이선스 변경, 인프라 전환, Migration·Cutover 실행을 허가하지 않는다. 이 문서는 실행 허가가 아니다.
 - 계약 변경 없음. 이 문서는 기존 계약·ADR을 바꾸지 않고, 바꿀 때 필요한 조건과 목록만 적는다.
+- 2026-12-23 추가: 출시 전 전환 기준은 §3.11이다(DEC-192). 이 기준은 실행 허가가 아니다.
 - 사실 기준: 2026-12-21, 문서 저장소 `origin/dev` `fbe0c8f`. 코드 기준: platform-services `dev` `7bb05e355bfd54e8ff816ce3f2fb8bca540fc8d0`, EPIC `epic/RPL-559-identity-dynamodb` `0024b344563227502e7c21dd8ac708ccc4dfc0e5`(dev 미병합). 이후 dev가 진행됐다(2026-12-22 확인 시 dev 최신 `c5e5e14`). 단, §4.10의 L2 행과 §4.11 구현 상태는 `c5e5e14` 기준이다. 이 문서의 나머지 근거는 위 고정 SHA 기준이다. 코드 근거는 2026-12-21 읽기 전용 인벤토리로 확인했다. 코드 근거는 **dev 기준**과 **EPIC 기준**을 구분해 표기한다. 확인하지 못한 항목은 UNKNOWN으로 표시한다.
 - Owner 방향(2026-12-21): Relational-first Design / DynamoDB-first Runtime / Migration-ready 전략을 유지하고 공통 모듈 구현 우선순위를 올렸다(§1.1).
 - 단가·비용: 모든 금액은 **가정값**이다. 서울 리전 공식 단가는 확인하지 않았다.
@@ -217,6 +218,118 @@ Owner가 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 �
 | 클러스터·Cloud Map·ecs-wake | `environments/dev/ecs-wake/main.tf` :100-110 | 위 서비스 0개 후 Owner allow_destroy |
 | ALB | `platform/ingress.tf` :18 | 라이브 여부 확인, Tunnel 경로 검증. 기본값 `platform/variables.tf` :74-77과 `idle-scale-to-zero.tf` :2 주석 불일치 확인 |
 | Aurora | `environments/dev/shared/main.tf` :105-136, deletion_protection :118 | 쓰기·연결 0 관찰, Identity M6, 도메인 Cutover P3·P4 Owner 승인, 수동 스냅샷·복원 리허설, deletion_protection 해제 별도 Owner 승인, 스냅샷 보관 기간 결정(O-N) |
+
+### 3.11 출시 전 전환 기준 (DEC-192, 2026-12-23)
+
+목적: 출시 전에 저장소 구조와 Identity 의존성을 정리한다. 비용 절감보다 운영 구조 단순화와 Cold Start 개선이 먼저다. DEC-192가 정한 원칙을 확인할 수 있는 조건으로 풀어 쓴다. 이 절의 세부 조건은 작성 측 정리이며, 실행은 별도 Owner 승인이다.
+
+#### 3.11.1 데이터 구분
+
+| 구분 | 뜻 | 전환 때 처리 |
+|---|---|---|
+| 실사용자 데이터 | 실제 이용자가 만들었거나 실제 이용자를 가리키는 데이터 | 보존한다. 이전하거나, Owner가 따로 정한 방식으로 처리한다 |
+| 시스템 초기화 데이터 | 서비스가 동작하려고 코드나 마이그레이션이 넣은 데이터(예: 제품 클라이언트 등록) | 이전하지 않는다. 새 저장소에 설정이나 초기화 코드로 다시 만들고 값이 같은지 확인한다 |
+| 시험 데이터 | 시험이나 점검을 위해 만든 데이터 | 이전하지 않는다. 필요하면 새로 만든다 |
+
+- 어느 쪽인지 근거로 확인하지 못한 데이터는 실사용자 데이터로 본다.
+
+#### 3.11.2 "보존할 데이터 없음" 확인 절차
+
+보존 대상 데이터의 유무는 아래 절차로 판정한다.
+
+1. 환경과 데이터베이스마다 따로 확인한다. 한 곳의 결과를 다른 곳에 쓰지 않는다.
+2. Owner 승인을 받은 읽기 전용 조회로 표별 건수를 센다. 개인정보와 행의 값은 출력하지 않는다.
+3. 0건이 아닌 표는 §3.11.1에 따라 나누고, 나눈 근거를 남긴다.
+4. 표 목록을 실제 스키마와 대조한다. 빠진 표가 있으면 확인이 끝난 것이 아니다.
+5. 조회하지 못했거나 나누지 못한 데이터가 있으면 UNKNOWN이다. "없음"으로 적지 않는다.
+6. 전환 직전에 쓰기를 멈추고 다시 센다. 처음 확인한 뒤 데이터가 생겼을 수 있다.
+7. 결과는 Jira에 남긴다. 공개 문서에는 건수를 쓰지 않는다.
+
+| 결과 | 다음 행동 |
+|---|---|
+| 보존할 데이터 없음 | 이전 프로그램을 만들지 않는다. 새 저장소를 초기화하고 계약을 검증한다 |
+| 보존할 데이터 있음 | §6과 §7의 이전·검증·되돌리기 규칙을 따른다 |
+| UNKNOWN | 멈춘다. 이전 프로그램을 생략하지 않는다 |
+
+- "없음"이라는 결과는 삭제 승인이 아니다. 기존 데이터는 별도 Owner 승인 전까지 지우지 않는다(DEC-188).
+
+#### 3.11.3 새 저장소 검증
+
+- 기능, 인증, 권한, 암호화, 복구 계약을 DynamoDB 기준으로 검증한다. 하나라도 실패하거나 실행하지 않았으면 전환하지 않는다.
+- PostgreSQL과 DynamoDB에 동시에 쓰는 운영은 하지 않는다. 전환은 도메인 단위로 한 번에 한다(§3.3).
+- 이전 프로그램을 생략해도 되돌리는 방법은 정해야 한다. 전환 뒤 새로 생긴 데이터를 어떻게 할지 변경 계획에 적는다.
+
+#### 3.11.4 Aurora 제거 조건
+
+§3.10의 Aurora 행을 세 가지로 나눈 것이다. 모두 충족해야 제거 승인을 요청할 수 있다.
+
+| 구분 | 조건 |
+|---|---|
+| 기술 | Aurora를 쓰는 곳을 서비스별로 모두 확인했다. Core, Finance, Carelog, 배포와 운영 작업을 포함한다. 확인한 곳이 모두 새 저장소로 바뀌었고, Aurora 연결과 쓰기가 0임을 관찰했다 |
+| 기술 | Carelog 계정 표 5개(`platform_accounts`, `password_credentials`, `external_identities`, `refresh_token`, `product_clients`)를 쓰는 경로가 없다 |
+| 기술 | Carelog `users`의 로그인·계정 연결 열 처리 방법을 정했고, 새 제품 저장소로 로그인 정보를 옮기지 않는다 |
+| 데이터 | §3.11.2의 확인이 환경별로 끝났다. 보존할 데이터가 있으면 이전과 대조가 끝났다. UNKNOWN이 없다 |
+| 복구 | 새 저장소의 백업에서 실제로 복원해 확인했다. Aurora의 마지막 스냅샷도 복원해 확인했다. 스냅샷 보관 기간이 정해졌다(O-N) |
+| 승인 | 정확한 변경 계획과 검증 결과를 냈고, 별도 Owner 승인을 받았다 |
+
+- Carelog에는 DEC-188의 제거 조건 6개도 있다. 그 6개는 아직 제안이며 Owner 확인을 기다린다.
+
+#### 3.11.5 Aurora 의존성 목록과 제거 순서
+
+2026-12-23에 각 저장소의 `origin/dev`를 검색하고 읽어 정리했다. 실행 환경은 조회하지 않았다. 제거를 계획할 때 다시 대조한다.
+
+기준 커밋: platform-services `088dbe9`, finance-harness-be `2ed9f87`, carelog-be `fceb927`, platform-infra `5d68c5b`.
+
+| 대상 | 스키마와 표 | 초기화 데이터 | DynamoDB 전환 상태(코드) |
+|---|---|---|---|
+| Core / Identity | Flyway V1~V6, 표 7개: `platform_accounts`, `password_credentials`, `external_identities`, `refresh_token`, `product_clients`, `carelog_registration_operation`, `shared_signup` | V1의 `product_clients` 2건 | `platform.identity.store` 기본값은 `jpa`. Lambda 프로필은 `dynamodb`이고 데이터소스와 Flyway를 구성하지 않는다 |
+| Finance | Flyway V1~V5, 표 6개: `journals`, `investment_journals`, `study_journals`, `study_open_questions`, `journal_idempotency_records`, `journal_retrospectives` | 없음 | 저널 저장소 기본값은 PostgreSQL. DynamoDB 스위치는 켜야만 동작한다 |
+| Carelog 제품 표 | Flyway V1~V11 중 표 7개: `users`, `relations`, `relation_journals`, `journal_templates`, `customer_events`, `idempotency_records`, `external_manager_projection_receipts` | 없음 | 일지 템플릿만 DynamoDB 구현과 스위치가 있다. 기본값은 `jpa` |
+| Carelog 계정 표 | 같은 Flyway의 표 5개(§3.11.4) | V6의 `product_clients` 2건 | 없음. 플랫폼 Identity 연결로 대체한다 |
+
+- Carelog V3은 초기화 데이터가 아니다. 이미 있던 `users` 행으로 계정 표를 채우는 이전 코드다. 그 결과로 생긴 행은 §3.11.1에 따라 나눈다.
+- Flyway 이력 표(`flyway_schema_history`)도 서비스마다 생긴다. 위 표 수에는 넣지 않았다.
+
+| 배포·운영 의존 | 위치(platform-infra는 별도 표시) |
+|---|---|
+| Aurora 클러스터, 인스턴스, 서브넷 그룹, DB 보안 그룹. 삭제 방지 켜짐 | platform-infra `environments/dev/shared/main.tf` |
+| Core ECS의 데이터소스 설정 | platform-infra `environments/dev/platform/services.tf`, `dev-dual-auth.tf` |
+| Finance·Carelog ECS의 데이터소스 설정 | platform-infra `environments/dev/finance/main.tf`, `environments/dev/carelog/main.tf` |
+| Carelog 마이그레이션 작업, 적용 전 스냅샷, 적용 기준 SHA | platform-infra `environments/dev/release/carelog/`, `environments/dev/release-boundaries/main.tf` |
+| Core DB 읽기 전용 점검 | platform-infra `environments/dev/release/platform/core-db-readonly-check.tf` |
+| Aurora 구성을 확인하는 계획 검사 | platform-infra `.github/scripts/plan_destroy_gate.sh` |
+| 배포 워크플로의 마이그레이션 게이트 | platform-services, finance-harness-be, carelog-be의 DEV 배포 워크플로 |
+| 배포 전 Flyway 비활성 검사. Gateway를 뺀 작업 정의에 `SPRING_FLYWAY_ENABLED=false`가 명시돼 있지 않으면 배포를 막는다 | platform-infra `.github/workflows/dev-ecs-release.yml` |
+| Dev AI 권한 도구에 넘기는 Aurora 접속값(주소, 데이터베이스 이름). 도구 구성을 켜면 필수 입력이다 | platform-infra `environments/dev/platform/devai-grant-operator.tf` |
+| Dev AI 권한 도구의 JPA 모드 | platform-services `platform-core/dev-ai-grant-cli`. DynamoDB 모드는 Aurora에 연결하지 않는다 |
+
+UNKNOWN: DEV에서 실제로 쓰는 스위치 값, 실제로 적용된 Flyway 버전, 표별 행 수.
+
+제거 순서 (작성 측 제안):
+
+1. 제품별로 코드를 전환하고 검증한다.
+2. 전환 승인을 받고 전환한다.
+3. 배포 정의에서 DB 설정을 뺀다.
+4. 마이그레이션 게이트와 작업을 뺀다.
+5. JPA와 Flyway 코드를 지운다.
+6. 되돌리기 기한이 지난 뒤 Aurora를 제거한다.
+
+- Dev AI 권한 도구의 Aurora 접속값은 3에서, Flyway 비활성 검사는 3과 4에서 함께 바꾼다. 작업 정의에서 Flyway 설정만 먼저 빼면 이 검사가 배포를 막는다. 접속값을 빼기 전에 도구의 JPA 모드를 더 쓰지 않는지 확인한다.
+- 실제 환경을 바꾸는 단계와 배포 보호 장치를 빼는 단계는 각각 별도 Owner 승인이다.
+- 3~5를 하면 Aurora로 되돌리기가 어려워진다. 되돌리는 방법이 Aurora라면 기한이 지나기 전에 5를 하지 않는다.
+- 세 서비스가 한 클러스터를 함께 쓴다. Finance를 먼저 끝내도 Core나 Carelog가 남아 있으면 클러스터를 제거할 수 없다.
+
+#### 3.11.6 Core와 Dev AI의 경계
+
+- Core V4~V6: 실제 적용 상태를 읽기 전용으로 확인하기 전에는 적용하지 않는다(HOLD). 확인한 뒤에도 적용은 별도 Owner 승인이다. 배포 보호 장치는 그대로 둔다.
+- Dev AI 인증은 Identity Lambda와 DynamoDB로 동작한다(§3.1). Core 배포와 V4~V6 적용을 Dev AI 출시의 선행 조건으로 두지 않는다.
+- 이 전환 작업은 Dev AI 출시 작업과 저장소, 브랜치, 배포 범위를 나눈다.
+- 에픽 → dev 병합 시점(DEC-178)은 DEC-192로 자동으로 바뀌지 않는다. 앞당길지는 남은 Owner 결정이다. 이 시점이 정해지기 전에는 Carelog 계정 표 제거를 끝낼 수 없다. 계정 표를 대신할 플랫폼 Identity 전환이 이 에픽에 있기 때문이다. DEC-171의 시점도 그대로다.
+
+#### 3.11.7 하지 않는 것
+
+- ADR-0027은 dev에만 있고 발효 전이다. 발효 전에는 제품 앱을 Outbox·알림에 연결하지 않는다.
+- AWS Apply, DB Cutover, 데이터 삭제, Aurora 제거는 이 절로 승인되지 않는다.
 
 ## §4. Backend Foundation (Track C)
 
