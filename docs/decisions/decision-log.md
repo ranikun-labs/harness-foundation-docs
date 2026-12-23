@@ -4940,6 +4940,8 @@ affected_docs:
 
 supersedes: []
 superseded_by: []
+partial_superseded_by:
+  - DEC-179 (문서 저장소 5곳에 한해 "main이 dev 역할" 적용을 부분 대체한다. DEC-080 보고만 하는 병합 조건은 유효, 2026-12-22)
 
 ---
 
@@ -5876,13 +5878,27 @@ superseded_by: []
 
 ## DEC-128 — Public-first 저장소 운영(GitHub Free)으로 바꾸고 예외만 비공개로 둔다
 
-**Status:** proposed
+**Status:** accepted_with_constraints (2026-12-22 Owner 확정. 저장소별 실제 공개 전환은 별도 최종 Owner 승인 대상이다)
 **Owner / scope:** governance / Ranikun Labs 저장소 공개 범위 기본값·예외 목록·공개 전 선행 조건
-**Decision date:** 2026-12-11
-**Approval source:** Owner 결정 2026-12-11(요지 기록). 확정 전이라 status는 proposed다. 공개 범위의 실제 변경은 기존 Owner 승인 절차를 따른다. 기록 티켓: [Jira RPL-393](https://ranikunlabs.atlassian.net/browse/RPL-393).
+**Decision date:** 2026-12-11 (제안), 2026-12-22 (확정)
+**Approval source:** Owner 결정 2026-12-11(요지 기록, 당시 status는 proposed), Owner 확정 2026-12-22(Main 세션 직접 지시 "Public-first 전략 확정 및 공개 차단 요소 종결", 아래 확정 블록에 요지 인용). 공개 범위의 실제 변경은 기존 Owner 승인 절차를 따른다. 기록 티켓: [Jira RPL-393](https://ranikunlabs.atlassian.net/browse/RPL-393).
 **Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
 
-결정:
+**확정(2026-12-22, RPL-393, Owner 지시. 2026-12-11의 결정·관찰 사실·선행 조건 목록은 보존하고, 상충·constraints·consequences·affected_docs는 현재 상태로 갱신했다. 서로 다르면 이 블록을 우선한다):**
+- 방향: "CI/CD가 필요한 제품 저장소는 Public으로 운영한다는 기존 전략을 유지한다." Private 유지와 유료 전환을 기본 해결책으로 삼지 않는다.
+- 비공개 유지: "개인 정책 및 반드시 비공개로 보호해야 하는 정보는 Private으로 유지한다." ai-instructions는 공개 대상에서 제외한다.
+- 대상과 순서: 1) oh-my-ai-fe, 2) design-system, 3) carelog-fe, 4) finance-harness-fe. 위험이 해소된 저장소부터 차례로 준비 완료로 판정하며, 네 곳이 모두 준비될 때까지 먼저 준비된 저장소를 멈추지 않는다.
+- 공개를 막는 사유: 실제 민감정보, 회사 자산, Secret, 이미지 권리 문제가 확인된 경우다. 해결 전에는 공개하지 않는다.
+- 그 자체로는 막지 않는 사유: 일반적인 내부 개발 메모, 문서 정리 미완료, 기존 Private 상태.
+- Git 이력 재작성·삭제는 별도 Owner 승인 없이 하지 않는다.
+- 승인 범위: 공개 운영 방향 확정과 사전 준비 실행까지다. 실제 visibility 변경은 저장소별 최종 Owner 승인 후 한다.
+- design-system은 공개하더라도 All rights reserved 라이선스를 유지한다.
+- Owner 결정 대기: 패키지 `@ranikun-labs/react-ui`의 공개 여부. 저장소 공개 방향이 패키지 공개를 승인하지 않는다.
+- 아래 "공개 전 선행 조건"은 여전히 제안이며 이번 확정에 포함되지 않는다. 그 자체로 공개를 막지 않지만, 저장소별 최종 승인을 요청할 때 항목별 결과(확인·미확인·공개 전에는 불가)를 Owner에게 함께 낸다. 비밀값이 발견되면 차단 사유로 처리한다.
+
+관찰 사실(2026-12-22, REST 조회): 위 대상 4곳(oh-my-ai-fe, design-system, carelog-fe, finance-harness-fe)은 결정 당시 모두 private이었다. 같은 날 이후 design-system이 public으로 전환됐다. 나머지 3곳은 private이다. design-system 저장소 공개는 패키지 `@ranikun-labs/react-ui`의 공개를 뜻하지 않으며, 패키지의 공개와 읽기 권한은 Owner 결정 대기다.
+
+결정(2026-12-11):
 - 기존 Private 우선 전략을 Public-first로 바꾼다. 기본값은 공개이고, 예외만 비공개로 둔다.
 - Public-first + GitHub Free 전략을 유지한다.
 - 비공개 예외는 개인 정책, 비밀정보, 고객 데이터, 외부 공개 금지 정보로 한정한다.
@@ -5896,6 +5912,7 @@ superseded_by: []
 - public 11개: oh-my-ai, harness-foundation-docs, carelog-be, finance-harness-be, platform-services, platform-infra, finance-harness-architecture, shared-ai-architecture, carelog-architecture, react-product-foundation, finance-harness-docs
 - private 3개: finance-harness-fe, carelog-fe, design-system
 - 관찰 사실이며 공개 범위 정책의 확정이 아니다.
+- 갱신(2026-12-22, REST 조회, 위 14개와 이후 생성된 oh-my-ai-fe 기준): public 12개(위 11개와 design-system), private 3개(oh-my-ai-fe, carelog-fe, finance-harness-fe). 위 목록은 2026-12-11 당시 기록으로 보존한다.
 
 공개 전 선행 조건(제안, Owner 원문에 없는 운영안이다. 저장소를 public으로 바꾸기 전에 모두 확인한다):
 - secret scanning과 push protection을 활성화한다.
@@ -5905,26 +5922,27 @@ superseded_by: []
 - 탐지된 값이 있으면 값을 확인하고 회전한다.
 - RPL-513 계정번호 가상화를 끝낸다.
 
-상충(Owner 재결정 대기):
-- design-system `PUBLISHING.md` §13(2026-11-26 Finance·Carelog 비공개 전환 방향)과 상충한다. Owner 재결정 대기.
+상충(2026-12-11 기록 3건. 2026-12-22 기준 oh-my-ai 2건이 Owner 재결정 대기로 남는다):
+- design-system `PUBLISHING.md` §13(2026-11-26 Finance·Carelog 비공개 전환 방향)과 상충한다. → 2026-12-22 저장소 공개 방향에 한해 이 결정으로 정리됨. 패키지 `@ranikun-labs/react-ui` 공개 여부는 Owner 결정 대기.
 - oh-my-ai `docs/architecture/remote-harness-server.md` D1·D2·D7(상품화 시 비공개 전환)과 상충한다. Owner 재결정 대기.
 - oh-my-ai `instructions/harness.md:221`(internal planning docs를 비공개로 두는 방침)과 상충한다. Owner 재결정 대기.
 
-관련 DEC(본문 미수정): DEC-085(GitHub·OIDC·IAM 정본은 platform-infra Terraform), DEC-067(Shared Gateway·Identity 물리화, platform-services visibility 미결 근거).
+관련 DEC(본문 미수정): DEC-085(GitHub·OIDC·IAM 정본은 platform-infra Terraform), DEC-067(Shared Gateway·Identity 물리화, platform-services visibility는 당시 미결로 기록. 이 DEC로 방향 확정).
 
 constraints:
-- 공개 전 선행 조건을 모두 확인하기 전에는 해당 저장소를 public으로 바꾸지 않는다(제안).
+- 공개 전 선행 조건을 모두 확인하기 전에는 해당 저장소를 public으로 바꾸지 않는다(제안, 확정 블록 참조).
 - visibility 변경을 Terraform으로 하지 않는다. 변경 뒤에는 REST 읽기로 실제 상태를 확인한다.
 - 비공개 예외 목록을 넓히거나 줄이는 변경은 새 DEC로 한다(제안).
 - DEC-085 예외는 저장소 visibility 변경에 한정한다. 다른 설정 변경으로 넓히지 않는다.
-- 상충 3건이 Owner 재결정으로 정리되기 전에는 해당 저장소의 기존 비공개 문서 방향을 바꾸지 않는다.
+- 남은 상충 2건(oh-my-ai)이 Owner 재결정으로 정리되기 전에는 해당 저장소의 기존 비공개 문서 방향을 바꾸지 않는다.
 
-consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 상충 3건이 남는 동안 저장소별 공개 방향이 문서마다 다를 수 있다.
+consequences: 공개 저장소에서는 비밀값 노출이 바로 외부에 드러나므로 선행 조건 누락의 비용이 커진다. 공개 전환 뒤에는 보호 설정과 탐지 결과를 계속 점검해야 하므로 운영 부담이 늘어난다. GitHub Free에서 private 저장소의 보호 기능이 제한되는 점은 저장소별로 확인이 필요하다. 남은 상충 2건과 design-system `PUBLISHING.md` §13 문구가 정리되기 전까지 저장소별 공개 방향이 문서마다 다를 수 있다. 패키지 `@ranikun-labs/react-ui`가 비공개로 남으면, 공개된 소비 저장소(carelog-fe, finance-harness-fe)의 CI 설치 경로를 다시 정해야 한다(design-system `PUBLISHING.md`의 비공개 전환 전제가 사라짐). 두 저장소의 최종 공개 승인을 요청할 때 이 경로의 결정 여부를 Owner에게 함께 알린다(제안).
 affected_docs:
 - docs/master/product-architecture-master.md (미결 14, visibility 정책 문장)
 - docs/governance/portfolio-work-management-governance.md (platform-services visibility 행)
 - docs/adr/ADR-0017-shared-platform-gateway-identity-physicalization.md (visibility 정책 참조 3곳)
-- catalog/system-catalog.yaml (visibility_policy 4곳, 주석만 추가)
+- catalog/system-catalog.yaml (platform-services visibility_policy 4곳, 2026-12-22 public_first 반영)
+- design-system `PUBLISHING.md` §13 (저장소 공개 방향 반영 필요, 이 변경에서는 미수정)
 - oh-my-ai `docs/architecture/remote-harness-server.md` (상충 표시)
 - oh-my-ai `docs/architecture/remote-harness-model-policy-contract.md` (상충 표시)
 supersedes: []
@@ -6028,7 +6046,7 @@ superseded_by: []
 
 ## DEC-133 — ④a/④b 외부 노출 조건: 내부 GRANTED 계정과 CIMD 클라이언트만 허용하고, 목록 대조 뒤에만 열며, RPL-464 부여는 ④b 전까지 보류한다 (RPL-464, RPL-447)
 
-**Status:** accepted
+**Status:** accepted. DEC-182(2026-12-22)와의 관계: 이 결정은 일반 공개(④b) 전 순서 규칙으로 읽는다. 공개 뒤 일반 가입자의 기본 이용 자격은 DEC-182를 따른다.
 **Owner / scope:** core·OAuth / Identity Bridge 활성화 단계 분할(§17.7.b A·E절, §3.10, §10.2)
 **Decision date:** 2026-12-11
 **Approval source:** Owner 결정 2026-12-11(Order 전달, 5항 "내부 GRANTED 계정 및 CIMD 클라이언트만 허용한다. 활성화 직전과 L-3 직전에 Aurora·사본의 GRANTED 목록을 대조한다. ④b 전 외부 계정에 대한 RPL-464 부여를 보류한다."). 근거: [harness-foundation-docs PR #94](https://github.com/ranikun-labs/harness-foundation-docs/pull/94) (merge 253f79a). 기록: [Jira RPL-464](https://ranikunlabs.atlassian.net/browse/RPL-464), [Jira RPL-447](https://ranikunlabs.atlassian.net/browse/RPL-447)
@@ -6725,7 +6743,7 @@ Jira: RPL-447 (상위 RPL-446)
 
 결정:
 
-- V0.1 은 A안이다. 새 `/authorize` 요청마다 Identity 재인증과 명시적 동의 확인을 수행한다.
+- V0.1 은 A안이다. 새 `/authorize` 요청마다 Identity 재인증과 명시적 동의 확인을 수행한다. [2026-12-23 Owner 승인 예외, DEC-187] Google 로그인의 재인증 부분만 연결 확인 코드(인증 계약 부록 M.7)로 대신한다. 새 로그인과 명시적 동의는 유지한다. 효력은 main 병합 때 생긴다.
 - 기존 정상 MCP 호출과 Refresh Token 갱신에는 재로그인·재동의를 요구하지 않는다.
 - 조건(모두 충족): 이전 계정 세션과 1회 표식 재사용 차단, AuthTx 와 인증 계정의 정확한 결합, 사용자 간 ClientEpoch 간섭 방지, 기존 Grant 불필요 폐기 금지, Origin·CSRF 검증 유지, G1(b) 8시간 재동의 생략 정책과의 불일치 정리, 기존 테스트 약화 없이 신규 흐름과 회귀 검증.
 - 인증과 동의를 분리해 유효한 기존 동의를 재사용하는 B안은 향후 UX 개선 과제로 남긴다.
@@ -6816,6 +6834,124 @@ Jira: https://ranikunlabs.atlassian.net/browse/RPL-208
 
 constraints: 보호 규칙(main 필수 체크·PR 규칙, protect-dev)은 platform-infra Terraform으로만 바꾼다(DEC-085). 이 기록은 규칙 적용 완료를 주장하지 않는다.
 Jira: https://ranikunlabs.atlassian.net/browse/RPL-499
+
+---
+
+## DEC-179 — 문서 저장소 5곳은 docs/* → dev → main 흐름으로 통일하고 main을 발효 정본으로 둔다 (RPL-499)
+
+**Status:** accepted (Owner 2026-12-22 결정). DEC-148의 흐름을 4개 저장소로 넓히고, DEC-087의 "dev 없는 docs 저장소" 적용을 이 5곳에 한해 부분 대체한다. 보호 규칙 적용 완료가 아니다.
+**Owner / scope:** governance / 문서 저장소 5곳(harness-foundation-docs, shared-ai-architecture, finance-harness-docs, finance-harness-architecture, carelog-architecture)의 브랜치 흐름과 병합 주체
+**Decision date:** 2026-12-22
+**Approval source:** Owner 원문 2026-12-22(Knowledge Main 대화): "문서 저장소 5곳을 docs/* → dev → main 흐름으로 통일한다.", "기존 RPL-499와 DEC-148 충돌을 해소하고 발효된 Governance에 맞춰 정본을 정리한다.", "dev 병합은 기존 검수 조건 충족 시 AI가 처리한다. 보호 경로 및 main 승격의 Owner Gate는 유지한다.", "브랜치 보호 설정 변경은 운영 Main에 별도 요청한다." 기록: [Jira RPL-499](https://ranikunlabs.atlassian.net/browse/RPL-499)
+**Document review:** 1차 독립 검수(rv-hfd144-r1, HEAD 309661f2c2869eece03fb013209ea246b4838a8d) MERGE_READY, MINOR 4건. MINOR 4건을 보정한 뒤 같은 PR의 새 HEAD에서 Delta 검수로 확인한다.
+
+결정:
+- 작업 브랜치(기존 `<type>/RPL-<n>-<slug>` 규칙, 문서 작업은 보통 `docs/`)는 `dev`로 PR을 보낸다. DEC-178처럼 별도 승인된 에픽 브랜치는 그 결정을 따른다.
+- `dev`는 통합 브랜치, `main`은 발효 정본이다. 기본 브랜치는 `main`을 유지한다.
+- `dev` 병합은 발효가 아니다. 발효 여부는 `main` 병합으로 판단한다.
+- 이 흐름은 DEC-148(harness-foundation-docs)의 확장이다. 나머지 4곳도 같은 흐름을 쓴다.
+
+병합 방식:
+- 작업 브랜치 → `dev`: rebase merge. `merge_method=rebase`와 `sha=<검수 고정 HEAD 전체 SHA>`를 함께 넘긴다.
+- `dev` → `main` 승격: merge commit(`merge_method=merge`). Owner 확인을 받은 PR로만 진행한다.
+- `main` → `dev` 동기화: 순수 동기화 PR만 merge commit을 쓴다. 그 밖의 PR은 rebase merge다.
+
+병합 주체:
+- `dev` 병합은 필수 체크 성공과 저장소 규칙 충족이 맞으면 AI가 처리한다. DEC-080 보고만 하는 병합 조건을 그대로 따른다.
+- `review.mode=required`인 저장소는 같은 HEAD의 MERGE_READY 검수 기록도 필요하다. 검수 모드 기본값은 ADVISORY이며, 근거는 "DEC 번호 미정(RPL-401) — 2026-12-21 독립 검수를 ADVISORY 기본·REQUIRED 선택으로 바꾸고 검수 증명 체계를 제거한다"이다.
+- Owner 확인 대상은 DEC-080의 Owner 확인 대상과 oh-my-ai `isOwnerConfirmPath` 보호 경로 전체, `main` 승격이다.
+
+기존 PR과 병합 이력:
+- 이행 방침(Owner 원문 아님): 이미 `main`을 향해 열린 PR은 닫지 않는다. 담당 세션이 base만 `dev`로 바꾼다. 충돌하면 dev 위로 갱신하고 새 HEAD로 다시 검수한다.
+- 이미 `main`에 병합된 변경은 되돌리지 않는다.
+
+보호 규칙 상태:
+- 5곳 모두 `dev`에 적용된 보호 규칙이 없다(2026-12-22 API 확인).
+- 보호 규칙 추가·변경은 운영 세션(platform-infra Terraform, DEC-085)에 별도 요청한다. 이 기록은 규칙 적용 완료를 주장하지 않는다.
+
+대체 관계:
+- RPL-499 코멘트 11944(2026-12-21, 문서·Foundation·아키텍처 저장소 main 단일 흐름)의 문서 저장소 부분을 대체한다.
+- DEC-087의 "dev 없는 docs 저장소는 main이 dev 역할" 중 이 5곳 적용 부분을 부분 대체한다. DEC-087의 보고만 하는 병합 조건은 유효하다.
+- DEC-148은 유효하다. 흐름을 나머지 4곳에 확장하며 본문은 고치지 않는다.
+- 이전 DEC 본문, 발효된 governance 문서, 승인된 ADR 본문은 고치지 않는다.
+
+constraints:
+- 전달(세션 간 relay)로는 병합 승인을 만들 수 없다(RPL-296).
+- 보호 규칙 약화와 필수 체크 변경은 Owner 확인 대상이다.
+
+consequences:
+- `dev` 병합이 AI 처리되므로 필수 체크와, required 저장소의 같은 HEAD 검수 기록의 정확성에 의존한다.
+- advisory에서는 검수 기록이 강제되지 않으므로 보호 규칙을 추가하기 전까지 이 공백이 남는다.
+
+partial_supersedes:
+  - DEC-087
+supersedes: []
+superseded_by: []
+affected_docs:
+  - harness-foundation-docs `docs/decisions/decision-log.md` (DEC-179 자체, DEC-087 partial_superseded_by 표기)
+  - shared-ai-architecture, finance-harness-docs, finance-harness-architecture, carelog-architecture (후속 적용 대상, 이 결정으로 변경하지 않음)
+
+Jira: https://ranikunlabs.atlassian.net/browse/RPL-499
+
+---
+
+## DEC-186 — 2026-12-22 에픽 브랜치 안의 병합은 AI가 하고, 병합에 대한 Owner 확인은 dev·main 통합 경계에서 판단한다 (RPL-629)
+
+**Status:** accepted (정책 방향, Owner 2026-12-22 확정). 아직 적용 전이다. 병합 가드 변경이 Owner 승인으로 병합된 뒤에 적용한다. 가드 구현 완료, 배포, 운영 반영이 아니다.
+**Owner / scope:** governance / 작업 브랜치·에픽 브랜치·dev·main 사이의 병합 주체와 Owner 승인 경계
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 지시(Dev AI Main 세션). 기록: [Jira RPL-629](https://ranikunlabs.atlassian.net/browse/RPL-629). 작성자는 Main 세션이 전달한 원문을 옮겼고 Jira 원문은 직접 확인하지 않았다.
+Jira: RPL-629
+관련: DEC-178, DEC-179, RPL-499, RPL-533, RPL-559
+
+Owner 원문 (Main 세션 전달분):
+
+> * feat/fix/refactor → epic: AI 자율 병합 * feat/fix/refactor → dev: 기존 검수·CI 충족 시 AI 병합 * epic → dev: 기존 검수·CI 충족 시 AI 병합 * dev의 보호 대상 변경: Owner 승인 후 AI 병합 * dev → main: Owner 승인 필수
+
+> 브랜치 병합에 대한 Owner Gate는 dev/main 통합 경계에서 판단한다. 에픽 브랜치라는 이유만으로 Owner 승인을 요구하지 않는다.
+
+> 단, YOU-CORE 구현 위임, 독립 검수, CI, 고정 HEAD, 권한 및 실제 배포·데이터 변경에 대한 별도 승인 계약은 유지한다. Owner 승인과 Owner 직접 병합을 동일한 개념으로 취급하지 않는다.
+
+> 에픽 내부 병합을 허용하더라도 epic → dev 병합 시 누적된 전체 변경 범위를 기준으로 위험도와 보호 대상 여부를 재판정한다. 개별 하위 PR의 PASS만으로 통합 PR의 검수 및 CI를 대체하지 않는다.
+
+> 승인은 Repository, PR, 고정 HEAD, 대상 브랜치, 허용된 병합 작업에 결합한다. HEAD 변경이나 승인 범위 변경 시 기존 승인을 재사용하지 않는다.
+
+결정:
+
+| 병합 | 조건과 주체 |
+|---|---|
+| feat/fix/refactor → epic | AI 자율 병합. 독립 검수, CI, 고정 HEAD 계약은 그대로 적용한다(아래 '그대로 유지') |
+| feat/fix/refactor → dev | 기존 검수·CI 충족 시 AI 병합 |
+| epic → dev | 기존 검수·CI 충족 시 AI 병합. 누적된 전체 변경으로 위험도와 보호 대상 여부를 다시 판정한다 |
+| dev의 보호 대상 변경 | Owner 승인 후 AI 병합 |
+| dev → main | Owner 승인 필수 |
+
+- 에픽 브랜치라는 이유만으로 Owner 승인을 요구하지 않는다.
+- Owner 승인과 Owner 직접 병합은 다른 개념이다.
+- 하위 PR의 PASS는 epic → dev 통합 PR의 검수와 CI를 대신하지 않는다.
+- 승인은 저장소, PR, 고정 HEAD, 대상 브랜치, 허용된 병합 작업에 묶인다. HEAD나 승인 범위가 바뀌면 이전 승인을 다시 쓰지 않는다.
+
+적용 시점:
+
+- 확정된 것은 정책 방향이다. 실제 적용은 병합 가드 변경이 Owner 승인으로 병합된 뒤다.
+- 가드 병합 뒤에 새로 적용되는 것은 에픽 관련 병합과 dev 보호 대상의 Owner 승인 후 AI 병합이다. 일반 작업 브랜치 → dev의 AI 병합은 지금 유효한 계약(DEC-179 등)을 그대로 따른다.
+- 그 전에는 가드가 에픽 병합을 거부하는 것이 정상이다. 우회하지 않는다.
+
+DEC-178과의 관계:
+
+- 에픽 안쪽 병합(하위 작업 브랜치 → 에픽)은 이 결정에 따라 AI가 한다. 적용 시점은 위와 같다.
+- DEC-178의 "에픽 → dev 병합은 V0.1 출시 이후 별도 승인으로 한다"는 `epic/RPL-559-identity-dynamodb`에 그대로 유효하다. 위 표의 epic → dev 행은 이 조건을 없애지 않는다.
+- DEC-178 본문은 고치지 않는다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- YOU-CORE 구현 위임, 독립 검수, CI, 고정 HEAD, 권한 계약.
+- 저장소 보호 설정, 배포, AWS Apply, 데이터 이전·변경(DB Migration 적용 포함), DB 전환, 운영 활성화. 각각의 별도 승인 계약을 따른다.
+- dev → main 승격의 실제 병합 주체. 현재 계약을 유지한다.
+
+affected_docs: [docs/decisions/decision-log.md]
+supersedes: []
+superseded_by: []
 
 ---
 
@@ -9901,7 +10037,7 @@ affected_docs: [docs/decisions/decision-log.md]
 
 ## DEC-176 — 2026-12-18 Dev AI 로그인에 Google 로그인·가입을 추가하고, 가입과 Beta 이용 권한을 분리해 이메일·Google 가입 모두 자동 부여하지 않으며 기존 Identity에 최소 범위로 붙인다 (RPL-557)
 
-**Status:** accepted (방향 결정, Owner 2026-12-18). 계약 발효·구현·활성화 아님(부록 L 은 발효 전).
+**Status:** accepted (방향 결정, Owner 2026-12-18). 계약 발효·구현·활성화 아님(부록 L 은 발효 전). 부분 대체: '이메일·Google 가입 모두 자동 부여하지 않는다'와 '권한은 운영자 부여로만 준다'는 DEC-182(2026-12-22)가 대체한다. 나머지는 유효하다.
 **Owner / scope:** Dev AI 웹 로그인과 MCP OAuth 동의 진입 로그인의 Google 로그인 (Identity Lambda, DynamoDB)
 **Decision date:** 2026-12-18
 **Approval source:** 2026-12-18 Owner 결정(Main 세션 전달). 근거 링크: RPL-557 Jira 코멘트 https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=11760 및 https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=11761, RPL-446 Jira 코멘트 https://ranikunlabs.atlassian.net/browse/RPL-446?focusedCommentId=11764, 계약 PR https://github.com/ranikun-labs/harness-foundation-docs/pull/123 (RPL-557).
@@ -9960,6 +10096,1142 @@ Jira: RPL-446 (관련 DEC-164, DEC-170, DEC-174)
 affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md]
 
 관련: RPL-446 (DEC-164, DEC-170, DEC-174)
+
+---
+
+## DEC-178 — 2026-12-19 회원 SSOT DynamoDB 통합(DEC-171)의 준비 작업을 V0.1 출시 전 격리된 에픽 브랜치에서 병렬로 시작한다 (RPL-559, RPL-552)
+
+**Status:** accepted (Owner 2026-12-19 지시). DEC-171의 "시점" 항목만 부분 대체한다. 구현 착수 승인, 계약 발효, 운영 반영이 아니다.
+**Owner / scope:** 회원 데이터 정본(Identity SSOT) 통합 준비 작업의 시점과 진행 방식 (DEC-171 시점 항목 부분 대체)
+**Decision date:** 2026-12-19
+**Approval source:** 2026-12-19 Owner 지시(Main 세션 전달). Jira RPL-559 코멘트 11772. 작성자는 코멘트 원문을 직접 확인하지 않았다.
+Jira: RPL-559 (에픽), RPL-552 (DEC-171 관련 작업, 에픽 하위로 이동)
+관련: DEC-151, DEC-171, DEC-177
+
+DEC-171 원문 인용 (2026-12-18 기록, 이 DEC는 본문을 고치지 않는다):
+
+> 시점: Dev AI V0.1 출시 이후. 지금은 상세 설계·구현·DB Migration·Cutover를 시작하지 않는다. V0.1 출시 범위는 바뀌지 않는다.
+
+> 결정하지 않은 것(범위 밖, 이 DEC 로 확정하지 않는다):
+> - 상세 설계, Data Model, 계약 본문, 구현, DB Migration, Cutover 일정(출시 후 별도 승인).
+
+결정:
+
+- DEC-171의 "시점" 항목 중 설계·분석, 그리고 하위 티켓별로 승인된 구현 범위는 출시 전에 진행한다. 이 DEC가 바꾸는 것은 이 범위의 시점뿐이다.
+- 위 범위는 격리된 에픽 통합 브랜치 `epic/RPL-559-identity-dynamodb`(현재 dev 기준으로 구성)에서 병렬로 진행한다.
+- 하위 티켓별 feature 브랜치에서 구현하고 에픽 브랜치로 병합한다.
+- dev 변경을 정기적으로 에픽에 merge해 Drift를 줄인다.
+- 공유 에픽 브랜치는 rebase나 force push를 하지 않는다.
+- 에픽 → dev 병합은 V0.1 출시 이후 별도 승인으로 한다.
+- Dev AI V0.1 출시 업무와 Writer·Worktree를 분리한다. 출시 업무의 리소스와 진행을 방해하지 않는다.
+- YOU-CORE 구현은 기존 위임 경계를 유지한다. 에픽에서 구현하는 범위는 위임된 승인 범위 안으로 한정한다.
+- 출시 후에는 준비된 결과를 재사용해 Delta 검수와 전환 절차만 진행할 수 있도록 준비한다.
+- DB Migration 코드는 에픽 브랜치 안에서만 작성할 수 있다(승인된 하위 티켓 범위). 작성한 코드의 실제 적용(DEV 포함)은 별도 승인이다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- 실제 데이터 이전, 기존 Identity 제거, 공유 DEV 환경 변경, 운영 배포, DB Cutover. 각각 별도 Owner Gate다.
+- V0.1 출시 범위.
+- DEC-171의 통합 방향 결정(전체 회원 데이터 SSOT, Finance·Carelog·Dev AI 공통 Identity, Aurora는 제품별 비즈니스 데이터 중심 유지).
+
+DEC-171 "결정하지 않은 것"과의 관계:
+
+- 상세 설계, Data Model, 계약 본문, 구현, DB Migration, Cutover 일정은 여전히 이 DEC로 확정하지 않는다.
+- 설계·분석 산출물은 Owner 승인 전까지 후보이며 계약이나 발효가 아니다.
+- 구현과 DB Migration 작업은 하위 티켓별 승인 범위 안에서만 시작한다. Cutover 일정은 출시 이후 별도 승인이다.
+- DEC-170과의 관계 정리는 RPL-552 출시 후 검토로 남긴다.
+
+affected_docs: [docs/decisions/decision-log.md]
+planned_supersession: "DEC-171 — 시점 항목만 부분 대체. 나머지 본문은 유효. 기록 병합 시 supersedes·superseded_by에 부분 대체임을 함께 적는다."
+
+---
+
+## DEC-180 — 2026-12-22 Claude 커스텀 MCP를 먼저 출시하고 ChatGPT 연결은 후속으로 미룬다 (RPL-446)
+
+**Status:** accepted (Owner 2026-12-22 지시). 출시 완료, 배포 승인, 활성화 승인이 아니다.
+**Owner / scope:** Dev AI 초기 출시의 MCP 클라이언트 범위와 출시 필수 조건
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 지시(Main 세션 전달). 근거 링크: [RPL-446 코멘트 12351](https://ranikunlabs.atlassian.net/browse/RPL-446?focusedCommentId=12351).
+Jira: RPL-446
+관련: DEC-161, DEC-174
+
+Owner 원문:
+
+> Claude 커스텀 MCP 출시를 먼저 완료하는 A안을 승인한다. ChatGPT 커스텀 연결은 후속으로 진행하며 공식 앱 등록은 초기 출시 필수 조건에서 제외한다.
+
+결정:
+
+- Claude 커스텀 MCP 연결을 먼저 출시한다.
+- ChatGPT 연결은 후속으로 한다.
+- 공식 앱 등록은 초기 출시 필수 조건에서 뺀다.
+
+기존 결정과의 관계:
+
+- 2026-12-21 Owner 결정 중 "ChatGPT를 V0.1에 포함"하는 부분을 대체한다. 그 결정은 이 결정 로그에 별도 항목이 없다. 원문: [RPL-446 코멘트 12103](https://ranikunlabs.atlassian.net/browse/RPL-446?focusedCommentId=12103).
+- DEC-161의 "초기 지원 대상은 Claude 와 ChatGPT 를 우선한다" 중 ChatGPT의 시점만 후속으로 바꾼다. 나머지 본문은 유효하다.
+- DEC-174(V0.1 검증 범위는 claude.ai 원격 커넥터)는 그대로 유효하다.
+
+결정하지 않은 것: ChatGPT 연결과 공식 앱 등록의 일정.
+
+affected_docs: [docs/decisions/decision-log.md]
+planned_supersession: "DEC-161 — ChatGPT 초기 지원 시점만 부분 대체. 나머지 본문은 유효."
+
+---
+
+## DEC-181 — 2026-12-22 연결 해제는 격리된 시험 계정으로만 DEV에서 한 번 시험할 수 있게 하는 좁은 예외를 둔다 (RPL-447)
+
+**Status:** accepted_with_constraints (Owner 2026-12-22 승인). 이 시험 예외 한 건만 이 기록과 계약 개정의 dev 병합부터 효력이 있다. DEC-179의 일반 규칙(main 병합부터 발효)은 그대로다. 출시 완료, 배포 승인, 일반 공개 승인이 아니다.
+**Owner / scope:** 연결 해제 활성화 차단 전제(계약 §10.2.a P1–P4)의 DEV 시험 예외
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 조건부 승인(Main 세션 전달). 근거 링크: [RPL-447 코멘트 12352](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=12352). dev 병합부터 인정하는 승인은 같은 날 Owner 후속 결정(Main 세션 전달)이다. 근거 링크: [RPL-447 코멘트 12373](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=12373).
+Jira: RPL-447
+관련: DEC-179
+
+Owner 원문:
+
+> 연결 해제 활성화는 시험 계정 격리가 서버에서 보장되고 일반 사용자에게 영향을 주지 않는다는 증거가 있어야 한다. 격리가 불가능하면 실행하지 않는다.
+
+> 서로 다른 배포 버전의 시험 결과를 합쳐 PASS 처리하지 않는다.
+
+> 연결 해제 계약 예외 승인. DEV의 지정 시험 계정에 한해 dev 병합부터 인정한다. 일반 계정·PROD에는 적용하지 않는다. 서버 측 시험 계정 격리 검증을 필수로 한다.
+
+결정:
+
+- 시험 계정 격리를 서버에서 보장하고 일반 사용자에게 영향이 없다는 증거가 있을 때만 연결 해제를 시험한다. 격리가 불가능하면 실행하지 않는다.
+- DEV의 지정 시험 계정에만 적용한다. 일반 계정과 PROD에는 적용하지 않는다.
+- 서버가 허용 목록 밖 계정을 거부한다는 검증 증거가 있어야 켤 수 있다.
+- 서로 다른 배포 버전의 시험 결과를 합쳐 PASS로 처리하지 않는다.
+- 효력은 이 예외 한 건에 한해 dev 병합부터 생긴다. 다른 결정·계약 변경의 근거로 쓰지 않는다.
+
+작성자가 제안한 안전 조건 (Owner 원문이 아니다):
+
+- 격리는 서버 허용 목록으로 하고, 목록에 든 시험 계정만 해제할 수 있다.
+- 시험 배포는 "커밋 SHA + 허용 목록 설정" 조합으로 식별한다. 하나라도 다르면 다른 배포 버전으로 본다.
+- 한 번의 시험 동안만 켜고, 완료를 확인한 뒤 끈다.
+- 시험이 실패하거나 결과가 불명확해도 끈다. 복구 재시도는 계약 §10.2.a의 조건으로만 다시 켠다.
+- 허용 목록이 없거나 형식이 틀리면 모두 거부한다. 설정 이름·형식과 처리 순서의 정본은 계약 §10.2.b 5단계다.
+- 전체 허용(`all`)은 P1–P4 종결, ④a·④b의 기존 조건 충족, 별도 Owner 승인 뒤에만 쓴다.
+- 허용 목록에 `all` 을 다른 값과 섞으면 형식 오류로 보고 모두 거부한다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- P1–P4는 닫히지 않았다. 일반 공개는 여전히 금지이고 PROD 조건도 그대로다.
+- DEC-179의 일반 발효 규칙(main 병합부터)은 바뀌지 않는다.
+- 이 시험은 ④a의 PASS가 아니다. ④a의 "전부 PASS" 조건은 약화하지 않는다.
+
+알려진 한계: 목록 밖 사람도 해제 시작과 화면은 열리고, 시작 기록 한 줄과 본인의 60초 일회용 전달이 소모된다. 연결·동의·토큰은 바뀌지 않는다.
+
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
+
+---
+
+## DEC-182 — 2026-12-22 Dev AI Open Beta 가입자는 이메일 인증을 마치면 운영자 승인 없이 이용할 수 있다 (RPL-446)
+
+**Status:** accepted (Owner 2026-12-22 결정). 계약 발효는 main 병합 때다(DEC-179). DEV 출시 시험의 예외는 아래 Owner 확인 항목이다. 구현 완료, 배포, 공개 승인이 아니다.
+**Owner / scope:** Dev AI 기본 이용 자격(`devAiAccess`)의 부여 시점과 조건 (인증 계약 §3.10, 부록 J·L)
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 결정(Main 세션 전달). 원문: [RPL-446 코멘트 12389](https://ranikunlabs.atlassian.net/browse/RPL-446?focusedCommentId=12389). 작성자는 코멘트 원문을 직접 확인하지 않았다.
+Jira: RPL-446
+
+Owner 원문 (코멘트 12389, Main 세션 전달분):
+
+> Dev AI는 Private Beta가 아니라 Open Beta라고 이미 결정했다.
+
+> 운영자의 수동 이용 승인, 초대, 승인 대기는 일반 사용자 이용의 필수 조건이 아니다.
+
+관련: DEC-133, DEC-160, DEC-166, DEC-176, DEC-179, DEC-181
+
+해결할 문제: 12-18 기록(DEC-176)은 Private Beta를 전제로 했고 Open Beta 방향과 맞추지 않은 채 남았다. 그대로면 일반 가입자가 운영자 승인 없이 MCP를 쓸 수 없다.
+
+결정:
+
+- 일반 사용자는 회원가입 → 이메일 인증 → 로그인 → MCP 이용을 운영자 승인 없이 할 수 있다.
+- 이메일 인증 확인(`INACTIVE → ACTIVE`)과 같은 트랜잭션에서 `devAiAccess` 값이 없을 때만 `GRANTED`를 쓴다.
+- 값이 이미 있으면(`REVOKED` 포함) 덮어쓰지 않는다. 미완료 회수(`REVOKE_PENDING#`)가 있으면 주지 않는다.
+- Google은 검증된 신규 계정을 만들 때 같은 규칙을 쓴다.
+- 계정 정지·해제가 자격을 바꾸지 않는다는 조건 f는 유지한다. 최초 인증 전이만 좁은 예외다.
+- 운영자 부여는 예외 복구와 재부여에만 쓴다.
+- Dev AI 가입 확인 경로에서만 부여한다. 다른 제품 계정을 이 경로나 테이블로 옮기려면 출처를 구분하는 기준을 먼저 정한다.
+
+적용 단계 (DEC-133과의 관계):
+
+- DEC-133은 일반 공개(④b) 전 순서 규칙으로 읽는다. 공개 뒤에도 내부 계정만 허용한다는 뜻이 아니다.
+- 공개 전: 기존 신규 가입 스위치(`PLATFORM_IDENTITY_DEVAIAUTH_SIGNUPENABLED`, RPL-450)를 꺼 두고 DEV 시험 동안만 켠다. 시험 직후 끄고, 이미 보낸 인증 코드의 수명이 지난 뒤 `GRANTED` 계정을 시험 계정과 대조해 모르는 계정은 회수한다.
+- 공개 뒤: 인증을 마친 모든 일반 가입자에게 적용한다. 개별 사용자 승인은 없다. 공개 조건(L-3, RPL-450, RPL-619, Owner의 공개 승인)은 그대로다.
+- 남은 위험: 시험 창 동안 외부 가입이 섞일 수 있고, 회수 전까지 이용할 수 있다.
+- 새 허용 목록과 기본 부여 전용 스위치는 두지 않는다. 일반 가입에 승인제를 다시 만들게 되기 때문이다.
+
+Owner 병합 때 확인할 항목 (아직 받은 승인이 아니다):
+
+- DEV의 출시 시험에 한해 dev 병합부터 인정, 외부 공개·PROD 제외. Owner가 이 PR을 직접 병합하며 확인한다. 확인 전에는 DEC-179의 일반 규칙(main 병합부터 발효)이 적용된다.
+- 시험 창의 남은 위험을 수용하는 것.
+
+확인된 항목 (2026-12-23 Owner, [RPL-557 코멘트 12666](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12666), Main 세션 전달. DEC-194):
+
+- DEC-133은 위와 같이 공개 전 순서 규칙으로 읽는다. 공개 뒤에는 인증을 마친 모든 가입자가 이용 자격을 받으며 승인제, 초대, 허용 목록을 두지 않는다. 실제 가입 활성화는 별도 승인이다.
+
+DEC-176과의 관계 (부분 대체):
+
+- 대체: "이메일·Google 가입 모두 자동 부여하지 않는다", "권한은 운영자 부여로만 준다".
+- 유지: 나머지 전부. `GRANT_PENDING#` 표식과 로그인 때 자동 복구(DEC-160·DEC-166)의 폐기도 유지한다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- `ACTIVE`+`GRANTED` 판정, 정지, 회수, 동의, OAuth 검증.
+- DEC-181의 연결 해제 시험 계정 제한. 이용 자격과 별개다.
+- 공개 전 RPL-450 속도 제한과 RPL-619 조건.
+- Carelog·Finance 가입은 대상이 아니다.
+- ADR-0028의 "가입·이메일 인증·로그인만으로 어떤 자격도 자동 부여하지 않는다"는 Commerce 자격 문장이며 Dev AI `devAiAccess`는 DEC-182를 따른다.
+
+결정하지 않은 것:
+
+- 일반 공개(④b) 시점과 공개 승인. DEC-133의 순서대로 별도로 정한다.
+- 이 규칙 전에 인증을 마쳐 자격 값이 없는 기존 계정의 일괄 처리. 정해지기 전에는 운영자 부여로 연다.
+
+affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md, docs/architecture/backend-service-foundation/platform-capability-integrated-design.md]
+partial_supersedes:
+  - DEC-176
+
+---
+
+## DEC-183 — 2026-12-22 연결 해제 뒤에도 정상으로 다시 연결할 수 있게, 동의 기록이 없었음을 원자적으로 확인한 해제 표시만 '유효한 Grant 없음'으로 본다 (RPL-619)
+
+**Status:** accepted (수정 방향, Owner 2026-12-22 승인). 계약 발효는 main 병합 때다(DEC-179). 아래 DEV 시험 예외 한 건만 Owner 승인에 따라 이 기록의 dev 병합부터 만료까지 효력이 있다. 구현, 배포, 연결 해제 활성화 승인이 아니다.
+**Owner / scope:** 연결 해제 표시와 재동의 판정 (인증 계약 §10.2.a S2·S3·S4·S6, §10.2.b 1단계)
+**Decision date:** 2026-12-22
+**Approval source:** [RPL-619 Jira 코멘트 12409](https://ranikunlabs.atlassian.net/browse/RPL-619?focusedCommentId=12409) (2026-12-22 Owner 결정, Main 세션 전달). 결정 근거는 [코멘트 12402](https://ranikunlabs.atlassian.net/browse/RPL-619?focusedCommentId=12402)다. 승인 조건: 사라진 기록은 계속 거부한다. 거부 대상은 해제 결과와 그 해제 표시 뒤의 재동의다. 기존 토큰 잔존 문제는 2026-12-22 Owner 지시에 따라 출시 전 필수다(근거: [RPL-619 코멘트 12428](https://ranikunlabs.atlassian.net/browse/RPL-619?focusedCommentId=12428)). 거부 대상의 해석, 발급 이력, 목록 이어받기, 이력만 있을 때의 폐기 방식, 이름, 필드는 작성자 제안이며 Owner 결정 문구가 아니다.
+Jira: RPL-619
+관련: DEC-139, DEC-140, DEC-179, DEC-181
+결정: 해제 표시를 쓰는 원자적 쓰기에서 동의 기록의 부재를 조건으로 확인하고 그 사실을 표시에 남긴다. 그 기록이 있는 표시만 유효한 Grant 없음으로 판정하고, 기록이 없는 표시는 계속 거부한다. 동의 기록이 사라진 계정은 해제 결과를 완료로 답하지 않고, 그 해제 표시 뒤의 재동의도 거부한다. 해제하지 않은 상태의 새 동의는 거부 대상이 아니다. 이를 위해 Grant 발급 때 같은 트랜잭션으로 발급 이력(`GrantHistory#`)을 남기고, 해제는 동의 기록과 발급 이력이 모두 없을 때만 부재를 기록한다. 동의 기록이 없고 발급 이력이 있는 상태에서 새로 동의하면 재연결은 허용하고, 이력에 담긴 Grant 목록을 새 동의가 이어받아 이후 해제가 이전 권한까지 폐기한다. 이력의 목록을 확인할 수 없으면 새 동의를 쓰지 않는다. 이력은 만료가 확실히 지난 Grant만 정리한다. 동의 기록 없이 이력만 있을 때 해제하면 이력에 담긴 이전 권한을 폐기하되 결과는 미완료로 답한다. 해제 시작 기록에는 `ttl = expiresAt + 10초`를 둔다. 세부 정본은 계약 §10.2.a다.
+유지: P1–P4와 활성화 전 백링크 점검 PASS는 그대로 필수다. 점검은 발급 이력이 없는 Grant, 동의 목록에 없는 Grant, 아직 유효할 수 있는데 이력 목록에 없는 Grant를 모두 FAIL로 본다. main 병합 전의 DEV 해제 시험(DEC-181)에는 아래 DEV 시험 예외의 범위 밖에서 새 판정을 쓰지 않으며, 실제로 연결돼 동의 기록과 Grant가 있는 지정 시험 계정의 결과만 근거로 센다.
+알려진 한계: 동의 기록과 발급 이력이 모두 사라진 계정은 연결한 적이 없는 계정과 구분하지 못한다. 이 상태는 백링크 점검과 삭제 금지로만 막는다. 동의 기록이 사라진 뒤 바로 해제한 계정은 이전 권한이 폐기돼도 해제 표시가 사라질 때까지 재연결이 거부된다. 폐기 재시도가 끝나지 않았거나 이력을 읽을 수 없거나 손상된 때에는 이전 권한이 만료까지(발급 뒤 최대 90일) 남을 수 있다. 동의 기록의 Grant 목록은 이 개정으로 정리되지 않는다. 수명 계산은 TTL 오차 10초 이하를 가정하며 P2로 아직 검증되지 않았다.
+
+Owner 승인된 DEV 시험 예외:
+
+승인 근거: 2026-12-22 Owner 승인(Main 세션 전달). 기록: [RPL-627 코멘트 12488](https://ranikunlabs.atlassian.net/browse/RPL-627?focusedCommentId=12488) 2026-12-22 "DEC-183·DEC-184 DEV 시험 예외 Owner 승인". 앞선 조건부 승인: [RPL-619 코멘트 12487](https://ranikunlabs.atlassian.net/browse/RPL-619?focusedCommentId=12487). 작성자는 Jira 원문을 직접 확인하지 않았다.
+
+Owner 원문:
+
+> DEC-183, DEC-184 모두 DEV 출시 시험에 한정하여 예외 승인한다.
+
+> 다른 기존 DEV 계정의 신규 연결에도 DEC-183 코드가 적용되는 한계를 수용한다.
+
+> 단, 이번 예외를 영구적인 Governance 변경이나 일반 공개·PROD 승인으로 해석하지 않는다.
+
+> 예외 대상, 적용 범위, 만료 조건, 종료 절차를 기록한다.
+
+> PR #161 재검수 및 병합 이후 승인된 OAuth 배포를 진행한다.
+
+> Identity Lambda 배포, 가입 개방, 연결 해제 활성화, FE 운영 승격, dev-infra-apply는 별도 승인으로 유지한다.
+
+> 일반 공개 전 계약을 main에 발효하고 임시 예외를 종결한다.
+
+앞선 조건부 승인의 Owner 원문:
+
+> DEC-179에서 허용하는 정식 예외 절차를 확인하고, DEV 시험용 DEC-183 적용 예외를 기록한다. 이 예외는 DEV 지정 시험 계정에 한정하며 일반 공개·PROD·main 발효를 의미하지 않는다.
+
+> 예외 절차가 실제로 허용되는 경우에만 dev-platform-oauth 함수 하나를 3af1ff79에서 856c879d로 배포한다.
+
+> 환경변수, IAM, 데이터 테이블, 가입 스위치, 연결 해제 활성화, 로그인 서버, FE 운영 승격은 변경하지 않는다.
+
+> DEC-179이 해당 예외를 허용하지 않거나 별도 Foundation Owner Gate가 필요한 경우에는 배포하지 말고 필요한 승인 경계만 보고한다.
+
+성격: DEC-179에는 예외 절차가 없다. Owner가 이를 알고 이 한 건을 새로 승인했다. DEC-181은 기록 형식만 참고했으며 권한의 근거가 아니다. DEC-179의 일반 규칙(main 병합부터 발효)은 바뀌지 않는다. 효력은 이 기록의 dev 병합부터 생긴다. 다른 결정이나 계약 변경의 근거로 쓰지 않는다.
+
+- **대상.** DEV 지정 시험 계정의 출시 시험과, 이 DEC의 계약을 구현한 OAuth 서버 코드.
+- **적용 범위.** 배포는 `dev-platform-oauth` 함수 하나를 `3af1ff79`에서 `856c879d`로 바꾸는 것만 허용한다. 부록 J.8의 "미발효 계약에 의존하는 코드의 병합·활성화 금지"는 이 배포에만 예외로 한다. 일반 공개, PROD, main 발효는 포함하지 않는다. 연결 해제 활성화는 DEC-181의 별도 조건과 승인을 따른다.
+- **만료 조건 (작성자 제안).** 다음 중 가장 먼저 온 때 끝난다: 이 계약의 main 발효, DEV 출시 시험 종료(RPL-547 판정 기록), Owner 철회. 만료 뒤에는 이 예외로 새 배포, 병합, 시험을 시작하지 않는다.
+- **종료 절차 (작성자 제안).** (1) 가입이 닫혀 있고 연결 해제가 꺼져 있는지 확인한다. (2) 배포 SHA와 시험 결과를 기록한다. (3) 계약을 main에 발효할지 이전 버전으로 되돌릴지 Owner가 정한다. (4) 이 DEC에 종료를 기록한다. 일반 공개 전에는 main 발효와 예외 종결이 모두 끝나 있어야 한다(Owner 원문).
+
+이미 병합된 코드: oh-my-ai PR 700은 이 예외로 소급 승인되지 않는다. 되돌리지 않고 dev에 두는 것은 Owner에게 알린 뒤 받은 승인이다(Main 세션 전달). 위 Owner 원문에 PR 700이 직접 나오지는 않는다.
+
+이 예외의 알려진 한계:
+
+- 새 서버 코드는 계정을 가리지 않고 새 연결마다 발급 이력을 남긴다. 서버가 지정 시험 계정만으로 막아 주지는 않는다. Owner가 이 한계를 수용했다.
+- 발급 이력이 손상되거나 크기 한도를 넘으면 그 계정의 새 연결이 막힌다.
+- 이전 버전으로 되돌린 동안 생긴 권한은 발급 이력이 없어, 연결 해제 활성화 점검이 실패한다.
+
+작성자가 제안한 운영 조건 (Owner 원문이 아니다):
+
+- 가입 스위치는 이 배포로 바꾸지 않는다. 배포 전에 이미 닫혀 있는지 확인만 한다. 열려 있으면 배포하지 않고 보고한다. 별도 승인된 시험 시간 외에는 닫아 둔다.
+- 지정 시험 계정으로만 연결한다.
+- 다른 계정의 연결 결과는 시험 근거로 쓰지 않는다.
+
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
+
+---
+
+## DEC-184 — 2026-12-22 로그인 응답으로 계정의 존재나 상태를 알 수 없게, Dev AI 비밀번호 로그인의 실패를 401 하나로 답한다 (RPL-627)
+
+**Status:** accepted (Owner 2026-12-22 최소 수정 승인). 계약 발효는 main 병합 때다(DEC-179). 아래 DEV 시험 예외 한 건만 Owner 승인에 따라 이 기록의 dev 병합부터 만료까지 효력이 있다. 배포와 공개 가입을 여는 승인이 아니다.
+**Owner / scope:** Dev AI 비밀번호 로그인과 인증 메일 다시 받기의 응답 (인증 계약 §3.10.a)
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 결정(Main 세션 전달). 근거: [RPL-627](https://ranikunlabs.atlassian.net/browse/RPL-627). 결정 코멘트 링크: 링크 미확보. 작성자는 Jira 원문을 직접 확인하지 않았다.
+Jira: RPL-627
+관련: DEC-170, DEC-179, DEC-182
+결정: 계정 없음, 이메일 미인증, 비밀번호 불일치, 이용 자격 없음은 상태 코드·오류 코드·본문·헤더가 같은 401 하나로 답한다. 횟수 제한, 응답 시간, 로그로도 구분되지 않게 한다. 인증 메일 다시 받기에도 같은 원칙을 쓴다. 화면 문구는 "아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다."다.
+유지: 이용 자격이 없으면 세션을 열지 않는다. refresh·동의·연결 경로의 403과 Google 로그인의 not_granted, 정상 로그인, 제한 값(10회·900초)은 바꾸지 않는다.
+출시 조건: 가입을 열기 전에 DEV에서 응답 시간을 측정한다. 군 사이 분포가 갈리거나 측정하지 않았으면 출시 판정은 BLOCKED다(DEC-170 규칙과 같음).
+작성자 제안: 제한 중인 시도도 같은 401로 답하는 것, 실패 이유와 관계없이 같은 규칙으로 횟수를 세고 로그인 처리 중에는 세션 발급 뒤에만 되돌리는 것, 빈 비밀번호와 길이 초과는 같은 401로 답하되 세지 않는 것, 실패 로그를 고정 코드 하나로 두는 것, 인증 메일 발송 실패 로그에 단방향 참조값 `accountRef`만 허용하는 것, 인증 메일·코드 확인의 장애 응답 규칙은 위 결정을 지키기 위해 작성자가 정한 세부다.
+버리는 것: 이용 자격이 회수된 사용자는 비밀번호 로그인 화면에서 이유를 알 수 없다. 이메일 인증 전에 제한 횟수만큼 시도한 사용자는 인증을 마쳐도 제한 시간이 끝나야 로그인할 수 있다. 저장소 장애 중의 시도도 횟수에 남아, 복구 뒤 최대 15분을 기다릴 수 있다. 계정별 단계 하나만 실패하면 메일이 오지 않거나 맞는 코드가 거절될 수 있다.
+
+Owner 승인된 DEV 시험 예외:
+
+승인 근거: 2026-12-22 Owner 승인(Main 세션 전달). 기록: [RPL-627 코멘트 12488](https://ranikunlabs.atlassian.net/browse/RPL-627?focusedCommentId=12488) 2026-12-22 "DEC-183·DEC-184 DEV 시험 예외 Owner 승인". 작성자는 Jira 원문을 직접 확인하지 않았다.
+
+Owner 원문:
+
+> DEC-183, DEC-184 모두 DEV 출시 시험에 한정하여 예외 승인한다.
+
+> 단, 이번 예외를 영구적인 Governance 변경이나 일반 공개·PROD 승인으로 해석하지 않는다.
+
+> 예외 대상, 적용 범위, 만료 조건, 종료 절차를 기록한다.
+
+> Identity Lambda 배포, 가입 개방, 연결 해제 활성화, FE 운영 승격, dev-infra-apply는 별도 승인으로 유지한다.
+
+> 일반 공개 전 계약을 main에 발효하고 임시 예외를 종결한다.
+
+성격: DEC-179에는 예외 절차가 없다. Owner가 이를 알고 이 한 건을 새로 승인했다. DEC-181은 기록 형식만 참고했으며 권한의 근거가 아니다. DEC-179의 일반 규칙(main 병합부터 발효)은 바뀌지 않는다. 효력은 이 기록의 dev 병합부터 생긴다. 다른 결정이나 계약 변경의 근거로 쓰지 않는다.
+
+- **대상.** DEV 출시 시험을 준비하기 위해 이 DEC의 계약을 구현한 로그인 서버 코드.
+- **적용 범위.** 구현 코드의 dev 병합까지만 허용한다. 부록 J.8의 "미발효 계약에 의존하는 코드의 병합·활성화 금지"는 이 병합에만 예외로 한다. CI와 독립 보안 검수 등 기존 병합 조건은 그대로다. Identity Lambda 배포와 가입 개방은 별도 승인이다. 일반 공개, PROD, main 발효는 포함하지 않는다. 응답 시간 측정 전에는 일반 가입을 열지 않는다는 출시 조건도 바뀌지 않는다.
+- **만료 조건 (작성자 제안).** 다음 중 가장 먼저 온 때 끝난다: 이 계약의 main 발효, DEV 출시 시험 종료(RPL-547 판정 기록), Owner 철회. 만료 뒤에는 이 예외로 새 배포, 병합, 시험을 시작하지 않는다.
+- **종료 절차 (작성자 제안).** (1) 가입이 닫혀 있고 연결 해제가 꺼져 있는지 확인한다. (2) 배포 SHA와 시험 결과를 기록한다. (3) 계약을 main에 발효할지 이전 버전으로 되돌릴지 Owner가 정한다. (4) 이 DEC에 종료를 기록한다. 일반 공개 전에는 main 발효와 예외 종결이 모두 끝나 있어야 한다(Owner 원문).
+
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
+
+---
+
+## DEC-189 — 2026-12-23 탈퇴 계정과 이메일 미인증 계정을 정해진 조건과 절차로만 삭제할 수 있게 한다 (RPL-626)
+
+**Status:** accepted_with_constraints (발효 승인과 구현 위임, Owner 2026-12-23). 발효는 main 병합 때다(DEC-179). 구현 완료가 아니다. 실제 계정 삭제, 권한 변경, 배포 승인이 아니다. 상태 행 삭제의 상한 130일은 DEC-194(2026-12-23)가 100일로 바꿨다.
+**Owner / scope:** Dev AI 계정의 상태 행과 가입 정보 삭제, 백업 복원 뒤 재적용 (인증 계약 부록 N)
+**Decision date:** 2026-12-23
+**Approval source:** 2026-12-23 Owner 발효 승인과 서버 핵심 구현 위임(Main 세션 전달). 작성자는 Owner 원문을 직접 확인하지 않았다. 앞선 준비 지시: 2026-12-23 "탈퇴·미인증 계정 보존 계약의 준비를 계속한다".
+Jira: RPL-626
+관련: DEC-103, DEC-151, DEC-179, DEC-183
+승인 범위: 부록 N 전체와 그 서버 구현.
+제외 범위: 배포, 기능 활성화, 일반 가입 개방, 실제 계정 삭제, AWS·IAM 적용, PROD, `main` 승격. 각각 별도 승인이다. 보존 기간은 법률 검토 전 잠정값이다.
+효력 시점: Owner 의 발효 승인은 2026-12-23 이고, 계약의 효력은 이 문서가 `main` 에 병합된 때 생긴다(DEC-179). `dev` 병합은 발효가 아니다. 구현 위임은 병합을 기다리지 않고 유효하지만, 이 계약에 의존하는 코드의 병합은 `main` 발효 또는 별도 Owner 예외 뒤에 한다.
+결정: (1) 탈퇴한 계정은 모든 토큰의 최대 수명이 지난 뒤(잠정 91일) 상한(잠정 130일) 안에 상태 행을 삭제한다. (2) 이메일 미인증 계정은 활성화된 적이 없고 발급된 연결이 0건임을 확인한 뒤 가입 정보와 함께 삭제한다. (3) 계정 번호의 재사용 금지는 영구 보존이 아니라 무작위 생성 규칙으로 보장한다. (4) 계정 행이 없으면 모든 경로가 거부한다. (5) 복원하면 서비스를 열기 전에 삭제를 다시 적용하고, 이를 위해 최소한의 삭제 대장을 계정 저장소 밖에 둔다. (6) 삭제는 검수된 절차로만 한다. 운영자 절차는 건별로 승인받는다. 이메일 인증을 마치지 않은 가입은 7일(잠정) 뒤 전용 정리 작업이 같은 조건으로 지우며, 이 작업을 켜는 것은 별도 Owner 승인이다. (7) TTL 자동 삭제 금지는 유지한다.
+유지: DEC-183 의 "사라진 기록은 계속 거부" 조건과 연결 해제 판정을 바꾸지 않는다. 삭제 도구는 동의, 발급 이력, Grant, 토큰 기록을 지우지 않는다. 로그인 묶음, 종결된 표식, 감사 행은 91일을 기다리지 않고 가입 정보 다음에 지운다(W5-1). 연령 확인과 약관 동의 기록은 가입 정보와 함께 지운다. `ttl` 이 없는 해제 요청 기록과 로그인 연결 기록은 하한 뒤에 지운다.
+버린 안: 무기한 보존(필요가 끝난 정보가 계속 남음), TTL 자동 삭제(폐기 확인과 복원 재적용 없이 행이 사라질 수 있음), 연결 기록까지 즉시 삭제(해제 판정의 증거가 사라짐).
+알려진 한계: 백업에는 삭제 뒤에도 보존 기간 동안 남는다. 동의와 Grant 기록은 기존 만료까지 남는다. 기간은 잠정값이며 법률 검토 전이다. 탈퇴한 계정의 로그인·감사 이력으로 과거 침해를 조사할 수 없다. Aurora 에 원천이 있는 계정은 다루지 않는다.
+미정: 최종 기간, 접수부터 가입 정보 삭제까지의 처리 기한, 미인증 계정 7일의 최종값과 정리 작업의 구현 방식, 삭제 대장의 위치, 회수된 계정의 삭제 처리.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md, docs/decisions/decision-log.md]
+
+---
+
+## DEC-190 — 2026-12-23 Google 신규 가입은 서버가 연령 확인과 약관 동의를 받은 뒤에만 계정을 만든다 (RPL-557)
+
+**Status:** accepted_with_constraints (발효 승인과 구현 위임, Owner 2026-12-23). 발효는 main 병합 때다(DEC-179). 구현 완료가 아니다. 배포, 기능 활성화 승인이 아니다.
+**Owner / scope:** Dev AI Google·이메일 신규 가입과 기존 이용자의 약관 동의 (인증 계약 부록 O)
+**Decision date:** 2026-12-23
+**Approval source:** 2026-12-23 Owner 발효 승인과 서버 핵심 구현 위임(Main 세션 전달). 작성자는 Owner 원문을 직접 확인하지 않았다.
+Jira: RPL-557
+관련: ADR-0024, DEC-158, DEC-176, DEC-182, DEC-187
+Owner 결정(요지): 신규 Google 가입은 계정 생성 전에 필수 연령 확인과 약관 동의를 받는다. 기존 Google 이용자는 유효한 기존 동의를 재사용한다. 이메일 일치만으로 계정을 자동 연결하지 않는다. 화면을 우회해도 서버가 필수 조건을 강제한다.
+승인 범위: 부록 O 전체(이메일 가입에도 같은 서버 확인을 적용하는 O.8 포함), 약관 재동의를 거부한 Google 이용자의 해제 전용 권한(§10.2.b "새 인증 경로는 만들지 않는다"의 예외), 그 서버 구현. 해제 전용 권한으로는 로그인이나 다른 기능을 쓸 수 없다.
+제외 범위: 배포, 기능 활성화, 일반 가입 개방, 실제 계정 삭제, AWS·IAM 적용, PROD, `main` 승격. 각각 별도 승인이다. 보존 기간은 법률 검토 전 잠정값이다.
+효력 시점: Owner 의 발효 승인은 2026-12-23 이고, 계약의 효력은 이 문서가 `main` 에 병합된 때 생긴다(DEC-179). `dev` 병합은 발효가 아니다. 구현 위임은 병합을 기다리지 않고 유효하지만, 이 계약에 의존하는 코드의 병합은 `main` 발효 또는 별도 Owner 예외 뒤에 한다.
+결정: (1) Google 인증 뒤 계정 대신 600초 동안 한 번만 쓸 수 있는 가입 대기를 만들고 브라우저에 묶는다. (2) 확인 요청에서 대기 소비, 계정 생성, 동의 기록을 한 트랜잭션으로 쓴다. (3) 재동의가 필요한 약관 변경만 다시 묻는다. 기록이 없는 기존 계정은 과거 동의를 추정하지 않고 다음 로그인 때 받는다. (4) 이메일 가입에도 같은 서버 확인을 적용한다(O.8). (5) 재동의를 거부해도 연결 해제는 할 수 있게 해제 전용 Access 를 둔다. 이 경로가 시험을 통과하기 전에는 재동의 강제를 켜지 않는다. (6) 해제 전용 Access 의 `aud` 는 `devai-identity-disconnect` 다(작성자가 정한 값).
+DEC-158 과의 관계: 쿠키를 함께 보내는 요청(credentials)의 적용 경로를 부록 O 의 세 경로만큼 넓힌다. Origin 정확 일치와 별도 활성화 승인은 유지한다.
+버린 안: 계정을 먼저 만들고 동의를 나중에 받기(동의 전에 계정과 개인정보가 남음), 화면에서만 확인(서버가 조건을 지키지 못함), 대기 정보를 서명 쿠키에만 두기(한 번만 쓰게 하려면 서버 기록이 따로 필요함).
+알려진 한계: 확인 전 이탈하면 이메일과 Google 식별자가 정리될 때까지 짧게 남는다. 재동의가 필요해도 열려 있는 세션과 연결은 자동으로 끊지 않는다.
+미정: 재동의 기준과 고지 기간, 동의 기록을 탈퇴 때 함께 지우는 것의 법률 검토, 이메일 이용자가 재동의하지 않고 연결을 끊는 방법.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
+
+---
+
+## DEC-191 — 2026-12-23 비밀번호 재설정은 이메일 코드로 본인을 확인하고, 바꾸는 순간 기존 세션과 AI 연결을 모두 무효로 한다 (RPL-631)
+
+**Status:** accepted_with_constraints (발효 승인과 구현 위임, Owner 2026-12-23). 발효는 main 병합 때다(DEC-179). 구현 완료가 아니다. 배포, 기능 활성화 승인이 아니다.
+**Owner / scope:** Dev AI 이메일·비밀번호 계정의 비밀번호 재설정 (인증 계약 부록 P)
+**Decision date:** 2026-12-23
+**Approval source:** 2026-12-23 Owner 발효 승인과 서버 핵심 구현 위임(Main 세션 전달). 작성자는 Owner 원문을 직접 확인하지 않았다.
+Jira: RPL-631
+관련: DEC-158, DEC-170, DEC-183, DEC-184, DEC-187
+Owner 결정(요지): 비밀번호 재설정은 일반 Open Beta 공개 전 필수 기능이다. 기존 이메일 인증번호 기능을 재사용하되 용도, 만료, 시도 제한, 1회 사용, 세션 폐기, 계정 존재 노출 방지를 따로 설계한다. 실제 구현은 설계 승인과 명시적 구현 위임 뒤에 한다. 12월 24일 Owner 시험의 필수 조건이 아니다.
+승인 범위: 부록 P 전체와 그 서버 구현.
+제외 범위: 배포, 기능 활성화, 일반 가입 개방, 실제 계정 삭제, AWS·IAM 적용, PROD, `main` 승격. 각각 별도 승인이다. 보존 기간은 법률 검토 전 잠정값이다.
+효력 시점: Owner 의 발효 승인은 2026-12-23 이고, 계약의 효력은 이 문서가 `main` 에 병합된 때 생긴다(DEC-179). `dev` 병합은 발효가 아니다. 구현 위임은 병합을 기다리지 않고 유효하지만, 이 계약에 의존하는 코드의 병합은 `main` 발효 또는 별도 Owner 예외 뒤에 한다.
+결정: (1) 재설정 전용 코드와 횟수를 쓴다. (2) 계정의 종류와 관계없이 같은 응답과 시간을 준다. (3) 코드 소비, 비밀번호 교체, 두 폐기 마커 상향, 로그인 잠금 초기화, 감사를 한 트랜잭션으로 쓴다. (4) 외부 AI 연결도 함께 무효로 하고 새 동의로만 다시 연결한다. (5) 옛 비밀번호로 확인 중이던 로그인은 자격증명 버전으로 막는다. (6) 자동 로그인하지 않고 완료 메일을 보낸다. (7) 재설정 전의 동의로 만든 핸드오프와 Grant 발급도 폐기 마커로 거부한다. OAuth 서버의 이 변경을 재설정 기능보다 먼저 배포한다. (8) 코드 메일에 로그인 아이디를 함께 적는다. 아이디 찾기 기능 없이 다시 로그인할 수 있게 하기 위해서이며, 메일이 유출되면 아이디와 코드가 함께 드러난다. (9) 이미 발급된 웹 access 로는 재설정 뒤 새 연결 동의와 연결 해제를 할 수 없다. Dev AI Access 를 받는 모든 경로가 발급 시각을 폐기 마커와 비교한다(P.6).
+버린 안: AI 연결 유지(원하지 않은 연결이 남을 수 있음), 유지 여부 선택(연결 목록이 없어 고르기 어려움), 메일 링크로 바로 변경(주소에 비밀값이 남고 메일 검사 도구가 링크를 열 수 있음).
+알려진 한계: 이미 발급된 웹 access 는 최대 30분 남을 수 있다. 다른 사람이 이메일별 한도를 모두 쓰면 그날 재설정이 막힐 수 있다. 단순히 비밀번호를 잊은 이용자도 AI 를 다시 연결해야 한다. 메일함을 빼앗긴 경우는 막지 못하며 완료 메일도 같은 메일함으로 간다. 전체 메일 한도가 차면 모든 이용자의 재설정이 멈춘다. 폐기 마커는 계정 전체의 Snapshot 토큰에도 적용된다.
+미정: 전체 메일 한도, 제한 값과 문구의 최종 확정.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
+
+---
+
+## DEC-187 — 2026-12-22 Google 간편 가입·로그인을 Open Beta 필수 범위로 두고, 연결 동의 전에는 서버가 검증한 최근 인증 증거를 요구한다 (RPL-557)
+
+**Status:** accepted_with_constraints (발효 승인과 구현 위임, Owner 2026-12-23). 발효는 main 병합 때다(DEC-179). 구현 완료가 아니다. 배포, AWS 적용, 기능 플래그 활성화 승인이 아니다.
+**Owner / scope:** Dev AI Google 로그인과 연결 동의 전 최근 로그인 확인 (인증 계약 부록 M, 부록 L·§10.2 연결)
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 결정(Main 세션 전달). 근거: [RPL-557 코멘트 12511](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12511). 최근 인증 증거의 기준은 같은 날 뒤이은 Owner 결정이 정했다([RPL-557 코멘트 12516](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12516)). 작성자는 Jira 원문을 직접 확인하지 않았다.
+Jira: RPL-557
+관련: DEC-168, DEC-176, DEC-179, DEC-182
+Owner 결정(요지): Google 간편 가입·로그인을 유지하고 Google 사용자도 Claude를 연결할 수 있게 한다. 단순 계정 선택, 새 ID Token 발급, OAuth Callback 성공만으로 최근 재인증을 인정하는 방식은 승인하지 않는다. 비밀번호 재입력을 필수로 요구하지 않으며 패스키·생체인증 등 Google이 제공하는 인증 수단을 인정한다. 증거는 검증된 ID Token의 auth_time이고 허용 시간은 10분이다. Claude 연결 요청 1건에 결합하며 다른 요청에 재사용하지 못한다. 실제 재인증 증거를 검증할 수 없으면 Google 웹 로그인은 허용하되 Claude 연결 동의는 fail-closed한다. Google 정식 공개·검증이 auth_time의 필수 조건이라는 주장은 공식 문서와 실제 응답으로 재확인하며, 확인 전에는 계약을 확정하지 않는다.
+구현 범위: IAM 최소 권한 정합, 최근 인증 검증, 동의 전 안전성, 감사 기록을 계약과 함께 보완한다. Owner는 이 범위의 서버 보강 구현을 명시적으로 위임했다. 기존 YOU-CORE 위임 경계를 유지하면서 계약 수정과 서버 보강을 진행한다. 활성화, AWS 적용, 배포는 별도 승인이다.
+결정(세부 방식): (1) 연결용 최근 인증 시각은 Google이면 검증된 auth_time, 이메일이면 비밀번호 검증 시각이다. 콜백 시각으로 대체하지 않는다. auth_time이 없거나 오래되면 로그인은 성공시키고 연결용 증거만 비워 둔다. (2) 이메일과 Google 모두 로그인을 그 연결 요청(interactionUid)에 묶어 기록하고, 동의 토큰 발급과 확정에서 같은 연결 요청인지와 최근 인증 시각부터 10분(600초) 안인지를 각각 검사한다. 확정할 때 인증 증거의 사용 기록을 동의 토큰 소비와 한 트랜잭션으로 써서, 같은 증거를 다른 연결 요청에 쓰지 못하게 한다. (3) 토큰 갱신은 최근 인증 시각과 묶인 연결 요청을 바꾸지 않는다. (4) 감사 기록의 사건, 허용 필드, 금지 항목을 정한다. (5) state 소비는 기존 조건부 UpdateItem을 따르고 IAM은 넓히지 않는다. (6) 정지·회수된 인증 전 계정의 이메일 잠금은 인수하지 않는다. Google 로그인에는 아래 2026-12-23 예외가 (1)–(3)의 최근 인증 시각 판정을 대신한다.
+DEC-168 과의 관계: Google 연결에서는 검증된 auth_time 이 10분 안이고 다른 연결 요청에 쓰이지 않았으면, 그 인증이 새 /authorize 보다 먼저 이뤄졌어도 최근 인증으로 인정한다. 이 범위에서 DEC-168 의 "새 /authorize 마다 재인증"을 좁힌다. Google 연결은 재인증 없이 M.7 연결 확인으로 동의할 수 있다. 새 Google 로그인과 명시적 동의는 연결마다 한다.
+버린 안: 서버가 검증한 새 로그인 왕복이면 auth_time 없이도 연결을 허용하는 안(이전 추천안). 계정 선택, 새 ID Token, 콜백 성공은 사용자가 최근에 인증했다는 증거가 아니어서 Owner가 승인하지 않았다.
+미확정(DEV 클라이언트 실측 전): auth_time 제공 조건, max_age 지원, Google 재인증을 강제할 수 있는지, 브랜드 검증만으로 Verified가 되는지. 공식 문서는 공개·검증·Session age claims 설정을 조건으로 적고 재인증 요청은 지원하지 않는다고 적는다. 상세는 부록 M.2와 M-T19에 있다.
+`auth_time` 의 취급: 위 미확정 항목은 실측(M-T19)으로 계속 확인한다. 그 전에는 `auth_time` 을 요청하거나 판정에 쓰지 않는다. 출시 동작은 M.7 연결 확인만 쓰므로 이 실측은 M.7 의 발효 조건이 아니다. Google 기능 플래그는 OFF 로 둔다.
+2026-12-23 발효 승인: 2026-12-23 Owner 발효 승인과 서버 핵심 구현 위임(Main 세션 전달). 작성자는 Owner 원문을 직접 확인하지 않았다.
+승인 범위: 부록 M 전체. Google 로그인의 연결 전용 이메일 코드(M.7)와 DEC-168·위 Owner 결정의 "재인증 증거가 없으면 동의 거부"에 대한 예외, 그 서버 구현을 포함한다. 유효한 M.7 연결 확인이 있을 때만 동의할 수 있다. 서버가 로그인 방법을 기록하고, 확인과 동의 토큰 소비를 한 트랜잭션으로 검사한다. 인증 증거의 사용 기록은 비밀번호 로그인에만 쓴다.
+제외 범위: 배포, 기능 활성화, 일반 가입 개방, 실제 계정 삭제, AWS·IAM 적용, PROD, `main` 승격. 각각 별도 승인이다. 보존 기간은 법률 검토 전 잠정값이다.
+효력 시점: Owner 의 발효 승인은 2026-12-23 이고, 계약의 효력은 이 문서가 `main` 에 병합된 때 생긴다(DEC-179). `dev` 병합은 발효가 아니다. 구현 위임은 병합을 기다리지 않고 유효하지만, 이 계약에 의존하는 코드의 병합은 `main` 발효 또는 별도 Owner 예외 뒤에 한다.
+병합 조건: 이 계약에 의존하는 코드는 main 발효 또는 별도 Owner 예외 전에는 병합하지 않는다(DEC-179).
+알려진 한계: auth_time은 Google이 알려 준 시각이며, 브라우저에 남아 있는 Google 로그인의 보호 수준에 의존한다. M.7 이 활성화되기 전에는 Google 사용자는 웹만 쓴다. 연결 확인은 재인증이 아니며 Google 계정과 메일함의 보호 수준에 의존한다. 서비스가 Google 재인증을 강제할 방법은 확인되지 않았다.
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/decisions/decision-log.md]
+
+---
+
+## DEC-번호 미정 — 2026-12-20 장기 목표를 전 서비스 Lambda + DynamoDB(S3)로 정하고, ECS·Aurora 제거는 실제 전환·복구 검증 뒤로 미룬다 (RPL-566)
+
+**Status:** accepted (방향 결정, Owner 2026-12-20). 계약·설계 발효가 아니다. 제거·Cutover 일정은 별도 승인이다.
+**DEC 번호:** 미정. dev 병합 직전에 다음 번호를 부여하고 이 제목과 Status 줄을 갱신한다. 번호를 확정하기 전에는 다른 DEC 번호를 빌려 쓰지 않는다.
+**Owner / scope:** 장기 목표 아키텍처 방향 (Dev AI·Identity·Finance·Carelog 전 서비스)
+**Decision date:** 2026-12-20
+**Approval source:** Jira RPL-566 코멘트 11853 (Owner 2026-12-20 결정). 기록 링크는 dev 병합 시 갱신한다.
+**Jira:** RPL-566
+
+결정 내용:
+
+- 장기 목표는 Dev AI·Identity·Finance·Carelog 전 서비스의 Lambda + DynamoDB 전환(S3)이다.
+- S2(Carelog만 PostgreSQL)는 중간 단계이며 최종 목표가 아니다.
+- ECS·Aurora 제거는 실제 전환·복구 검증 이후에만 한다. 검증 전 제거는 금지한다.
+- PostgreSQL 논리 모델, 참조 스키마, 양방향 매핑 계약은 유지한다.
+- Backend Foundation은 재사용 패키지 지향으로 본다. 게시 여부는 이 결정에 포함되지 않는다.
+- 현재 All rights reserved를 유지한다. 게시·라이선스 변경은 별도 Owner 승인이다.
+
+DEC-171과의 관계:
+
+- DEC-171 "Aurora PostgreSQL은 제품별 비즈니스 데이터 중심 유지" 항목은 장기 목표 기준으로 부분 대체된다.
+- 실제 검증 전에는 Aurora를 제거하지 않으므로 당분간 그 항목은 실제 운영 기준으로 유지된다.
+- DEC-171의 나머지 본문(회원 SSOT, 공통 Identity 방향)은 그대로 유효하다.
+
+ADR-0025 §2 항목 5와의 관계:
+
+- ADR-0025 §2 항목 5("Finance·Carelog는 당분간 Aurora를 유지하고, 장기적으로 Aurora 의존을 줄인다, 별도 결정")의 장기 방향을 구체화한 후보다.
+- ADR-0025 원문은 바꾸지 않는다. 이 DEC는 그 "별도 결정"의 방향 후보이며 ADR 상태(proposed)를 바꾸지 않는다.
+
+설계 문서: docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md
+
+affected_docs: [docs/decisions/decision-log.md, docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md]
+planned_supersession: "DEC-171 — 장기 목표 기준으로 'Aurora는 제품별 비즈니스 데이터 중심 유지' 항목만 부분 대체. 실제 검증 전 제거 금지로 당분간 유지. 기록 병합 시 supersedes·superseded_by에 부분 대체임을 함께 적는다."
+
+---
+
+## DEC-185 — 2026-12-22 공통 Identity 저장소를 옮길 때 이메일 소유·제품 이용 자격·기존 세션을 다루는 방식을 정한다 (RPL-559)
+
+**Status:** accepted (저장 방식, Owner 2026-12-22 결정). 계약 발효는 main 병합 때다(DEC-179). 실제 데이터 이전, DB 적용, 전환(Cutover), 배포, 인증 코드 병합의 승인이 아니다.
+**Owner / scope:** Aurora의 Identity 데이터를 DynamoDB로 옮길 때의 저장 방식 세 가지(B-1, B-2, B-3)
+**Decision date:** 2026-12-22
+**Approval source:** 2026-12-22 Owner 결정(Main 세션 전달). 아래 결정 문장은 전달된 요지이며 Owner 원문 인용이 아니다. 티켓: [RPL-559](https://ranikunlabs.atlassian.net/browse/RPL-559) (공통 Identity DynamoDB 전환).
+Jira: RPL-559
+관련: DEC-120, DEC-171, DEC-178, DEC-179, DEC-182
+
+해결할 문제: 저장소를 옮기면 이메일의 주인, 제품을 쓸 자격, 로그인 상태를 새 저장소에서 어떻게 둘지 먼저 정해야 한다. 정하지 않으면 이전 도구와 인증 코드가 서로 다른 기준으로 만들어진다.
+
+결정:
+
+- **B-1 이메일 소유.** 이메일 소유가 확인되지 않은 이전 계정에는 표식을 둔다. 이메일 가입과 Google 가입 양쪽에서 이 표식을 검사한다. 재인증 흐름은 전환 전에 확정한다.
+- **B-2 제품 이용 자격.** 제품 이용 자격은 계정 항목 아래에 제품별 자격 항목으로 저장한다. 제품 연결 항목은 제품 식별자를 연결하는 데만 쓴다. 계약 개정을 코드보다 먼저 한다.
+  - 계약에 따른 설명(Owner 결정 문장이 아님):
+    - 이번 대상은 Finance 이용 자격이다. Dev AI 자격은 기존 위치에 그대로 둔다.
+    - DEC-120은 예외를 Dev AI 자격 하나로 한정했다. 여기에 Finance 이용 가능 여부 하나를 더하는 부분 대체다.
+    - 역할과 온보딩 등 제품 안의 권한과 상태는 제품이 계속 소유한다.
+- **B-3 기존 세션.** 기존 세션은 옮기지 않는다. 사용자는 다시 로그인한다.
+
+승인하지 않은 것 (세 결정 모두 같다):
+
+- 실제 데이터 이전과 DB 적용.
+- 전환과 배포.
+- 인증 코드 병합.
+
+각각 별도 Owner 승인이 필요하다.
+
+결정하지 않은 것:
+
+- 재인증 흐름의 내용. 전환 전에 확정한다.
+- 전환 일정과 롤백 보관 기간.
+
+상세 규칙의 위치: 저장 계약은 에픽 브랜치 `epic/RPL-559-identity-dynamodb`를 대상으로 준비 중이며 dev에는 아직 없다. 그래서 이 기록은 그 문서를 링크하지 않는다. 계약이 dev에 병합되면 링크를 추가한다.
+
+affected_docs: [docs/decisions/decision-log.md]
+partial_supersedes:
+  - DEC-120 (예외 대상을 Dev AI 자격 하나로 한정한 부분만. 나머지는 유효)
+
+---
+
+## DEC-188 — 2026-12-23 Finance(현재 PostgreSQL을 쓰는 저널과 회고)와 Carelog 제품 데이터를 DynamoDB로 옮기는 설계 방향을 승인하고, Identity 제품 연결은 Finance부터 한다 (RPL-566)
+
+**Status:** accepted_with_constraints (설계 방향, Owner 2026-12-23 승인). 발효는 main 병합 때다(DEC-179). 구현 완료, 코드 병합, 배포, 데이터 전환, 비용 절감을 뜻하지 않는다. AWS Apply, DB 전환(Cutover), 실제 데이터 삭제, 운영 배포는 승인하지 않았다.
+**Owner / scope:** 전 서비스 서버리스 전환 중 Finance(현재 PostgreSQL을 쓰는 저널과 회고), Carelog 제품 데이터, Identity 제품 연결 순서, Core V4~V6 보류
+**Decision date:** 2026-12-23
+**Approval source:** 2026-12-23 Owner 결정. 원문: [RPL-566 코멘트 12562](https://ranikunlabs.atlassian.net/browse/RPL-566?focusedCommentId=12562) (전 서비스 서버리스 전환). "결정"은 원문을 정리한 것이고, "제안"은 Owner가 아직 확인하지 않은 작성 측 안이다.
+Jira: RPL-566 (관련 RPL-607, RPL-424, RPL-564, RPL-548)
+관련: DEC-108, DEC-117, DEC-151, DEC-171, DEC-178, DEC-179, DEC-185, DEC-186, "DEC-번호 미정 — 2026-12-20 장기 목표"(RPL-566)
+
+해결할 문제: 장기 목표는 모든 서비스를 Lambda와 DynamoDB로 옮기는 것이다. 제품별로 무엇을 먼저 옮기고, 실제 실행 승인과 설계 승인을 어떻게 나누는지가 정해져 있지 않았다.
+
+결정:
+
+1. **Finance(현재 PostgreSQL을 쓰는 저널과 회고)**
+   - DynamoDB 전환 설계를 승인한다. 기존 DEV 설정을 다시 쓴다.
+   - 쓰기 상한 100, AWS 소유 키, 35일 복구, 삭제 방지는 아직 확정이 아니다. 처리량, 비용, 복구 요구와 대조한 뒤 확정한다.
+2. **Carelog 제품 데이터**
+   - DynamoDB 전환과 Carelog 전용 암호화 키 사용을 승인한다.
+   - 고객 이름·메모·일정·일지의 암호화 범위와 검색·조회·수정·삭제 영향을 검토한다.
+   - 계정 표 5개(`platform_accounts`, `password_credentials`, `external_identities`, `refresh_token`, `product_clients`)를 PostgreSQL에 두는 것이 임시 단계인지 최종 구조인지 명확히 한다. Aurora 완전 제거 목표와 충돌하면 최종 제거 조건과 후속 전환 계획을 제시한다. 이 요구에 대한 답은 아래 "제안"이다.
+   - 고객 데이터 유무를 확인한 것만으로 기존 데이터를 삭제하지 않는다.
+3. **Identity 제품 연결**
+   - Finance를 먼저 연결하고 Carelog를 다음에 연결한다. 설계 문서 O-2의 범위 질문 중 제품 연결 순서만 정한다. 별도 epic으로 할지는 정하지 않았다.
+   - 에픽 → dev 승인 경계는 그대로 둔다.
+4. **Core V4~V6**
+   - 적용은 계속 보류하고 배포 보호 장치를 유지한다.
+   - 실제 DB Migration 상태를 읽기 전용으로 확인하고 전환 및 롤백에 필요한 변경을 구분한다.
+   - Dev AI 최초 실사용을 Core 배포에 묶지 않는다.
+
+제안 (Owner 확인 대기. 결정이 아니다):
+
+- 계정 표 5개를 PostgreSQL에 두는 것은 임시 단계로 본다. 최종 구조가 아니다.
+- Carelog의 Aurora 최종 제거 조건은 아래 여섯 가지를 모두 충족하는 것으로 한다.
+  - Identity의 Carelog 연결이 끝났다.
+  - 기존 로컬 매니저 이전이 끝났다.
+  - 인증 요청이 모두 플랫폼으로 간다.
+  - 관찰 기간이 지났다.
+  - 백업이 있고, 복원되는 것을 확인했다.
+  - 별도 Owner 승인을 받았다.
+
+승인하지 않은 것:
+
+- AWS Apply.
+- DB 전환(Cutover).
+- 실제 데이터 삭제.
+- 운영 배포.
+
+DEC-151과의 관계 (부분 대체):
+
+- 대체: "Finance·Carelog는 당분간 Aurora 유지" 중 Finance(현재 PostgreSQL을 쓰는 저널과 회고)와 Carelog 제품 데이터의 목표 저장소. DynamoDB 전환을 설계 방향으로 한다.
+- 유지: 실제 전환 전까지 두 제품의 운영은 Aurora 그대로다. 현재 PostgreSQL을 쓰는 다른 Finance 영역은 없다. DEC-151의 나머지 항목도 그대로다.
+
+DEC-171과의 관계 (부분 대체):
+
+- 대체: "Aurora PostgreSQL은 제품별 비즈니스 데이터 중심으로 유지한다" 중 Finance(현재 PostgreSQL을 쓰는 저널과 회고)와 Carelog 제품 데이터의 목표 저장소.
+- 유지: 실제 전환 전까지의 운영 기준, 회원 데이터 정본 통합, 공통 Identity 방향.
+
+DEC-108·DEC-117과의 관계 (대체 없음):
+
+- 두 기록의 KMS 키 개수는 Platform V2 인증 범위의 결정이다. 그 범위의 키는 Snapshot용 1개로 유지한다.
+- Carelog 전용 키는 Carelog 제품 데이터용이다. 플랫폼 인증 키와 별도이고, 그 개수에 넣지 않는다.
+
+그 밖의 관계:
+
+- 2026-12-20 장기 목표 기록(RPL-566)을 제품별로 구체화한다. "실제 전환·복구 검증 전 제거 금지"는 그대로다.
+- [공통 서버리스 설계 문서](../architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md)의 M4 측정 Gate는 그대로 유지한다.
+- DEC-178의 에픽 → dev 별도 승인과 DEC-186의 병합 경계는 바뀌지 않는다.
+- ADR-0025와 ADR-0026의 본문, 상태, 발효 조건은 바꾸지 않는다.
+
+결정하지 않은 것:
+
+- 위 Finance 설정 네 가지의 확정 값.
+- Carelog의 암호화 대상 범위와 키 관리 방식. 위 검토 뒤에 정한다.
+- Carelog 계정 표의 최종 위치와 Aurora 최종 제거 조건. 위 제안을 Owner가 확인한 뒤에 정한다.
+- 로그인 때 Carelog 클레임 호출을 유지할지(설계 문서의 O-6). 추천안은 유지다. Owner 원문에 별도 언급이 없고, 이 기록에 추천안을 바꾸는 결정은 없다.
+- 관찰 기간의 길이, 전환 일정, 제거 일정.
+- V4~V6의 적용 시점과 방식.
+
+위 O-2와 O-6은 Identity 전체 이관 문서의 번호다. 인증 계약의 O-2·O-6과 다른 항목이다. 이 문서는 에픽 브랜치 `epic/RPL-559-identity-dynamodb`에 있고 dev에는 아직 없다. 그래서 링크하지 않는다.
+
+affected_docs: [docs/decisions/decision-log.md]
+partial_supersedes:
+  - DEC-151 (Finance(현재 PostgreSQL을 쓰는 저널과 회고)와 Carelog 제품 데이터의 목표 저장소만. 실제 전환 전 운영은 유지)
+  - DEC-171 (Finance(현재 PostgreSQL을 쓰는 저널과 회고)와 Carelog 제품 데이터의 목표 저장소만. 나머지는 유효)
+
+---
+
+## DEC-192 — 2026-12-23 Finance·Carelog의 DynamoDB 전환을 Dev AI 출시 뒤로 미루지 않고, 출시 전에 저장소 구조와 Identity 의존성을 정리한다 (RPL-566)
+
+**Status:** accepted_with_constraints (우선순위와 전환 원칙, Owner 2026-12-23 결정). 발효는 main 병합 때다(DEC-179). 구현 완료나 실행 승인이 아니다. AWS Apply, DB Cutover, 데이터 삭제, Aurora 제거는 승인하지 않았다.
+**Owner / scope:** Finance·Carelog 저장소 전환의 시점과 원칙, Carelog 계정 표의 최종 제거 범위
+**Decision date:** 2026-12-23
+**Approval source:** 2026-12-23 Owner 결정(Main 세션 전달). 원문: [RPL-566 코멘트 12587](https://ranikunlabs.atlassian.net/browse/RPL-566?focusedCommentId=12587) (전 서비스 서버리스 전환). 우선순위 결정은 요지만 적는다. 아래 전환 원칙과 실행 승인 문장은 전달받은 원문 그대로다.
+Jira: RPL-566
+관련: DEC-151, DEC-171, DEC-178, DEC-179, DEC-186, DEC-188, ADR-0026, ADR-0027
+
+해결할 문제: 저장소 구조와 로그인 의존은 늦게 바꿀수록 어렵다. 전환 시점과, 옮길 데이터가 없을 때 무엇을 생략할 수 있는지를 정해야 한다.
+
+결정:
+
+- 데이터 이전 위험을 이유로 Finance·Carelog의 DynamoDB 전환을 Dev AI 출시 뒤로 미루지 않는다.
+- 출시 전에 저장소 구조와 Identity 의존성을 정리하는 쪽으로 우선순위를 바꾼다.
+
+전환 원칙 (Owner 원문):
+
+> 1. 실제 DB 데이터와 시스템 초기화 데이터를 구분한다.
+> 2. 보존할 데이터가 없음을 확인하면 불필요한 Migration 프로그램은 만들지 않는다.
+> 3. 기존 PostgreSQL과 DynamoDB를 장기간 이중 운영하는 과설계를 피한다.
+> 4. 신규 저장소 기준으로 기능·인증·권한·암호화·복구 계약을 검증한다.
+> 5. Carelog 계정 표 5개도 최종 PostgreSQL 제거 범위에 포함해 설계한다.
+> 6. Core를 포함한 모든 Aurora 의존성을 확인한다.
+> 7. Dev AI 출시 작업을 차단하지 않도록 저장소·브랜치·배포 범위를 분리한다.
+> 8. 비용 절감보다 출시 전 운영 구조 단순화와 Cold Start 개선을 목표로 한다.
+
+실행 승인 (Owner 원문):
+
+> 실제 AWS Apply, DB Cutover, 데이터 삭제, Aurora 제거는 정확한 변경 계획과 검증 결과를 제출한 뒤 별도 Owner 승인으로 실행한다.
+
+작성 측 정리 (Owner 원문이 아니다):
+
+- 보존 대상 데이터가 있는지는 이 기록으로 단정하지 않는다. Owner가 밝힌 전제는 Jira 원문에 있다. 환경별 확인은 원칙 2에 따라 절차로 한다.
+
+앞선 지시와의 관계:
+
+- 전환을 Dev AI 출시 뒤로 미룬다는 앞선 지시는 이 결정이 대체한다. 두 지시가 다르면 뒤에 한 이 결정을 따른다.
+
+DEC-188과의 관계 (부분 대체):
+
+- 바뀐 것: DEC-188에서 제안이던 "계정 표 5개를 PostgreSQL에 두는 것은 최종 구조가 아니다"는 이제 Owner 결정이다. 계정 표 5개는 최종 PostgreSQL 제거 설계 범위에 들어간다.
+- 그대로인 것: Aurora 최종 제거 조건 6개는 여전히 제안이다(Owner 확인 대기).
+- 그대로인 것: "고객 데이터 유무를 확인한 것만으로 기존 데이터를 삭제하지 않는다". 보존할 데이터가 없다는 확인은 이전 프로그램을 만들지 않는 근거이지 삭제 승인이 아니다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- DEC-178의 `epic/RPL-559-identity-dynamodb` → dev 병합 조건(V0.1 출시 이후 별도 승인)과 Identity의 Cutover 시점.
+- DEC-171의 시점(DEC-178이 부분 대체한 상태)도 그대로다.
+- DEC-188의 Core V4~V6 적용 보류와 M4 측정 Gate.
+- 2026-12-20 장기 목표 기록의 "실제 전환·복구 검증 전 제거 금지".
+- ADR-0027은 발효 전이다. 발효 전에는 제품 앱을 Outbox·알림에 연결하지 않는다.
+
+결정하지 않은 것:
+
+- 실제 전환일과 Aurora 제거 일정.
+- Aurora 최종 제거 조건 6개의 확정.
+- 에픽 → dev 병합 시점(DEC-178)을 앞당길지. 이 결정으로 자동으로 바뀌지 않는다. 정해지기 전에는 Carelog 계정 표 제거를 끝낼 수 없다.
+
+세부 기준: [출시 전 전환 기준](../architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md) §3.11
+
+affected_docs: [docs/decisions/decision-log.md, docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md]
+partial_supersedes:
+  - DEC-188 (Carelog 계정 표 5개의 최종 위치를 제안·미결정으로 둔 부분만. 제거 조건 6개는 제안 그대로)
+
+---
+
+## DEC-193 — 2026-12-23 Dev AI 인증 계약 A1~A23의 정식 발효일은 main 병합일로 하고, 2026-12-18은 Owner 계약 승인일로 기록한다 (RPL-294, RPL-446)
+
+**Status:** accepted_with_constraints (Owner 2026-12-23 승인). DEC-170의 발효 시점만 부분 대체한다. A1~A23은 아직 정식 발효 전이다. main 승격, PROD 배포, 공개 가입, 운영 인증 활성화의 승인이 아니다.
+**Owner / scope:** Dev AI 인증 계약 A1~A23(DEC-170)의 발효 시점과, 정식 발효 전 DEV에서의 효력
+**Decision date:** 2026-12-23
+**Approval source:** 2026-12-23 Owner 승인(Main 세션 전달). 원문은 아래에 그대로 적는다. 근거 링크: [RPL-446 코멘트 12629](https://ranikunlabs.atlassian.net/browse/RPL-446?focusedCommentId=12629) (Main이 Owner 원문을 옮긴 기록).
+Jira: RPL-294 (관련 RPL-446)
+관련: DEC-148, DEC-169, DEC-170, DEC-179
+
+해결할 문제: DEC-170은 계약을 2026-12-18에 발효했다고 적었다. DEC-148과 DEC-179는 main 병합을 발효 시점으로 정한다. A1~A23 개정 내용은 아직 main에 없어서, 같은 계약이 문서에 따라 발효됨과 발효 전으로 다르게 읽혔다.
+
+Owner 원문:
+
+> DEC-170의 A1~A23 내용 승인은 유지한다.
+
+> 2026-12-18은 Owner 계약 승인일로 기록한다.
+
+> 정식 발효일은 해당 계약의 실제 main 병합일로 한다.
+
+> 12월 18일부터 정식 발효 전까지 승인된 범위의 DEV 구현·시험 근거로 인정한다.
+
+> 기존 DEC-170을 수정하지 않고 새 결정으로 발효 시점만 부분 대체한다.
+
+> 계약 본문, 승인 묶음, 로드맵, 계약 목록의 상태 표현을 일치시킨다.
+
+> 기존 DEV 작업 중 실제 의존 범위와 운영 반영 여부를 확인한다. 과거 위반이나 PROD 적용을 포괄적으로 추인하지 않는다.
+
+> 소급 발효하지 않는다. 이 결정은 main 승격, PROD 배포, 공개 가입, 운영 인증 활성화를 승인하는 것이 아니다.
+
+결정:
+
+- A1~A23의 내용 승인과 DEC-170의 조건은 그대로 유효하다.
+- 2026-12-18은 Owner 계약 승인일이다. 정식 발효일이 아니다.
+- 정식 발효일은 A1~A23 개정 내용이 포함된 계약이 실제로 main에 병합된 날이다. 아직 정해지지 않았다. 소급하지 않는다.
+- 2026-12-18부터 정식 발효 전까지 A1~A23은 승인된 범위의 DEV 구현·시험 근거로만 쓴다.
+
+문서 읽는 법 (작성 측 정리, Owner 원문이 아니다):
+
+- 계약과 승인 묶음에 남은 `발효(DEC-170, 2026-12-18)` 표기는 "Owner 승인(2026-12-18), 정식 발효 전"으로 읽는다. 블록마다 고치지 않고 계약 머리의 "발효 상태" 항목 한 곳에서 이 규칙을 정한다.
+- DEV 근거 인정은 A1~A23에만 적용한다. DEC-182·183·184 같은 뒤의 개정과 부록 L은 각자의 결정을 따른다.
+- 이 인정은 개별 작업의 병합·배포·활성화 승인이나 검수를 대신하지 않는다.
+- 계약 부록 J.8의 "미발효 계약에 의존하는 코드의 병합·활성화는 금지다"는 그대로다. 정식 발효 전에 병합하거나 활성화하려면 기존처럼 별도 Owner 예외가 필요하다.
+- 계약의 "발효 순서(MUST)" 항목에 있는 "발효 전에는 구현하지 않는다"는 그대로 두되, A1~A23의 승인된 범위에서 하는 DEV 구현·시험은 이 결정의 인정에 따라 할 수 있다. 병합과 활성화는 위 줄을 따른다.
+
+발효일 기록 절차 (작성 측 정리):
+
+- 별도로 승인된 main 승격에서 A1~A23 개정 내용이 포함된 계약이 병합되면, GitHub의 실제 병합 시각을 확인해 후속 기록 PR로 계약 머리, 승인 묶음, 계약 목록, 로드맵에 적는다. 그 전에는 예상 날짜를 적지 않는다.
+
+별도 확인:
+
+- 2026-12-18 이후 A1~A23에 의존한 DEV 작업의 실제 범위와 운영 반영 여부는 별도 확인한다. 이 기록은 그 결과를 단정하지 않는다.
+
+DEC-170과의 관계 (부분 대체):
+
+- 대체: 제목과 Status, 결정 첫 항목이 정한 발효 시점(2026-12-18)만.
+- 유지: 내용 승인, 발효 대상 내용 SHA, 조건, 결정하지 않은 것. DEC-170 본문은 고치지 않는다.
+
+affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md, docs/contracts/backend-service-foundation/README.md, docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md]
+partial_supersedes:
+  - DEC-170 (발효 시점만. A1~A23의 내용 승인과 조건은 유효)
+
+---
+
+## DEC-194 — 2026-12-23 인증 계약은 다섯 규칙을 포함해 main에서 발효하되 예외는 검증을 기록한 뒤에만 효력을 갖고, 탈퇴 계정의 최소 보안 기록은 100일 안에 지운다 (RPL-557, RPL-626)
+
+**Status:** accepted_with_constraints (Owner 2026-12-23 승인). 계약의 효력은 main 병합 때 생긴다(DEC-179). 실제 main 병합, 서버 코드 병합, AWS 변경, 운영 승격, 가입 활성화, 실제 계정 삭제의 승인이 아니다.
+**Owner / scope:** Dev AI 인증 계약의 main 발효 범위, 공개 가입의 이용 자격, 부록 N의 보존 상한
+**Decision date:** 2026-12-23
+**Approval source:** 2026-12-23 Owner 결정(Main 세션 전달). 발효 범위, 예외, 공개 가입의 근거: [RPL-557 코멘트 12666](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12666). 보존 상한 100일의 근거: [RPL-626 코멘트 12673](https://ranikunlabs.atlassian.net/browse/RPL-626?focusedCommentId=12673). 작성자는 코멘트 원문을 직접 확인하지 않았다.
+Jira: RPL-557, RPL-626 (관련 RPL-446, RPL-447, RPL-448, RPL-450)
+관련: DEC-133, DEC-150, DEC-170, DEC-179, DEC-182, DEC-189, DEC-193
+
+해결할 문제: 계약 파일에는 승인된 규칙과 아직 확인되지 않은 규칙이 함께 있다. 그대로 main에 올리면 확인되지 않은 규칙까지 발효로 읽힌다. 탈퇴 계정의 보존 상한에는 필요하지 않은 백업 기간이 들어 있었다.
+
+Owner 원문 (발췌, Main 세션 전달분):
+
+> 기존 계약의 보안 보장을 약화시키는 변경은 승인하지 않는다.
+
+> URL을 통한 1회용 연결값 전달을 조건부 승인한다.
+
+> 일정한 시계 오차를 직접 탐지할 수 없다는 잔여 위험을 계약에 명시한다.
+
+> 10분 30회는 초기 운영값 후보로 수용한다.
+
+> 프록시 영구 금지 계약은 만들지 않는다.
+
+> DEV 서버는 공개 가입 조건을 충족한 뒤 상시 개방한다.
+
+결정:
+
+- **발효 범위.** 로그인 후 Claude 연결 복귀, 연결 해제 후 재동의, 해제 화면의 로그인 확인은 main 병합 때 발효한다.
+- **URL 1회용 연결값.** 일곱 조건으로 승인한다. 유효기간 60초, 원자적 1회 소비, 브라우저와 인증 거래 결합, Access·Refresh Token의 URL 전달 금지, Referrer·로그 유출 방지, 소비 뒤 URL 정리, 탈취·재사용·다른 브라우저 사용 거부 검증.
+- **서버 시계.** 역행, 급변, 읽기 실패를 거부하고 토큰 만료, 폐기, 동의 시각의 안전성을 검증한다. 일정한 오차를 직접 탐지할 수 없는 위험은 남는다.
+- **주소별 요청 제한.** 10분 30회는 초기 운영값 후보로 수용한다. 이메일별 제한, 발송 한도, 남용 방지 장치는 유지한다. 프록시를 도입하면 신뢰 경계와 클라이언트 IP 판별을 다시 검증한 뒤 적용한다.
+- **공개 가입.** 조건을 충족한 뒤 상시 개방한다. 시간 제한, 승인제, 초대, 허용 목록을 두지 않는다. DEC-133은 공개 전 순서 규칙으로 읽고, 공개 뒤에는 인증을 마친 모든 가입자가 DEC-182에 따라 이용 자격을 받는다.
+- **보존 상한 100일.** 탈퇴 계정의 최소 보안 기록은 탈퇴 뒤 91일부터 100일 안에 지운다. 가입 정보는 그보다 먼저 지운다.
+  - 하한 91일은 유지한다. 동의 재사용 8시간, refresh 절대 수명 90일, 시계 오차 10초를 더해 날 단위로 올린 값이다.
+  - 여유는 9일이다. 백업 35일은 복원 때 다시 지우므로 더하지 않는다.
+  - 100일을 넘으면 Owner에게 알린다. 막힌 이유가 풀리는 날 바로 지우며 그때까지 차단을 유지한다.
+  - 법률 검토 전 잠정값이다. 확정값이 아니다.
+
+문서 읽는 법 (작성 측 정리, Owner 원문이 아니다):
+
+- URL 1회용 연결값, 동의 변경 판정, 시계 판독, 주소별 요청 제한은 계약 머리의 검증 기록이 모두 채워진 뒤에만 발효한다. 그 전에는 main의 옛 문장이 유효하다. 기록은 고정 HEAD의 구현과 독립 검수로 채우며, 코드의 병합과 배포는 조건이 아니다. 2026-12-23에 네 묶음의 기록을 모두 채웠으므로 네 묶음은 main 병합 때 발효한다.
+- 서버와 화면 기록의 기준은 platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406`와 oh-my-ai-fe `e4702adc7099358e49379bba45b7b42ff8872370`이며, 둘 다 2026-12-23 독립 검수 MERGE_READY(gate)다.
+- 동의 확정과 폐기가 겹칠 때 동의 시각과 폐기 시각의 순서는 서버 시각 차이와 폐기 기록 지연의 합이 5초 이내라는 전제에서 성립한다. 실제 시각 차이는 측정하지 않았다(NOT_RUN). Owner가 수용한 것은 일정한 시계 오차를 직접 탐지하지 못한다는 위험이다. 5초 전제는 검수에서 더 정확히 정리한 조건이고 Owner 확인 전이며, main 병합 승인을 요청할 때 함께 알린다.
+- 동의 변경 판정에 10초 여유를 더한 것은 Owner 조건(보장 약화 불가)에 맞추기 위한 Main 결정이다. RPL-447 코멘트 11621·11622의 "시계 오차 조건을 쓰지 않는다"를 이 판정에 한해 바꾼다. 거부를 늘리는 변경이다.
+- 10분 30회는 가입과 인증 메일 요청에 적용한다. 비밀번호 재설정 한도는 바꾸지 않는다.
+- "소비 뒤 URL 정리"는 성공했을 때 연결값이 없는 주소로 이동하는 것으로 읽는다. 실패하면 이동하지 않으며, 주소에 남는 값은 이미 소비됐거나 60초 안에 만료된다.
+- 100일을 넘은 계정은 막힌 이유를 매주 다시 확인한다.
+- 삭제 대장의 계정 번호는 마지막 삭제 뒤 40일 둔다. 100일 안에 지우고 복원이 없을 때 계정 번호가 사라지는 가장 늦은 날은 140일이다.
+- DEC-182와 DEC-183의 "작성자 제안" 값은 이번 승인에 따로 포함됐다고 보지 않는다.
+
+DEC-189와의 관계 (부분 대체):
+
+- 대체: 상한 잠정 130일. 100일로 바꾼다.
+- 유지: 하한 91일과 나머지 전부.
+
+DEC-182와의 관계 (대체 없음):
+
+- "Owner 병합 때 확인할 항목" 가운데 DEC-133 읽는 법이 확인됐다. 시험 창의 남은 위험 수용은 이 결정에 넣지 않는다.
+
+결정하지 않은 것:
+
+- 보존 기간의 최종값과 법률 검토.
+- 실제 가입 활성화 시점.
+
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md, docs/decisions/decision-log.md]
+partial_supersedes:
+  - DEC-189 (상태 행 삭제 상한만. 나머지는 유효)
+
+---
+
+## DEC-번호 미정(RPL-450) — 2026-12-19 IP 단위 요청 제한 카운터는 Redis 가 아니라 DynamoDB identity 테이블에 둔다 (RPL-450)
+
+**Status:** 제안 (Main 기술 판단 2026-12-19, Owner 확인 전). 계약 발효·구현 승인·운영 반영이 아니다.
+**Owner / scope:** Dev AI 인증 API IP 단위 요청 제한 카운터의 저장소와 계약 범위
+**Decision date:** 2026-12-19
+Jira: RPL-450
+근거: `platform-v2-auth-contract.md` §2.1·§11 개정 RPL-450 블록. Gateway 가 조회하는 Redis 의 위치와 VPC 밖 접근 가능 여부가 UNKNOWN(D-5)이라 Identity Lambda 가 의존할 수 없다. G4 동의 확인 토큰도 같은 이유로 Redis 에서 DynamoDB 로 옮겼다. 신규 ElastiCache·NAT 는 금지다.
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+
+## DEC-번호 미정(RPL-450) — 2026-12-20 해제 화면 Bearer 토큰을 기존 Dev AI 세션 로그인 토큰으로 통일한다 (RPL-450)
+
+**Status:** Owner 승인(2026-12-20). 계약 문서 정정 PR 범위이며 구현·활성화·병합·Apply·배포 승인이 아니다.
+**Owner / scope:** 연결 해제 화면(§10.2.b)의 Bearer 토큰 출처와 해제 CORS 구조
+**Decision date:** 2026-12-20
+Jira: RPL-450
+근거: [RPL-450 코멘트 11896](https://ranikunlabs.atlassian.net/browse/RPL-450?focusedCommentId=11896). `platform-v2-auth-contract.md` §10.2.b 개정 블록. 기존 Dev AI 가입·로그인·OAuth·MCP 경험과 API 계약은 유지하고, 재인증·보안 계약은 약화하지 않는다. 새 인증 체계는 만들지 않는다.
+결정: 해제 화면은 `POST /api/v1/auth/dev-ai/session/login` 이 준 access token 을 메모리에만 두고 쓴다(refresh 쿠키 미저장, `credentials: 'omit'`). 해제 CORS 는 Identity Lambda 설정이 담당한다. 알려진 한계(자격 회수된 ACTIVE 계정은 해제 화면에서 해제 불가)는 해제 기능 활성화 전 Owner 확인 대상으로 남긴다.
+번호: 최신 번호(DEC-178) 이후의 번호를 다른 브랜치와 충돌 없이 확정할 수 없어 미정으로 두고 병합 시 부여한다.
+
+
+## DEC-번호 미정(RPL-566) — 2026-12-21 세션별 책임(R&R)과 저장소 관리 책임을 확정하고, 관리 책임과 개별 작업 Writer를 구분한다 (RPL-566, RPL-400)
+
+**Status:** accepted (Owner 결정 2026-12-21, Ranikun Main 세션 지시). 조직 개편·신규 세션 생성·운영 정책 확대가 아니다. 구현·병합·Apply·배포 승인이 아니다.
+**Owner / scope:** 세션별 담당 범위, 저장소 관리 책임, DEC-085 운영 책임 세션 지정, 제품 세션의 위임 Writer 범위
+**Decision date:** 2026-12-21
+**Approval source:** 2026-12-21 Owner 지시(Ranikun Main 세션). 작성자는 Ranikun Main이다.
+Jira: RPL-566 (Platform V2 서버리스 전환·Backend Foundation), RPL-400 (DEC-085)
+관련: DEC-085, DEC-171, DEC-178
+
+결정:
+
+| 세션 | 맡는 일 | 관리 책임 저장소 |
+|---|---|---|
+| Ranikun Main | 공통 Identity(Lambda+DynamoDB), SQL-first Backend Foundation, JPA↔DynamoDB Repository Parity Test Kit, 양방향 DB Migration Toolkit, 공통 Lambda Runtime, AWS·GitHub·Cloudflare·Terraform·CI/CD, 조직 기술 표준·비용 최적화 | platform-services, platform-infra, harness-foundation-docs, shared-ai-architecture |
+| Dev AI Main | Dev AI 제품·MCP·OAuth·오픈베타 | oh-my-ai-fe, Dev AI 제품 범위 |
+| Carelog Main | Carelog 제품, 공통 플랫폼 적용 | carelog-be, carelog-fe, carelog-architecture |
+| Finance Main | Finance 제품, 공통 플랫폼 적용 | finance-harness-be, finance-harness-fe, finance-harness-docs, finance-harness-architecture |
+| Dev AI Order | AI Harness·Skill·F4·검수 자동화 (운영개선·PR 정리 포함) | oh-my-ai, ai-instructions |
+| Design System | 공통 UI·디자인 | design-system, react-product-foundation |
+
+- DEC-085의 "운영 세션"은 Ranikun Main이다. GitHub·OIDC·IAM 설정 변경은 Ranikun Main만 맡는다. 다른 세션은 Ranikun Main에 티켓으로 요청한다.
+- 저장소 관리 책임과 개별 작업 Writer를 구분한다. 관리 책임 세션은 그 저장소의 공통 계약·보안·고위험 승인 경계·병합 순서를 책임진다. 모든 구현을 관리 책임 세션이 직접 하라는 뜻은 아니다.
+- 제품 세션은 명시적으로 위임된 Issue·Branch·Worktree·변경 범위 안에서 독립 Writer로 작업할 수 있다. 예: Dev AI Main이 platform-services의 OAuth·MCP 범위를 위임받아 구현.
+- 단일 Writer 계약, 공통 계약·보안·고위험 승인 경계는 그대로다. 같은 작업이나 겹치는 변경 범위를 두 세션이 동시에 구현하지 않는다.
+- Ranikun Main은 공통 기반과 계약을 제공하고 제품 세션의 적용을 조율한다. 제품별 구현을 모두 직접 맡지 않는다.
+
+인계 기준:
+
+- Identity → Dev AI Main: DEV Identity Lambda 배포와 가입·로그인·폐기 E2E 통과 후, Dev AI Main이 MCP·OAuth E2E와 출시 판정을 맡는다.
+- Backend Foundation → Carelog·Finance: Ranikun Main은 첫 애그리거트 참조 구현(Repository 포트 + 추상 계약 테스트)까지 맡는다. 참조 구현이 dev에 병합되면 나머지 전환은 제품 세션이 맡는다.
+- Migration Toolkit: 도구 병합 후 제품 데이터 매핑 정의는 제품 세션이 맡는다. 실제 데이터 이관은 Owner Gate다.
+
+그대로 유지 (이 DEC로 바꾸지 않는다):
+
+- 기존 Owner 확인 대상, 고위험 승인 경계, 단일 Writer 계약, DEC-178 에픽 브랜치 운영.
+- 진행 중인 구현과 Dev AI 출시 우선순위.
+
+반영 위치: oh-my-ai `skills/work-assignment/SKILL.md` §1 담당 세션 표는 Dev AI Order가 이 DEC를 근거로 갱신한다. Confluence는 신규 문서를 만들지 않고 이 기록을 링크한다.
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+affected_docs: [docs/decisions/decision-log.md]
+
+
+
+## DEC-번호 미정(RPL-566) — 2026-12-21 저장소 전략을 유지하고 공통 모듈 구현 우선순위를 올린다 (RPL-566, RPL-595)
+
+**Status:** accepted (Owner 결정 2026-12-21). 계약 발효·Migration·Cutover·Aurora 제거·패키지 공개 승인이 아니다.
+**DEC 번호:** 미정. dev 병합 시 번호를 부여한다.
+**Owner / scope:** 저장소 전략(Relational-first Design / DynamoDB-first Runtime / Migration-ready), Backend Foundation·Migration Toolkit 구현 순서
+**Decision date:** 2026-12-21
+**Approval source:** 2026-12-21 Owner 지시(Platform V2 Main 세션, RPL-566 설계 마무리 요청). Jira 코멘트 링크는 dev 병합 시 갱신한다.
+**Jira:** RPL-566, RPL-595 (Epic: RPL-596~601)
+
+결정: 저장소 전략을 유지한다. Aurora는 주력 운영 저장소에서 제외하고 상시 운영하지 않으며, PostgreSQL·RDB와의 설계·데이터 호환성은 유지한다. 공통 모듈(Backend Foundation·Migration Toolkit)은 Identity 재사용 → 최소 구현 → Notification 적용 검증 → Finance·Carelog 점진 적용 순서로 구현 우선순위를 올린다.
+
+근거: RPL-566 설계 문서(`docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md` §1.1, §4.10·§4.11), 구현 작업 구성은 RPL-595.
+
+남는 게이트: 실제 데이터 이관, DB Cutover, Aurora 제거, 신규 저장소 생성, 패키지 공개는 기존 Owner Gate를 그대로 유지한다.
+
+affected_docs:
+- docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md
+- docs/architecture/backend-service-foundation/README.md
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-번호 미정(RPL-401) — 2026-12-21 독립 검수를 ADVISORY 기본·REQUIRED 선택으로 바꾸고 검수 증명 체계(영수증·nonce·실행 결합·강도 증명·외부 해시)를 제거한다 (RPL-401, RPL-294)
+
+**Status:** accepted (Owner 전략 결정 2026-12-21). 기존 가드를 즉시 끄는 승인이 아니다. 구현·병합·Apply·배포 승인이 아니다.
+**Owner / scope:** 독립 검수 정책(ADVISORY·REQUIRED), 검수 증명 체계, 검수 결과 기록, 검수 교훈 전달
+**Decision date:** 2026-12-21
+**Approval source:** 2026-12-21 Owner 전략 결정(Jira RPL-401 코멘트 12028, RPL-294 코멘트 12029).
+Jira: RPL-401, RPL-294
+근거: [RPL-401 코멘트 12028](https://ranikunlabs.atlassian.net/browse/RPL-401?focusedCommentId=12028), [RPL-294 코멘트 12029](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=12029).
+관련: RPL-541(AUTO 자동 실행 옵션), RPL-533·RPL-540(서버 측 보호 준비)
+
+결정:
+
+- D1: 고객용 Dev AI와 Ranikun Labs 내부 하네스의 검수 정책은 두 가지다.
+  - ADVISORY(기본): 검수를 권장하되 생략할 수 있다.
+  - REQUIRED: 저장소·프로젝트가 명시적으로 켜는 필수 검수다.
+- 내부 STANDARD 이상 필수 검수를 기본으로 강제하는 안은 반려됐다.
+- AUTO는 검수 정책이 아니라 자동 실행 옵션이다(RPL-541).
+- QUICK·STANDARD·HIGH·GATE는 위험 분석과 검수 추천 기준이다.
+- QUICK·STANDARD·HIGH·GATE는 검수 강제나 Owner 직접 병합의 근거가 아니다.
+- D2: 영수증·nonce·실행 결합·모델/강도 증명으로 병합을 막지 않는다.
+- D2: REQUIRED도 이 증명 체계를 다시 켜는 뜻이 아니다.
+- D3: 검수 결과는 GitHub PR에 최소 기록만 남긴다.
+  - 기록 항목: 판정 또는 NOT_RUN/SKIPPED, HEAD, 주요 발견, CI.
+  - 허위 PASS·MERGE_READY 표기는 금지한다.
+- D4: 외부 검수 해시를 제거한다. 원격 판정 모듈은 재사용을 전제하지 않는다.
+- D5: RPL-533·540의 서버 측 보호 준비는 독립 진행한다.
+- D6: 검수에서 나온 재사용 가능한 교훈을 기존 AI Knowledge(docs 레포 history)로 비동기 전달하는 흐름을 설계한다.
+- D6: 저장 실패는 병합을 막지 않는다(RPL-294).
+
+유지 (이 결정으로 바꾸지 않는다):
+
+- GitHub 필수 CI
+- 저장소 권한, 보호 브랜치
+- 운영 배포, 데이터 손실 방지, 보안
+- Owner 승인 경계
+
+주의:
+
+- 이 결정은 기존 가드를 즉시 끄는 승인이 아니다.
+- 신뢰 루트 변경은 현재 승인 절차(Owner GitHub 승인)로 반영한다.
+
+반영 위치: oh-my-ai `instructions/harness.md`·`config/review-policy.json`·`skills/agent-review` (RPL-401 P1 PR에서 반영).
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+affected_docs: [docs/decisions/decision-log.md]
+
+
+## DEC-번호 미정(RPL-483) — 2026-12-09 새 기능·새 범위는 Jira 티켓으로 등록하고 기존 티켓 코멘트에는 경과·결정만 남긴다 (RPL-483)
+
+**Status:** accepted
+**Owner / scope:** governance / oh-my-ai 작업 범위 등록 규칙
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 직접 입력(규칙 추가에 동의하고, 훅 제어에서 부족했던 점을 물음). 관련 Jira: [RPL-483](https://ranikunlabs.atlassian.net/browse/RPL-483)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 새 기능·새 범위는 Jira 티켓으로 등록한다. 기존 티켓 코멘트는 경과·결정 기록에만 쓴다. 이 규칙을 공유 지침에 넣는다.
+
+구현 상태: oh-my-ai dev에 지침 문구(f4eca04)와, 코멘트에 새 범위가 적히면 안내하는 훅(5a729e3)이 반영됐다.
+affected_docs:
+- oh-my-ai `instructions/harness.md` (대화 규칙의 티켓 먼저 제안)
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
+## DEC-번호 미정(RPL-466) — 2026-12-11 승인된 Objective 안의 일반 개발은 위임으로 처리해 같은 범위를 다시 승인받지 않는다 (RPL-466)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai 세션 간 위임과 승인 전달 규칙
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11, 결정 질문 박스에 이어 보낸 Owner 지시 "일반 개발 위임 정책의 PR 구현을 승인한다". 관련 Jira: [RPL-466](https://ranikunlabs.atlassian.net/browse/RPL-466)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 승인된 Objective 안의 일반 개발·커밋·작업 브랜치 push·PR 생성은 일반 위임으로 처리하고, 같은 범위는 반복 승인 없이 이어간다. 전달 ID의 1회용 규칙은 메시지 재실행 방지에만 쓰고 승인된 범위를 소진시키지 않는다. 전달 검증 실패, 승인 부족, 런타임 미지원, 실행 실패를 구분해 보고한다.
+
+구현 상태: [oh-my-ai PR #449](https://github.com/ranikun-labs/oh-my-ai/pull/449)로 2026-12-14에 병합됐다.
+constraints: AI가 승인 범위를 넓히거나 전달 실패를 성공으로 처리하지 않는다. 위조 방지, 운영 배포, 파괴적 변경 등 기존 Owner 확인 대상은 그대로다.
+constraints: 일반 위임도 실제 Owner 승인 범위와 신뢰 가능한 전달 근거를 확인해야 한다.
+affected_docs:
+- oh-my-ai `docs/harness/communication-spec.md` §6
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
+## DEC-번호 미정(RPL-499) — 2026-12-11 oh-my-ai의 기존 dev를 보존한 뒤 당시 master 위치로 한 번만 재설정한다 (RPL-499)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai dev/main 전환의 dev 재설정
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11, 결정 질문 박스에 이어 보낸 Owner 지시 "기존 dev 보존 후 재설정하는 A안을 채택한다". 관련 Jira: [RPL-499](https://ranikunlabs.atlassian.net/browse/RPL-499)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 기존 dev를 별도 보존 브랜치로 백업하고 검증한 뒤, dev를 당시 master 위치로 다시 맞춘다. dev는 개발 통합 브랜치, main은 안정 버전 브랜치로 쓴다.
+
+constraints: 이력 재설정 승인은 이번 한 번, dev에만 적용한다. 다른 브랜치의 이력 재작성·삭제 승인이 아니다.
+대체 관계: 같은 지시에 있던 "master는 기존 사용자 호환을 위해 유지"는 2026-12-14 Owner 결정(바로 아래 항목)으로 대체됐다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
+## DEC-번호 미정(RPL-499) — 2026-12-14 oh-my-ai main은 당시 master와 같은 커밋에서 만들고, 장기 운영 브랜치는 dev와 main 두 개로 한다 (RPL-499)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai main 생성 기준과 최종 브랜치 구성
+**Decision date:** 2026-12-14
+**Approval source:** Owner 결정 2026-12-14, 결정 질문 박스 직접 입력 "A안을 승인한다", "최종 장기 운영 브랜치는 dev와 main 두 개다". 관련 Jira: [RPL-499](https://ranikunlabs.atlassian.net/browse/RPL-499)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: main은 `c67497c3d62ead5169c8e636b25030f9e6074ba8`에서 만든다. dev의 최신 변경은 보존하고 이후 dev → main 승격으로 반영한다. 기본 브랜치는 dev로 바꾸고, master는 백업·복구·호환성 검증 뒤 기존 삭제 승인 절차에 따라 제거한다.
+
+구현 상태: 2026-12-22 원격 확인 기준 main은 위 커밋에 있고 master는 아직 남아 있다.
+constraints: 운영 배포 승인이 아니다. dev를 다시 초기화하지 않는다.
+affected_docs:
+- oh-my-ai `instructions/harness.md` (Git / GitHub 작업 원칙, 2026-12-22 기준 master 문구가 남아 있음)
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
+## DEC-번호 미정(RPL-540) — 2026-12-21 일반 가드 테스트만 Owner 직접 병합 대상에서 뺀다 (RPL-540)
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai 병합 경계의 테스트 파일 범위
+**Decision date:** 2026-12-21
+**Approval source:** Owner 결정 2026-12-21, 결정 질문 박스에 이어 보낸 Owner 지시 "D1 승인: RPL-540 D3a 진행". 관련 Jira: [RPL-540](https://ranikunlabs.atlassian.net/browse/RPL-540)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 일반 가드 테스트만 Owner 직접 병합 대상에서 제외한다. 보호 규칙·검수 기록 테스트, 가드 본체, 신뢰 루트는 계속 보호한다. gate 등급 독립 검수와 같은 HEAD의 CI는 유지한다.
+
+구현 상태: [oh-my-ai PR #589](https://github.com/ranikun-labs/oh-my-ai/pull/589)로 2026-12-21에 병합됐다.
+constraints: 독립 검수가 필수인지는 이후 기록된 "DEC-번호 미정(RPL-401) — 2026-12-21" 결정(ADVISORY 기본·REQUIRED 선택)을 함께 확인한다.
+constraints: 기존 보호 정책 발효 전에는 예외 적용 금지.
+affected_docs:
+- oh-my-ai `config/review-policy.json`, `scripts/lib/merge-boundary.mjs`
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
+## DEC-143 — RPL-482 작업을 진행한다 (Context 사용률 권고 기준 정본화 포함)
+
+**Status:** accepted
+**Owner / scope:** governance / oh-my-ai Context 사용률 권고 기준(Resume·인계 고려 40·60·80%)
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "진행 (추천)". 기록: [Jira RPL-482](https://ranikunlabs.atlassian.net/browse/RPL-482)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: RPL-482 작업을 진행한다. 수치 정본은 RPL-482 작업 결과로 정한다.
+
+constraints: 40·60·80%는 권고 기준이며 강제하지 않는다. 측정값이 없으면 UNKNOWN이고 사용량 상한(usageCeilingPercent)과 다르다. 현재 정본 미정 상태(oh-my-ai `instructions/harness.md` Core 플랫폼 계약).
+consequences: 정본 미정 상태가 이어지는 동안 권고 수치를 확정 기준으로 쓰지 않는다.
+affected_docs:
+- oh-my-ai `instructions/harness.md` (Context 사용률 항목, RPL-482 표기)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-144 — RPL-444는 티켓을 만든 뒤 동시 진행 PR 상한이 풀린 다음 착수한다
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai 착수 순서와 동시 진행 PR 상한
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "티켓 생성, PR 상한 해소 후 착수 (추천)". 기록: [Jira RPL-444](https://ranikunlabs.atlassian.net/browse/RPL-444)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: RPL-444 티켓을 생성하고, 한 워크스트림의 열린 PR이 상한(3개 이하) 안으로 줄어든 뒤 착수한다.
+
+constraints: 착수 전 상한 해소를 확인한다. 같은 공유 파일을 고치는 PR은 동시에 1개만 연다(oh-my-ai `instructions/harness.md` 동시 진행 PR 상한).
+consequences: 상한이 풀리기 전에는 RPL-444 구현을 시작하지 않는다.
+affected_docs:
+- oh-my-ai `instructions/harness.md` (동시 진행 PR 상한)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-145 — 검수 기록은 한정 허용한다
+
+**Status:** accepted_with_constraints
+**Owner / scope:** governance / oh-my-ai 독립 검수 기록(receipt) 허용 범위
+**Decision date:** 2026-12-10
+**Approval source:** Owner 결정 2026-12-10, 결정 질문 박스 응답 "한정 허용 (추천)". 기록: [Jira RPL-511](https://ranikunlabs.atlassian.net/browse/RPL-511) 코멘트 11409
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 검수 기록은 한정된 범위에서만 허용한다. 허용 범위의 세부 조건은 Jira 코멘트 원문을 따르며, 이 기록은 세부 조건을 추정하지 않는다.
+
+constraints: 현재 oh-my-ai `skills/agent-review/SKILL.md` 문구는 이 결정의 근거 키를 RPL-401로 인용한다. 키 정합성은 Main 확인 대기 상태다.
+consequences: 허용 범위 세부가 확인되기 전까지 이 결정을 넓게 해석하지 않는다.
+affected_docs:
+- oh-my-ai `skills/agent-review/SKILL.md` (검수 기록 항목)
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-146 — 출처를 알 수 없는 외부 스킬 3개는 보류한다
+
+**Status:** deferred
+**Owner / scope:** governance / oh-my-ai 외부 스킬 출처·라이선스 확인 대상 3개
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11, 결정 질문 박스 응답 "보류". 관련 Jira: [RPL-214](https://ranikunlabs.atlassian.net/browse/RPL-214)
+**Document review:** 독립 검수 NOT_RUN(결정 기록 PR 단계).
+
+결정: 출처가 확인되지 않은 외부 스킬 3개는 보류한다. 대상 3개의 목록과 식별 근거는 이 기록에 적지 않으며 RPL-214에서 확인한다.
+
+defer_reason: Owner 결정 원문이 "보류"다. 보류 사유는 원문에 없다.
+revisit_condition: UNKNOWN (Owner 확인 필요)
+constraints: deferred 상태는 현재 Scope에 포함하지 않는다(Part II §5). 재개하려면 revisit_condition 충족과 새 Decision이 필요하다.
+consequences: 출처 미확인 상태가 유지되는 동안 라이선스 근거가 없는 스킬이 남을 수 있다.
+affected_docs: []
+supersedes: []
+superseded_by: []
+
+---
+
+## DEC-번호 미정(키 미확인) — 2026-12-09 같은 지침이 전역 설정과 프로젝트 설정에 두 번 실리는 중복을 티켓 생성 후 설계부터 진행한다
+
+**Status:** accepted_with_constraints (설계 착수까지만 승인. 구현·설치 경로 변경은 승인되지 않음)
+**Owner / scope:** governance / oh-my-ai 공유 지침 파일(약 32.5KB)의 중복 주입 문제
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "티켓 만들고 설계부터 (추천)". 기록: 결정 큐 항목 "중복 주입" (recorded_at 2026-12-09).
+Jira: 키 미확인 (티켓 생성 후 키를 기록한다). 작업 티켓 RPL-482는 결정 기록 정리 작업의 키다.
+**Document review:** 독립 검수 결과는 이 기록을 추가한 PR #137의 코멘트에 HEAD별로 남긴다.
+
+결정: 같은 지침 파일이 전역 설정(`CLAUDE.md`)과 oh-my-ai 프로젝트 설정(`CLAUDE.md`)으로 두 번 실리는 중복을 없애는 작업을 한다. 먼저 티켓을 만들고 설계부터 진행한다.
+
+constraints: 전역 설치 경로 변경은 이 결정으로 승인되지 않는다. 구현과 설치 경로 변경은 설계 결과에 대한 별도 Owner 승인 후에만 한다.
+consequences: 설계 확정 전까지 전역 설치 경로와 중복 주입 구조를 바꾸지 않는다.
+affected_docs:
+- oh-my-ai `instructions/harness.md` 와 생성물 `CLAUDE.md` (중복 주입 대상, 설계 후 확인)
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
+## DEC-번호 미정(RPL-485) — 2026-12-09 소통 규격에 "산출물 충실도" 절을 추가하고 게시 검사 규칙을 공통화하는 최소안으로 문서 요약본 축소 문제를 해결한다
+
+**Status:** accepted
+**Owner / scope:** governance / 문서 게시 때 내용이 요약본으로 줄어드는 문제(Fx 계약)
+**Decision date:** 2026-12-09
+**Approval source:** Owner 결정 2026-12-09, 결정 질문 박스 응답 "최소안 진행 (추천)". 기록: 결정 큐 항목 "Fx 계약" (recorded_at 2026-12-09).
+Jira: RPL-485 (티켓 본문에 "Owner 결정: 2026-12-09 질문 박스 최소안 진행", 상태 완료).
+**Document review:** 독립 검수 결과는 이 기록을 추가한 PR #137의 코멘트에 HEAD별로 남긴다.
+
+결정: 소통 규격(oh-my-ai `docs/harness/communication-spec.md`)에 "산출물 충실도" 절을 추가하고, tech-hive의 게시 검사 규칙을 공통으로 올리는 최소안으로 해결한다.
+
+구현 상태(oh-my-ai 커밋 5cb2aac, RPL-485; HEAD 0383837에 포함 확인):
+- 소통 규격 §8 "산출물 충실도" 절이 추가됐다.
+- tech-hive 게시 규칙(`skills/tech-hive/SKILL.md`, `references/publishing.md`)은 일반 원칙을 §8 링크로 바꿨다.
+- 게시 전후 검사 절차는 tech-hive에 남아 있다. 따라서 일반 원칙은 공통화됐고, 검사 절차의 공통화는 일부만 확인됐다. 나머지 구현 완료 여부는 확인하지 않았다(UNKNOWN).
+
+constraints: 승인 범위는 이 최소안까지다. 구현 상태는 위 항목을 따른다.
+affected_docs:
+- oh-my-ai `docs/harness/communication-spec.md` §8 (산출물 충실도)
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
+
+## DEC-번호 미정(RPL-262) — 2026-12-11 같은 원인으로 2회 실패하면 CRITICAL로 전환하고 비공개(private) 정책에 등록된 상위 Writer로 그 작업만 1회 승격한다 (RPL-262)
+
+**Status:** accepted_with_constraints (구현 승인. 병합·운영 적용 승인이 아니다)
+**Owner / scope:** governance / oh-my-ai 반복 실패 승격 규칙(RPL-262 구현)
+**Decision date:** 2026-12-11
+**Approval source:** Owner 결정 2026-12-11, 결정 질문 박스 응답 "이대로 구현 (Recommended)". 기록: 결정 큐 항목 "RPL-262 구현" (recorded_at 2026-12-11).
+Jira: RPL-262
+구현 상태: oh-my-ai PR #451(https://github.com/ranikun-labs/oh-my-ai/pull/451)에 있고 2026-12-22 기준 병합되지 않았다(열림, base dev). 구현 커밋 9aae35c는 같은 지문 2회 실패를 승격 후보로만 판정하고, 승격 허용(`escalation_allowed`)은 등록 형식과 신뢰된 검증자가 생기기 전까지 항상 false다.
+**Document review:** 독립 검수 결과는 이 기록을 추가한 PR #137의 코멘트에 HEAD별로 남긴다.
+
+결정: 같은 원인으로 2회 실패하면 CRITICAL로 전환하고, 비공개(private) 정책에 등록된 상위 Writer로 그 작업만 1회 승격한다. 구현을 승인한다.
+
+constraints: 이 결정은 구현 승인이다. 병합 승인과 운영 적용 승인이 아니다.
+constraints: 승인 대상은 질문 당시 제시된 최소 변경안이며, 그 본문은 대기 목록에 없어 확인하지 못했다(UNKNOWN).
+constraints: 결정 큐 요약이 잘려 이후 내용은 기록하지 않음. 승격 실패 시 처리 방식은 이 기록에 없으며 확인되지 않았다(UNKNOWN).
+consequences: 승격 실패 처리 방식은 원문 확인 전까지 이 기록으로 정하지 않는다.
+affected_docs:
+- oh-my-ai 반복 실패 승격 관련 구현 (RPL-262)
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치가 같은 번호를 쓸 수 있어 DEC 번호는 미정으로 두고 병합 시 부여한다.
+
+---
 
 ## DEC-번호 미정(RPL-562) — 2026-12-21 이메일 정규화를 trim → NFC → lowercase(Locale.ROOT) 한 규칙으로 통일하고 NFKC≠NFC 입력은 거부한다 (RPL-562)
 

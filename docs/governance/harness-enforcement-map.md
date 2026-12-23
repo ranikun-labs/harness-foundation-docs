@@ -65,7 +65,7 @@ source_inputs:
 | G15. git author·committer 계정 확인 (Git / GitHub 작업 원칙) | 1 (pre-commit·pre-push, opt-in) | `scripts/git-identity-guard.mjs`: "실수 차단기, 우회 불가 통제가 아니다"라고 명시. opt-in | 일부 | 보통 | 설치 기본값 승격 검토 (개인 계정 정책과 충돌 여부 먼저 확인) |
 | G16. 커밋 메시지 한국어, 커밋 단독 설명 가능, 잡음 커밋 정리 (Git / GitHub 작업 원칙) | 6 (상시 문서) | 근거 없음 | 약속뿐 | 낮음 | 층 2 commit-msg 검사 (필요성 낮음, 보류) |
 | G17. PR 본문에 `Spec:` 줄 또는 `영향 없음` 사유, Jira 키 (spec·결정·세션 — 원칙) | 2 (CI) | `.github/PULL_REQUEST_TEMPLATE.md`에 문구 있음. `Spec:` 문자열을 검사하는 workflow 없음 | 약속뿐 | 보통 | 층 2: PR 본문 필수 항목 검사 workflow |
-| G18. 같은 공유 파일 PR 1개, 워크스트림 PR 3개 이하, stacked PR 지양 (Core 플랫폼 계약, 동시 진행 PR 상한) | 2 (CI) | 근거 없음. PR 템플릿의 "PR 의존성" 체크박스만 있음 | 약속뿐 | 낮음 | 층 2: 열린 PR 수·변경 파일 충돌 검사 (필요성 확인 후 결정) |
+| G18. 같은 공유 파일 PR 1개, 실행 중 PR 3개 이하(권고, RPL-549: Owner 병합만 기다리는 PR 제외, PR 개수만으로 독립 업무·CI를 막지 않음), stacked PR 지양 (Core 플랫폼 계약, 동시 진행 PR 상한) | 2 (CI) | 근거 없음. PR 템플릿의 "PR 의존성" 체크박스만 있음 | 약속뿐 | 낮음 | 층 2: 열린 PR 수·변경 파일 충돌 검사 (필요성 확인 후 결정) |
 | H1. 생성물 직접 수정 금지, 원본 수정 후 `make instructions` (Execution Policy, 배치 규칙) | 2 (CI) + 1 (pre-commit) | `.github/workflows/validate-dev-main-flow.yml` 118행 부근: `make instructions` 후 `git diff --exit-code`로 생성물 드리프트 실패. `hooks/pre-commit`: 원본 변경 시 자동 재생성·스테이징 (설치된 저장소에서만 동작). 이 CI 검사는 서버 필수 체크가 아니다 | 일부 | 보통 | 해당 검사를 서버 필수 체크로 지정 (G5와 같은 조치) |
 | H2. 목록 밖 파일(다른 세션의 dirty 파일)을 PR에 섞지 않음 (Git / GitHub 작업 원칙) | 6 (상시 문서) | `.github/PULL_REQUEST_TEMPLATE.md` 체크박스만 있음 | 약속뿐 | 보통 | 층 2: PR 변경 파일 목록과 본문 목록 대조 |
 | H3. 하네스 산출물 등록 cascade (`MINE.md` 등, 하네스 용어 cascade) | 3 (스크립트) | `scripts/cascade-check.sh` 존재. `.github`, `hooks/pre-commit`, `setup.sh`에서 호출하는 근거 없음 (수동 실행) | 약속뿐 | 보통 | 층 2: baseline workflow 또는 pre-commit에 `cascade-check.sh` 연결 |

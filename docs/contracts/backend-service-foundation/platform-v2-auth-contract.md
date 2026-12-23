@@ -6,6 +6,7 @@
 - Jira: RPL-446 (검수 근거: RPL-433 코멘트 11264)
 - Decisions: DEC-101 ~ DEC-108 (`docs/decisions/decision-log.md`). 잠정: DEC-102, DEC-103, DEC-104, DEC-106
 - Owner 결정 반영(2026-12-09): O-8 Snapshot 서버리스 폐기(A1+B, §9.6), 로그아웃 순서·상태 구분(§9.2, §9.7), 제품 Access Token 잔여 위험(§9.8, O-13), O-1·O-9 확정 방향, U-10 정정. 결정 기록 파일(`decision-log.md`) 반영은 이 PR 범위 밖이다
+- 변경 이력(2026-12-20, RPL-450, Owner 승인 [코멘트 11896](https://ranikunlabs.atlassian.net/browse/RPL-450?focusedCommentId=11896)): §10.2.b 해제 화면 Bearer 토큰 출처를 기존 Dev AI 세션 로그인(`session/login`)으로 통일하고, CORS 구조를 Identity Lambda 설정으로 정정했다. 이전 출처와 Core 로그인 문구는 대체 표기로 이력 보존했다. 발효 상태는 기존 블록 규칙을 따르며 이 줄이 발효를 뜻하지 않는다.
 - 변경 이력(2026-12-09, RPL-448·RPL-282, Owner 승인 범위): MCP access 토큰을 ES256 JWT 에서 Opaque 로 개정(§4.7). Snapshot 토큰·Snapshot KMS 키·제품 HMAC·Shared Identity·Bridge·refresh·폐기 마커·로그아웃 의미는 유지. 상태는 Draft 유지
 - 결정 반영(2026-12-10 Owner, RPL-447·RPL-449·RPL-464): O-18(§3.10), ADR-0024 제한적 예외(§3.10), O-6(§3.3), O-2(§5.5), O-4(§3.6), O-12(§10.2), M-9·M-8(§10.3), 자격 version 비분리와 회수·해제 실패 처리(§3.10). 결정 기록은 decision-log DEC-119~DEC-127. 구현은 구현 PR 에서 한다. 변경 위치는 부록 G
 - 변경 이력(2026-12-14, RPL-447·RPL-464, Owner 승인): Shared Identity 가입·Beta 연동 계약(§3.11, `shared_signup`, 기능 OFF)과 해제 Handoff 계약(§10.2.b, `purpose` 필드, 해제 진입점 확정). 변경 위치는 부록 I. 구현·IAM·활성화는 범위 밖
@@ -23,11 +24,123 @@
 - 변경 이력(2026-12-17, RPL-446·RPL-447, 5차 · 발효 전): 구현 PR 값을 채웠다. R5-m1·A15·A23·DEC-168 구현은 oh-my-ai PR #517(draft, HEAD 7db9d3bf26636c2e7a45dd70775d6ab566d7c8f7), 로그인 실패 제한은 platform-services PR #108 HEAD a7ca0e65b73704deb76642d1554248622bc54c76 기준이다. 재개 트랜잭션 키는 cid 만으로 파생한다고 정정 주석을 달았다. §10.2.c-6 의 503 문장과 구현 403 응답의 차이를 기록했다. 원문은 지우지 않았다.
 - 변경 이력(2026-12-18, RPL-446, 발효 전): §0.1 개정 블록 우선순위 절을 추가했다. §10.2.c-6 분리 실패 응답을 403 `login_denied`(내부 판정 restartDenied)로 정정했다. A11 값(기본 10초·상한 30초)을 확정 표기했다. A20(§10.2.c-4 안전성 근거), A22·SES 계정 열거(§3.10.a 2단계)의 근거를 반영했다. 최종 발효는 하지 않았다.
 - 변경 이력(2026-12-18, RPL-557, 발효 전 · 구현 전): Dev AI Google 로그인·가입 계약을 부록 L 에 추가했다(버튼 하나로 가입과 로그인, email_verified 검증 시 SES 인증 생략, email_in_use 자동 연결 금지, 동의 진입값 복귀, 가입과 Beta 권한 분리, 키·쿠키·감사·설정). 기존 규범 문장은 바꾸지 않았다. 결정 기록 DEC-176.
+- 변경 이력(2026-12-22, RPL-446, Owner 결정 · 발효는 main 병합 때, DEC-179): Open Beta 기본 이용 자격을 §3.10 에 추가했다. 이메일 인증 확인과 Google 신규 가입이 운영자 승인 없이 `devAiAccess = GRANTED` 를 쓴다. DEC-176 의 자동 부여 금지 부분만 대체한다. 결정 기록 DEC-182.
+- 변경 이력(2026-12-22, RPL-557, 발효 승인 2026-12-23 Owner · 구현 전): 연결 동의 전 최근 로그인 확인과 Google 로그인의 최근 인증 증거, 감사 기록을 보완하는 제안을 부록 M 에 추가했다. 결정 기록 DEC-187.
+- 변경 이력(2026-12-23, RPL-631, 발효 승인 2026-12-23 Owner · 구현 전): Dev AI 비밀번호 재설정 계약 제안을 부록 P 에 추가했다. 결정 기록 DEC-191.
+- 변경 이력(2026-12-23, RPL-626, 발효 승인 2026-12-23 Owner · 구현 전): 탈퇴 계정과 이메일 미인증 계정의 삭제를 허용하는 조건, 순서, 복원 뒤 재적용을 부록 N 에 제안했다. 결정 기록 DEC-189.
+- 변경 이력(2026-12-23, RPL-557, 발효 승인 2026-12-23 Owner · 구현 전): Google 신규 가입에서 연령 확인과 약관 동의를 서버가 받은 뒤에만 계정을 만드는 제안을 부록 O 에 추가했다. 결정 기록 DEC-190.
+- 변경 이력(2026-12-23, RPL-557, 발효 승인 2026-12-23 Owner · 구현 전): Google 로그인 사용자가 이메일 코드로 연결을 확인하는 예외 제안을 부록 M.7 에 추가했다.
+- 변경 이력(2026-12-23, RPL-557·RPL-626·RPL-631, Owner 발효 승인 · 효력은 main 병합 때, DEC-179): 부록 M·N·O·P 의 바뀔 문장을 본문에 적용하고 이전 문장은 각 부록의 이력 표에 남겼다. 가입 안내 메일 개정(RPL-621)은 이 승인에 들어 있지 않아 제안 상태로 둔다.
+- 변경 이력(2026-12-23, RPL-621, Proposed · 발효 전): 가입이 완료되지 않았을 때 안내 메일을 보내는 조건과 한도를 §3.10.a 에 개정 제안으로 추가했다. 구현 PR 은 미병합이다.
+- 변경 이력(2026-12-22, RPL-627, Owner 승인 · 발효는 main 병합 때, DEC-179): Dev AI 비밀번호 로그인의 실패 응답을 401 하나로 통일했다(§3.10.a, 부록 J). refresh·동의·연결·Google 경로의 기존 규칙은 바꾸지 않았다. 결정 기록 DEC-184.
+- 변경 이력(2026-12-22, RPL-619, Owner 수정 방향 승인 · 발효는 main 병합 때, DEC-179): 연결 해제 뒤 재연결 문제를 고치기 위해 §10.2.a 에 해제 표시의 "부재 확인 기록"과 Grant 발급 이력(`GrantHistory#`), 새 동의의 Grant 목록 이어받기를 추가했다(S2·S3·S4·S6, §17.2·§17.3). P1–P4 는 바꾸지 않았다. 결정 기록 DEC-183.
 - 변경 이력(2026-12-22, RPL-559, Owner 결정): 저장소 전환 규칙 3건을 부록 R 에 추가했다. (1) 인증 근거 없는 이전 계정의 이메일 잠금 보호, (2) Finance 이용 자격의 저장 키와 판정, (3) 기존 세션·refresh 미이전과 재로그인 1회. §3.10·부록 L.4 에는 부록 R 을 가리키는 개정 표식만 더했고 기존 문구는 지우지 않았다. 발효는 `main` 병합 때다(DEC-179). 에픽 브랜치 안의 작업은 DEC-178 을 따르며, 계약 개정을 코드보다 먼저 반영한다
 - 변경 이력(2026-12-23, RPL-564, 발효 전 · 구현 전): 부록 R.2 에 회수된 계정의 이전 규칙을 더하고, Finance 가입·활성화·자격 부여 규칙을 R.4 로 추가했다. R.2 의 "가입과 함께 자격 부여" 문장은 R.4 가 대체한다. Owner 결정과 작성 측 규칙은 항목마다 구분해 적었다.
 - 변경 이력(2026-12-23, RPL-559, Owner 결정 · 발효 전 · 구현 전): Finance 이용 동의 규칙을 부록 R.5 로 추가했다. 공통 계정 생성과 Finance 이용 시작을 나누고, Finance 동의는 최초 이용 때 받아 제품별로 저장한다. Dev AI 가입·동의 규칙은 바꾸지 않았다.
-- **발효 상태(DEC-170, 2026-12-18).** A1~A23 은 Owner 승인으로 발효됐다(발효 대상 내용 SHA c943f1e7…, PR #120 · 선행 #119). 본문의 '발효 전' 표식은 발효 상태로 읽는다. 원문 흔적은 남긴다. 발효 뒤 구현 PR 병합은 계약 병합 뒤 순서로 한다. 블록 안의 [제안]·[미결]·UNKNOWN·Owner 결정 대기 표기는 발효로 확정되지 않는다.
-- **개정 블록 효력 규칙.** `[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)]` 블록은 이 개정 PR 병합과 별도 Owner 발효 승인 전까지 효력이 없다(그때까지 기존 문구가 유효하다). 발효 뒤에는 같은 절의 기존 문구와 충돌하면 개정 블록이 우선하고, 기존 문구는 이력으로 남는다. 개정 블록은 다음 보안 불변식을 MUST NOT 약화한다: `ACTIVE`·`GRANTED` 일 때만 허용(행 없음·미지값·읽기 실패는 거부/503), 두 마커 단조 증가와 `iat`·생성 시각 ≤ 마커 거부, 회수·차단 우선, 동의 세대 결합, refresh 회전·재사용 시 family 폐기(grace 없음), ConsistentRead·fail-closed·캐시 금지, `sub = accountId`, 함수별 최소 권한과 세 권한(`kms:Sign`·Snapshot 데이터 읽기·`ses:SendEmail`) 분리
+- **발효 상태(DEC-170·DEC-193).** A1~A23 은 2026-12-18 Owner 가 승인했다(승인 대상 내용 SHA c943f1e7…, PR #120 · 선행 #119). **정식 발효 전이다.** 정식 발효일은 A1~A23 개정 내용이 포함된 계약이 실제로 `main` 에 병합된 날이며 아직 없다. 그때까지는 승인된 범위의 DEV 구현·시험 근거로만 쓴다. 이 문서의 `발효(DEC-170, 2026-12-18)`·`발효(DEC-170)` 표기와 A1~A23 의 '발효 전' 표식은 모두 이 뜻으로 읽는다. `main` 병합 뒤 실제 병합 시각을 확인해 여기에 발효일로 적는다. 원문 흔적은 남긴다. 발효 뒤 구현 PR 병합은 계약 병합 뒤 순서로 한다. 블록 안의 [제안]·[미결]·UNKNOWN·Owner 결정 대기 표기는 발효로 확정되지 않는다.
+- **개정 블록 효력 규칙.** `[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)]` 블록은 이 개정 PR 병합과 별도 Owner 발효 승인, 그리고 `main` 병합(DEC-193) 전까지 효력이 없다(그때까지 기존 문구가 유효하다). 발효 뒤에는 같은 절의 기존 문구와 충돌하면 개정 블록이 우선하고, 기존 문구는 이력으로 남는다. 개정 블록은 다음 보안 불변식을 MUST NOT 약화한다: `ACTIVE`·`GRANTED` 일 때만 허용(행 없음·미지값·읽기 실패는 거부/503), 두 마커 단조 증가와 `iat`·생성 시각 ≤ 마커 거부, 회수·차단 우선, 동의 세대 결합, refresh 회전·재사용 시 family 폐기(grace 없음), ConsistentRead·fail-closed·캐시 금지, `sub = accountId`, 함수별 최소 권한과 세 권한(`kms:Sign`·Snapshot 데이터 읽기·`ses:SendEmail`) 분리
+- **`main` 병합 때 발효하는 것과 하지 않는 것 (2026-12-23, RPL-557).** 본문 규칙의 읽는 법만 정한다. 아래 구분은 본문에 남은 "발효 전", "승인 대기", "결정 아님", "계약 초안" 표식보다 우선한다. 발효는 배포나 기능 활성화의 승인이 아니다. 본문의 활성화 조건과 별도 Owner Gate 는 그대로다.
+  - **발효한다 (승인 기록 있음).**
+    - A1~A23(DEC-170·193)과 DEC-182, DEC-183, DEC-184 블록 및 이 결정들이 바꾼 문장. 예외는 두 가지다. A20 은 아래 "동의 변경 판정" 묶음을 따른다. A3 의 #116 블록에 있는 G2 (2-a)·(3-a)의 시계 검사는 그때 효력이 있는 §10.2 (k) 의 거부 조건으로 읽는다.
+    - 부록 M, N, O, P 와 이 부록들이 바꾼 문장. 아래 "발효하지 않는다"의 절 안에 있어도 M~P 가 바꾼 부분은 발효한다. 부록 N 의 보존 상한 100일과 넘었을 때의 처리(N.2, Owner 승인 2026-12-23)도 여기에 든다. 법률 검토 전 잠정값이며, 실제 계정 삭제와 정리 작업을 켜는 것은 별도 승인이다.
+    - 부록 L 의 L.1, L.3, L.4, L.4a, L.5, L.7, L.8 전체와 L.9 의 고정 redirect URI, 설정 이름 두 개. L.3 이 쓰는 값이기 때문이다. 예외는 [대체됨] 문장과 UNKNOWN 으로 적은 실제 Google 동작이다.
+    - §3.5 (5) Google 가입의 쓰기 경로. `devAiAccess` 는 DEC-182 를 따른다.
+    - A14, A15, A17, A20~A23 은 승인 묶음(`devai-v01-activation-bundle.md` §0·§7)에서 모두 Owner 승인 항목임을 대조했다. A15 에서 발효하는 것은 1회 재사용 표식의 폐기다.
+    - **DEC-133 읽는 법.** 일반 공개(④b) 전의 순서 규칙으로 읽는다. 공개 뒤에는 인증을 마친 모든 가입자가 DEC-182 에 따라 이용 자격을 받으며 승인제, 초대, 허용 목록을 두지 않는다(Owner 2026-12-23, [RPL-557 코멘트 12666](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12666), Main 세션 전달). 실제 가입 활성화는 별도 승인이다. 시험 창의 남은 위험 수용은 여기에 포함하지 않는다.
+    - **작성자 제안 표시.** DEC-182 와 DEC-183 블록은 이미 발효 승인됐다. 그 안에서 "작성자 제안", "작성자 해석"으로 적은 이름, 값, 방식은 그 블록의 일부로만 다룬다. 따로 Owner 승인을 받았다는 뜻이 아니며, 바꾸려면 계약을 고친다. DEC-182 의 미승인 확인 항목 중 DEV 시험의 조기 인정은 `main` 발효로 필요 없어진다.
+  - **함께 발효한다 (Owner 방향 승인 2026-12-23, [RPL-557 코멘트 12666](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12666), Main 세션 전달).** 승인 범위는 로그인 연결 복귀, 재동의, 해제 화면의 로그인 확인이다. 조건(Owner): 기존 계약의 보안 보장을 약하게 하는 변경은 승인하지 않는다. 그래서 `main` 보다 약해지는 점이 있는 규칙은 아래의 조건부 묶음으로 옮겼다. 실제 `main` 병합, 서버 코드 병합, AWS 변경, 운영 승격, 가입 공개는 각각 별도 Owner Gate 다.
+    - **로그인 연결 절차.** §10.2 의 1~5단계, 책임 분리 표, 로그인 콜백 계약(D4), 차단 시험 담당(G11), G1~G4, §17.2.b 의 속성·소비 행. A3 의 #116 블록, A23 이 우선한다. 뜻이 정해지지 않은 G6, G7, G9, G10 과 아래 "URL 1회용 연결값" 묶음의 문장은 제외한다.
+    - **재동의 절차.** §10.2.c 의 RC 규칙, 10.2.c-1~10.2.c-3, 10.2.c-5 와 이 절을 우선한다고 적은 §10.2.b·§10.3 의 문장. A5, A21, A23 이 우선한다. 이 가운데 10.2.c-4 의 고정과 변경 판정을 쓰는 부분은 "동의 변경 판정" 묶음과 함께 발효한다. RC-9 의 "시계 미동기화"는 그때 효력이 있는 §10.2 (k) 의 거부 조건으로 읽는다.
+    - **대체 관계.** 발효한 뒤 A20 은 §10.2.c-4 의 세대 전환 문장과 G1 (b)의 ClientEpoch 증가를 대신한다. A23 과 DEC-168 은 G1 (c)의 재시작과 동의 생략을 대신한다.
+    - **해제 화면.** §10.2.b 의 Bearer 토큰 출처(`session/login`)와 CORS 를 Identity Lambda 가 맡는다는 문장([RPL-450 코멘트 11896](https://ranikunlabs.atlassian.net/browse/RPL-450?focusedCommentId=11896)). §17.8 의 2026-12-15 CORS 기록은 이력이며 이 문장이 대신한다. CORS 와 해제 기능의 활성화는 별도 Gate 다.
+  - **검증 기록이 이 자리에 적힌 뒤에만 발효한다.** 네 묶음을 따로 판정한다. URL 1회용 연결값, 시계 판독, IP 단위 요청 제한은 Owner 조건부 승인(2026-12-23, [RPL-557 코멘트 12666](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12666), Main 세션 전달)이다. 동의 변경 판정의 강화는 Main 결정이다. 기록 칸에 "대기"가 하나라도 있으면 그 묶음은 `main` 에 병합돼도 발효하지 않고, `main` 의 옛 문장이 계속 유효하다. 구현 칸은 고정 HEAD 의 구현과 독립 검수로 채운다. 그 코드의 병합이나 배포는 조건이 아니다. 칸을 채우는 변경도 독립 검수를 받는다. 2026-12-23 에 네 묶음의 칸을 모두 채웠으므로 네 묶음은 `main` 병합 때 발효한다. 새 보안 체계는 만들지 않고 기존 구현과 시험으로 확인한다.
+    - **URL 1회용 연결값.** 로그인 콜백에서 nonce 를 쿼리로 전달한다는 문장이다. D4 의 "nonce 전달", G2 응답의 `callback?nonce=` 이동, §10.3 의 콜백 페이지·전달 행, §17.7.b 의 D4 폐기 표시가 해당한다. `main` §10.3 은 nonce 를 fragment 또는 POST 본문으로 전달하고 쿼리 문자열에 남기지 않는다고 정한다. Owner 는 이 차이를 아래 조건으로 승인했다. 이 묶음이 발효하기 전에는 `main` 의 그 규칙이 유효하다. 해제 consume 은 어느 경우에도 fragment 로 전달한다.
+
+      | 조건(MUST) | 검증 기록 |
+      |---|---|
+      | 유효기간 60초 | platform-services `663db63a` `IdentityBridgeHandoffServiceTest.successStoresOnlyTheHashAndReturnsTheRawNonceOnce`(기록 시각 + 60초). oh-my-ai `ba0df16b` `oauth-identity-bridge` "만료 시각과 같은 초면 거부하고 소비하지 않으며, 1초 전이면 허용한다" |
+      | 원자적 1회 소비 | oh-my-ai `ba0df16b` `oauth-handoff-detail` "두 소비가 동시에 시작하면 하나만 fulfilled, 하나는 rejected다", `oauth-identity-bridge` "소비됨: 두 번째 소비는 거부이고 성공 응답과 구분되지 않는다" |
+      | 기존 브라우저와 인증 거래에 결합 | oh-my-ai `ba0df16b` `oauth-identity-bridge` "결합값 또는 clientId가 다르면 거부다", `oauth-g1-step2` "uid 불일치", "다른 사용자" |
+      | Access Token, Refresh Token 을 URL 로 전달하지 않음 | oh-my-ai `ba0df16b` `oauth-g3-login-start` "(e) 인가 시작부터 토큰 발급과 갱신 뒤 재연결까지 모든 이동 주소에 Access·Refresh Token이 없다". oh-my-ai-fe `704846dc` `consent-wire.test.tsx`(콜백 주소는 `nonce` 하나만 싣는다) |
+      | Referrer 와 로그로 새지 않음 | oh-my-ai `ba0df16b` `oauth-g3-login-start` "(c)(d)"와 "(c) 조립 실패와 응답 시간 초과도 같은 헤더를 낸다"(성공과 실패 모두 `no-store`·`no-referrer`, 콘솔과 응답에 원문 없음). 접근 로그의 쿼리 기록 여부: PASS, DEV, 2026-12-23. 실제 콜백 뒤 재점검은 배포 확인 항목이다 |
+      | 소비한 뒤 URL 정리(성공하면 303 으로 이동) | oh-my-ai `ba0df16b` `oauth-g3-login-start` "콜백 → 로그인 완료 → 동의 → code까지 이어진다"(nonce 없는 주소로 303). 실패하면 이동하지 않는다. 그때 주소에 남는 값은 이미 소비됐거나 60초 안에 만료된다 |
+      | 탈취, 재사용, 다른 브라우저 사용을 거부 | oh-my-ai `ba0df16b` `oauth-g3-login-start` "(a) 같은 브라우저가 유효한 쿠키를 그대로 두고 콜백을 다시 부르면 재사용으로 거부된다", "(b) 자기 로그인 거래와 쿠키를 가진 다른 브라우저의 요청은 거부되고, 값은 소비되지 않아 원래 브라우저가 쓸 수 있다" |
+      | 구현 고정 HEAD 의 독립 검수 | oh-my-ai [#724](https://github.com/ranikun-labs/oh-my-ai/pull/724), HEAD `ba0df16b28290f4439e4acd48ec158cdb282927d`, 독립 검수 MERGE_READY(gate) 2026-12-23. CI: PR checks |
+
+      - 접근 로그를 켤 때는 쿼리를 남기지 않는 형식을 써야 한다(MUST).
+      - 배포 확인 항목: 실제 연결 시험 뒤 서버 로그에 nonce 가 없는지 다시 점검한다. 발효 조건은 아니다.
+
+    - **동의 변경 판정.** §10.2.a 동의 결합 (1) 가운데 계정을 모르는 요청이 계정 확정 때 기존 동의를 읽는 문장, §10.2.c-4 전체, A20. `main` 은 기존 동의를 `/authorize` 때 읽은 값으로만 묶고, 동의가 바뀌면 이전 요청은 새 동의를 쓸 수 없다고 정한다. 이 보장을 약하게 하지 않도록 변경 판정에 O-2(10초) 여유를 더했다(2026-12-23, RPL-557, Main 결정. 거부를 늘리는 변경이다). 발효하기 전에는 `main` 의 문장이 유효하다.
+
+      | 조건 | 검증 기록 |
+      |---|---|
+      | 10초 여유를 넣은 판정의 구현과 경계값 시험(고정 HEAD) | oh-my-ai `ba0df16b` `oauth-rpl447-b-pq-account-switch` "표식이 시작 …ms면 …" 경계 5건(−10,001ms 허용, −10,000·−9,999·0·+1ms 거부), "앞선 읽기가 늦어져도 표식은 쓰기 직전 시각이다: 새 동의" |
+      | 그 구현의 독립 검수 | oh-my-ai [#724](https://github.com/ranikun-labs/oh-my-ai/pull/724), HEAD `ba0df16b28290f4439e4acd48ec158cdb282927d`, 독립 검수 MERGE_READY(gate) 2026-12-23. CI: PR checks |
+
+      - 성립 조건: 서버 사이의 시각 차이와 쓰기 전송 지연의 합이 10초 이내여야 한다. 넘으면 이 판정이 그만큼 어긋날 수 있다(남은 위험).
+
+    - **시계 판독.** DEC-150 에 따른 §10.2 (k), §10.2.a 의 P2 와 반례 표, T8 의 문장. DynamoDB 응답 Date 헤더 비교는 제외한다. 검사하는 곳은 아래 목록과 검증 기록에 적은 경로다. 옛 문장(`main` `c7ca5939a410224b57509096b0c25fb742c5c856`)과 비교한 거부 조건은 다음과 같다.
+
+      | 구분 | 조건 |
+      |---|---|
+      | 그대로 유지 | 직전에 관측한 시각보다 뒤로 가면(역행) 동의 기록, 해제 마커 기록, 동의 판정을 거부하고 Core 도 동의 확정을 거부한다 |
+      | 그대로 유지 | 시계 오차 허용값 O-2(10초). 경계값과 같은 값은 거부한다 |
+      | 그대로 유지 | δ, ε_ttl, W_max 를 증명하기 전과 P1~P4 를 충족하기 전에는 연결 해제와 ④a 를 켜지 않는다. 관측값은 증명이 아니다 |
+      | 추가 | 한 요청 안에서 벽시계와 monotonic 경과 차이가 O-2 를 넘으면(불연속) 거부한다 |
+      | 추가 | 판독기가 오류를 내면 거부한다 |
+      | 추가 | 콜드 스타트 기준점보다 뒤로 가도 역행으로 본다. 기준점을 기록하기 전에는 쓰기와 판정을 하지 않는다 |
+      | 빠짐 | 시계 동기화 상태를 확인할 수 없으면 동의 기록, 해제 마커 기록, 동의 판정과 Core 의 동의 확정을 거부한다 |
+      | 빠짐 | 콜드 스타트 뒤 동기화 상태 확인을 통과하기 전에는 쓰기와 판정을 하지 않는다 |
+      | 빠짐 | 동기화 상태를 읽을 수 없으면 그 이유로 P2 활성화 차단을 유지한다. P2 (iii) 의 "동기화 상태 판독 가능"은 판독기 구현으로 바뀐다 |
+      | 빠짐 | 시계가 허용 오차를 넘은 것을 알면 거부한다(P2 (iv) 의 "오차 초과"). 새 문장은 위의 역행, 불연속, 판독기 오류만 거부 조건으로 둔다 |
+
+      - 빠지는 이유: 실행 환경에서 동기화 상태를 직접 읽을 수 있는지가 UNKNOWN 이다. DEC-150 의 2차 Owner 승인(2026-12-16, "두 층 분리안을 승인한다")은 직접 관측할 수 없다는 사실을 매 요청의 거부 조건에서 빼고, 실제 이상은 요청마다 거부하며, 오차 상한의 증명은 P2 활성화 조건에 남겼다.
+      - 대신 막는 것: 역행, 요청 안의 불연속, 판독기 오류의 거부와 O-2, P1~P4 활성화 차단.
+      - OAuth 에서 이 판독을 따르는 곳: 인가 시작 기록, 로그인 콜백의 소비 전과 동의 기록 직전, 동의 기록, 해제 표식, 동의 고정과 거래 닫기와 발급 예약, Grant 연결. `/token` 의 코드 교환과 갱신은 이 판독의 대상이 아니며 만료와 폐기 상태로 판정한다. 그래서 토큰 만료는 서버 사이의 시각 차이만큼(10초 안) 늦게 적용될 수 있다.
+      - **남은 위험(Owner 조건부 수용, 2026-12-23).** 일정한 시계 오차는 직접 탐지할 수 없다. 요청 사이의 시각 전진과 서버 사이의 시각 차이도 요청 때 감지하지 못한다. 서버 사이의 시각 차이가 10초를 넘으면 만료, 폐기, 동의 시각의 판정이 그 차이만큼 어긋날 수 있다. 계정 정지와 자격 회수의 상태 확인, Grant 폐기 확인은 시계와 무관하게 거부한다. 옛 문장은 동기화 상태를 확인할 수 없으면 모두 거부했지만 새 문장은 그 이유만으로 거부하지 않는다. δ, ε_ttl, W_max 의 증명과 P1~P4 활성화 차단은 이 수용으로 풀리지 않는다.
+      - **시계 전제의 작성 측 정리(Owner 확인 전, 2026-12-23).** 동의 확정과 폐기가 겹친 경우에는 서버 시각 차이와 폐기 기록 지연의 합이 5초를 넘으면 동의 시각과 폐기 시각의 순서가 어긋날 수 있다. Owner 가 수용한 것은 일정한 시계 오차를 직접 탐지하지 못한다는 위험이다. 5초 전제는 검수에서 더 정확히 정리한 조건이며, `main` 병합 승인을 요청할 때 Owner 에게 함께 알린다.
+
+      | 조건 | 검증 기록 |
+      |---|---|
+      | 남는 차이에 대한 Owner 확인 | Owner 조건부 승인 2026-12-23([RPL-557 코멘트 12666](https://ranikunlabs.atlassian.net/browse/RPL-557?focusedCommentId=12666), Main 세션 전달) |
+      | 역행, 급변(요청 안의 불연속), 판독 실패의 거부: OAuth 쪽 구현(고정 HEAD) | oh-my-ai `ba0df16b` `oauth-clock-sync`, `oauth-g1-callback` "콜백은 소비 전과 동의 기록 직전에 시계 판독을 확인한다", `oauth-g3-login-start` "인가 시작 기록도 시계 판독을 따른다" |
+      | 역행, 급변, 판독 실패의 거부: Core 의 동의 확정 구현(고정 HEAD) | platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406` `ConsentClockCheckTest`: 동의 토큰 소비 전과 후에 역행, 한 요청 안의 10초 초과 불연속, 판독 실패를 거부한다. 소비 전 거부면 토큰을 소비하지 않는다. 인스턴스를 잠그지 않으며, 관측한 가장 늦은 시각을 따라잡으면 다시 통과한다(OAuth 서버는 역행이나 불연속을 감지하면 그 인스턴스가 끝날 때까지 잠근다). 연결 해제 경로에는 적용하지 않는다. Core 의 해제 Handoff 는 동의 시각을 기록하지 않으며, 해제 시각은 OAuth 서버가 시계 판독을 거쳐 기록하기 때문이다 |
+      | 토큰 만료, 폐기, 동의 시각의 안전성 검증: OAuth 쪽 | oh-my-ai `ba0df16b` 동의 시각은 10초 미래까지 허용하고 11초는 거부(`oauth-g1-consent-bound`), 해제 표식은 해제 시각 + 10초(`oauth-disconnect` "consentedAt = :d는 폐기, :d + 1은 보존"), 1회용 연결값은 만료와 같은 초면 거부(`oauth-identity-bridge`), refresh 는 `oauth-harden` "유휴 30일이 지난 RT는 회전 없이 거부되고 grant가 폐기된다"와 "iiat 기준 절대 90일을 넘은 RT는 회전 시점과 무관하게 거부된다", access 는 `oauth-verify` "만료(서버 시계 기준)면 401" |
+      | 폐기 시각의 안전성 검증: Core 쪽 | platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406` `AccountStatusCommandServiceTest`, `IdentityAccountStatusConfigurationTest`, `DevAiConsentBearerFilterTest`: 폐기 시각은 현재 시각에 설정한 여유(최소 10초)를 더해 기록하고, 여유 설정이 10초 미만이면 기동하지 않는다. 발급 시각이 폐기 시각 이하인 웹 Access 는 거부한다. 서버 시각 차이와 처리 지연의 합이 10초 이내라는 전제에서 성립한다 |
+      | 동의 시각의 안전성 검증: Core 쪽 | platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406` `ConsentClockCheckTest`, `ConsentAccessIssueTimeTest`: 동의 확정은 계정 상태와 폐기 시각을 읽고, 발급 시각이 폐기 시각 이하인 Access 를 동의 토큰 소비 전에 거부한다. 그 읽기부터 5초를 넘으면 동의 시각을 기록하지 않는다. 폐기 시각과의 순서는 서버 시각 차이와 폐기 기록 지연의 합이 5초 이내라는 전제에서 성립하며, §5.5 산식의 가정은 이 범위 안이다. 실제 시각 차이의 측정은 NOT_RUN 이다 |
+      | 토큰 만료의 안전성 검증: Core 쪽 | platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406` `DevAiAuthFlowTest`, `DevAiConsentBearerFilterTest`(만료 뒤 10초 통과, 10.001초 거부): 웹 Access 만료의 허용 오차는 기본 10초이고 30초를 넘게 설정하면 기동하지 않는다. 만료는 허용 오차(기본 10초)와 서버 시각 차이를 더한 만큼(기본값에서 최대 약 20초) 늦게 적용될 수 있다. 서버 시각 차이가 10초 이내라는 전제에서 성립한다 |
+      | OAuth 쪽 구현의 독립 검수 | oh-my-ai [#724](https://github.com/ranikun-labs/oh-my-ai/pull/724), HEAD `ba0df16b28290f4439e4acd48ec158cdb282927d`, 독립 검수 MERGE_READY(gate) 2026-12-23. CI: PR checks |
+      | Core 쪽 구현의 독립 검수 | MERGE_READY(gate), 2026-12-23, platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406` |
+
+    - **IP 단위 요청 제한.** §2.1·§11 의 RPL-450 블록과 §11 첫 줄, §12 U-1 의 Dev AI 진입 경로 문장. 발효해도 다음 조건을 지킨다.
+      - 적용 경로는 다음과 같다. 가입, 인증 메일 요청, 인증 코드 확인, 비밀번호 로그인, 세션 갱신, Google 로그인 시작, 부록 O 의 세 경로, 동의 토큰, 동의 확정, 부록 M.7 의 연결 확인 코드 요청과 확인, 부록 P 의 재설정 요청과 확인. 로그아웃과 Google callback 은 제외한다(§11).
+      - 현재 구성은 앞단 프록시가 없는 직결을 전제로 한다. 프록시를 도입하면 신뢰 경계와 클라이언트 IP 판별을 다시 검증한 뒤 적용한다(MUST).
+      - 한도 숫자는 계약 고정값이 아니라 설정 기본값이다. 가입과 인증 메일 요청은 각각 10분 30회를 초기 운영값으로 쓰고 운영 중 설정으로 바꾼다. 부록 P 의 재설정 요청 10분 5회는 이 변경에 포함하지 않는다. 기존 이메일별 제한, 인증번호 발송 한도, 남용 방지 장치는 그대로 유지한다. 부록 P 의 재설정 한도는 이 묶음의 발효와 상관없이 부록 P 를 따른다.
+      - "확인 전에는 켜지 않는다"와 "기본 true"는 이렇게 읽는다. 기본 true 는 설정이 빠져도 제한이 사라지지 않게 하는 값이다. 환경마다 진입 구성에서 클라이언트 IP 를 바르게 판별하는지 먼저 확인하고, 확인하지 못한 환경에는 Dev AI 인증 경로를 공개하지 않는다. 제한을 끄고 공개하는 방법으로 대신하지 않는다(MUST NOT). 끄는 변경은 Owner 확인 대상이다.
+
+      | 조건 | 검증 기록 |
+      |---|---|
+      | 신뢰할 수 있는 클라이언트 주소 판별 | PASS. API Gateway `requestContext` 의 `sourceIp` 만 쓴다. 독립 검증 2026-12-23, platform-services `324c4172`·`6d6f68cf` |
+      | 헤더 위조로 우회되지 않음 | PASS. 헤더 11종을 위조해도 계수 칸이 바뀌지 않는다. 같은 검증. Lambda 진입 코드 시험이며 실제 네트워크 시험은 아니다(`ApiGatewayIpRateLimitTest`) |
+      | 저장이나 계수에 실패하면 거부 | PASS. 같은 검증 |
+      | 프록시 경계(DNS 연결, 진입 도메인, 우회 진입 주소, 연동 형식, 파라미터 변경 여부) | PASS, DEV, 2026-12-23. 다른 환경은 공개하기 전에 따로 확인하고 환경 이름과 날짜를 여기에 더한다 |
+      | 가입과 인증 메일 요청 10분 30회의 구현(고정 HEAD) | platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406` `DevAiAddressLimitTest`, `DevAiIpRateLimitPropertiesTest`: 가입과 인증 메일 요청은 각각 한 주소에서 10분에 30회까지 받고 31번째는 429 다. 설정으로 바꿀 수 있다. 메일 주소별 하루 10통과 계정별 로그인 실패 잠금은 그대로다 |
+      | 429 응답과 재시도 가능 시간 안내: 서버 | platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406` `DevAiAddressLimitTest`. 429 응답에 `Retry-After` 를 넣고, 허용된 Origin 의 화면이 읽을 수 있게 노출한다. 허용 Origin 은 바꾸지 않았다 |
+      | 429 응답과 재시도 가능 시간 안내: 화면 | oh-my-ai-fe `e4702adc7099358e49379bba45b7b42ff8872370`. 요청 과다(429)이면 가입, 로그인, 인증번호 확인·재발송, 비밀번호 재설정, 연결 허용, Google 확인 화면이 제한 사실과 다시 시도할 때를 알린다. 서버가 준 `Retry-After`를 분으로 올려 보이고, 없거나 형식이 틀리면 "잠시 뒤"로 알린다. 가입 직후 자동 발송이 제한된 때도 바로 알리며 다시 받기는 잠기지 않는다. 같은 인터넷을 쓰는 다른 사람의 요청도 함께 센다고 안내한다. 연결 코드의 `CODE_LIMITED`는 시간이 없어 "잠시 뒤"로만 알린다. 코드 대조와 로컬 시험이며, 실제 브라우저와 배포된 서버 사이 시험은 NOT_RUN이다 |
+      | 정상 이용자 오차단 | 이 조건은 정한 한도 안의 정상 이용이 막히지 않고, 한도를 넘은 이용자가 이유와 다시 시도할 때를 아는 것을 요구한다. 확인한 것(platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406` `DevAiAddressLimitTest`, `DevAiConnectCodeFlowTest`): 한 주소에서 서로 다른 이용자 30명이 10분 안에 가입해도 막히지 않는다. 31번째 가입은 429 와 `Retry-After` 를 받고, 10분 창이 지나면 같은 주소에서 다시 가입된다. 서로 다른 이용자 30명이 한 주소에서 인증 메일을 요청하면 각자 한 통을 받는다. 31번째 요청은 429 와 `Retry-After` 를 받고, 창이 지나면 같은 주소에서 다시 보낸다. 연결 확인 코드 요청과 확인은 각각 한 주소에서 60초에 30회까지 받고, 넘으면 429 와 `Retry-After` 를 받으며, 창이 지나면 다시 받는다. 확인하지 않은 것: 실제 이용 환경에서 막히는 빈도. 공개한 뒤 관찰하고 한도는 설정으로 조정한다 |
+      | 위 구현 고정 HEAD 의 독립 검수 | 서버 MERGE_READY(gate), platform-services `4397b86763a1aa8a523ba7c56dff3e30aad95406`. 화면 MERGE_READY(gate), oh-my-ai-fe `e4702adc7099358e49379bba45b7b42ff8872370`. 모두 2026-12-23 |
+
+      - 이 묶음이 발효하기 전에는 `main` §11 의 "승인된 진입 경로(Cloudflare 등)"가 유효하다. 이 묶음이 발효하면 DNS 전용 주소로 들어오는 API Gateway 가 Dev AI 인증의 승인된 진입 경로가 된다.
+
+  - **발효하지 않는다.** 기존의 별도 Owner Gate 를 유지한다.
+    - RPL-448 토큰 사슬 폐기: §4.3 의 4~6단계, §10.2 "기간 구분"과 (h)(b)의 `/revoke` 문장, §10.2.d, §17.7.a T8 과 §17.7.b 의 `/revoke` 문장. 계약은 발효 전이고 구현은 일부 들어 있다. 구현이 있다는 사실은 발효의 근거가 아니다.
+    - DEC-149 가입 중계: §3.11.1, §3.11.3, §3.11.6, §3.11.7, §3.11.9 에서 바뀐 문장 전부.
+    - RPL-621 가입 안내 메일, 부록 K(색인), 부록 L 의 나머지(L.2, L.6, L.9 의 나머지, L.10~L.12).
+    - DynamoDB 응답 Date 헤더 비교(§10.2.a P2 의 보조 이상 감지).
+    - `[제안]`·`[미결]`·UNKNOWN·"Owner 결정 대기" 표기. 단 위에서 발효한다고 적은 항목은 제외한다.
+  - **잠정과 미정.** 부록 M~P 의 잠정값은 법률 검토나 후속 결정 전까지 그 값으로 적용한다. 미정은 값이 없다는 뜻이며, 정하기 전에는 그 값이 필요한 기능을 켜지 않는다.
+  - **옛 문장이 유효한 범위.** "발효하지 않는다"의 RPL-448 과 DEC-149 가 바꾼 문장에 적용한다. 검증 기록에 "대기"가 있는 묶음에도 적용하며, 2026-12-23 현재 그런 묶음은 없다. 그 문장은 `main` `c7ca5939a410224b57509096b0c25fb742c5c856` 의 같은 절이 계속 유효하다. 그 절에 해당 규칙이 없으면 효력 있는 규칙도 없다.
+  - **DEC-181 시험 예외.** 새로 발효하는 것이 아니라 `dev` 병합 때부터 있던 한정 예외다. 일반 공개 전에 끝난다.
 - 추적 메모: Jira RPL-449 제목은 "브라우저 경유 단명 서명 확인서 방식"이나 이 계약은 DynamoDB 1회용 핸드오프다(§10). 후속 Jira 제목 정정 필요
 - Implementation completed: No
 - Runtime supported: No
@@ -59,8 +172,8 @@
 
 ### 0.1 개정 블록과 구계약의 우선순위 (2026-12-18, 발효(DEC-170, 2026-12-18))
 
-- 규칙: 발효 전에는 구계약 원문이 효력을 유지한다. 신규 `[개정 …]` 블록은 발효 승인 뒤에만 원문을 대체한다. 발효 뒤에는 같은 주제에서 개정 블록이 원문보다 우선한다.
-- 발효 상태(DEC-170, 2026-12-18): 위 '발효 승인 뒤' 조건이 충족됐다. 아래 표의 '발효 시 처리'가 지금부터 적용된다.
+- 규칙: 발효 전에는 구계약 원문이 효력을 유지한다. 신규 `[개정 …]` 블록은 발효 승인과 `main` 병합(DEC-193) 뒤에만 원문을 대체한다. 발효 뒤에는 같은 주제에서 개정 블록이 원문보다 우선한다.
+- 현재 상태(DEC-170·DEC-193): 2026-12-18 Owner 승인은 받았고 정식 발효 전이다. 아래 표의 '발효 시 처리'는 승인된 범위의 DEV 구현·시험에는 지금 적용하고, 그 밖에는 `main` 병합으로 정식 발효한 뒤 적용한다.
 - 원문은 지우지 않는다. 대체되는 원문에는 "[폐기·대체: …]" 머리표를 붙여 이력을 남긴다.
 
 | 주제 | 구계약 원문(발효 전 효력 유지) | 신규 블록(우선 적용 대상) | 발효 시 처리 |
@@ -104,8 +217,8 @@
 
 | 주체 | 위치 | 역할 |
 |---|---|---|
-| Identity(Core) | ECS, VPC 안, Aurora·Redis 접근 가능 | 제품 로그인, 계정 상태의 원천(Aurora), Snapshot 토큰 발급, Bridge 핸드오프 기록(§10) |
-| Gateway(SCG) | ECS, VPC 안 | 제품 access 토큰 검증, blacklist 조회. MCP·Snapshot 경로에 관여하지 않는다 |
+| Identity(Core) | ECS, VPC 안, Aurora·Redis 접근 가능 (주석: 아래 RPL-446 개정 블록(DEC-170)으로 대체: Identity Lambda, VPC 밖, DynamoDB 정본. 개정 블록이 우선) | 제품 로그인, 계정 상태의 원천(Aurora), Snapshot 토큰 발급, Bridge 핸드오프 기록(§10) |
+| Gateway(SCG) | ECS, VPC 안 | 제품 access 토큰 검증, blacklist 조회. MCP·Snapshot·Dev AI 인증(`/api/v1/auth/dev-ai/**`) 경로에 관여하지 않는다 |
 | OAuth Lambda | VPC 밖 | MCP 인가 서버. `/authorize`·`/token`. MCP access(Opaque)·refresh 발급, refresh 회전. 기동용 Provider 키는 있으나 MCP access·refresh 서명에 쓰지 않는다(§4.7). JWKS 는 공개될 수 있으나 MCP 검증 경로는 이를 쓰지 않는다 |
 | MCP 리소스 서버(MCP Lambda) | VPC 밖 | MCP access(Opaque) 레코드·grant·`account_status` 를 요청마다 DynamoDB 에서 읽어 검증(§4.7). 토큰·grant 테이블 쓰기 없음 |
 | Snapshot 읽기 Lambda | VPC 밖 | Snapshot 토큰 검증, 폐기 마커 확인, Snapshot 데이터 읽기 |
@@ -117,13 +230,19 @@
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §2.1 주체·Lambda 접근 경계.**
 > - Identity(Core, ECS·Aurora) 주체는 **Identity Lambda**(Java 21 Spring Boot, SnapStart, VPC 밖)로 바뀐다. 계정 상태·Dev AI 자격·두 마커의 정본은 DynamoDB `<env>-platform-account-status` 항목이고, 계정 상세·자격증명·refresh family 는 신규 `<env>-platform-identity` 테이블이다(설계 §4). Aurora 는 Identity 원천이 아니다(Finance·Carelog 의 Aurora 사용은 그대로다).
 > - 제품 access·refresh 토큰 발급과 Bridge 핸드오프 기록(§10)은 Identity Lambda 가 맡는다. 제품 HMAC 계약은 그대로다(§2.2 서명 키 변경 없음).
-> - "모든 Lambda 는 Aurora·Redis 에 접근하지 않는다"를 다음으로 바꾼다: **Identity Lambda 만** Redis 에 접근할 수 있고, 용도는 (a) 가입·로그인·인증코드 rate limit 카운터, (b) Gateway 가 조회하는 제품 access 토큰 blacklist 기록 두 가지뿐이다. Redis 는 정본이 아니다(상태·자격·마커를 Redis 에 두거나 캐시하지 않는다). OAuth·MCP·Snapshot 읽기·Snapshot 폐기 Lambda 는 기존대로 Aurora·Redis 에 접근하지 않는다. Identity Lambda 도 Aurora 에 접근하지 않는다. 위 Redis 두 용도 제한은 그대로이며, G4 동의 확인 토큰은 Redis 에 저장하지 않는다(§10.2 개정).
+> - "모든 Lambda 는 Aurora·Redis 에 접근하지 않는다"를 다음으로 바꾼다: **Identity Lambda 만** Redis 에 접근할 수 있고, 용도는 (a) 가입·로그인·인증코드 rate limit 카운터, (b) Gateway 가 조회하는 제품 access 토큰 blacklist 기록 두 가지뿐이다. Redis 는 정본이 아니다(상태·자격·마커를 Redis 에 두거나 캐시하지 않는다). OAuth·MCP·Snapshot 읽기·Snapshot 폐기 Lambda 는 기존대로 Aurora·Redis 에 접근하지 않는다. Identity Lambda 도 Aurora 에 접근하지 않는다. 위 Redis 두 용도 제한은 그대로이며, G4 동의 확인 토큰은 Redis 에 저장하지 않는다(§10.2 개정). [RPL-450 발효 전: (a) rate limit 카운터는 아래 RPL-450 블록에서 DynamoDB 로 정의한다. 발효 시 이 블록을 갱신한다. 근거: platform-services c4117e2 `adapter/dynamodb/DynamoDevAiIpRateLimiter.java:25, 64`, `DevAiAuthConfiguration.java:149-157`.]
 > - (b) 의 Redis 는 Gateway 가 실제로 조회하는 인스턴스여야 한다. 그 위치와 VPC 밖 접근 가능 여부는 UNKNOWN(D-5 조사 중)이며, 확인 전에는 이 경로를 운영 중으로 보지 않는다.
 > - **세션 책임 분리(MUST, RPL-446 명시).** 제품 로그인 세션(제품 access·refresh, Gateway blacklist, 제품 폐기 3종 §9.1)과 OAuth AS 세션·MCP 토큰(Consent·Grant·Token Family, `mcpRevokedAfter`)은 발급 주체·저장소·폐기 수단이 분리된다. 한쪽의 로그아웃·폐기는 다른 쪽을 암묵적으로 폐기하지 않는다. 제품 로그아웃은 MCP grant 를 폐기하지 않는다(§9 기존 규칙, §14.1 N2, T58 과 같다).
 >   - 계정 차단·회수는 양쪽에 모두 적용된다. 차단은 `accountStatus`(ACTIVE 판정)와 두 마커로 제품·MCP 경로를 모두 막는다. 자격 회수는 `devAiAccess`·`mcpRevokedAfter` 와 `REVOKE_PENDING#` 으로 MCP 경로를 막는다.
 >   - 제품 로그아웃이 기록하는 `revokedAfter` 는 MCP 판정에 쓰지 않는다. MCP 판정은 `accountStatus` 와 `mcpRevokedAfter` 만 쓴다(§3.10, 기존 문구와 같다).
 >   - Dev AI 로그인 세션은 폐기 판정에서 제품 로그인 세션 쪽(`revokedAfter` 적용)으로 본다. 로그아웃 범위는 UNKNOWN(§3.10 보충 UNKNOWN(5))이다. [DEC-159 로 방향 확정(현재 로그인 Family 만 폐기), 부록 J.2 참조]
 > - 유지되는 안전 계약: 세 권한(`kms:Sign`, Snapshot 데이터 읽기, `ses:SendEmail`)은 한 함수에 모으지 않는다. Identity Lambda 가 이메일 인증용 `ses:SendEmail` 을 가지면 `kms:Sign` 은 다른 함수가 가진다(§6.2 개정). 모든 Lambda 는 VPC 밖이다.
+
+> **[개정 RPL-450 · 2026-12-19 · 발효 전] §2.1 IP 단위 요청 제한 카운터 저장소.** 위 개정 블록의 (a) "가입·로그인·인증코드 rate limit 카운터"를 Redis 용도에서 **제외**한다. Redis 허용 용도는 (b) Gateway blacklist 하나뿐이다. (a) 카운터는 DynamoDB identity 테이블 항목으로 정의한다.
+> - 키: `RL#<bucket>#<HMAC(IP 또는 IPv6 /64)>#<windowStart>`. `<bucket>` 은 아래 §11 개정 RPL-450 블록의 버킷 이름이다.
+> - 판정: 원자 `UpdateItem`(`ADD` 로 카운터 +1)에 조건식(카운터가 한도 미만일 때만 성공)을 붙여 한 번에 판정한다. 조건 실패는 제한 초과(429)다. 판정 근거는 키의 `windowStart` 시각 비교다. TTL 은 정리 전용이며, TTL 삭제 시점에 따라 판정이 달라지면 안 된다.
+> - 카운터는 정본이 아니다. 계정 상태·자격·마커 판정에 쓰지 않는다. §17.2.a 의 `version` 규칙은 이 항목에 적용하지 않는다(계정·자격 항목이 아니다). 카운터 쓰기는 Identity Lambda 만 한다(§2.1, §17.3).
+> - IP 원문은 저장하지도 로그에 남기지도 않는다. 해시 키는 이메일 인덱스 HMAC 키 `K` 에서 `K_ip = HMAC(K, "devai-ratelimit-ip")` 로 파생해 쓰며, `K` 를 그대로 재사용하지 않는다. 기존 로그인 실패 카운터의 `devai-loginfail-anon` 은 키 파생이 아니라 메시지 접두 방식(`HMAC(K, "devai-loginfail-anon\0" + …)`)이며, 두 방식은 용도별로 분리한다(전제: 같은 키를 쓰는 다른 HMAC 입력이 해당 접두로 시작하지 않는다). 통일 방향은 별도 결정(RPL-450)이다.
 
 ### 2.2 누가 무엇에 서명하고 누가 무엇을 검증하는가
 
@@ -171,7 +290,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 |---|---|---|
 | `ACTIVE` | 정상 | 허용 |
 | `SUSPENDED` | 정지(복구 가능) | 거부 |
-| `WITHDRAWN` | 탈퇴(복구 불가, `sub` 재사용 금지) | 거부 |
+| `WITHDRAWN` | 탈퇴(복구 불가, `sub` 재사용 금지. 번호 생성 규칙은 부록 N.1) | 거부 |
 | `INACTIVE` | 가입 대기(Aurora 원천 값, O-6 결정). 사본에는 재조정이 막는 방향으로만 쓴다(§3.6) | 거부 |
 
 - 허용 판정은 값이 정확히 `ACTIVE` 일 때만이다. 행 없음, 알 수 없는 값, 빈 값, 읽기 실패는 모두 MUST 거부한다. `INACTIVE` 행이 있어도 거부한다(O-6 (c)).
@@ -185,8 +304,8 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 | `SUSPENDED → ACTIVE` | 해제 |
 | `INACTIVE → ACTIVE` | 가입 완료(O-6). Identity 메서드 한 곳에서만 수행한다(§3.4) |
 
-- 탈퇴는 P4 폐기 경로가 완성되기 전까지 MUST `SUSPENDED` 전이로 수행한다(`WITHDRAWN` 전이 경로는 그때까지 열지 않는다). 탈퇴한 계정이 `ACTIVE` 로 남는 일이 없게 하기 위함이다.
-- `WITHDRAWN` 은 종단 상태다. 행과 `sub` 는 MUST NOT 삭제·재사용한다.
+- 탈퇴는 P4 폐기 경로가 완성되기 전까지 MUST `SUSPENDED` 전이로 수행한다(`WITHDRAWN` 전이 경로는 그때까지 열지 않는다). 예외로 Dev AI 계정은 검수된 부록 N.2 절차에서만 `WITHDRAWN` 전이를 쓸 수 있다. 그 밖의 경로는 계속 열지 않는다. 탈퇴한 계정이 `ACTIVE` 로 남는 일이 없게 하기 위함이다.
+- `WITHDRAWN` 은 종단 상태다. `sub` 는 MUST NOT 재사용한다. 행은 부록 N 의 조건과 절차로만 삭제할 수 있다. 그 밖의 삭제는 MUST NOT 이다.
 - 사실(dev, platform-services `ed4a334` 기준): Aurora `AccountStatus` 는 `ACTIVE / INACTIVE` 뿐이고 정지·탈퇴 전이 코드가 없다. `INACTIVE` 는 가입 경로 `PlatformAccountEntity.createPending`(CarelogRegistrationStore)이 만들고, 가입 완료 시 `activatePendingRegistration` 이 `ACTIVE` 로 바꾼다. dev 의 CHECK 제약은 `('ACTIVE','INACTIVE')` 다. `SUSPENDED`·`WITHDRAWN` 은 dev 에 아직 없다. 미병합 Draft PR platform-services#94 에만 있으므로 현재 상태처럼 쓰지 않는다.
 - 기존 `INACTIVE` 는 **O-6 결정(2026-12-10 Owner)**으로 '가입 대기' 의미를 유지한다. 신규 상태 사본을 만들지 않고 V2 접근을 거부한다. `ACTIVE` 가 아닌 모든 값은 거부 쪽으로 취급한다.
 
@@ -196,7 +315,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - 사본 쓰기가 실패하면 사본은 없거나 `INACTIVE` 로 남아 거부이므로 안전하다.
 > - §3.6 의 '행 없음' 행은 `INACTIVE` 원천에 적용하지 않는다. 재조정은 `INACTIVE` 원천에 사본 행을 새로 만들지 않는다(MUST NOT).
 >
-> **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] O-6 적용 방식.** `INACTIVE` 의 의미(가입 대기, 거부)는 그대로다(DEC-121 유지). 순서 문구("Aurora 커밋 뒤 사본 갱신")는 다음으로 바꾼다: 가입 시 `account_status` 행은 `INACTIVE`, `version = 1` 로 `attribute_not_exists(accountId)` 조건부 생성한다. 이메일 인증 완료 시 `TransactWriteItems` 1회로 인증 항목 소비 + 이메일 잠금 확정 + `INACTIVE → ACTIVE`(조건 `version = :readV AND accountStatus = INACTIVE`, `version + 1`)를 함께 쓴다. 이 쓰기는 `devAiAccess` 와 두 마커를 쓰지 않는다. 유지되는 안전 계약: `INACTIVE` 는 거부, 마커는 낮추지 않는다.
+> **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] O-6 적용 방식.** `INACTIVE` 의 의미(가입 대기, 거부)는 그대로다(DEC-121 유지). 순서 문구("Aurora 커밋 뒤 사본 갱신")는 다음으로 바꾼다: 가입 시 `account_status` 행은 `INACTIVE`, `version = 1` 로 `attribute_not_exists(accountId)` 조건부 생성한다. 이메일 인증 완료 시 `TransactWriteItems` 1회로 인증 항목 소비 + 이메일 잠금 확정 + `INACTIVE → ACTIVE`(조건 `version = :readV AND accountStatus = INACTIVE`, `version + 1`)를 함께 쓴다. 이 쓰기는 `devAiAccess` 와 두 마커를 쓰지 않는다. [DEC-182 예외: Dev AI 가입의 최초 이메일 인증만 같은 트랜잭션에서 `devAiAccess` 를 쓸 수 있다(§3.10 "Open Beta 기본 이용 자격"). 두 마커는 여전히 쓰지 않는다] 유지되는 안전 계약: `INACTIVE` 는 거부, 마커는 낮추지 않는다.
 
 ### 3.4 전이는 한 곳에서만
 
@@ -214,11 +333,13 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 | 해제(`SUSPENDED→ACTIVE`) | 1) Aurora 커밋 2) DynamoDB 를 `ACTIVE` 로 쓰되 MUST 조건부: 현재 값이 기대 값(`SUSPENDED`)이고 `version` 이 잠금 아래에서 읽은 값과 같을 때만(§3.10 I2) | 중간에 실패하거나 다른 전이가 끼어들어도 사본이 막혀 있다 |
 
 - (§3.10 I1·I2·I6) 차단·해제도 버전 식 `max(Aurora, 사본) + 1` 과 조건 `version = :readV` 를 따른다. `devAiAccess` 는 건드리지 않는다.
-- `mcpRevokedAfter` 는 차단 전이와 Dev AI 자격 회수·재조정의 차단 방향(§3.10)에서만 기록한다. 로그아웃은 기록하지 않는다(제품 로그아웃은 MCP grant 를 폐기하지 않는다. 의도된 동작이다, §14.1 N2). 값은 MUST `현재 시각 + 시계 오차 허용값(O-2)` 이다(`revokedAfter` 도 같다. 서버 간 시계가 앞서 있어도 방금 발급된 토큰이 살아남지 않게 한다). 두 값 모두 단조 증가(§8.1)한다.
+- `mcpRevokedAfter` 는 차단 전이, Dev AI 자격 회수·재조정의 차단 방향(§3.10), Dev AI 비밀번호 재설정(부록 P)에서만 기록한다. 로그아웃은 기록하지 않는다(제품 로그아웃은 MCP grant 를 폐기하지 않는다. 의도된 동작이다, §14.1 N2). 값은 MUST `현재 시각 + 시계 오차 허용값(O-2)` 이다(`revokedAfter` 도 같다. 서버 간 시계가 앞서 있어도 방금 발급된 토큰이 살아남지 않게 한다). 두 값 모두 단조 증가(§8.1)한다.
 - **MCP 폐기 효력.** OAuth Lambda 는 MUST 아래 세 경로에서 family(또는 AS 세션)의 생성 시각이 `mcpRevokedAfter` 이하이면 거부하고 해당 family·세션을 폐기한다: (1) refresh, (2) code 교환, (3) AS 세션 사용. MCP 리소스 서버는 MUST 요청마다 읽는 같은 `account_status` 행에서 access 레코드의 서버 기록 `issuedAt`(§4.7, 서버 시계) `≤ mcpRevokedAfter` 이면 access 토큰을 거부한다(R2-2). Opaque 전환으로 토큰의 `iat` 대신 서버가 쓴 `issuedAt` 을 비교한다. 해제 후에도 차단 전에 만들어진 grant 와 AS 세션은 되살아나지 않는다. OAuth Lambda 의 세 경로와 MCP 리소스 서버는 같은 행의 `devAiAccess` 가 `"GRANTED"` 가 아니면 거부한다(§3.10 판정식). 사용자는 해제 후 다시 로그인한다.
 - **`mcpRevokedAfter` 저장·조회(R2-1).** `mcpRevokedAfter` 는 MUST TTL 이 없는 `account_status` 행의 속성으로 둔다. 별도 TTL 마커 항목에 두면 MUST NOT 안 된다(7일 뒤 삭제되면 90일짜리 grant 가 부활한다). 읽는 쪽은 MUST ConsistentRead 로 `account_status` 와 같은 읽기로 조회한다. 조회가 실패하면 MUST 503 fail-closed 다. 행이 없는 경우(= 거부, §3.3)와 조회 실패(= 503)는 MUST 구분한다. 값 없음(한 번도 차단된 적 없는 행)은 거부 사유가 아니다.
 - DynamoDB 에 `ACTIVE`(계정 상태)를 쓰는 경로는 네 가지뿐이며 MUST 모두 조건부 쓰기다: (1) 위 해제 2단계, (2) §3.6 재조정의 행 생성, (3) 가입 시 `account_status` 행 생성(`attribute_not_exists` 조건부 쓰기만 허용한다. R2-4), (4) INACTIVE→ACTIVE 가입 완료 갱신(§3.3). `GRANTED`(Dev AI 자격)를 쓰는 경로는 부여 2단계 하나뿐이다(§3.10 자동 GRANTED 경로 목록). 해제와 재조정은 `GRANTED` 를 쓰지 않는다. 조건 없는 쓰기로 `ACTIVE` 또는 `GRANTED` 를 기록하면 MUST NOT 안 된다.
 > **[개정 RPL-557 · DEC-176 · 2026-12-18 Owner 결정 · 발효 전] §3.5 ACTIVE 쓰기 경로 (5) 추가.** 위 목록에 다음 경로를 더한다: (5) Google 권위 이메일 가입 생성(부록 L.4a). `attribute_not_exists(accountId)` 조건부 `PutItem` 으로 `accountStatus = ACTIVE`, `version = 1` 을 만들며, `devAiAccess` 는 쓰지 않는다. 근거: Owner 2026-12-18 결정 '회원가입 및 ACTIVE 상태와 Beta 이용 권한은 분리한다'. 기존 (1)~(4) 문장은 바꾸지 않았다. 발효 시 위 '네 가지뿐'은 '다섯 가지뿐'으로 읽는다.
+>
+> **[개정 RPL-446 · DEC-182 · 2026-12-22 Owner 결정 · 발효는 main 병합 때(DEC-179)] §3.5 `GRANTED` 쓰기 경로.** `GRANTED` 를 쓰는 경로는 세 가지뿐이며 모두 조건부 쓰기다(MUST): (가) 운영자 부여·재부여(§3.10), (나) 위 (4) 중 Dev AI 가입의 최초 이메일 인증 전이, (다) 위 (5) Google 신규 가입 생성. (나)와 (다)의 조건은 §3.10 "Open Beta 기본 이용 자격" 블록이 정본이며, 위 (5)의 '`devAiAccess` 는 쓰지 않는다'를 대체한다. 해제와 재조정은 여전히 `GRANTED` 를 쓰지 않는다.
 - 차단 1단계(DynamoDB)가 실패하면 MUST 전이 전체를 실패시키고 Aurora 를 커밋하지 않는다.
 - 차단 2단계(Aurora 커밋)가 실패하면 DynamoDB 는 차단 상태로 남는다. 자동으로 되돌리지 않는다. 경보는 §3.6 이 올리고, 복구는 명시적 해제 전이로만 한다. 운영 복구 절차: 사본 `version` 이 Aurora 보다 앞서 있으면(차단 2단계 실패) 운영자가 해제 전이를 실행하거나 차단 전이를 재실행해 Aurora 를 커밋해 두 값을 맞춘다. 사본을 직접 고치지 않는다(§3.4).
 - 해제 2단계가 조건 불일치로 실패하면 쓰지 않고 재조정(§3.6)에 맡긴다. 그 외 실패는 재시도한다.
@@ -232,7 +353,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - 동시 쓰기 충돌(`ConditionalCheckFailed`·`TransactionConflict`)의 재시도 상한은 O472-M01 규칙(재조회 3회, 40ms 간격, 초과 시 503. 출처: 설계 §4.4·S11 `TransactionConflict` 규칙)을 따른다. 상한 안에서 재조회 뒤 같은 조건으로 재시도해 성공하면 그 결과를 반영한다.
 >   - 상한을 넘으면 **그 요청은 실패**다. 차단은 503 으로, 회수는 실패로 반환하고 경보와 미완료 회수 기록(§3.10 회수 실패 처리)을 남긴다. 성공으로 반환하면 MUST NOT 안 된다(거짓 성공 금지).
 >   - **회수 의도는 포기하지 않는다.** 상한 초과는 그 요청의 자동 재시도 종료일 뿐이다. 회수는 미완료 기록이 있는 계정에 대해 회수 API 재실행(운영자)으로 반드시 수렴한다(설계 §4.4 "회수는 포기하지 않음"과 같은 뜻). 재실행 전까지 `devAiAccess` 는 `GRANTED` 로 남으므로 MCP 접근 차단은 지연된다. 이 지연을 줄이려면 `mcpRevokedAfter` 상승을 `devAiAccess` 갱신과 분리해 먼저 쓰는 안이 있으나, 이 블록은 채택하지 않았다(Owner 결정 필요, 보고서 참조).
-> - 차단 시 제품 refresh 세션 삭제(MUST)는 "해당 계정의 refresh family 전부에 `revokedAt` 기록"으로 바꾼다. 차단 효력은 단일 `UpdateItem` 커밋 시점에 생긴다. 토큰 갱신 트랜잭션이 `account_status` 의 `ACTIVE`·`revokedAfter` 를 ConditionCheck 로 확인하므로 family 폐기가 늦어도 갱신은 거부된다.
+> - 차단 시 제품 refresh 세션 삭제(MUST)는 "해당 계정의 refresh family 전부에 `revokedAt` 기록"으로 바꾼다. 부록 N 의 탈퇴는 예외로, 상태 조건과 마커로 모든 refresh 를 거부하고 로그인 묶음은 W5-1 에서 지운다. 차단 효력은 단일 `UpdateItem` 커밋 시점에 생긴다. 토큰 갱신 트랜잭션이 `account_status` 의 `ACTIVE`·`revokedAfter` 를 ConditionCheck 로 확인하므로 family 폐기가 늦어도 갱신은 거부된다.
 > - `ACTIVE` 를 쓰는 경로 목록에서 "(2) §3.6 재조정의 행 생성"은 여는 방향이므로 Cutover 기간에도 경보만 낸다(§3.6 개정). (3) 가입 행 생성은 `INACTIVE` 로만 만든다.
 > - 유지되는 안전 계약: 차단 시 두 마커 함께 상승, 마커 단조, `mcpRevokedAfter` TTL 없음·ConsistentRead, 조건 없는 `ACTIVE`·`GRANTED` 쓰기 금지, MCP 폐기 효력(세 경로 + access `issuedAt` 비교).
 
@@ -244,8 +365,8 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 |---|---|
 | Aurora 차단 / DynamoDB `ACTIVE` 또는 행 없음 | DynamoDB 에 차단 값과 두 마커(`revokedAfter`, `mcpRevokedAfter`)를 §17.2.a 의 계정 행 절차로 MUST 기록한다(막는 쪽으로 수렴). 행이 있으면 조건부 `UpdateItem` 을 쓴다. 행이 없으면 `attribute_not_exists` 조건부 `PutItem` 으로 차단 값과 두 마커를 함께 만든다. `PutItem` 조건이 실패하면(그 사이 다른 쪽이 행을 만든 경우) 행을 다시 읽고 `UpdateItem` 경로로 재시도한다. 이 순서로 기존 행을 덮어쓰지 않으며 차단 시각(두 마커)을 잃지 않는다 |
 | Aurora `ACTIVE` / DynamoDB 차단 | MUST NOT 자동 해제한다. 경보를 올린다. 해제는 §3.5 해제 전이로만 한다 |
-| Aurora 에 계정 있음 / DynamoDB 행 없음 | 행 없음 = 거부이므로 MUST 상태에 맞는 행을 만든다. 원천이 `INACTIVE` 면 행을 만들지 않는다(§3.3, O-6). 쓰기는 MUST `attribute_not_exists` 조건으로만 한다(다른 경로가 먼저 쓴 행을 덮어쓰지 않는다). 원천이 `ACTIVE` 라면 의도된 백필이다(RPL-447) |
-| Aurora `INACTIVE` / DynamoDB 행 있음 | (O-6 (c), 막는 방향) MUST NOT 삭제한다(DeleteItem 권한 없음). I2 조건부 `UpdateItem` 으로 `accountStatus` 를 `INACTIVE` 로 쓰고 `version` 은 I1 의 `newV` 로 쓴다. 두 마커는 `max(기존, 현재 시각 + O-2)` 로 올리고 `devAiAccess` 는 `REVOKED` 로 쓴다. 판정은 `accountStatus` 가 정확히 `ACTIVE` 가 아니면 모두 거부한다 |
+| Aurora 에 계정 있음 / DynamoDB 행 없음 | 행 없음 = 거부이므로 MUST 상태에 맞는 행을 만든다. Aurora 에 원천이 없는 Dev AI 계정은, 상태 행이 없으면 가입 외의 경로가 행을 만들지 않는다(MUST NOT). Aurora 에 원천이 있는 계정은 부록 N 으로 지우지 않는다. 원천이 `INACTIVE` 면 행을 만들지 않는다(§3.3, O-6). 쓰기는 MUST `attribute_not_exists` 조건으로만 한다(다른 경로가 먼저 쓴 행을 덮어쓰지 않는다). 원천이 `ACTIVE` 라면 의도된 백필이다(RPL-447) |
+| Aurora `INACTIVE` / DynamoDB 행 있음 | (O-6 (c), 막는 방향) MUST NOT 삭제한다(DeleteItem 권한 없음). 삭제는 부록 N 의 절차만 한다. I2 조건부 `UpdateItem` 으로 `accountStatus` 를 `INACTIVE` 로 쓰고 `version` 은 I1 의 `newV` 로 쓴다. 두 마커는 `max(기존, 현재 시각 + O-2)` 로 올리고 `devAiAccess` 는 `REVOKED` 로 쓴다. 판정은 `accountStatus` 가 정확히 `ACTIVE` 가 아니면 모두 거부한다 |
 | Dev AI 자격 불일치(§3.10 조건 b) | 막는 방향: Aurora 가 `REVOKED` 또는 없음이고 사본이 `GRANTED` 이면 `version` 과 무관하게 회수 1단계를 한다(I2 조건부 `UpdateItem`, `mcpRevokedAfter` 상향 후 Aurora 를 `REVOKED` 로 맞춘다). 여는 방향: Aurora `GRANTED` 이고 사본이 `GRANTED` 가 아니면 `GRANTED` 를 쓰지 않고 경보만 낸다(M1). 같은 계정에 미해결 회수 경보나 미완료 회수 요청이 있으면 부여가 아니라 회수 API 를 다시 실행해 종결한다. 회수 요청을 부여 재실행으로 뒤집지 않는다(DEC-127). 그 밖이면 부여 API 재실행으로 닫는다. 행 없음 + Aurora `GRANTED`·`ACTIVE` 이면 `attribute_not_exists` 조건부 `PutItem` 으로 `accountStatus`·`version` 만 만들고 `devAiAccess` 는 쓰지 않으며 경보를 낸다. 행 생성 조건 실패는 행을 다시 읽어 이 규칙을 재판정하고 덮어쓰지 않는다. `revokedAfter` 는 건드리지 않는다 |
 
 - 재조정은 `mcpRevokedAfter` 를 낮추거나 지우지 않는다(`account_status` 행의 속성이므로 TTL 대상이 아니다).
@@ -266,7 +387,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §3.6 재조정 — Cutover 기간 한정.**
 > - 정본이 하나가 되면 대조할 원천이 없으므로 상시 재조정(기동·Wake 직후 1회 + 15분 주기, O-4·DEC-123)은 Cutover 완료 시점에 효력을 잃는다.
 > - Cutover 기간(Aurora 데이터를 일회성 Converter 로 옮기고, Aurora 경로가 아직 쓰기를 받는 동안)에만 위 표의 **막는 방향** 처리를 쓴다. 여는 방향(`ACTIVE`·`GRANTED` 생성·복구)은 Cutover 기간에도 경보만 낸다. Cutover 의 시작·종료와 실행은 별도 Owner 승인이다.
-> - PITR 복원 절차(M-13)는 Cutover 뒤에도 유지하며 DynamoDB 기준으로 고친다: (1) 복원 완료 시각 T 기록, (2) 복원된 `account_status` 기존 행에만 `attribute_exists(accountId)` 조건으로 두 마커를 `max(기존, T + O-2)` 로 올린다, (3) 복원 시점 이후에 일어난 차단·회수·탈퇴를 **테이블 밖 기록**에서 재적용한다, (4) (2)·(3) 완료 전에는 Identity 로그인·Bridge·MCP·Snapshot 트래픽을 열지 않는다. (3) 의 기록 원천이 없으면 복원 시점 이후 변경된 계정을 가릴 수 없으므로 전체 계정의 `devAiAccess` 검토 전까지 MCP 를 열지 않는다.
+> - PITR 복원 절차(M-13)는 Cutover 뒤에도 유지하며 DynamoDB 기준으로 고친다: (1) 복원 완료 시각 T 기록, (2) 복원된 `account_status` 기존 행에만 `attribute_exists(accountId)` 조건으로 두 마커를 `max(기존, T + O-2)` 로 올린다, (3) 복원 시점 이후에 일어난 차단·회수·탈퇴와 삭제를 **테이블 밖 기록**에서 재적용한다(삭제는 N.5 의 순서), (4) (2)·(3) 완료 전에는 Identity 로그인·Bridge·MCP·Snapshot 트래픽을 열지 않는다. (3) 의 기록 원천이 없으면 복원 시점 이후 변경된 계정을 가릴 수 없으므로 전체 계정의 `devAiAccess` 검토 전까지 MCP 를 열지 않는다.
 >   - [개정 RPL-559 · Owner 결정 2026-12-22 · 발효는 main 병합 때(DEC-179)] Identity 테이블을 복원할 때도 이 절차를 따른다. 복원 시점 이후의 `ENT#` 회수를 테이블 밖 회수 목록에서 재적용한다. 재적용과 대조가 끝나기 전에는 자격 판정 트래픽을 열지 않는다(부록 R.2).
 > - 유지되는 안전 계약: 재조정·복원은 마커를 낮추지 않고, 자동으로 `ACTIVE`·`GRANTED` 를 만들지 않으며, 복원 뒤 차단·회수된 계정을 되살리지 않는다.
 
@@ -293,8 +414,8 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 
 - P1 은 상태 모델을 최소로 둔다: 행이 없으면 거부, 정지는 수동 차단 절차로만 한다.
 - 수동 차단 절차란 운영자가 §3.4 의 Identity 메서드를 호출하는 것이다. 자동 정지 규칙, 사용자 셀프 정지, 이벤트 기반 동기화는 P1 에 넣지 않는다.
-- `WITHDRAWN` 으로의 전이와 정지·탈퇴·권한 변경 시의 제품 토큰 폐기 경로는 P4 폐기 경로 작업(RPL-427 과 묶음)에서 다룬다. 그때까지 `WITHDRAWN` 은 값만 정의돼 있고 전이 경로는 열지 않는다.
-- 탈퇴는 §3.3 대로 P4 전까지 `SUSPENDED` 전이로 수행한다(MUST).
+- `WITHDRAWN` 으로의 전이와 정지·탈퇴·권한 변경 시의 제품 토큰 폐기 경로는 P4 폐기 경로 작업(RPL-427 과 묶음)에서 다룬다. 그때까지 `WITHDRAWN` 전이 경로는 열지 않는다. 예외로 Dev AI 계정의 검수된 N.2 절차에서만 전이를 연다.
+- 부록 N 을 적용하는 Dev AI 계정을 뺀 탈퇴는 §3.3 대로 P4 전까지 `SUSPENDED` 전이로 수행한다(MUST).
 - 전이 메서드 구현은 RPL-447 이다.
 
 **근거:** DEC-103 [잠정], DEC-104 [잠정]. 지적 MAJOR(이벤트 동기화 유실 시 정지 계정이 최대 90일 갱신), MAJOR(정지·탈퇴 전이 없음), MINOR(MCP access 30분 상태 미반영). 기존 코드 항목(platform-core 비활성 세션 미삭제, carelog 로그인·refresh 상태 미확인).
@@ -302,6 +423,23 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 ### 3.10 Dev AI 이용 자격 (**결정됨 2026-12-10, O-18**)
 
 > 이 절은 2026-12-10 Owner 결정(O-18)으로 **결정됨**이다. 구현은 구현 PR 에서 한다. 이 계약 PR 은 코드에 자격 필드·API 를 추가하지 않는다. Identity Bridge(§10)는 구현·U-10 Gate·별도 Owner 활성화 승인 전까지 켜지 않는다(§10.2 활성화 조건).
+
+> **[개정 RPL-446 · DEC-182 · 2026-12-22 Owner 결정 · 발효는 main 병합 때(DEC-179)] Open Beta 기본 이용 자격 (이 절의 현재 규칙).** Dev AI 는 Open Beta 다. 일반 사용자는 회원가입 → 이메일 인증 → 로그인 → MCP 이용을 운영자 승인 없이 할 수 있어야 한다. 이 절에서 이 블록과 충돌하는 문장(DEC-176 대체 메모와 Private Beta 전제 포함)은 이력으로 읽는다. 발효 시점의 DEV 시험 예외는 DEC-182 의 "Owner 병합 때 확인할 항목"이며, 확인 전에는 main 병합부터다.
+> - **적용 단계(MUST).** 단계는 이미 있는 Dev AI 가입 전용 스위치(`PLATFORM_IDENTITY_DEVAIAUTH_SIGNUPENABLED`, RPL-450)로 나눈다. 새 허용 목록이나 기본 부여 전용 스위치는 두지 않는다.
+>   - **일반 공개(④b) 전.** 신규 가입 스위치를 꺼 두고 DEV 시험을 하는 동안만 켠다. 값이 없으면 켜짐이 기본이므로 `false` 를 명시하고 실제 적용을 확인한다. 시험 직후 다시 끈다. 다만 공개 조건을 충족하고 Owner 가 상시 개방을 승인해 켠 때부터는 일반 공개(④b)이며, 시험이 끝났다는 이유로 끄지 않는다. 임시로 켰다 끄는 시험은 필수 절차가 아니다.
+>   - **시험 뒤 대조.** 스위치를 꺼도 이미 보낸 인증 코드는 수명 안에서 확인할 수 있고, 그때도 `GRANTED` 가 된다. 그래서 끈 뒤 코드 수명이 지난 다음 `GRANTED` 계정 목록을 시험 계정과 대조하고, 모르는 계정은 회수한다. ④a 활성화 직전과 L-3 직전의 목록 대조(DEC-133)도 그대로 한다.
+>   - **남은 위험.** 시험 창 동안 외부 가입이 섞일 수 있다. 섞인 계정은 회수 전까지 이용할 수 있다. 대조와 회수는 사후 조치이며 이를 미리 막지 못한다.
+>   - **일반 공개(④b) 뒤.** 인증을 마친 모든 Dev AI 일반 가입자에게 적용한다. 개별 사용자 승인은 없다. 공개 조건(L-3, RPL-450, RPL-619, Owner 의 공개 승인)은 그대로다.
+> - **이메일 가입(MUST).** Dev AI 가입의 이메일 인증 확인(`INACTIVE → ACTIVE`)과 같은 `TransactWriteItems` 에서 `devAiAccess = GRANTED` 를 쓴다. 조건은 `version = :readV AND accountStatus = INACTIVE AND attribute_not_exists(devAiAccess)` 와 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`)다. `version` 은 전이 1회분만 올린다(`version + 1`).
+> - **주지 않는 경우(MUST).** `devAiAccess` 값이 이미 있으면(`REVOKED` 포함) 덮어쓰지 않는다. 미완료 `REVOKE_PENDING#` 이 있으면 주지 않는다. 두 경우 모두 이메일 인증과 `ACTIVE` 전이는 할 수 있으나(작성자 제안) `devAiAccess` 는 쓰지 않는다.
+> - **경합(MUST).** 먼저 두 항목을 ConsistentRead 로 읽어 부여 여부를 정하고 위 조건을 건다. 그 사이 회수나 상태 변경이 끼어들면 트랜잭션 전체가 취소되고 인증 항목도 소비되지 않는다. 이때 같은 요청에서 최신 값을 다시 읽어 1회만 재판정한다. 조건을 빼고 다시 쓰지 않는다(MUST NOT). 재판정도 겹쳐서 실패하면 코드 오류(400)와 구분해 일시 오류(503 `temporarily_unavailable`, 코드 값은 작성자 제안)로 답한다.
+> - **Google 가입(MUST).** 검증된 신규 계정을 만드는 트랜잭션(부록 L.4a)에서 `GRANTED` 를 쓴다. 새 행이라 비교할 이전 값이 없으므로 조건은 `attribute_not_exists(accountId)` 와 위 `REVOKE_PENDING#<accountId>` `ConditionCheck` 두 가지만 쓴다. 기존 계정의 Google 로그인은 자격을 쓰지 않는다.
+> - **로그인 때 복구 없음(MUST NOT).** `GRANT_PENDING#` 표식과 로그인·refresh 때 자동 복구는 되살리지 않는다.
+> - **조건 f 의 좁은 예외.** 계정 차단·정지·해제는 `devAiAccess` 를 바꾸지 않는다는 조건 f 는 그대로다. 예외는 위 최초 인증 전이(와 Google 신규 생성) 하나뿐이다. 정지 해제(`SUSPENDED → ACTIVE`)는 자격을 주지 않는다.
+> - **대상 제한(MUST).** Dev AI 가입 확인 경로(위 이메일 인증 확인과 Google 신규 가입)에서만 부여한다. 다른 제품 계정을 이 경로나 테이블로 옮기려면 출처를 구분하는 기준을 먼저 정한다. Carelog·Finance 가입은 대상이 아니다. `shared_signup` 완료(§3.11)에도 적용하지 않는다(작성자 해석). 제품 경로는 여전히 `devAiAccess` 를 읽거나 쓰지 않는다.
+> - **운영자 부여(RPL-537).** 정상 가입의 필수 단계가 아니다. 예외 복구와 재부여에만 쓴다. 조건과 미완료 회수 때의 거부는 그대로다.
+> - **바뀌지 않는 것.** `ACTIVE` AND `GRANTED` 판정, 정지, 회수와 회수 우선, 동의, OAuth 검증. 연결 해제 시험 계정 제한(§10.2.a, DEC-181)은 이용 자격과 별개다. 공개 전 RPL-450 속도 제한과 RPL-619 조건도 그대로 필요하다.
+> - **알려진 한계.** 이 규칙 전에 인증을 마쳐 `ACTIVE` 이지만 `devAiAccess` 가 없는 계정은 자동으로 열리지 않는다. 운영자 부여가 필요하다.
 
 **전제 정정(D-6).** 현재 platform-services 에는 계정 단위 제품 이용 권한의 정본이 없다. `product_clients` 는 클라이언트 등록부다. Finance 가입은 `external_identities` 행(`provider='finance-reference'`)으로 표현된다. 따라서 이 절은 `platform_accounts` 에 **최초의 계정 단위 제품 자격 컬럼**을 추가하는 안이다. ADR-0024(in_review)는 '제품 Membership 은 Product 소유'라고 한다. 이 절은 Dev AI 가 별도 Product 백엔드가 없고 Identity 가 인가 주체라는 점에서 이 규칙의 **예외**로 본다. 이 예외 판단은 Owner 결정(2026-12-10)으로 확정했다. Shared Identity 가 관리하는 Dev AI 자격만 ADR-0024 의 제한적 예외로 명시하고, 일반 제품 Membership 은 Core 로 옮기지 않는다. ADR-0024 본문은 이 PR 범위 밖이라 고치지 않는다. 두 번째 제품 자격이 필요해지면 계정×제품 자격 테이블로 전환하며, 전환은 계약 개정으로만 한다.
 
@@ -322,7 +460,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 | 재조정 (조건 b) | I5 로 처리한다(devAiAccess 에만 적용, 방향별). (1) 막는 방향: Aurora 가 `REVOKED` 또는 없음이고 사본이 `GRANTED` 이면 `version` 과 관계없이 회수 1단계를 한다. `newV = max(A, C) + 1`, I2 조건부 쓰기, `mcpRevokedAfter = max(기존, 현재 시각 + O-2)`. 그다음 Aurora 를 `REVOKED`·`newV` 로 커밋해 version 을 맞춘다(Aurora version 도 증가). (2) 여는 방향(M1, `GRANTED` 를 쓰지 않는다): Aurora 가 `GRANTED` 이고 사본이 `GRANTED` 가 아니면 사본을 건드리지 않고 경보만 낸다. 사본 `GRANTED` 복구는 부여 API 재실행(부여 2단계, I0·I2)으로만 한다. 같은 계정에 미해결 회수 경보나 미완료 회수 요청이 있으면 부여가 아니라 회수 API 를 다시 실행해 종결한다. 회수 요청을 부여 재실행으로 뒤집지 않는다(DEC-127). 행이 없고 Aurora 가 `GRANTED`·`ACTIVE` 이면 `attribute_not_exists` 조건부 `PutItem` 으로 `accountStatus`·`version` 만 만들고 `devAiAccess` 는 쓰지 않으며 경보를 낸다(행 없음 = 거부 유지). 행 없음 + Aurora `REVOKED` 는 조건 g 를 따른다. (2) 는 `accountStatus`·`revokedAfter`·`mcpRevokedAfter`·`devAiAccess` 를 바꾸지 않는다. accountStatus 재조정(§3.6)은 바뀌지 않는다. 막는 방향은 version 과 무관하게 회수하고 `mcpRevokedAfter` 만 `max(기존, 현재 시각 + O-2)` 로 올린다. 계정 상태 재조정(§3.6)은 두 마커를 올리지만, 자격 재조정은 `revokedAfter` 를 건드리지 않는다(계정 전체 Snapshot 마커는 계정 상태 쪽 책임, §8.2)(m3). 행 생성 조건 실패는 행을 다시 읽어 재판정한다(m2).
 | 전이 규칙 (조건 e) | 전이 규칙의 정본은 아래 불변식 I1~I6 이다. |
 | 재부여 (조건 c) | `REVOKED → GRANTED` 는 `mcpRevokedAfter` 를 MUST NOT 낮춘다. 회수 이전의 grant·AS 세션·code 는 계속 거부되고, 사용자는 Bridge 를 다시 거친다 |
-| 가입 시 행 생성 | §3.5 경로 (3) 은 `devAiAccess` 를 쓰지 않는다(없음 = 거부) |
+| 가입 시 행 생성 | §3.5 경로 (3) 은 `devAiAccess` 를 쓰지 않는다(없음 = 거부). 최초 이메일 인증 때의 부여는 위 Open Beta 기본 이용 자격 블록을 따른다(DEC-182) |
 | 계정 전이와의 독립 (조건 f) | 계정 차단·해제는 `devAiAccess` 를 읽거나 쓰지 않는다. 자격 전이는 `accountStatus`·`revokedAfter` 를 쓰지 않고, 제품 refresh 세션을 삭제하지 않으며, Aurora `status` 를 바꾸지 않는다. Carelog·Finance·Gateway·제품 로그인 경로는 MUST NOT `devAiAccess` 를 읽는다. 계정 차단(정지)은 두 마커(`revokedAfter`, `mcpRevokedAfter`)를 함께 올린다. 그래서 정지가 풀려도 정지 전 MCP 토큰은 되살아나지 않는다(Lane C 조건 1). 이 점을 명시한다 |
 | 행 재생성 마커 (조건 g, SHOULD) | 재조정이 행을 만들 때 Aurora 자격이 `REVOKED` 이면 `mcpRevokedAfter = 현재 시각 + O-2` 를 함께 쓰는 것을 SHOULD 로 한다. 행이 없던 기간에는 판정이 이미 거부이므로 필수는 아니고 방어용이다 |
 
@@ -357,7 +495,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 >   - **ConditionCheck 식(MINOR-B).** 자격 자동 부여 트랜잭션의 이 항목 조건은 `attribute_not_exists(pk) OR attribute_exists(resolvedAt)` 다. 회수 실패 이력이 없거나 종결된 경우에만 통과하고, 미완료면 트랜잭션 전체가 취소된다.
 >   - **재실패 처리(MINOR-B).** 회수가 다시 실패하면 표식을 다음으로 쓴다. 항목이 없으면 `attribute_not_exists(pk)` 조건의 `PutItem`(`createdAt` = 실패 시각)이다. 종결된 항목(`resolvedAt` 있음)이면 `UpdateItem` 으로 `REMOVE resolvedAt` 과 `createdAt` 갱신을 쓰며 조건은 `attribute_exists(resolvedAt)` 다. 이미 미완료인 항목이면 `createdAt` 을 바꾸지 않는다(최초 미완료 시각 보존).
 >   - 표식 기록도 실패하면 회수 API 는 실패를 반환하고 경보를 올린다(성공 반환 금지). 이 경우 자동 부여를 막는 표식이 없다는 한계를 알려진 한계로 기록하고, 실제 발생 여부는 구현 시험으로 확인한다(UNKNOWN).
-> - **[2026-12-18 Owner 결정으로 대체(DEC-176): 이메일 인증 완료로 GRANTED 를 쓰지 않는다. 이메일 가입과 Google 가입 모두 자동 부여가 없고, 권한은 운영자 부여(RPL-537)로만 준다. 아래 원문은 이력이다.]** 자동 부여(원문): `TransactWriteItems` 1회로 `account_status` 의 `UpdateItem`(`devAiAccess = GRANTED`, `version + 1`, 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`)과 identity 테이블 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`)를 묶는다. 한 번이라도 `REVOKED` 였던 계정은 자동 부여로 되살리지 않는다. 조건 실패는 재시도하지 않고 실패로 끝낸다.
+> - [2026-12-22 Owner 결정(DEC-182): 현재 규칙은 §3.10 "Open Beta 기본 이용 자격" 블록이다] **[2026-12-18 Owner 결정으로 대체(DEC-176): 이메일 인증 완료로 GRANTED 를 쓰지 않는다. 이메일 가입과 Google 가입 모두 자동 부여가 없고, 권한은 운영자 부여(RPL-537)로만 준다. 아래 원문은 이력이다.]** 자동 부여(원문): `TransactWriteItems` 1회로 `account_status` 의 `UpdateItem`(`devAiAccess = GRANTED`, `version + 1`, 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`)과 identity 테이블 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`)를 묶는다. 한 번이라도 `REVOKED` 였던 계정은 자동 부여로 되살리지 않는다. 조건 실패는 재시도하지 않고 실패로 끝낸다.
 > - **재부여(운영자 Use Case 만)**: 조건 `version = :readV AND accountStatus = ACTIVE AND devAiAccess = REVOKED`. `mcpRevokedAfter` 를 낮추지 않는다(조건 c 유지). 같은 계정에 미완료 회수 기록(`REVOKE_PENDING#`, 미해결)이 있으면 거부한다(DEC-127 "회수 요청을 부여로 뒤집지 않는다" 유지).
 > - **I5'** 자격 재조정은 Cutover 기간 한정이며 막는 방향만 쓴다(§3.6 개정).
 > - **I6'** 계정 차단·해제는 `devAiAccess` 를 읽거나 쓰지 않는다(변경 없음).
@@ -366,12 +504,12 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - 유지되는 안전 계약: 판정식(`ACTIVE` AND `GRANTED` AND 생성 시각 > `mcpRevokedAfter`)과 6개 판정 지점, 조건 f(계정 전이와 자격 전이의 독립, 제품 경로는 `devAiAccess` 를 읽지 않음), 조건 c(재부여가 마커를 낮추지 않음), 가입 시 `devAiAccess` 미기록.
 >
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §3.10 보충 — 가입 원자성과 자격 자동 부여 실패 복구.** 가입 원자성은 §3.5 경로 (3)·§3.11 가입, 자격 부여는 이메일 인증 완료 직후 시도(설계 §4.4)에 적용한다.
-> - **가입 원자성(MUST).** 계정 PROFILE·자격증명·`EMAIL#`/`LOGIN#` 유일성 잠금·`account_status` 행(`INACTIVE`, `version = 1`, `attribute_not_exists` 조건)·감사 기록을 `TransactWriteItems` 1회로 쓴다. 전부 성공하거나 전무다. 실패하면 부분 항목은 0개여야 한다(MUST). 취소 사유는 `CancellationReasons` 의 항목별 인덱스로 구분하며, 재조회로 원인을 추정하지 않는다(MUST NOT). 유일성 조건 실패는 409 계열, 저장소 장애·타임아웃은 503 이다. 이메일 인증 Transact(`INACTIVE → ACTIVE`)는 `devAiAccess` 를 쓰지 않는다(조건 f 유지).
+> - **가입 원자성(MUST).** 계정 PROFILE·자격증명·`EMAIL#`/`LOGIN#` 유일성 잠금·`account_status` 행(`INACTIVE`, `version = 1`, `attribute_not_exists` 조건)·감사 기록을 `TransactWriteItems` 1회로 쓴다. 전부 성공하거나 전무다. 실패하면 부분 항목은 0개여야 한다(MUST). 취소 사유는 `CancellationReasons` 의 항목별 인덱스로 구분하며, 재조회로 원인을 추정하지 않는다(MUST NOT). 유일성 조건 실패는 409 계열, 저장소 장애·타임아웃은 503 이다. 이메일 인증 Transact(`INACTIVE → ACTIVE`)는 `devAiAccess` 를 쓰지 않는다(조건 f 유지). [DEC-182 로 대체: Dev AI 가입의 최초 인증 전이는 같은 트랜잭션에서 쓴다]
 >   - [개정 RPL-559 · Owner 결정 2026-12-22 · 발효는 main 병합 때(DEC-179)] 이미 있는 `EMAIL#` 잠금에 `legacyUnverified` 표식이 있으면 새 가입이 그 잠금을 가져가지 않는다(부록 R.1).
-> - **[2026-12-18 Owner 결정으로 대체(DEC-176): 자격 자동 부여 폐기. 아래 원문은 이력이다.]** 자격 자동 부여는 가입과 분리된 별도 쓰기다. `TransactWriteItems` 1회로 `account_status` 의 `UpdateItem`(`devAiAccess = GRANTED`, `version + 1`, 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`)과 identity 테이블 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`, 미완료 기록 없음)를 묶는다. 실패하면 자격은 미부여(접근 거부, fail-closed, S5)로 남고 계정은 정상이다. 가입·인증 응답은 자격 부여 결과에 의존하지 않는다.
-> - **복구 경로(누가·언제).**
+> - [2026-12-22 Owner 결정(DEC-182): 현재 규칙은 §3.10 "Open Beta 기본 이용 자격" 블록이다] **[2026-12-18 Owner 결정으로 대체(DEC-176): 자격 자동 부여 폐기. 아래 원문은 이력이다.]** 자격 자동 부여는 가입과 분리된 별도 쓰기다. `TransactWriteItems` 1회로 `account_status` 의 `UpdateItem`(`devAiAccess = GRANTED`, `version + 1`, 조건 `version = :readV AND accountStatus = ACTIVE AND attribute_not_exists(devAiAccess)`)과 identity 테이블 `REVOKE_PENDING#<accountId>` 의 `ConditionCheck`(`attribute_not_exists(pk) OR attribute_exists(resolvedAt)`, 미완료 기록 없음)를 묶는다. 실패하면 자격은 미부여(접근 거부, fail-closed, S5)로 남고 계정은 정상이다. 가입·인증 응답은 자격 부여 결과에 의존하지 않는다.
+> - **복구 경로(누가·언제).** [DEC-182: 부여가 인증 전이와 같은 트랜잭션이 되어 "인증은 됐지만 부여만 실패" 상태는 새 가입에서 생기지 않는다. (a)·(b)의 별도 부여 시도는 이력이다. 로그인 때 자동 재시도 금지와 운영자 부여 조건은 유지한다]
 >   - (a) 조건 실패 = 자격 값 존재, 비`ACTIVE`, 또는 `version` 경합 중 하나다. 어느 경우든 자동 재시도하지 않는다. 성공으로 기록하지 않고 미부여 상태를 그대로 둔다. 원인은 재조회로 추정하지 않는다.
->   - (b) 저장소 오류(타임아웃·503)면 자동 부여는 **같은 요청 안에서 1회만** 시도하고, 실패하면 미부여(fail-closed)로 남는다. 다음 로그인·배치 등 자동 재시도는 두지 않는다. 회복은 (d) 지표·경보를 보고 운영자 부여 Use Case(RPL-537)로만 한다. [2026-12-18 Owner 결정으로 대체(DEC-176): 이메일 인증 완료 직후 부여 시점은 없다] 자격 부여 시점은 이메일 인증 완료 직후(설계 §4.4·§11)이며, 대상 판정(Open Beta 조건)은 기존 정책을 따르고 이 블록은 판정을 바꾸지 않는다. 운영자 부여 Use Case 의 조건은 `version = :readV AND accountStatus = ACTIVE AND (devAiAccess 없음 또는 REVOKED)` 이며, 미완료 회수 기록이 있으면 거부한다.
+>   - (b) 저장소 오류(타임아웃·503)면 자동 부여는 **같은 요청 안에서 1회만** 시도하고, 실패하면 미부여(fail-closed)로 남는다. 다음 로그인·배치 등 자동 재시도는 두지 않는다. 회복은 (d) 지표·경보를 보고 운영자 부여 Use Case(RPL-537)로만 한다. [2026-12-18 Owner 결정으로 대체(DEC-176): 이메일 인증 완료 직후 부여 시점은 없다. DEC-182 로 다시 대체: 인증 전이와 같은 트랜잭션이다] 자격 부여 시점은 이메일 인증 완료 직후(설계 §4.4·§11)이며, 대상 판정(Open Beta 조건)은 기존 정책을 따르고 이 블록은 판정을 바꾸지 않는다. 운영자 부여 Use Case 의 조건은 `version = :readV AND accountStatus = ACTIVE AND (devAiAccess 없음 또는 REVOKED)` 이며, 미완료 회수 기록이 있으면 거부한다.
 >   - **제품 경로 격리(MUST, 조건 f, L-4 유지).** Carelog·Finance·Gateway·제품 로그인 경로는 `devAiAccess` 를 읽거나 쓰지 않는다.
 >   - (c) 한 번이라도 `REVOKED` 였던 계정은 `attribute_not_exists(devAiAccess)` 조건 때문에 자동 부여가 막힌다(MUST). 되살리는 경로는 운영자 Use Case 재부여(조건 c 포함, RPL-537)뿐이다.
 >   - (d) 감지: 자동 부여 저장소 오류 카운터와, 부여 조건을 충족하는데 `devAiAccess` 가 없는 계정 수를 지표로 둔다. 0 초과가 지속되면 운영 경보를 낸다. 임계값·집계 주기는 구현 PR 에서 정하며 현재 UNKNOWN 이다.
@@ -381,7 +519,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §3.10 보충 — Dev AI 플랫폼 계정 로그인·refresh (제품 클레임 비의존, 작성자 제안 · Owner 확정 전).**
 > - **문제.** 현재 로그인과 refresh 는 Carelog 제품 클레임(`organizationId`·`role`·`publicId`)을 제품 쪽 HTTP 조회(`CRMIdentityProjectionPort`)로 얻고, 역할이 `MANAGER` 가 아니면 거부한다(platform-services `AuthServiceImpl.java:58-62`·`:92-94`, `CRMIdentityClaimsPolicy`). 이 경로에 묶이면 Dev AI 로그인이 Carelog 가용성에 의존하고, 설계 §12.1 의 "ECS 없이 인증 성공" 목표를 만족하지 못한다.
 > - **Dev AI 로그인·refresh 계약(MUST).** Dev AI(플랫폼 계정) 로그인과 refresh 는 제품 클레임 조회를 포함해 어떤 제품 HTTP 호출도 하지 않는다. 판정과 발급은 Identity 정본만 쓴다: `<env>-platform-account-status` 항목(상태·자격·마커)과 `<env>-platform-identity` 의 자격증명·refresh family·`REVOKE_PENDING#` 항목.
-> - **발급 조건(MUST).** `accountStatus = ACTIVE`, `devAiAccess = GRANTED`(Owner 2026-12-17 결정. 자격 없는 Shared Identity 계정이 Dev AI 토큰을 받는 경로를 막는다. 버리는 것: 가입만 한 계정의 로그인 편의), 같은 계정에 미완료 `REVOKE_PENDING#` 기록이 없어야 한다. refresh 도 이 조건 전체를 매번 다시 판정한다(아래 실패 모드). 행 없음·미지값은 거부, 읽기 실패는 503 이다.
+> - **발급 조건(MUST).** `accountStatus = ACTIVE`, `devAiAccess = GRANTED`(Owner 2026-12-17 결정. 자격 없는 Shared Identity 계정이 Dev AI 토큰을 받는 경로를 막는다. 버리는 것: 가입만 한 계정의 로그인 편의), 같은 계정에 미완료 `REVOKE_PENDING#` 기록이 없어야 한다. refresh 도 이 조건 전체를 매번 다시 판정한다(아래 실패 모드). 행 없음·미지값은 거부, 읽기 실패는 503 이다. [DEC-184: 비밀번호 로그인에서 이 조건으로 거부할 때의 응답은 다른 로그인 실패와 같은 401 이다. §3.10.a] 비밀번호 로그인은 세션을 여는 트랜잭션에서 자격증명 버전이 확인 때 읽은 값과 같아야 한다(P.5).
 > - **발급 클레임 집합(MUST, 기존 이름 재사용).** access(JWT): `sub`(accountId, §5.2 와 같은 정의, 이메일·전화번호 금지), `jti`(발급마다 새 난수 UUID, MUST), `iat`, `exp`. refresh: **불투명 값이며 클레임이 없다**(JWT 가 아니고 서명이 없으며 해시 키로 조회한다. §4.8). 따라서 `sub`·`jti`·`iat`·`exp` 를 refresh 에 싣지 않는다. 제품 refresh(JWT)와 Dev AI refresh 는 형식이 달라 교차 수용이 구조적으로 불가하다. 제품 검증은 서명된 JWT 를 파싱하므로 Dev AI 불투명 값을 거부하고, Dev AI 검증은 해시 조회라 제품 JWT 를 레코드에서 찾지 못해 거부한다. `jti` 는 `identity-token-contract.md` §4 에서 Required 이고 계약 §15 의 D-2(차이 표, 절 번호로 구분)와 일치하며, #116 B안(access 마다 jti 결합)과도 맞는다. §4 의 Required 인 `iss`·`aud` 는 이 절에서 값을 정하지 않는다. 구현 PR 이 값을 정해 계약 개정으로 추가하며, 그 전에는 Dev AI access 발급을 활성화하지 않는다(MUST). 그 밖의 클레임은 늘리지 않는다. 제품 클레임 `organizationId`·`role`·`publicId` 는 MUST NOT 넣는다. 새 클레임 이름은 만들지 않는다. 자격 상태(`ACTIVE`·`GRANTED`)는 토큰에 싣지 않는다. 회수·차단이 재발급 없이 반영되어야 하기 때문이다.
 > - **경계 기준(MUST).** 두 경로는 발급 Use Case 와 수신자로 구분한다.
 >   - 제품 경로: 기존 Carelog·Finance 로그인·refresh 와 그 토큰(제품 클레임 포함). 발급·검증·응답 형식은 바꾸지 않는다(§1.2, DEC-101). 제품 클레임 서비스 장애의 영향도 기존대로다.
@@ -399,7 +537,7 @@ MCP access 토큰(30분)과 MCP refresh(유휴 30일 / 절대 90일)는 제품 G
 > - **UNKNOWN·Owner 결정 항목.** [2026-12-17 Owner 결정으로 해소: refresh 형식(불투명 난수 128비트 이상, 해시 저장)과 수명(유휴 30일, 절대 90일)은 §4.8 로 확정했다. 아래 (1)·(3)·(6)의 일부도 같은 날 Owner 결정으로 해소했다. 나머지 항목은 미결이다.] (1) Dev AI 서명 키가 Carelog 제품 HMAC 키인지 별도 키인지. 기존 §5.4 는 제품 HMAC 비밀값을 어떤 Lambda 에도 배포하지 않는다고 MUST NOT 한다. 따라서 Identity Lambda 가 제품 HMAC 키로 Dev AI 토큰을 서명하는 선택지는 §5.4 개정 없이는 불가하다. 키 종류는 별도 키로 확정했다(Owner 2026-12-17 결정, §5.4 와 양립). 키 값은 미결이며 이 문서에 쓰지 않는다. §10.4 개정 블록의 제품 HMAC 키 서술은 이 결정과 아직 어긋나므로 정합 개정은 미결이다. (2) 수신자·`aud`·`typ` 구분 방식. `identity-token-contract.md` §4 는 `iss`·`aud` 도 Required 로 둔다. 이 절은 값을 정하지 않으므로 구현 PR 이 정하고 계약 개정으로 기록한다(§5.3 과 같은 방식). 이 전까지 Dev AI access 의 `iss`·`aud` 는 UNKNOWN 이다. (3) [해소] 발급 조건에 `GRANTED` 를 요구한다(Owner 2026-12-17 결정, 위 발급 조건). (4) Dev AI 토큰을 받는 경로(§10.2 Bridge 확정 API 의 Bearer 포함)가 Gateway 를 거치는지, 거치면 제품 클레임 필요 여부(§12.1 충돌). (5) Dev AI 로그아웃에 제품 §9 폐기 3종을 적용할지. (6) 설계 §14 D-9: Identity Lambda IAM 에 `Query` 가 없어 'refresh family 전부 폐기'(§3.5 차단 항목, Dev AI refresh 의 family 폐기)를 그대로 구현할 수 없다. 마커 기반 일괄 무효화(조회 없이 `mcpRevokedAfter`·`revokedAfter` 비교로 거부)는 Owner 2026-12-17 결정(마커 방식)으로 채택했다. IAM 에 `Query` 를 추가할지는 미결이다(D-6 과 별개). [후속: (5) 로그아웃 범위는 DEC-159 로 방향 확정, 자동 복구 경로는 DEC-160 방향 확정 — 부록 J 참조]
 > - 유지되는 안전 계약: 제품 로그인·토큰 계약 변경 없음, `sub = accountId`, 이메일·전화번호 claim 금지, ConsistentRead·fail-closed, refresh 회전·재사용 시 family 폐기, 회수·차단 우선, 키 값 미기재.
 
-> [2026-12-18 Owner 결정으로 대체(DEC-176): 이 블록의 자동 복구와 GRANT_PENDING# 표식은 폐기한다. 이력으로만 남긴다.]
+> [2026-12-18 Owner 결정으로 대체(DEC-176): 이 블록의 자동 복구와 GRANT_PENDING# 표식은 폐기한다. 이력으로만 남긴다. DEC-182 도 이 폐기를 유지한다.]
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §3.10 보충 — 자동 부여 실패 후 자동 복구 경로 [제안 · Owner 결정 대기].** 운영자 부여만이 유일한 정상 복구 경로가 되지 않도록 하는 최소 변경안이다. 확정 문구가 아니다. 발효 전에는 기존 문구(자동 부여 1회, 실패 시 미부여, 운영자 부여)가 유효하다.
 > - **문제.** 현재 자동 부여는 이메일 인증 직후 1회만 시도하고 실패하면 미부여로 남는다. 회복은 지표·경보와 운영자 부여 Use Case(RPL-537)뿐이다.
 > - **재시도 진입점(제안).** Identity Lambda 의 Dev AI 경로로 한정한다. Dev AI 로그인 또는 Dev AI 전용 멱등 "자격 확인" 호출 중 하나로 정한다. 제품 로그인 경로(조건 f)는 `devAiAccess` 를 계속 읽거나 쓰지 않는다.
@@ -432,7 +570,7 @@ AND 대상 객체의 서버 기록 생성 시각 > mcpRevokedAfter   (mcpRevoked
 | 지점 | 비교하는 생성 시각 |
 |---|---|
 | `/authorize` | AS 세션이 있으면 그 생성 시각 |
-| 핸드오프 소비(§10.2 4단계) | (상태·자격만 확인. 핸드오프는 60초 1회용) |
+| 핸드오프 소비(§10.2 4단계) | 핸드오프의 `consentedAt`. 상태·자격도 확인한다. 핸드오프는 60초 1회용이다 |
 | code 교환 | code 생성 시각 |
 | AS 세션 재개 | AS 세션 생성 시각 |
 | refresh | family 생성 시각 |
@@ -446,8 +584,8 @@ AND 대상 객체의 서버 기록 생성 시각 > mcpRevokedAfter   (mcpRevoked
 
 | 마커 | 무효화 대상 | 누가 올리는가 | 누가 읽는가 |
 |---|---|---|---|
-| `mcpRevokedAfter` | Dev AI MCP 만(grant·refresh·AS 세션·code·access) | 계정 차단(§3.5), Dev AI 자격 회수(이 절) | OAuth Lambda, MCP 리소스 Lambda |
-| `revokedAfter` | 계정 전체의 Snapshot 토큰 | 로그아웃(§8.2), 계정 차단(§3.5) | Snapshot 읽기 Lambda(`accountId`·`revokedAfter` 만, M-19), Core 발급 확인 |
+| `mcpRevokedAfter` | Dev AI MCP 만(grant·refresh·AS 세션·code·access) | 계정 차단(§3.5), Dev AI 자격 회수(이 절), 비밀번호 재설정(부록 P) | OAuth Lambda, MCP 리소스 Lambda |
+| `revokedAfter` | 계정 전체의 Snapshot 토큰 | 로그아웃(§8.2), 계정 차단(§3.5), 비밀번호 재설정(부록 P) | Snapshot 읽기 Lambda(`accountId`·`revokedAfter` 만, M-19), Core 발급 확인 |
 
 - Snapshot 읽기 Lambda 는 `devAiAccess`·`mcpRevokedAfter` 를 읽지 않는다(M-19 속성 제한).
 - **전달받은 판정식과 다른 점.** 조율 과정에서 MCP 판정식이 "생성 시각 > max(`revokedAfter`, `mcpRevokedAfter`)" 로 제시됐다. 이 절은 `mcpRevokedAfter` 만 쓴다. `revokedAfter` 는 제품 로그아웃이 올리므로(§8.2), 이를 MCP 판정에 넣으면 제품 로그아웃이 MCP grant 를 폐기한다. 이는 §3.5("로그아웃은 기록하지 않는다"), §14.1 N2, 조건 (d) 와 충돌한다. 계정 차단은 두 마커를 함께 올리므로 `mcpRevokedAfter` 만으로 차단이 반영된다.
@@ -584,11 +722,12 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
   - 확인 필요: §3.10 의 운영자 재부여(조건 c) 경로를 이 규칙의 "신규 연결 금지"에 포함할지는 **Owner 확인 대기**다.
 - **DEV 인증 코드 Adapter 의 PROD 실행 금지 (절대 안전 경계, 확정).** 개발용 인증 코드 Adapter 는 PROD 환경에서 실행되지 않는다(MUST NOT). 차단 방식(기동 거부 등)의 구체 구현은 미정이며, 구현 시 기동 검증 테스트를 둔다. 실제 검증은 NOT_RUN.
 - **MCP 초기 지원 (방향, DEC-161 과 같음).** Claude 클라이언트를 먼저 검증한다. 최소 권한 후보는 `mcp:read` 다. 실제 `clientId`·등록 방식·scope 는 확인 전까지 UNKNOWN 이며 값을 추측해 넣지 않는다.
-- **연결 Grant 0개 계정의 해제 결과 (Owner 결정 대기).** 지금은 fail-closed(미완료)다. "연결 없음" 완료 판정을 추가하는 안은 Owner 결정 대기다.
+- **연결 Grant 0개 계정의 해제 결과 (Owner 결정 대기).** 지금은 fail-closed(미완료)다. "연결 없음" 완료 판정을 추가하는 안은 Owner 결정 대기다. [2026-12-22 Owner 수정 방향 승인(DEC-183): 부재 확인 기록이 있는 해제 표시만 완료로 판정한다. 그 밖은 fail-closed 유지. §10.2.a]
 - **가입 응답 형식 (2차 · 2026-12-17, 인증 API 998210e, 독립 검수 통과).**
   - `POST /api/v1/auth/dev-ai/signup`: 신규, 이메일 중복, 로그인 ID 중복 모두 `201 {"status": "verification_required"}` 다. 409 는 폐지한다. 400 과 503 은 그대로다.
   - 중복이면 계정·코드를 만들지 않고, 요청자 이메일로 "가입이 만들어지지 않았다" 안내를 보낸다.
   - 이메일 인증 제한 중 응답: confirm 은 `400 INVALID_REQUEST`, request 는 `202` 다. 429 는 쓰지 않는다.
+  - **[개정 RPL-450]** 위 규칙은 계정·이메일 단위 제한에 대한 것이다. IP 단위 제한 초과의 `429 RATE_LIMITED`(§11 개정 RPL-450)와 별개이며 충돌하지 않는다. IP 제한은 계정 존재를 드러내지 않는다.
   - **Owner 결정 대기:** 안내 문구, 로그인 ID 중복 안내가 로그인 ID 존재를 노출하는 문제의 수용 여부, 발송 방식(비동기 또는 시간 맞춤). 독립 검수 MINOR S1 이다.
 
 - **[4차 구현 사실 갱신(결정 아님, 발효 전) · 2026-12-17] 인증 API 로그인 실패 제한.** 구현 PR #108(platform-services, 미병합, HEAD a7ca0e65b73704deb76642d1554248622bc54c76, 독립 검수 4라운드 최종 MERGE_READY gate, CI 4/4 success). 이전 HEAD(92d8bf05…)와 3차 기록(c876e711…)은 대체됐다.
@@ -596,9 +735,9 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
   - 10번째 시도까지는 허용한다. 11번째부터는 맞는 비밀번호도 거부한다.
   - 잠금 시간 상한은 86400초다. 초과 값이나 0 이하 값은 기동을 거부한다.
   - TTL = max(now, lockedUntil) + 86400 으로 둔다. TTL 은 판정 수단이 아니다(판정은 lockedUntil 로 한다).
-  - 로그인 ID 가 없는 경우의 카운터는 이메일 인덱스 HMAC 키의 도메인 분리 키(`devai-loginfail-anon`)로 파생한 공유 키 행으로 둔다. 이 키가 없으면 기동을 거부한다. 키 장애 시에는 계정 유무와 무관하게 503 을 준다(MAJOR-2 해결).
+  - 로그인 ID 가 없는 경우의 카운터는 공유 키 행 `LOGINFAIL-ANON#<hex>` 에 둔다. `<hex>` 는 이메일 인덱스 HMAC 키 `K` 로 `HMAC(K, "devai-loginfail-anon\0" + 로그인 ID)` 를 계산한 값이다. 키를 따로 파생하지 않고 메시지 앞에 도메인 접두(`devai-loginfail-anon`)를 붙인다. 이 키가 없으면 기동을 거부한다. 키 장애 시에는 계정 유무와 무관하게 503 을 준다(MAJOR-2 해결). 근거: platform-services c4117e2 `identity/.../adapter/dynamodb/DynamoCredentialAdapter.java:55, 110-111, 220-233`. 통일 방향은 별도 결정(RPL-450)이다.
   - 실패 집계 단위는 **로그인 ID 단위**(계정 행 `ACCT#`)다. 이전 "집계 단위 UNKNOWN" 표기를 이 문장으로 갱신한다.
-  - 알려진 한계(수용 여부 Owner 결정 대기): (i) 잠금 중 시도는 쓰기가 없으므로 응답 시간 차이로 잠금 여부가 드러날 수 있다. (ii) 키 회전 중 없는 ID 카운터가 분리될 수 있다(MINOR-5). 인스턴스 분산으로 시도 수가 늘던 한계는 MAJOR-2 수정으로 해결됐다.
+  - 알려진 한계(수용 여부 Owner 결정 대기): (i) 잠금 중 시도는 쓰기가 없으므로 응답 시간 차이로 잠금 여부가 드러날 수 있다. [DEC-184로 대체: 제한 중 군도 측정하고, 갈리면 BLOCKED] (ii) 키 회전 중 없는 ID 카운터가 분리될 수 있다(MINOR-5). 인스턴스 분산으로 시도 수가 늘던 한계는 MAJOR-2 수정으로 해결됐다.
   - 잠금 중에도 bcrypt 를 1회 수행한다(더미 해시). 근거: PR #108 Delta 재검수가 HEAD 92d8bf0 에서 확인. 최종 HEAD a7ca0e65 는 검수 결과를 인용하며 이 작업에서 재실행하지 않았다.
   - **Owner 결정 대기:** (i) 잠금으로 생기는 서비스 거부(DoS) 수용과 운영자 잠금 해제 절차, (ii) 재전송·확인 경로의 SES 발송 타이밍 차이를 V0.1 알려진 한계로 수용할지, (iii) 잔여 한계 (i)·(ii) 수용 여부, (iv) API Gateway 속도 제한 값(운영 티켓 RPL-450 코멘트 11706).
   - 시험은 NOT_RUN이다.
@@ -606,12 +745,36 @@ R2 행은 회수 2단계 실패 상태다. §3.10 회수 실패 처리에 따라
 - **[2단계 근거 반영 · 2026-12-18 · Main 분석 반영 · 발효(DEC-170, 2026-12-18)] 계정 열거(SES 응답 시간)와 잠금 악용.** 아래 코드 위치는 Main 분석 기준이며 이 문서 작업에서 재확인하지 않았다(NOT_RUN).
   - 발효(DEC-170, 2026-12-18): 하한 1.5초(platform-services #108 HEAD 59288d30). 계정 열거 방지 효과와 Lambda 비용 영향은 DEV 에서 측정이 필수다. 군(인증 전·ACTIVE·없음) 응답 분포가 분리되면 출시 판정은 BLOCKED 다.
   - 가입 응답: 신규·중복 가입 응답은 같고, 두 경로 모두 SES 를 호출하지 않는다(중복 안내 메일은 템플릿 확정 전 미발송). 남는 차이는 등록 트랜잭션의 커밋·취소뿐이며 DEV 에서 측정한다.
+    - **[개정 제안 · RPL-621 · Proposed · 2026-12-23]** 위 문장의 "두 경로 모두 SES 를 호출하지 않는다(중복 안내 메일은 템플릿 확정 전 미발송)"를 다음으로 바꾼다. 구현은 [platform-services PR 150](https://github.com/ranikun-labs/platform-services/pull/150)(HEAD 0af9cc2c, 미병합·미배포)이다. 이 개정이 발효되기 전에는 현재 문장이 유효하다.
+      - 형식이 맞는 가입 요청이 이메일이나 로그인 ID 중복으로 완료되지 않으면, 요청에 적힌 이메일로 가입 안내 메일을 보낸다. 새 가입이 접수되면 안내 메일을 보내지 않는다.
+      - 안내 메일은 이메일마다 24시간에 1통까지다. 인증 메일과 함께 쓰는 하루 한도(기본 10통, RPL-450)도 통과해야 한다. 한도에 닿거나 한도를 확인하지 못하면 보내지 않는다.
+      - 메일에는 로그인, 다시 가입, 인증번호 다시 받기를 안내한다. 어떤 값이 중복됐는지와 로그인 ID 는 적지 않는다. 문구는 Owner 확인 전이다.
+      - 발송은 최선 노력이다. 메일 서비스 호출의 전체 제한 시간(재시도 포함)은 1초이고, 실패해도 가입 응답의 상태와 본문은 바뀌지 않는다.
+      - 가입 처리를 시작한 응답은 결과와 관계없이 최소 응답 시간(기본 1.5초)을 지킨다.
   - 인증 코드 요청·확인: 인증 코드 요청은 인증 전 계정에서만 SES 를 동기 호출하므로, 응답 시간으로 인증 전 로그인 ID 가 드러날 수 있었다. 출시 전 필수 수정으로 분류하여 platform-services #108 에 모든 분기의 최소 응답 시간 하한을 적용한다(구현 HEAD 59288d30256081c69c89cd907deccb55be3302c1, 이전 a7ca0e65. 기본 1500ms, 범위 1~10000ms, request·confirm 모든 분기 적용. 독립 검수·CI 진행 중, 미병합. DEV 측정 NOT_RUN). 인증 확인(`/confirm`)도 같다.
   - 하한을 넘는 지연은 여전히 차이가 날 수 있다. 출시 판정 전 DEV 에서 군별(인증 전·ACTIVE·없음) 응답 시간 분포를 측정한다(N≥30, 중앙값·p95). 군 사이 분리가 보이면 출시 판정은 BLOCKED 다.
-  - 중복 안내 메일을 켤 때는 같은 응답 시간 조건을 먼저 만족해야 한다.
-  - 발효(DEC-170, 2026-12-18): 10회·15분(900초) 잠금 유지. 잠금 악용 잔여 위험은 DEV 검증 단계에서 조건부 수용한다. 외부 Open Beta 공개 전 RPL-450 속도 제한 적용·검증이 필수다. 운영자 해제 권한은 비밀번호 해시 등 민감 데이터에 접근하지 않도록 최소화한다.
+  - 중복 안내 메일을 켤 때는 같은 응답 시간 조건을 먼저 만족해야 한다. [개정 제안 · RPL-621 · Proposed] 가입 경로에도 인증 코드 경로와 같은 최소 응답 시간을 적용한 뒤 안내 메일을 켠다. DEV 응답 시간 측정은 NOT_RUN 이며, 군 사이 분리가 보이면 출시 판정은 BLOCKED 라는 위 기준을 가입 경로에도 적용한다.
+  - 발효(DEC-170, 2026-12-18): 10회·15분(900초) 잠금 유지. 재설정에 성공하면 그 계정의 횟수와 잠금을 0 으로 한다(부록 P.5). 잠금 악용 잔여 위험은 DEV 검증 단계에서 조건부 수용한다. 외부 Open Beta 공개 전 RPL-450 속도 제한 적용·검증이 필수다. 운영자 해제 권한은 비밀번호 해시 등 민감 데이터에 접근하지 않도록 최소화한다.
   - 잠금 악용(A22): 계정별 연속 실패 10회면 900초 잠금을 유지한다. 잠금은 계정 단위이며 현재 IP 단위 제한은 없다. API Gateway 속도 제한은 RPL-450(운영 세션) 적용 전이다. 로그인 ID 를 아는 제3자는 15분마다 10회 요청으로 그 계정을 계속 잠글 수 있다. 출시 시 알려진 위험이며 Owner 수용 결정 대상이다. 잠금 중 시도는 잠금을 연장하지 않는다.
   - 운영자 해제: 코드 변경 없이 별도 운영 권한으로 `ACCT#<accountId>/LOGINFAIL` 행을 조건부 UpdateItem 으로 0 으로 되돌린다(platform-services 런북). 삭제와 ANON 행 수정은 하지 않는다. 공격 출처를 차단한 뒤에만 의미가 있다.
+
+- **[개정 RPL-627 · DEC-184 · 2026-12-22 Owner 승인 · 발효는 main 병합 때(DEC-179)] 비밀번호 로그인 실패 응답 통일.** 목적은 로그인 응답으로 계정의 존재나 상태를 알 수 없게 하는 것이다. 적용 대상은 `POST /api/v1/auth/dev-ai/session/login` 과 인증 메일 다시 받기, 장애 때의 인증 코드 확인이다. 발효 시점의 예외는 DEC-184 의 "Owner 승인된 DEV 시험 예외" 한 건이며, 그 기록의 dev 병합부터 만료까지만 효력이 있다.
+  - **같은 응답(MUST).** 계정 없음, 이메일 미인증, 비밀번호 불일치, 이용 자격 없음은 모두 `401 {"error": "UNAUTHENTICATED"}` 하나로 답한다. 실패 제한(잠금) 중인 시도와, 비밀번호 확인 뒤 세션을 여는 단계의 계정·자격 거부도 같다. 상태 코드, 오류 코드, 본문, 헤더 구성이 같아야 한다. 요청마다 달라지는 값(시각, 요청 ID)만 예외다. 실패 응답에는 쿠키, 남은 횟수, 잠금 여부, `Retry-After` 를 넣지 않는다(MUST NOT).
+  - **판정은 그대로(MUST).** 이용 자격이 없으면 지금처럼 세션을 열지 않는다(§3.10 발급 조건). 바뀌는 것은 밖으로 보이는 응답뿐이다. 이메일 인증을 마친 정상 계정의 로그인 성공 응답도 바꾸지 않는다.
+  - **통일 대상이 아닌 응답.** 계정을 조회하기 전에 정해지는 응답은 그대로다: 400 `INVALID_REQUEST`(형식 위반), 403 `CSRF_INVALID`(Origin 불일치), 429 `RATE_LIMITED`(IP 단위, §11 개정 RPL-450). 저장소 장애 등 판정 불가는 503 `temporarily_unavailable` 이다. 계정 상태나 자격을 이유로 503 을 쓰지 않는다(MUST NOT).
+  - **다른 경로의 403 은 유지(MUST).** refresh, 동의 발급·확정, 연결(Bridge)의 403 `DEV_AI_NOT_GRANTED` 와 Google 로그인의 `not_granted`(부록 L)는 바꾸지 않는다. 이 경로들은 세션, 토큰 또는 Google 로 본인이 확인된 뒤에만 그 응답을 준다.
+  - **횟수 제한(MUST).** 401 로 답한 시도는 아래 두 예외를 빼고 실패 이유와 관계없이 같은 규칙으로 센다. 형식 위반(400), 빈 비밀번호와 길이 상한(72바이트) 초과는 횟수에 넣지 않는다. 빈 비밀번호와 길이 초과는 계정과 관계없이 같은 401 이다. 제한(잠금) 중인 시도는 횟수를 늘리거나 제한 시간을 연장하지 않는다. 503 으로 끝난 시도도 횟수에 남을 수 있다. 로그인 처리 중에는 세션을 발급한 뒤에만 되돌린다. 잠금 만료 뒤 첫 시도의 재집계와 운영자 해제는 기존 규칙대로다. 제한 값(10회·900초, DEC-170)은 바꾸지 않는다.
+  - **로그(MUST).** 로그인 실패는 이유를 구분하지 않는 고정 코드 하나로 남긴다. 로그인 ID, 이메일, 비밀번호, 계정 식별자와 그 해시는 넣지 않는다(MUST NOT). 이유별 기록이 필요하면 접근 권한을 포함해 별도 승인을 받는다.
+  - **응답 시간(MUST).** 실패 이유에 따라 응답 시간이 구분되지 않아야 한다. 맞추는 방법은 구현 PR 이 정한다. 가입을 열기 전에 DEV 에서 지정 시험 계정으로 군별(계정 없음, 미인증, 비밀번호 불일치, 이용 자격 없음, 제한 중) 분포를 측정한다. 기준은 위 DEC-170 규칙과 같다(군마다 N≥30, 중앙값·p95). 군 사이 분포가 갈리거나 측정하지 않았으면 출시 판정은 BLOCKED 다. 측정 중에도 공개 가입은 닫아 둔다.
+  - **인증 메일 다시 받기(MUST).** 형식이 맞는 요청은 계정 없음, 미인증, 이미 인증됨, 재요청 제한 중, 발송 실패를 구분하지 않고 같은 `202 {"status": "accepted"}` 로 답한다. 가입 스위치가 꺼져 있으면 계정과 관계없이 모두 503 이다. 응답 시간에도 위 원칙과 최소 응답 시간 하한(DEC-170)을 적용한다. 발송 실패 로그에는 로그인 ID, 이메일, 계정 ID 원문을 남기지 않는다(MUST NOT). 장애 추적용으로 계정 ID 의 단방향 참조값 `accountRef`(기존 감사 로그와 같은 방식)만 허용한다. 이 예외는 로그인 실패 로그에 적용하지 않는다.
+  - **인증 메일·코드 확인의 장애 응답(MUST, 작성자 제안).** 인증 메일 다시 받기와 코드 확인(`email-verification/request`·`confirm`)에 적용한다.
+    - 먼저 확인: 형식이 맞는 요청마다 계정과 무관한 방법으로 두 경로가 쓰는 저장소(읽기·쓰기)와 인증 코드 키를 먼저 확인한다. 이 확인은 데이터를 남기지 않는다. 하나라도 쓸 수 없으면 모든 요청에 같은 503 `temporarily_unavailable` 로 답한다. 계정 유무가 정해지기 전인 로그인 ID 조회의 실패도 같은 503 이다.
+    - 계정별 단계의 실패: 그 뒤의 단계만 실패하면 다시 받기는 202, 코드 확인은 400 `INVALID_REQUEST` 로 답한다. 먼저 확인하지 않은 의존이 이 단계에서 실패한 때도 같다. 끝까지 확인하지 못한 코드는 통과시키지 않는다(MUST NOT).
+    - 저장 실패: 맞는 코드를 확인한 뒤 인증 결과의 저장만 실패하면 503 이다. 저장되지 않은 인증을 완료로 답하지 않는다(MUST NOT).
+    - 로그: 위 실패는 고정 코드와 예외 종류만 남긴다. 예외 메시지, 식별자, 인증 코드는 넣지 않는다(MUST NOT). 메일 발송 실패 로그는 위 `accountRef` 규칙을 따른다.
+  - **화면 문구(Owner 결정).** 로그인 401 의 문구는 "아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다." 하나다. 인증 메일 다시 받기 안내는 실패할 때마다 같은 모양으로 보인다. 이용 자격이 없다는 안내를 비밀번호 로그인 화면에 따로 띄우지 않는다.
+  - **버리는 것.** 이용 자격이 회수된 사용자는 비밀번호 로그인 화면에서 이유를 알 수 없다. 이메일 인증 전에 제한 횟수만큼 시도한 사용자는 인증을 마쳐도 제한 시간이 끝나야 로그인할 수 있다. 저장소 장애 중의 시도도 횟수에 남아, 복구 뒤 최대 15분을 기다릴 수 있다. 계정별 단계 하나만 실패하면 접수 응답을 받아도 메일이 오지 않거나, 맞는 코드가 거절될 수 있다.
+  - **시험(NOT_RUN).** (1) 위 실패 군의 상태 코드·본문·헤더가 같다. (2) 제한 횟수 전, 경계, 뒤에서 군별 응답과 횟수가 같다. 빈 비밀번호, 길이 초과, 제한 중인 시도는 횟수를 바꾸지 않고, 세션 발급 전에는 횟수가 초기화되지 않는다. (3) 인증을 마친 정상 계정은 로그인된다. 자격 없는 계정은 세션이 열리지 않는다. (4) refresh·동의·연결·Google 의 기존 403 과 `not_granted` 가 그대로다. (5) 인증 메일 다시 받기의 군별 응답이 같다. (6) 로그인 실패 로그에 이유와 식별자·해시가 없고, 인증 메일 발송 실패 로그에는 `accountRef` 외의 식별자가 없다. (7) DEV 응답 시간 측정. (8) 먼저 확인하는 저장소와 키의 장애마다 군별 응답이 같은 503 이고 남는 데이터가 없다. 계정별 단계의 장애마다 다시 받기는 202, 코드 확인은 400 이며 인증이 완료되지 않는다. 맞는 코드의 저장 실패는 503 이고 인증이 완료되지 않는다. 로그에는 고정 코드와 예외 종류만 있다.
 
 ### 3.11 Shared Identity 가입과 Beta 연동 (RPL-464, 계약 초안, 2026-12-14 착수 승인)
 
@@ -1082,7 +1245,7 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 
 - 마커는 계정 단위로 둔다: `accountId → revokedAfter`(초 단위 시각).
 - Snapshot 읽기 Lambda 는 MUST 토큰의 `iat ≤ revokedAfter` 이면 거부한다(`≤` 이므로 마커와 같은 초에 발급된 토큰도 거부한다).
-- 마커는 MUST 단조 증가한다. 갱신은 "기존 값이 목표 값 이상이면 변경 없이 성공, 미만이면 목표 값으로 갱신"으로 정의한다. 이 '조건 실패 = 성공' 규칙은 마커 단독 갱신(로그아웃, §8.2)에만 적용한다. Dev AI 자격 회수 1단계와 재조정의 막는 방향 조건 실패에는 적용하지 않고 재조회·재시도한다. 부여 2단계와 재조정의 여는 방향 조건 실패는 쓰지 않고 경보만 낸다(§3.10 I0). 재조정의 행 생성 조건 실패는 행을 다시 읽어 재판정한다(덮어쓰지 않는다). 상태 전이(차단·해제)의 조건 실패는 §3.5 와 §17.2.a 의 재조회·재시도 규칙을 따른다. 값을 줄이는 쓰기는 MUST NOT 허용한다. `revokedAfter` 는 삭제하지 않는다(계정 행, §8.3).
+- 마커는 MUST 단조 증가한다. 갱신은 "기존 값이 목표 값 이상이면 변경 없이 성공, 미만이면 목표 값으로 갱신"으로 정의한다. 이 '조건 실패 = 성공' 규칙은 마커 단독 갱신(로그아웃, §8.2)에만 적용한다. Dev AI 자격 회수 1단계와 재조정의 막는 방향 조건 실패에는 적용하지 않고 재조회·재시도한다. 부여 2단계와 재조정의 여는 방향 조건 실패는 쓰지 않고 경보만 낸다(§3.10 I0). 재조정의 행 생성 조건 실패는 행을 다시 읽어 재판정한다(덮어쓰지 않는다). 상태 전이(차단·해제)의 조건 실패는 §3.5 와 §17.2.a 의 재조회·재시도 규칙을 따른다. 값을 줄이는 쓰기는 MUST NOT 허용한다. `revokedAfter` 만 따로 삭제하지 않는다. 계정 행 전체는 부록 N 으로만 삭제한다.
 - `revokedAfter` 의 목표 값은 서버(Identity) 시계의 `현재 시각 + 시계 오차 허용값(O-2)` 이다. 결과로 폐기 직후 허용값 길이만큼은 새로 발급한 토큰도 거부된다. 클라이언트는 재발급을 재시도한다.
 
 ### 8.2 언제 기록하는가
@@ -1091,6 +1254,7 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 |---|---|
 | 로그아웃 | MUST 기록(§9, 첫 단계) |
 | 차단 전이(정지·탈퇴) | MUST 기록(§3.5 차단 1단계에 포함) |
+| Dev AI 비밀번호 재설정 | MUST 기록(부록 P.5) |
 | 권한 변경 | P4 폐기 경로 작업에서 정한다(이 계약은 기록할 수 있는 자리만 정의) |
 | 해제 전이 | 마커를 MUST NOT 낮추지 않는다. 차단 전에 발급된 토큰은 해제 후에도 무효다 |
 
@@ -1098,14 +1262,14 @@ Snapshot JWT 에 아래 claim 이 MUST 있다. 하나라도 없으면 거부한�
 
 ### 8.3 보존
 
-- 이 절의 7일 보존 규칙은 `revokedAfter`(Snapshot 용)의 **보존 하한**을 정한다. `revokedAfter` 와 `mcpRevokedAfter` 는 계정 행(`account_status`)의 속성으로 TTL 없이 보존한다(§17.2.a). 삭제가 없으므로 하한은 충족된다. `mcpRevokedAfter` 는 §3.5 에 따라 같은 행에 둔다.
+- 이 절의 7일 보존 규칙은 `revokedAfter`(Snapshot 용)의 **보존 하한**을 정한다. `revokedAfter` 와 `mcpRevokedAfter` 는 계정 행(`account_status`)의 속성으로 TTL 없이 보존한다(§17.2.a). 부록 N 의 하한 91일이 7일 + O-2 보다 길므로 충족된다. `mcpRevokedAfter` 는 §3.5 에 따라 같은 행에 둔다.
 - `revokedAfter` 보존 기간은 MUST (Snapshot 토큰 최대 수명 7일 + 시계 오차 허용값(O-2)) 이상이다. 이보다 일찍 삭제되면 폐기된 토큰이 다시 유효해진다.
 - 토큰 수명이 줄면(§7.2) 보존 하한은 줄어든 수명에 맞출 수 있으나, 이미 발급된 7일 토큰이 모두 만료된 뒤에만 줄일 수 있다.
-- `revokedAfter` 는 삭제하지 않는다(계정 행에 TTL 없음, §17.2.a). `account_status` 행(`revokedAfter`·`mcpRevokedAfter` 포함)에 TTL 속성을 설정해서는 안 된다(MUST NOT). 특히 `WITHDRAWN` 행은 `sub` 재사용 금지를 위해 영구 보존한다.
+- `revokedAfter` 는 삭제하지 않는다(계정 행에 TTL 없음, §17.2.a). `account_status` 행(`revokedAfter`·`mcpRevokedAfter` 포함)에 TTL 속성을 설정해서는 안 된다(MUST NOT). `WITHDRAWN` 행은 하한(잠정 91일)이 지나기 전에는 삭제하지 않고, 상한(잠정 100일) 안에 부록 N 으로 삭제한다. `sub` 재사용 금지는 번호 생성 규칙으로 보장한다.
 
 ### 8.4 조회 실패와 캐시
 
-- 마커 조회가 실패(오류, 타임아웃, 스로틀)하면 MUST 503 을 반환하고 데이터를 제공하지 않는다. "마커 없음"으로 간주하면 MUST NOT 안 된다. 마커 행이 없는 것(폐기된 적 없음)과 조회 실패는 구분한다.
+- 마커 조회가 실패(오류, 타임아웃, 스로틀)하면 MUST 503 을 반환하고 데이터를 제공하지 않는다. "마커 없음"으로 간주하면 MUST NOT 안 된다. 계정 행이 있고 마커 속성만 없는 것(폐기된 적 없음), 계정 행이 없는 것(거부), 조회 실패(503)를 구분한다.
 - 마커 조회 결과를 MUST NOT 캐시한다(프로세스 내 메모리 포함). 요청마다 ConsistentRead 로 조회한다.
 
 ### 8.5 세션 폐기 마커 (`snapshot_session_revocation`, §9.6)
@@ -1305,7 +1469,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 > - **G4 동의 확인 토큰 저장(MUST, MAJOR-2).** 발효 뒤 G4 동의 확인 토큰은 identity 테이블 항목에 해시로만 저장하고, 조건부 1회 소비한다(`attribute_not_exists(consumedAt)` 등, 설계 §6.1). 만료는 `expiresAt` 비교로 판정하며 TTL 은 정리 전용이다. **Redis 에 저장하지 않는다.** #116 의 `devai:consent:` 저장·GETDEL 소비 서술은 발효 뒤 이 블록이 우선한다. 단 #116 의 발급 API·스키마·no-store·Origin·300초 수명·만료·소비·불일치 403 통일·소비 결과 불명 시 성공으로 보지 않음은 유지한다. 403 통일의 근거는 저장소 중립 정책이다. 만료·소비·불일치 상태를 호출자에게 구분해 알리지 않아 토큰의 존재와 상태를 노출하지 않으며, 저장소가 Redis 든 DynamoDB 든 같다. 아래도 유지한다: 소비 결과 불명 시 핸드오프 미기록·같은 토큰 재전송 금지·동의 화면 재오픈, access 의 `jti` 없으면 401(§3.10 Dev AI 발급 클레임), 갱신 뒤 재시작, G5 scope 결합.
 
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §10.2 #116 통합 — G4·G5 동의 확인 토큰과 실제 scope 결합 (RPL-447, Owner 승인 2026-12-17, DEC-155·DEC-156).** #116(`claude/rpl-447-jti-scope-contract`, 검토 HEAD c8cfe82e)의 유효 변경을 이 블록으로 옮긴다. 기존 문구는 지우지 않는다. 발효 뒤 이 블록이 기존 §10.2 G2·G3·G4 문구와 충돌하면 이 블록이 우선한다. 원문 대응은 검수용 대응표(`t1-116-mapping.md`)에 있다.
-> - **G4 발급 API(MUST, #116 원문 유지).** `POST /api/v1/auth/dev-ai/consent/token`(Core). Identity 로그인 세션 Bearer(§10.2.b 와 같은 출처)와 Origin(`DEV_AI_FE_ORIGIN`, 정확 일치, wildcard 금지)을 요구한다. 응답은 `Cache-Control: no-store` 다. 요청은 `{"clientId", "interactionUid", "scope"}` 이고 그 밖의 필드는 거부한다. 200 응답은 `{"consentToken": "<base64url 32바이트>", "expiresIn": 300, "client": {"name": "<고정 표의 앱 이름>", "scopes": "<정규화된 요청 scope>"}}` 다. 동의 화면은 `client.name` 과 `client.scopes` 만 표시한다(G5). 오류: 400 `INVALID_REQUEST`(형식 위반, 미등록 clientId, 상한 초과 scope), 401 `UNAUTHENTICATED`(Bearer 없음·무효, 또는 `jti` 없음·UUID 아님), 403 `CSRF_INVALID`(Origin 불일치), 403 `DEV_AI_NOT_GRANTED`, 503(Wake).
+> - **G4 발급 API(MUST, #116 원문 유지).** `POST /api/v1/auth/dev-ai/consent/token`(Core). Identity 로그인 세션 Bearer(§10.2.b 와 같은 출처. 출처는 Dev AI Access JWT, §10.2.b 개정)와 Origin(`DEV_AI_FE_ORIGIN`, 정확 일치, wildcard 금지)을 요구한다. 응답은 `Cache-Control: no-store` 다. 요청은 `{"clientId", "interactionUid", "scope"}` 이고 그 밖의 필드는 거부한다. 200 응답은 `{"consentToken": "<base64url 32바이트>", "expiresIn": 300, "client": {"name": "<고정 표의 앱 이름>", "scopes": "<정규화된 요청 scope>"}}` 다. 동의 화면은 `client.name` 과 `client.scopes` 만 표시한다(G5). 오류: 400 `INVALID_REQUEST`(형식 위반, 미등록 clientId, 상한 초과 scope), 401 `UNAUTHENTICATED`(Bearer 없음·무효, 또는 `jti` 없음·UUID 아님), 403 `CSRF_INVALID`(Origin 불일치), 403 `DEV_AI_NOT_GRANTED`, 503(Wake). 403 `RECENT_LOGIN_REQUIRED`(부록 M.3·M.7).
 > - **결합 요소(MUST, #116 B안, DEC-155).** 토큰은 `accountId`, `jti`, `interactionUid`, `clientId`, `scope`(정규화 문자열)에 묶는다. 기존 Bearer 해시 결합을 대체한다. `jti` 는 access JWT 를 발급할 때마다 새로 만드는 난수 UUID(소문자 표준 36자)이며 그 토큰의 `jti` 클레임이다(§15 D-15). `jti` 는 토큰 식별자이며 로그인 세션 식별자(`sid`)가 아니다. `sid` 결합은 G-3 Owner 승인 뒤 별도로 한다.
 > - **jti 규칙(MUST).** `jti` 가 없거나 UUID 가 아니면 발급 API 와 확정 API 두 경로에서만 401 `UNAUTHENTICATED` 로 거부한다. 전역 JWT 검증, Gateway, 제품 API, 로그아웃, 세션 정책은 바꾸지 않는다.
 > - **갱신 뒤 재시작(MUST).** 동의 도중 access JWT 가 갱신되면 `jti` 가 바뀌므로 기존 확인 토큰을 재사용하지 않는다. 확정은 403 `CSRF_INVALID` 로 거부되고, 클라이언트는 발급 API 를 새로 호출해 동의를 처음부터 다시 시작한다.
@@ -1314,10 +1478,10 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 >   - 검증(G2 호출마다): Origin 이 `DEV_AI_FE_ORIGIN` 과 정확히 같고, 토큰의 `accountId`·`jti`·`interactionUid`·`clientId`·`scope` 가 현재 access JWT 와 요청 값에 모두 일치하며, 만료 전이고 미소비일 때만 통과한다. 만료·소비·불일치는 구분하지 않고 모두 403 `CSRF_INVALID` 다. 410 `EXPIRED` 는 interaction 에만 쓴다.
 >   - 소비 결과 불명(응답 유실·타임아웃): 성공으로 보지 않는다. 핸드오프를 쓰지 않는다. 같은 토큰을 재전송하지 않는다. 동의 화면을 다시 열어 새 토큰을 받는 것만 복구다.
 >   - 403 통일의 근거: 원자 소비는 만료된 키와 소비된 키를 구분하지 못하고, 상태를 호출자에게 구분해 알리면 토큰의 존재와 상태가 노출된다. 이 근거는 저장소 종류와 무관하다.
->   - Adapter 계약: 정본 저장소는 `<env>-platform-identity` 의 해시 항목(§4.2)이다. 원자 소비는 ConsistentRead 조회 뒤 `attribute_exists`·`attribute_not_exists(consumedAt)`·`expiresAt > :now` 조건을 건 조건부 `UpdateItem`(`consumedAt = :now`) 하나로 한다(IAM 에 `DeleteItem` 이 없다). TTL 은 정리용일 뿐 판정 근거가 아니다(만료는 `expiresAt` 비교).
+>   - Adapter 계약: 정본 저장소는 `<env>-platform-identity` 의 해시 항목(§4.2)이다. 원자 소비는 ConsistentRead 조회 뒤 `attribute_exists`·`attribute_not_exists(consumedAt)`·`expiresAt > :now` 조건을 건 조건부 `UpdateItem`(`consumedAt = :now`) 하나로 한다(IAM 에 `DeleteItem` 이 없다). 비밀번호 로그인은 인증 증거 사용 기록과, Google 로그인은 연결 확인 검사와 하나의 `TransactWriteItems` 로 묶는다(부록 M.3·M.7). TTL 은 정리용일 뿐 판정 근거가 아니다(만료는 `expiresAt` 비교).
 >   - 구 구현 예시(정본 아님): #116 원문의 Redis `devai:consent:` 키와 `GETDEL` 소비는 이전 구현 예시다. 정본 저장소는 DynamoDB identity 테이블(MUST, 위 G4 항목)이다. Redis 는 Owner 가 되돌릴 때만 재검토한다.
-> - **G2 확정 요청(#116 원문, T1 정합).** 요청 `{"clientId", "interactionUid", "bindingHash", "consentToken", "scope"}`. `scope` 는 G5 정규화 형태만 받는다. 처리 순서: (1) Bearer 인증과 `accountId`·`jti` 확인(jti 규칙). (2) `account_status = ACTIVE`·`devAiAccess = GRANTED` 확인. (2-a) 시계 검사 1차(§10.2 (k)(나): 역행·불연속(O-2 초과)·판독기 오류, 소비 전. 실패하면 토큰을 소비하지 않고 500 `GENERAL_FAILURE`). (3) G4 토큰 검증과 원자 1회 소비. (3-a) 시계 검사 2차(소비 직후. 실패하면 토큰은 이미 소비되었으므로 500 `GENERAL_FAILURE`, 클라이언트는 새 토큰이 필요하다). `t` 는 2차 검사를 통과한 값만 쓴다. (4) 핸드오프 PutItem: `{nonceHash, accountId, bindingHash, clientId, scope, purpose = login_bridge, consentedAt = t, createdAt = t, expiresAt = t + 60, ttl}`(`scope` 는 G5 정규화 값), 조건 `attribute_not_exists(nonceHash)`. Core 는 `Consent#` 를 쓰지 않는다. (5) 응답. 확정 때 `scope` 가 토큰 레코드 값과 정확히 같지 않으면 403 `CSRF_INVALID` 다. 해제(`purpose = disconnect`) 경로에는 (2-a)·(3-a)를 적용하지 않는다.
-> - **G2 오류 표(#116 변경).** 400 `INVALID_REQUEST`: 형식 위반, 알 수 없는 필드, scope 비정규 형태·빈 값, 미등록 clientId, 상한 초과 scope. 401 `UNAUTHENTICATED`: Bearer 없음·무효, `jti` 없음·UUID 아님(발급·확정 두 경로에서만). 403 `CSRF_INVALID`: Origin 불일치, 토큰 없음·만료·소비됨·불일치·재사용(구분하지 않는다). 403 `DEV_AI_NOT_GRANTED`: 계정이 ACTIVE 가 아니거나 `devAiAccess` 가 `GRANTED` 가 아니다(처리 (2) 계정 상태 실패, 본문 표와 같은 뜻). 410 `EXPIRED`: interaction 만료, 이미 consume 된 interaction 만. 503: Wake. 토큰 저장소 오류는 소비 여부 불명이며, 같은 요청 재전송이 403 이면 동의 화면을 다시 연다. 500 `GENERAL_FAILURE`: 그 밖의 실패, 시계 검사 1차(토큰 미소비)·2차(소비 후, 새 토큰 필요). 재시도는 새 확정 요청으로만 한다.
+> - **G2 확정 요청(#116 원문, T1 정합).** 요청 `{"clientId", "interactionUid", "bindingHash", "consentToken", "scope"}`. `scope` 는 G5 정규화 형태만 받는다. 처리 순서: (1) Bearer 인증과 `accountId`·`jti` 확인(jti 규칙). (2) `account_status = ACTIVE`·`devAiAccess = GRANTED` 확인. 이어서 `revokedAfter`·`mcpRevokedAfter` 와 토큰 발급 시각 비교(P.6), 최근 로그인 확인(M.3·M.7). (2-a) 시계 검사 1차(§10.2 (k)(나): 역행·불연속(O-2 초과)·판독기 오류, 소비 전. 실패하면 토큰을 소비하지 않고 500 `GENERAL_FAILURE`). (3) G4 토큰 검증과 원자 1회 소비. 비밀번호 로그인은 인증 증거 사용 기록을 쓰고, Google 로그인은 연결 확인을 같은 트랜잭션에서 검사한다(부록 M.3·M.7). (3-a) 시계 검사 2차(소비 직후. 실패하면 토큰은 이미 소비되었으므로 500 `GENERAL_FAILURE`, 클라이언트는 새 토큰이 필요하다). `t` 는 2차 검사를 통과한 값만 쓴다. (4) 핸드오프 PutItem: `{nonceHash, accountId, bindingHash, clientId, scope, purpose = login_bridge, consentedAt = t, createdAt = t, expiresAt = t + 60, ttl}`(`scope` 는 G5 정규화 값), 조건 `attribute_not_exists(nonceHash)`. Core 는 `Consent#` 를 쓰지 않는다. (5) 응답. 확정 때 `scope` 가 토큰 레코드 값과 정확히 같지 않으면 403 `CSRF_INVALID` 다. 해제(`purpose = disconnect`) 경로에는 (2-a)·(3-a)를 적용하지 않는다.
+> - **G2 오류 표(#116 변경).** 400 `INVALID_REQUEST`: 형식 위반, 알 수 없는 필드, scope 비정규 형태·빈 값, 미등록 clientId, 상한 초과 scope. 401 `UNAUTHENTICATED`: Bearer 없음·무효, `jti` 없음·UUID 아님(발급·확정 두 경로에서만). 403 `CSRF_INVALID`: Origin 불일치, 토큰 없음·만료·소비됨·불일치·재사용(구분하지 않는다). 403 `DEV_AI_NOT_GRANTED`: 계정이 ACTIVE 가 아니거나 `devAiAccess` 가 `GRANTED` 가 아니다(처리 (2) 계정 상태 실패, 본문 표와 같은 뜻). 403 `RECENT_LOGIN_REQUIRED`: 최근 로그인 또는 연결 확인 실패(발급·확정 두 경로, 동의 토큰 미소비, 부록 M.3·M.7). 410 `EXPIRED`: interaction 만료, 이미 consume 된 interaction 만. 503: Wake. 토큰 저장소 오류는 소비 여부 불명이며, 같은 요청 재전송이 403 이면 동의 화면을 다시 연다. 500 `GENERAL_FAILURE`: 그 밖의 실패, 시계 검사 1차(토큰 미소비)·2차(소비 후, 새 토큰 필요). 재시도는 새 확정 요청으로만 한다.
 > - **G3 쿼리(#116 변경).** 쿼리는 `clientId`·`interactionUid`·`bindingHash`·`scope` 네 개뿐이다. `scope` 의 출처는 OAuth 가 `/authorize` 에서 클라이언트 허용 목록으로 검증하고 interaction 에 저장한 값이다(G5). 세대 값은 싣지 않는다(F114-M01). 쿼리 값은 서명되지 않는다. 위변조 방지는 G5 결합 체인이 맡는다. 화면의 scope 는 쿼리 값이 아니라 G4 응답의 `client.scopes` 를 쓴다. 앱 이름은 고정 표에서만 가져온다.
 > **[후속 개정 RPL-446 / DEC-161 · 발효(DEC-170, 2026-12-18)]** 초기 지원 Claude·ChatGPT 우선, 최소 권한 후보 `mcp:read` 는 방향만 확정됐다. 실제 `clientId`·등록 방식·요청 scope·G5 표 값은 확인하지 못해 UNKNOWN 이며 값을 만들어 넣지 않는다. 부록 J.4.
 >
@@ -1359,7 +1523,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 > - **[3차 상태 갱신 · 2026-12-17 · 발효(DEC-170, 2026-12-18)] 해결 방향 (a) 채택.** 원래 interaction 을 이어가는 (a)를 채택한다. 근거: Main 결정, Owner 지시 "R5-m1을 같은 변경 범위에서 종결"에 따른다. 구현 PR oh-my-ai #517(draft, base #501), HEAD 7db9d3bf26636c2e7a45dd70775d6ab566d7c8f7. 독립 검수 2라운드 MERGE_READY(gate, 지적 0), CI 7/7 success.
 > - 이 방향은 §10.2.c 재시작 절차 (c)를 바꾸므로, 발효 전에 그 절의 문안 반영이 필요하다(미반영).
 > - 구현과 시험이 끝나기 전까지 이 1회 재사용 규칙은 발효 승인 대상으로 보지 않는다. 위의 "잔여 위험 해결 전 승인 보류" 판단은 그대로 유효하다.
-> - **[4차 Owner 확정 · DEC-168 · 2026-12-17 · 발효(DEC-170, 2026-12-18)] 해결 방향 (a) + 명시 동의 확인.** V0.1 은 새 `/authorize` 요청마다 Identity 재인증과 명시적 동의 확인을 수행한다. 이로써 1회 표식 재사용과 이전 계정 세션 문제는 재인증 경로에서 닫는 것으로 정한다. 구현 PR oh-my-ai #517(draft, base #501), HEAD 7db9d3bf26636c2e7a45dd70775d6ab566d7c8f7. 독립 검수 2라운드 MERGE_READY(gate, 지적 0), CI 7/7 success.
+> - **[4차 Owner 확정 · DEC-168 · 2026-12-17 · 발효(DEC-170, 2026-12-18)] 해결 방향 (a) + 명시 동의 확인.** V0.1 은 새 `/authorize` 요청마다 Identity 재인증과 명시적 동의 확인을 수행한다. Google 로그인의 재인증 부분만 M.7 연결 확인으로 예외를 둔다. 새 로그인과 명시적 동의는 유지한다. 이로써 1회 표식 재사용과 이전 계정 세션 문제는 재인증 경로에서 닫는 것으로 정한다. 구현 PR oh-my-ai #517(draft, base #501), HEAD 7db9d3bf26636c2e7a45dd70775d6ab566d7c8f7. 독립 검수 2라운드 MERGE_READY(gate, 지적 0), CI 7/7 success.
 > - 확정 조건: 이전 계정 세션·1회 표식 재사용 차단, AuthTx 와 인증 계정의 정확한 결합, 사용자 간 ClientEpoch 간섭 방지, 기존 Grant 불필요 폐기 금지, Origin·CSRF 검증 유지, G1(b) 재동의 생략 정책과의 불일치 정리(위 G1 블록 4차 문단), 기존 테스트 약화 없이 신규 흐름과 회귀 검증.
 > - `LoginOnce#` 1회 표식은 제거 예정이다. 따라서 IAM·운영 문서 영향은 **구현 후 확인**으로 표시했다. 5차: 구현에서 `LoginOnce#` 는 런타임 미사용이며 IAM 에서 제거됐다(OAUTH-LAMBDA.md 근거, 검수 결과 인용). §17 권한 매트릭스 반영은 확인 대상이다.
 > - [폐기·대체 · 2026-12-18 · 발효(DEC-170, 2026-12-18)] 위 R5-m1 "잔여 위험 해결 전 승인 보류" 문구는 DEC-168 로 폐기·대체됐다. 승인 보류 문구는 이 항목으로 대체된다. 발효 승인은 A23(구현 검수 통과, 발효 전 승인 대기)으로 받는다.
@@ -1369,7 +1533,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 1. `/authorize` 에서 AS 세션이 없거나, 있어도 해당 client 에 대한 동의 기록(§4.7)이 없으면 OAuth Lambda 는 브라우저를 Identity 로그인으로 보낸다(서버가 꺼져 있으면 Wake, 브라우저 단계에서 READY 를 기다린다. `/token` 에는 Spring 이 끼지 않는다).
 2. 사용자가 Identity 에서 로그인하면 Identity 는 MUST 먼저 client 와 계정을 보여 주는 명시적 동의 화면을 띄운다(MUST). 동의 전에는 핸드오프를 기록하지 않는다(R2-3). 동의 기록(clientId·accountId)은 grant 발급 조건이다(§4.7 refresh 발급 정책). 동의 후 Identity 는 MUST DynamoDB 사본에서 `account_status = ACTIVE` 와 `devAiAccess = GRANTED`(§3.10)를 확인한 뒤 핸드오프 레코드 `{nonce 해시 → accountId, 인가 요청 결합값, clientId, consentedAt, exp}` 를 기록한다(DEC-131, G1). `consentedAt` 의 기록 주체는 Core 다(MUST, Owner 2026-12-16 확정 시각 유지 승인, D3). Core 는 확정 API 에서 자기 서버 시계 값을 쓴다. 확정 API 는 아래 「로그인 Bridge 확정 API」(G2)가 정한다. OAuth 는 consume 때 이 값을 검증하고 그대로 `Consent#` 에 쓴다(MUST, `:now` 로 덮어쓰지 않는다). 이 쓰기는 기존 consentVersion 원자 조건 검사(consent-store TransactWrite, DEC-131, §10.2.c)를 그대로 따른다. Core 는 `consentedAt` 을 클라이언트 입력으로 받지 않고 자기 서버 시계 값만 쓴다(MUST NOT 클라이언트 값). 핸드오프 `consentedAt` 은 확정 시각이며 interaction 생성 시각이나 클라이언트 입력값으로 대체하지 않는다(MUST NOT). 재시도 규칙은 G1 이 정한다. 신호 전달 경로는 G1·G2 로 정한다. Core 가 확정 API 에서 핸드오프에 확정 시각 `consentedAt` 을 쓰고, OAuth 가 consume 때 검증해 `Consent#` 에 저장한다(G1). `exp - 기록 시각 ≤ 60초` 가 MUST 다. 재동의 경로는 §10.2.c(RC-11·RC-12, 10.2.c-2·10.2.c-3)가 우선한다.
 3. 브라우저는 불투명 nonce 만 고정 콜백 경로 `{OAUTH_HOST}/oauth/login/callback` 으로 전달한다(D4, 아래 "로그인 콜백 계약"). nonce 는 MUST 32바이트 암호학적 난수(base64url)다.
-4. OAuth Lambda 는 MUST DynamoDB 조건부 consume(아직 소비되지 않았고 만료 전일 때만 성공)을 하고, 결합값이 대기 중인 인가 요청과 일치하는지 확인하고, `account_status` 와 `devAiAccess`(§3.10)를 다시 확인한다. 하나라도 실패하면 AS 세션을 만들지 않는다.
+4. OAuth Lambda 는 MUST DynamoDB 조건부 consume(아직 소비되지 않았고 만료 전일 때만 성공)을 하고, 결합값이 대기 중인 인가 요청과 일치하는지 확인하고, `account_status`, `devAiAccess`(§3.10), `consentedAt > mcpRevokedAfter` 를 같은 ConsistentRead 로 다시 확인한다. 하나라도 실패하면 동의 기록과 AS 세션을 만들지 않는다(MUST).
 5. 성공하면 AS 세션을 만든다. AS 세션에는 MUST 생성 시각을 기록하고 수명 상한을 둔다. 상한은 **절대 8시간**이다(O-12 결정, 2026-12-10).
 
 > **결정(O-12, 2026-12-10 Owner, RPL-449).** AS 세션은 생성 시각 기준 **절대 8시간**이고 갱신하지 않는다(자동 연장 없음). 폐기는 수명이 아니라 `mcpRevokedAfter`·`devAiAccess` 판정(§3.10)이 맡는다. oidc-provider 가 절대·무갱신 수명을 지원하는지는 **UNKNOWN** 이다(구현 전 확인, 확인 전 NOT_RUN).
@@ -1394,7 +1558,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 - **고정 경로(MUST).** 콜백은 `{OAUTH_HOST}/oauth/login/callback` 한 곳뿐이다. 요청마다 콜백 주소를 받지 않는다(열린 리디렉트 금지). 배포 전에 Identity 설정과 OAuth 설정이 같은 값인지 검사한다.
 - **nonce 전달(MUST).** 쿼리 파라미터 `nonce`(base64url, 32바이트 CSPRNG)로 보낸다. fragment 와 POST 리다이렉트는 쓰지 않는다. 만료는 기록 뒤 60초 이내(`exp`), 소비는 원자적 1회다(조건부 UpdateItem). 저장은 해시만 한다. 이 규칙은 §17.2.b·§10.3 의 기존 조건식을 재사용한다.
 - **노출 점검(MUST).** nonce 는 쿼리로 API Gateway·Lambda·접근 로그·브라우저 기록에 닿는다. 구현 PR 은 각 면의 로그 형식과 설정이 쿼리 원문과 nonce 를 남기지 않음을 확인하고 결과를 남긴다(확인 전 NOT_RUN). 점검 대상 면은 성공 콜백과 실패 콜백, API Gateway 접근 로그, Lambda 이벤트 로깅, 프록시 추적, 브라우저 기록이다. 이 점검의 담당은 Infra 다(G8). 브라우저 Referer 누출은 `Referrer-Policy: no-referrer` 로 막는다.
-- **소비 후 이동(MUST).** 콜백은 nonce 를 소비한 직후 nonce 없는 고정 URL 로 303 이동한다. 성공·실패 결과를 쿼리에 싣지 않는다.
+- **소비 후 이동(MUST).** 콜백이 성공하면 nonce 없는 URL 로 303 이동한다. 실패하면 이동하지 않고 오류로 답한다. 그때 주소에 남는 nonce 는 이미 소비됐거나 60초 안에 만료된다. 성공·실패 결과를 쿼리에 싣지 않는다.
 - **uid·bindingHash(MUST).** OAuth 가 Identity 로 보내는 리다이렉트에 `uid` 와 `bindingHash` 를 싣는다. Core 는 핸드오프 레코드에 저장만 하고 인가 판단에 쓰지 않는다. 소비할 때 OAuth 가 쿠키와 `uid` 로 `bindingHash` 를 다시 계산해(M-9, `computeBindingHash`) 저장값과 비교한다. `uid` 자체를 인증 수단으로 쓰지 않는다(MUST NOT). **인증된 Handoff 와 사용자·interaction 결합(MUST).** uid 단독 전달은 인증 근거가 아니다. 소비 시 OAuth 는 다음을 모두 검증한다. (a) 쿠키로 `bindingHash` 를 재계산해 저장값과 일치, (b) 핸드오프 레코드의 `accountId` 가 해당 interaction 의 사용자와 일치, (c) 핸드오프가 nonce 로 인증되고 미소비·미만료. 하나라도 실패하면 AS 세션을 만들지 않는다.
 - **return_to·state(MUST).** return_to 와 임의 리다이렉트는 금지한다(MUST NOT). 돌아갈 곳은 OAuth 서버 측 interaction 레코드가 정한다. state 는 uid 결합으로 대신한다.
 - **쿠키(MUST).** 두 쿠키를 쓴다. (1) 인가 결합 쿠키 `__Host-devai_bind`(M-9 결정)는 그대로 둔다. OAuth 도메인 전용, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Domain` 없음. (2) interaction 쿠키 `_interaction`(Owner 원문의 이름)은 OAuth 호스트 전용이며 `HttpOnly`, `Secure`, `SameSite=Lax` 를 MUST 로 유지한다. `Lax` 는 최상위 GET 303 리다이렉트에서 전송되어야 하므로 `Strict` 는 쓰지 않는다. 실제 콜백(최상위 GET 303)과 호환되는지는 구현 PR 의 수용 시험으로 확인한다(확인 전 NOT_RUN). Core 는 두 쿠키를 읽지도 쓰지도 않고 로그에도 남기지 않는다. Core 의 oauth-state 권한 0(§17.3)은 유지한다.
@@ -1449,14 +1613,14 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 > - 불변식: 재동의 생략은 세대 신뢰 기준 (a)~(c)·(k)·(f2)·(f3)을 대체하지 않는다. 해제 뒤 기존 동의 재사용 금지(§10.2 동의 유효성 계약 (c))는 그대로다.
 > - Owner 조건: **재동의 생략으로 결함을 숨기지 않는다.** 생략이 사용자 간 간섭(§10.2.c-4 개정 블록)이나 해제 우회를 가리는 방식으로 쓰이면 안 된다. 구현 시험(동시성, 해제 뒤 재사용 거부)으로 확인하며, 실측은 NOT_RUN이다.
 > - 버린 대안: 재동의 생략만 두는 안. 결함을 숨길 뿐 사용자 간 간섭이 남는다(설계 메모 기준).
-> - **[4차 불일치 정리 · Owner 결정 DEC-168 · 2026-12-17 · 발효(DEC-170, 2026-12-18)] V0.1 적용 범위 축소.** `/authorize` 재로그인 경로에서는 8시간 재동의 생략이 일어나지 않는다. 새 `/authorize` 마다 Identity 재인증과 명시적 동의 확인을 수행하기 때문이다. 재동의 생략 정책(A안)은 인증과 동의를 분리해 유효한 기존 동의를 재사용하는 B안과 함께 **향후 UX 개선 과제로 이연**한다. 이 블록의 조건 중 생략 규칙은 V0.1 에서 적용하지 않는다. 기존 정상 MCP 호출과 Refresh 갱신은 재로그인·재동의를 요구하지 않는다(§10.2.a 동의 유효성 계약과 Refresh 규칙은 그대로다).
+> - **[4차 불일치 정리 · Owner 결정 DEC-168 · 2026-12-17 · 발효(DEC-170, 2026-12-18)] V0.1 적용 범위 축소.** `/authorize` 재로그인 경로에서는 8시간 재동의 생략이 일어나지 않는다. 새 `/authorize` 마다 Identity 재인증과 명시적 동의 확인을 수행하기 때문이다. Google 로그인은 재인증 부분만 M.7 연결 확인으로 대신한다(2026-12-23 예외, DEC-187). 재동의 생략 정책(A안)은 인증과 동의를 분리해 유효한 기존 동의를 재사용하는 B안과 함께 **향후 UX 개선 과제로 이연**한다. 이 블록의 조건 중 생략 규칙은 V0.1 에서 적용하지 않는다. 기존 정상 MCP 호출과 Refresh 갱신은 재로그인·재동의를 요구하지 않는다(§10.2.a 동의 유효성 계약과 Refresh 규칙은 그대로다).
 
-> - **[2026-12-18 · A19 정리 · Owner 방향 수용 · 발효(DEC-170, 2026-12-18)] V0.1 은 DEC-168 우선.** 새 `/authorize` 마다 Identity 재인증과 명시적 동의를 수행한다. 정상 MCP 호출과 Refresh 에는 적용하지 않는다(재로그인·재동의 요구 없음). 8시간 재동의 생략(A안)은 V0.1 에서 새 `/authorize` 에 적용하지 않는다. 인증과 동의를 분리해 유효 동의를 재사용하는 B안은 향후 UX 과제다.
+> - **[2026-12-18 · A19 정리 · Owner 방향 수용 · 발효(DEC-170, 2026-12-18)] V0.1 은 DEC-168 우선.** 새 `/authorize` 마다 Identity 재인증과 명시적 동의를 수행한다. Google 로그인은 재인증 부분만 M.7 연결 확인으로 대신한다(2026-12-23 예외, DEC-187). 정상 MCP 호출과 Refresh 에는 적용하지 않는다(재로그인·재동의 요구 없음). 8시간 재동의 생략(A안)은 V0.1 에서 새 `/authorize` 에 적용하지 않는다. 인증과 동의를 분리해 유효 동의를 재사용하는 B안은 향후 UX 과제다.
 
 **로그인 Bridge 확정 API(MUST, G2).**
-- **경로·메서드.** `POST /api/v1/auth/dev-ai/consent/confirm`(Core). Identity 로그인 세션의 Bearer 토큰이 필요하다(토큰 출처는 §10.2.b 와 같다). Core 의 기존 CSRF 검증과 G4 확인 토큰, Origin 정확 일치를 함께 적용한다. Origin 은 `DEV_AI_FE_ORIGIN` 하나(동의 화면 FE 의 origin, 설정값, wildcard 금지)다. 동의 화면은 Owner Q2 결정(기존 oh-my-ai-fe 재사용)에 따라 FE 가 띄우므로 동의 화면과 확정 API 의 Origin 이 같은 변수로 맞춰진다.
+- **경로·메서드.** `POST /api/v1/auth/dev-ai/consent/confirm`(Core). Identity 로그인 세션의 Bearer 토큰이 필요하다(토큰 출처는 §10.2.b 와 같다. 출처는 Dev AI Access JWT, §10.2.b 개정). Core 의 기존 CSRF 검증과 G4 확인 토큰, Origin 정확 일치를 함께 적용한다. Origin 은 `DEV_AI_FE_ORIGIN` 하나(동의 화면 FE 의 origin, 설정값, wildcard 금지)다. 동의 화면은 Owner Q2 결정(기존 oh-my-ai-fe 재사용)에 따라 FE 가 띄우므로 동의 화면과 확정 API 의 Origin 이 같은 변수로 맞춰진다.
 - **요청 JSON.** `{"clientId", "interactionUid", "bindingHash", "consentToken"}`. 형식은 G3·G4 와 같다. 그 밖의 필드는 거부한다. `accountId` 는 본문에서 받지 않는다(Bearer 에서 확정).
-- **처리(한 번의 POST).** (1) Bearer 인증과 `accountId` 확정. (2) `account_status = ACTIVE` 와 `devAiAccess = GRANTED` 확인(§10.2 2단계, §3.10). (3) G4 토큰 검증과 소비. (4) 핸드오프 PutItem: `{nonceHash, accountId, bindingHash, clientId, purpose = login_bridge, consentedAt = t, createdAt = t, expiresAt = t + 60, ttl}`(`t` 는 Core 서버 시계의 한 값, G1), 조건 `attribute_not_exists(nonceHash)`. Core 는 `Consent#` 를 쓰지 않는다. (5) 응답.
+- **처리(한 번의 POST).** (1) Bearer 인증과 `accountId` 확정. (2) `account_status = ACTIVE` 와 `devAiAccess = GRANTED` 확인(§10.2 2단계, §3.10). 이어서 `revokedAfter`와 `mcpRevokedAfter`(P.6), 최근 로그인(Google 은 연결 확인)을 확인한다(부록 M.3·M.7). (3) G4 토큰 검증과 소비. (4) 핸드오프 PutItem: `{nonceHash, accountId, bindingHash, clientId, purpose = login_bridge, consentedAt = t, createdAt = t, expiresAt = t + 60, ttl}`(`t` 는 Core 서버 시계의 한 값, G1), 조건 `attribute_not_exists(nonceHash)`. Core 는 `Consent#` 를 쓰지 않는다. (5) 응답.
 - **응답 200.** `{"nonce": "<base64url 32바이트>", "expiresAt": <epoch seconds>}`. 브라우저는 이 nonce 로 `{OAUTH_HOST}/oauth/login/callback?nonce=…` 로 이동한다(§10.2 3단계). nonce 는 응답 본문에만 나오며 로그에 남기지 않는다.
 - **오류 코드.** 외부 응답 본문은 `{"error": "<코드>"}` 만 준다. 상세 사유는 내부 로그에만 남기고 nonce·토큰·bindingHash 원문은 남기지 않는다.
 
@@ -1464,8 +1628,9 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 |---|---|---|
 | 400 | `INVALID_REQUEST` | 형식 위반, 알 수 없는 필드 포함 |
 | 401 | `UNAUTHENTICATED` | Bearer 없음·무효 |
-| 403 | `DEV_AI_NOT_GRANTED` | 계정이 ACTIVE 가 아니거나, `devAiAccess` 가 `REVOKED` 또는 없음 |
+| 403 | `DEV_AI_NOT_GRANTED` | 계정이 ACTIVE 가 아니거나, `devAiAccess` 가 `REVOKED` 또는 없음. 이 확정 API 의 응답이며 비밀번호 로그인에는 쓰지 않는다(DEC-184, §3.10.a) |
 | 403 | `CSRF_INVALID` | Origin 불일치, G4 토큰 없음·불일치·재사용 |
+| 403 | `RECENT_LOGIN_REQUIRED` | 비밀번호 로그인의 최근 로그인 확인 실패, 또는 Google 로그인의 연결 확인 실패. 동의 토큰은 소비하지 않는다(부록 M.3·M.7) |
 | 409 | `APPROVAL_PENDING` | 계정은 ACTIVE 이나 Dev AI 승인 절차 중(§3.10 에 있는 값만 쓴다. 매핑은 구현 PR 확인) |
 | 410 | `EXPIRED` | interaction 또는 확인 토큰 만료, 이미 consume 된 interaction |
 | 503 | (코드 없음) | Wake. 기존 Wake 경로로 READY 를 기다린 뒤 같은 확정 요청을 다시 보낸다 |
@@ -1488,7 +1653,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 - **검증.** G2 호출마다 Origin 이 `DEV_AI_FE_ORIGIN`(설정값, 정확 일치, wildcard 금지)과 같고, 토큰의 세션·interaction·clientId 가 일치하며, 만료 전이고 미소비일 때만 통과한다. 하나라도 실패하면 `CSRF_INVALID`, 만료면 `EXPIRED`.
 - **시험.** 차단 시험 (1)에 포함한다(아래 담당 매핑).
 
-**동의 유효성 계약 (MUST, DEC-138·139·140·141 채택).** (a) 동의 재사용 상한은 `consentedAt` 기준 8시간이다. 상한이 지난 동의로는 인가하지 않고 새로 동의를 받는다. (b) 만료된 동의로는 인가할 수 없다. (c) 연결을 해제한 뒤 기존 동의를 재사용할 수 없고, 다시 연결하면 새로 동의한다. (d) 동의 기록 보관 TTL(`consentedAt + 8시간 + 90일 + 10초`)은 동의 유효성 판단에 쓰지 않는다. (e) 기존 refresh 수명(§4.2)은 바꾸지 않는다. (f) Consent 기록은 PutItem 없이 쓴다. 동의 세대 갱신은 에폭 증가와 **하나의 원자적 쓰기**로 함께 성공하거나 함께 실패한다(§10.2.c-4 세대 전환 불변식, 쓰기 방식은 단일 항목 조건부 Update 또는 다항목 트랜잭션 중 구현이 정한다). 조건은 세 가지를 모두 만족해야 한다(AND). 세 조건 모두 DynamoDB 에 이미 저장된 속성이 아니라 **새로 들어온 동의값 `:new`(이번 핸드오프의 `consentedAt`)** 를 기준으로 검사한다. (f1) `(attribute_not_exists(consentedAt) OR consentedAt < :new)`. (f2) `(attribute_not_exists(disconnectedAt) OR disconnectedAt < :new)`. 저장된 `disconnectedAt` 에는 이미 O-2 가 더해져 있으므로(아래 (h)) 판정 때 O-2 를 다시 더하지 않는다. 즉 (f2)는 `:new > 해제 시각 + O-2` 와 같다. (f3) `:lower < :new`, 여기서 `:lower = now − 70초`(= 60초 + O-2, `now` 는 이 시도를 보내기 직전의 OAuth 시계). 정확히 70초(`now − :new = 70초`)는 거부한다. DynamoDB 조건식은 산술을 쓰지 않으므로 `:lower` 는 OAuth 코드에서 계산해 상수로 넣는다(조건식에서는 저장 속성이 아닌 `:new` 와 `:lower` 두 상수의 비교이므로, 구현은 이 검사를 요청 전 코드 검사로 하고 조건식에는 (f1)·(f2)만 둘 수 있다. 결과는 같다). 동작은 `consentedAt = :new`, `clientId`, `consentRef = :ref`(이번 핸드오프 nonce 해시, 멱등 판정용) 등 동의 필드와 `ttl = :new + 8시간 + 90일 + 10초` 를 SET 하고 `disconnectedAt` 은 SET 하지 않아 기존 값이 보존된다. 같은 값(`consentedAt = :new`)이면 조건 실패다. 애플리케이션 경로에서 삭제하지 않는다. **재동의 `ttl` SET 과 마커 보존 하한(MUST, MAJOR-01).** 마커가 있는 레코드에서 (f)가 커밋되면 (f2) 때문에 `:new > t + O-2` 이므로 새 `ttl = :new + 8시간 + 90일 + 10초 > t + O-2 + 8시간 + 90일 + 10초` 이다. 전제 P1 의 상한 `W_max < 8시간 + 90일 + 10초 − 80초` 가 성립하면 이 값은 마커 보존 하한 `t + 80초 + W_max` 보다 크므로, (f)의 `ttl` SET 은 `max` 연산 없이도 하한을 줄이지 못한다. 상한을 보장할 수 없으면 이 논증은 성립하지 않으며 연결 해제·④a 활성화 차단(P1)과 Owner 재검토 조건을 유지한다. **쓰기 지연과 재시도(MUST).** (f3) 신선도 검사 시각과 DynamoDB 가 쓰기를 실제 적용하는 시각 사이에는 지연 W 가 있다(Lambda 정지, SDK 자동 재시도, 네트워크). SDK 자동 재시도는 처음 계산한 `:lower` 를 그대로 다시 보내므로 W 에 포함된다. 클라이언트 타임아웃이 났다고 DB 쓰기가 중단됐다고 가정하지 않는다(타임아웃 뒤에도 적용될 수 있다). **W 정의(MUST).** W 는 (f3) 신선도 검사(`:lower` 계산) 시각부터 DynamoDB 가 그 쓰기를 커밋하는 시각까지의 최대 지연이다(아래에서 `W_write`). **W 안전 예산(MUST, D-M01).** Owner 확정 공식 `:floor = :t + 80초 + W_max` 는 바꾸지 않는다. 그 안의 `W_max` 는 지연 쓰기 상한만이 아니라 `W_max = W_write 상한 + ε_ttl + m` 으로 정의한다. `ε_ttl` 은 DynamoDB TTL 삭제 기준 시계가 OAuth 시계보다 앞설 수 있는 절대 오차 상한, `m ≥ 0` 은 여유다. 80초는 신선도 70초와 Core·OAuth 상대 오차 O-2 만 덮고 `ε_ttl` 은 덮지 않으므로 이 항을 `W_max` 안에 둔다. 그러면 TTL 삭제가 가능한 시각(OAuth 시계)은 `:floor − ε_ttl ≥ t + 80초 + W_write 상한 + m` 이고, 지연 동의 커밋(`< t + 80초 + W_write 상한`)보다 늦다. 반례(TTL 시계 10초 빠름, `W_write` 1200초)는 `W_max ≥ 1210초 + m` 이어야 막힌다. `W_write`·`m` 의 측정·검증은 P1, `ε_ttl` 은 P2 활성화 차단 조건이다(§10.2.a). Consent 쓰기는 SDK 자동 재시도를 끄고(시도 1회) 앱 수준 재시도는 `:lower` 를 다시 계산한 새 시도로 한다. DynamoDB 조건식은 서버 시각을 읽지 못하므로 쓰기 쪽에서 W 상한을 강제할 수단은 기존 인프라에 없다. 따라서 W 상한(`W_max`)은 **검증할 수 없는 전제**이며, 클라이언트 타임아웃이나 관측된 최대 지연은 그 증명이 아니다. `W_max` 값과 근거의 정본은 이 계약의 §10.2.a P1 한 곳이며(구현 PR 은 측정 증거만 낸다, D-m01), 이 전제는 ④a 활성화 차단 조건이다(§10.2.a 활성화 차단 전제 P1, §17.7.b A절 ④a 행). 안전성은 tombstone 에서는 90일 이상의 마커 수명, 기존 레코드에서는 (h)의 최소 연장(`t + 80초 + W_max`)에 기댄다. 타임아웃 뒤 결과는 아래 (i) 재조회로만 판정한다. (g) Core 의 oauth-state 권한은 0 이다(§17.3). (h) 연결 해제도 하나의 원자적 쓰기로 한다. 에폭 증가(ClientEpoch#)와 마커(Consent#)는 단일 항목 조건부 Update 또는 다항목 트랜잭션으로 함께 성공하거나 함께 실패한다(§10.2.c-4 세대 전환 불변식). 값: `:d = :t + O-2`, `:floor = :t + 80초 + W_max`, `:tombTtl = :t + 8시간 + 90일 + 10초`(`:t` 는 OAuth 시계의 해제 시각). O-2 는 마커를 만들 때 한 번만 더한다(mcpRevokedAfter 와 같은 규칙). 최초 해제 시각 `:t`(따라서 `:d`)는 신뢰된 서버(OAuth Lambda)가 생성하고 클라이언트 값을 받지 않는다. **해제 식별(MUST, D-M02).** 두 경로를 구분한다. (a) 같은 해제의 재전송·분기 재선택·`RevokeRetry`·부분 실패 복구는 기존 `:d` 를 보존한다(새로 계산하지 않는다). 같은 해제임은 호출자가 **첫 요청 전에** 만든 멱등 키 `disconnectKey`(S, 불투명 난수)로 식별한다. 서버는 인증된 `accountId`·`clientId` 범위에서 `disconnectKey` 를 서버 발급 `disconnectId`·`:d` 와 묶어 저장하고(§17.2.c), 같은 범위에서 같은 키가 다시 오면 저장된 `:d` 를 쓴다. 따라서 최초 응답이 통째로 유실돼도 재전송은 같은 해제다. 경로는 둘로 정한다. (a-1) `/connect` UI 해제: `disconnectKey` 필수이며, 키가 없는 UI 해제는 거부한다. 새 키를 가진 요청만 새 `:d` 를 만든다. (b) 표준 토큰 폐기(RFC 7009 `/revoke`)는 **§10.2.d** 를 따른다(RPL-448, Owner 결정 2026-12-17로 제시 토큰 1개에서 회전 사슬 단위로 개정). 동의는 바꾸지 않으며, 시각 기준(`:d`)을 쓰지 않고, 다른 Family 는 폐기하지 않는다. 불변식: (i) 키·ID 는 권한이 아니며 인증된 `accountId`·`clientId` 와 결합해서만 쓴다(다른 범위의 키는 거부). (ii) **키 매핑 최초 확정(MUST, DC2-M01).** 같은 `(accountId, clientId, disconnectKey)` 에 대해 `disconnectId`·`:d` 의 최초 확정은 조건부 쓰기(`attribute_not_exists`)로 원자적으로 정확히 한 번만 성공한다. 경쟁에서 진 요청은 확정된 매핑을 ConsistentRead 로 다시 읽어 그 `disconnectId`·`:d` 를 쓴다. 매핑이 없을 때 처음 보는 키인지 보존 기간이 지나 사라진 키인지 구분할 수 없으면 신규 해제로 처리하지 않고 거부한다(fail-closed). 매핑 확정은 (h1)–(h3) 마커 갱신의 선행 조건이며, 마커 쓰기는 확정된 `disconnectId`·`:d` 를 마커와 함께 같은 원자적 쓰기에서 기록한다(부분 실패여도 둘은 따로 남지 않는다). 매핑 확정이 확인되지 않았으면 마커 기록이 성공했어도 성공을 반환하지 않는다. 매핑 저장 위치는 P3 연결 범위다. (iii) 동시 요청이나 Consent 의 마지막 ID 교체가 있어도 저장된 키 매핑으로 판정하며 새 해제로 바꾸지 않는다. (iv) 식별할 수 없으면(저장 매핑을 읽지 못함, 범위 불일치) 거부하거나 상태 확인을 요구하고, 자동으로 새 해제로 처리하지 않는다(fail-closed). 반례(Family A 해제 → 최초 응답 전체 유실 → 재동의로 Family B → 같은 `disconnectKey` 로 옛 해제 재전송)는 (a)로 처리되어 `consentedAt <= :d_A` 만 폐기하고 B(`consentedAt > :d_A`)를 보존한다. 마커 TTL 만료나 표식 부재 뒤에도 기존 해제 범위와 폐기 완료를 확인하는 경로는 P3 범위다. 해제 interaction·쿠키가 사라진 뒤의 재시도는 §10.2.b 의 재시작 경로(새 interaction·쿠키·Handoff, 같은 `disconnectKey`)를 따르고, 매핑 확인 불가는 성공이 아니라 미완료다. 결과 `ttl` 은 기존 레코드면 `max(기존 ttl, :floor)`, 레코드가 없으면 `consentedAt` 없는 tombstone 의 `:tombTtl` 이다(Owner 결정 2026-12-14, DEC-139 보강). 기존 보관 기간은 줄이지 않고, 늘리는 폭은 필요한 최소(`:floor` 까지)로 한정한다. DynamoDB 에는 `max` 함수가 없으므로 공통 마커 조건 `M = (attribute_not_exists(disconnectedAt) OR disconnectedAt < :d)` 에 `ttl` 비교를 붙인 세 분기 중 하나를 원자적 쓰기 1회로 실행한다. 분기는 쓰기 전에 읽어서 고른다. (h1) `M AND attribute_exists(ttl) AND ttl >= :floor` → `SET disconnectedAt = :d`. (h2) `M AND attribute_exists(ttl) AND ttl < :floor` → `SET disconnectedAt = :d, ttl = :floor`. (h3) `M AND attribute_not_exists(ttl)` → `SET disconnectedAt = :d, ttl = :tombTtl`(tombstone). 각 분기는 쓰기 전에 읽은 값을 조건식에 넣어 비교와 갱신이 원자적으로 커밋되므로, 커밋된 결과는 항상 그 시점 `ttl` 기준의 `max` 다. (h1)–(h3) 은 위 해제 식별 (ii)의 키 매핑 확정 뒤에만 실행하고, 각 분기의 SET 에 확정된 `disconnectId` 를 함께 넣는다. 분기는 쓰기 전 읽기로 고르고, 조건 실패 시 다시 읽어 분기를 다시 고른다. 다른 쓰기는 `ttl` 을 줄이지 않으므로(Consent 기록은 `:new + 8시간 + 90일 + 10초` 로 늘리기만 한다) 분기 재선택 횟수는 보장하지 않고 안전한 재시도 상한을 3회로 둔다. 상한을 넘으면 마커 단계는 미정(unsettled) 실패로 반환한다(성공 아님, 재요청 대상). 분기 사이에 DynamoDB TTL 삭제가 끼어들어 레코드가 사라지는 경합은 배제할 수 없으며, 이 경우에도 다음 분기((h3) tombstone)로 다시 고르거나 상한 초과 실패로 끝난다. 마커 조건 `M` 은 새로 저장할 마커값과 같은 기준의 단조 증가다. 조건 실패(저장된 마커가 `:d` 이상)는 이미 같거나 더 늦은 해제 마커가 있다는 뜻이므로 마커 단계는 **멱등 성공**으로 본다(연속 해제, 시계 역전 모두 마커가 줄어들지 않는다). 해제 전체의 성공 판정은 §10.2.a 의 Family 폐기 완료까지 포함한다. (i) Consent 쓰기 조건 실패와 타임아웃은 ConsistentRead 로 레코드를 다시 읽어 구분한다. `consentRef = :ref` 이고 `consentedAt = :new` 이며 `disconnectedAt` 이 없거나 `< :new` 이면 이번 시도(또는 앞선 같은 시도)가 이미 적용된 **멱등 성공**이다. 그 밖은 **실제 실패**("새 동의 기록 안 됨")로 반환하고 grant 를 발급하지 않는다. 읽기 실패는 실제 실패로 본다(fail-closed). (j) `consentedAt` 이 없는 레코드(tombstone)는 유효한 동의가 아니다. 근거: 보안 불변식 정합화, oh-my-ai#450 외부 검수 M-01, Owner 결정 2026-12-11 "#98에 반영 후 병합", RPL-447 외부 검수 잔여 MAJOR-01·03·04·05. 재동의 경로는 §10.2.c(RC-11·RC-12, 10.2.c-2·10.2.c-3)가 우선한다.
+**동의 유효성 계약 (MUST, DEC-138·139·140·141 채택).** (a) 동의 재사용 상한은 `consentedAt` 기준 8시간이다. 상한이 지난 동의로는 인가하지 않고 새로 동의를 받는다. (b) 만료된 동의로는 인가할 수 없다. (c) 연결을 해제한 뒤 기존 동의를 재사용할 수 없고, 다시 연결하면 새로 동의한다. (d) 동의 기록 보관 TTL(`consentedAt + 8시간 + 90일 + 10초`)은 동의 유효성 판단에 쓰지 않는다. (e) 기존 refresh 수명(§4.2)은 바꾸지 않는다. (f) Consent 기록은 PutItem 없이 쓴다. 동의 세대 갱신은 에폭 증가와 **하나의 원자적 쓰기**로 함께 성공하거나 함께 실패한다(§10.2.c-4 세대 전환 불변식, 쓰기 방식은 단일 항목 조건부 Update 또는 다항목 트랜잭션 중 구현이 정한다). 조건은 세 가지를 모두 만족해야 한다(AND). 세 조건 모두 DynamoDB 에 이미 저장된 속성이 아니라 **새로 들어온 동의값 `:new`(이번 핸드오프의 `consentedAt`)** 를 기준으로 검사한다. (f1) `(attribute_not_exists(consentedAt) OR consentedAt < :new)`. (f2) `(attribute_not_exists(disconnectedAt) OR disconnectedAt < :new)`. 저장된 `disconnectedAt` 에는 이미 O-2 가 더해져 있으므로(아래 (h)) 판정 때 O-2 를 다시 더하지 않는다. 즉 (f2)는 `:new > 해제 시각 + O-2` 와 같다. (f3) `:lower < :new`, 여기서 `:lower = now − 70초`(= 60초 + O-2, `now` 는 이 시도를 보내기 직전의 OAuth 시계). 정확히 70초(`now − :new = 70초`)는 거부한다. DynamoDB 조건식은 산술을 쓰지 않으므로 `:lower` 는 OAuth 코드에서 계산해 상수로 넣는다(조건식에서는 저장 속성이 아닌 `:new` 와 `:lower` 두 상수의 비교이므로, 구현은 이 검사를 요청 전 코드 검사로 하고 조건식에는 (f1)·(f2)만 둘 수 있다. 결과는 같다). 동작은 `consentedAt = :new`, `clientId`, `consentRef = :ref`(이번 핸드오프 nonce 해시, 멱등 판정용) 등 동의 필드와 `ttl = :new + 8시간 + 90일 + 10초` 를 SET 하고 `disconnectedAt` 은 SET 하지 않아 기존 값이 보존된다. 같은 값(`consentedAt = :new`)이면 조건 실패다. 애플리케이션 경로에서 삭제하지 않는다. **재동의 `ttl` SET 과 마커 보존 하한(MUST, MAJOR-01).** 마커가 있는 레코드에서 (f)가 커밋되면 (f2) 때문에 `:new > t + O-2` 이므로 새 `ttl = :new + 8시간 + 90일 + 10초 > t + O-2 + 8시간 + 90일 + 10초` 이다. 전제 P1 의 상한 `W_max < 8시간 + 90일 + 10초 − 80초` 가 성립하면 이 값은 마커 보존 하한 `t + 80초 + W_max` 보다 크므로, (f)의 `ttl` SET 은 `max` 연산 없이도 하한을 줄이지 못한다. 상한을 보장할 수 없으면 이 논증은 성립하지 않으며 연결 해제·④a 활성화 차단(P1)과 Owner 재검토 조건을 유지한다. **쓰기 지연과 재시도(MUST).** (f3) 신선도 검사 시각과 DynamoDB 가 쓰기를 실제 적용하는 시각 사이에는 지연 W 가 있다(Lambda 정지, SDK 자동 재시도, 네트워크). SDK 자동 재시도는 처음 계산한 `:lower` 를 그대로 다시 보내므로 W 에 포함된다. 클라이언트 타임아웃이 났다고 DB 쓰기가 중단됐다고 가정하지 않는다(타임아웃 뒤에도 적용될 수 있다). **W 정의(MUST).** W 는 (f3) 신선도 검사(`:lower` 계산) 시각부터 DynamoDB 가 그 쓰기를 커밋하는 시각까지의 최대 지연이다(아래에서 `W_write`). **W 안전 예산(MUST, D-M01).** Owner 확정 공식 `:floor = :t + 80초 + W_max` 는 바꾸지 않는다. 그 안의 `W_max` 는 지연 쓰기 상한만이 아니라 `W_max = W_write 상한 + ε_ttl + m` 으로 정의한다. `ε_ttl` 은 DynamoDB TTL 삭제 기준 시계가 OAuth 시계보다 앞설 수 있는 절대 오차 상한, `m ≥ 0` 은 여유다. 80초는 신선도 70초와 Core·OAuth 상대 오차 O-2 만 덮고 `ε_ttl` 은 덮지 않으므로 이 항을 `W_max` 안에 둔다. 그러면 TTL 삭제가 가능한 시각(OAuth 시계)은 `:floor − ε_ttl ≥ t + 80초 + W_write 상한 + m` 이고, 지연 동의 커밋(`< t + 80초 + W_write 상한`)보다 늦다. 반례(TTL 시계 10초 빠름, `W_write` 1200초)는 `W_max ≥ 1210초 + m` 이어야 막힌다. `W_write`·`m` 의 측정·검증은 P1, `ε_ttl` 은 P2 활성화 차단 조건이다(§10.2.a). Consent 쓰기는 SDK 자동 재시도를 끄고(시도 1회) 앱 수준 재시도는 `:lower` 를 다시 계산한 새 시도로 한다. DynamoDB 조건식은 서버 시각을 읽지 못하므로 쓰기 쪽에서 W 상한을 강제할 수단은 기존 인프라에 없다. 따라서 W 상한(`W_max`)은 **검증할 수 없는 전제**이며, 클라이언트 타임아웃이나 관측된 최대 지연은 그 증명이 아니다. `W_max` 값과 근거의 정본은 이 계약의 §10.2.a P1 한 곳이며(구현 PR 은 측정 증거만 낸다, D-m01), 이 전제는 ④a 활성화 차단 조건이다(§10.2.a 활성화 차단 전제 P1, §17.7.b A절 ④a 행). 안전성은 tombstone 에서는 90일 이상의 마커 수명, 기존 레코드에서는 (h)의 최소 연장(`t + 80초 + W_max`)에 기댄다. 타임아웃 뒤 결과는 아래 (i) 재조회로만 판정한다. (g) Core 의 oauth-state 권한은 0 이다(§17.3). (h) 연결 해제도 하나의 원자적 쓰기로 한다. 에폭 증가(ClientEpoch#)와 마커(Consent#)는 단일 항목 조건부 Update 또는 다항목 트랜잭션으로 함께 성공하거나 함께 실패한다(§10.2.c-4 세대 전환 불변식). 값: `:d = :t + O-2`, `:floor = :t + 80초 + W_max`, `:tombTtl = :t + 8시간 + 90일 + 10초`(`:t` 는 OAuth 시계의 해제 시각). O-2 는 마커를 만들 때 한 번만 더한다(mcpRevokedAfter 와 같은 규칙). 최초 해제 시각 `:t`(따라서 `:d`)는 신뢰된 서버(OAuth Lambda)가 생성하고 클라이언트 값을 받지 않는다. **해제 식별(MUST, D-M02).** 두 경로를 구분한다. (a) 같은 해제의 재전송·분기 재선택·`RevokeRetry`·부분 실패 복구는 기존 `:d` 를 보존한다(새로 계산하지 않는다). 같은 해제임은 호출자가 **첫 요청 전에** 만든 멱등 키 `disconnectKey`(S, 불투명 난수)로 식별한다. 서버는 인증된 `accountId`·`clientId` 범위에서 `disconnectKey` 를 서버 발급 `disconnectId`·`:d` 와 묶어 저장하고(§17.2.c), 같은 범위에서 같은 키가 다시 오면 저장된 `:d` 를 쓴다. 따라서 최초 응답이 통째로 유실돼도 재전송은 같은 해제다. 경로는 둘로 정한다. (a-1) `/connect` UI 해제: `disconnectKey` 필수이며, 키가 없는 UI 해제는 거부한다. 새 키를 가진 요청만 새 `:d` 를 만든다. (b) 표준 토큰 폐기(RFC 7009 `/revoke`)는 **§10.2.d** 를 따른다(RPL-448, Owner 결정 2026-12-17로 제시 토큰 1개에서 회전 사슬 단위로 개정). 동의는 바꾸지 않으며, 시각 기준(`:d`)을 쓰지 않고, 다른 Family 는 폐기하지 않는다. 불변식: (i) 키·ID 는 권한이 아니며 인증된 `accountId`·`clientId` 와 결합해서만 쓴다(다른 범위의 키는 거부). (ii) **키 매핑 최초 확정(MUST, DC2-M01).** 같은 `(accountId, clientId, disconnectKey)` 에 대해 `disconnectId`·`:d` 의 최초 확정은 조건부 쓰기(`attribute_not_exists`)로 원자적으로 정확히 한 번만 성공한다. 경쟁에서 진 요청은 확정된 매핑을 ConsistentRead 로 다시 읽어 그 `disconnectId`·`:d` 를 쓴다. 매핑이 없을 때 처음 보는 키인지 보존 기간이 지나 사라진 키인지 구분할 수 없으면 신규 해제로 처리하지 않고 거부한다(fail-closed). 매핑 확정은 (h1)–(h3) 마커 갱신의 선행 조건이며, 마커 쓰기는 확정된 `disconnectId`·`:d` 를 마커와 함께 같은 원자적 쓰기에서 기록한다(부분 실패여도 둘은 따로 남지 않는다). 매핑 확정이 확인되지 않았으면 마커 기록이 성공했어도 성공을 반환하지 않는다. 매핑 저장 위치는 P3 연결 범위다. (iii) 동시 요청이나 Consent 의 마지막 ID 교체가 있어도 저장된 키 매핑으로 판정하며 새 해제로 바꾸지 않는다. (iv) 식별할 수 없으면(저장 매핑을 읽지 못함, 범위 불일치) 거부하거나 상태 확인을 요구하고, 자동으로 새 해제로 처리하지 않는다(fail-closed). 반례(Family A 해제 → 최초 응답 전체 유실 → 재동의로 Family B → 같은 `disconnectKey` 로 옛 해제 재전송)는 (a)로 처리되어 `consentedAt <= :d_A` 만 폐기하고 B(`consentedAt > :d_A`)를 보존한다. 마커 TTL 만료나 표식 부재 뒤에도 기존 해제 범위와 폐기 완료를 확인하는 경로는 P3 범위다. 해제 interaction·쿠키가 사라진 뒤의 재시도는 §10.2.b 의 재시작 경로(새 interaction·쿠키·Handoff, 같은 `disconnectKey`)를 따르고, 매핑 확인 불가는 성공이 아니라 미완료다. 결과 `ttl` 은 기존 레코드면 `max(기존 ttl, :floor)`, 레코드가 없으면 `consentedAt` 없는 tombstone 의 `:tombTtl` 이다(Owner 결정 2026-12-14, DEC-139 보강). 기존 보관 기간은 줄이지 않고, 늘리는 폭은 필요한 최소(`:floor` 까지)로 한정한다. DynamoDB 에는 `max` 함수가 없으므로 공통 마커 조건 `M = (attribute_not_exists(disconnectedAt) OR disconnectedAt < :d)` 에 `ttl` 비교를 붙인 세 분기 중 하나를 원자적 쓰기 1회로 실행한다. 분기는 쓰기 전에 읽어서 고른다. (h1) `M AND attribute_exists(ttl) AND ttl >= :floor` → `SET disconnectedAt = :d`. (h2) `M AND attribute_exists(ttl) AND ttl < :floor` → `SET disconnectedAt = :d, ttl = :floor`. (h3) `M AND attribute_not_exists(ttl)` → `SET disconnectedAt = :d, ttl = :tombTtl`(tombstone). [DEC-183: `Consent#` 행 자체가 없을 때는 `attribute_not_exists(pk)` 와 발급 이력 `GrantHistory#` 의 부재도 조건에 넣고, 둘 다 성립할 때만 부재 확인 기록을 함께 쓴다. §10.2.a "부재 확인 기록"] 각 분기는 쓰기 전에 읽은 값을 조건식에 넣어 비교와 갱신이 원자적으로 커밋되므로, 커밋된 결과는 항상 그 시점 `ttl` 기준의 `max` 다. (h1)–(h3) 은 위 해제 식별 (ii)의 키 매핑 확정 뒤에만 실행하고, 각 분기의 SET 에 확정된 `disconnectId` 를 함께 넣는다. 분기는 쓰기 전 읽기로 고르고, 조건 실패 시 다시 읽어 분기를 다시 고른다. 다른 쓰기는 `ttl` 을 줄이지 않으므로(Consent 기록은 `:new + 8시간 + 90일 + 10초` 로 늘리기만 한다) 분기 재선택 횟수는 보장하지 않고 안전한 재시도 상한을 3회로 둔다. 상한을 넘으면 마커 단계는 미정(unsettled) 실패로 반환한다(성공 아님, 재요청 대상). 분기 사이에 DynamoDB TTL 삭제가 끼어들어 레코드가 사라지는 경합은 배제할 수 없으며, 이 경우에도 다음 분기((h3) tombstone)로 다시 고르거나 상한 초과 실패로 끝난다. 마커 조건 `M` 은 새로 저장할 마커값과 같은 기준의 단조 증가다. 조건 실패(저장된 마커가 `:d` 이상)는 이미 같거나 더 늦은 해제 마커가 있다는 뜻이므로 마커 단계는 **멱등 성공**으로 본다(연속 해제, 시계 역전 모두 마커가 줄어들지 않는다). 해제 전체의 성공 판정은 §10.2.a 의 Family 폐기 완료까지 포함한다. (i) Consent 쓰기 조건 실패와 타임아웃은 ConsistentRead 로 레코드를 다시 읽어 구분한다. `consentRef = :ref` 이고 `consentedAt = :new` 이며 `disconnectedAt` 이 없거나 `< :new` 이면 이번 시도(또는 앞선 같은 시도)가 이미 적용된 **멱등 성공**이다. 그 밖은 **실제 실패**("새 동의 기록 안 됨")로 반환하고 grant 를 발급하지 않는다. 읽기 실패는 실제 실패로 본다(fail-closed). (j) `consentedAt` 이 없는 레코드(tombstone)는 유효한 동의가 아니다. 근거: 보안 불변식 정합화, oh-my-ai#450 외부 검수 M-01, Owner 결정 2026-12-11 "#98에 반영 후 병합", RPL-447 외부 검수 잔여 MAJOR-01·03·04·05. 재동의 경로는 §10.2.c(RC-11·RC-12, 10.2.c-2·10.2.c-3)가 우선한다.
 
 **(k) 해제 마커 보존 불변식 (MAJOR-01, MAJOR-03, MAJOR-05).** 해제 시각 `t` 이전에 찍힌 동의(`consentedAt ≤ t`)는 해제 뒤 어떤 시점에도 기록되지 않는다. 이 보장은 레코드 TTL 을 줄이거나 늘려서 얻지 않고, 판정 규칙 (f2)·(f3)과 마커가 남는 기간으로 얻는다. (1) 마커가 남아 있는 동안 (f2)가 `:new ≤ t + O-2` 를 거부한다. (2) 마커는 tombstone 이면 `t + 8시간 + 90일 + 10초` 까지, 기존 레코드면 `ttl = max(DEC-139 보관 끝, t + 80초 + W_max)` 이며, 실제 삭제 가능 시각은 TTL 기준 시계 선행 오차 `ε_ttl` 만큼 이를 수 있으므로 OAuth 시계로 그 `ttl − ε_ttl` 이후까지 남는다((h)). (3) `:new ≤ t` 인 시도가 (f3)을 통과하려면 신선도 검사 시각이 `t + 70초` 보다 앞서야 하고(OAuth 시계 기준, δ ≤ O-2 전제에서 해제 시각과의 차이를 포함해 80초 이내), 커밋은 그로부터 실제 쓰기 지연 `W_write` 상한 안에 일어나므로 `t + 80초 + W_write 상한` 전에 커밋된다. 마커 레코드의 `ttl` 은 `t + 80초 + W_max` 이상이고 `W_max = W_write 상한 + ε_ttl + m` 이므로, TTL 기준 시계가 OAuth 시계보다 최대 `ε_ttl` 앞서도 TTL 삭제가 가능한 시각(OAuth 시계)은 `t + 80초 + W_write 상한 + m` 이후다. 따라서 그 커밋 시점에 마커가 남아 있고 (f2)가 거부한다. DynamoDB TTL 삭제 지연은 마커를 더 오래 남길 뿐이며 안전성은 이 지연에 기대지 않는다. 이 논증은 `W_max` 와 δ ≤ O-2 두 전제에 기대며, 둘 다 검증 전에는 ④a 활성화 차단 조건이다. **시계 전제(NOT_RUN).** Core 가 찍은 `consentedAt` 과 OAuth 시계의 차이 δ ≤ O-2 는 측정하지 않은 전제다. 실제 δ 와 쓰기 지연 W 의 측정은 ④a 제한 활성화 필수 증거다(§17.7.b A절 ④a 행, T8 (바)). 모든 경계는 엄격 부등호로 fail-closed 다(같은 값·경계값은 거부). 시계 역전: OAuth 시계가 O-2 보다 뒤로 가면 (f3) 하한이 낮아진다. 마커는 (h) 조건 때문에 줄어들지 않으므로 (f2)는 유지되지만, 마커가 없는 첫 동의의 신선도 판정은 약해진다(잔여 위험, 시계 감시 필요). **두 시계 위험의 구분(MAJOR-03).** (가) 서버 간 시계 오차 δ: Core 가 찍은 `consentedAt` 과 OAuth 시계의 차이다. O-2 가 흡수하며 전제 P2 의 `δ ≤ O-2` 로 다룬다. (나) 한 서버의 시간 역행·불연속: 같은 서버(OAuth Lambda 실행 환경 또는 Core)의 시계가 뒤로 가거나 건너뛰는 것이다. O-2 로 흡수하지 않으며 fail-closed 로 처리한다. OAuth 는 같은 실행 환경에서 직전에 관측한 시각보다 `now` 가 작거나(역행), 벽시계와 monotonic 경과 차이가 O-2 를 넘거나(불연속), 판독기가 오류를 내면 (f) Consent 기록과 (h) 해제 마커 기록·S3 동의 판정을 하지 않고 실제 실패로 반환한다. 동기화 상태를 직접 관측할 수 없다는 사실은 그 자체로 매 요청 거부 조건이 아니다. 요청 사이 벽시계 전진은 Lambda 동결·복원과 실제 시계 이상을 구분할 근거가 확보되기 전까지 단독 잠금 조건으로 쓰지 않는다. 이 경우 요청 사이 전진을 감지하지 못하는 한계가 남는다(#472 검증 기록에 명시). DEV 에서 Lambda 유휴 후 복귀 시 벽시계·monotonic 동작을 실측한다(NOT_RUN). Core 도 같은 조건에서 동의 확정(`consentedAt` 기록)을 거부한다. Lambda 콜드 스타트 뒤 첫 판정 전에는 기준점을 기록하고 같은 역행·불연속 검사를 하며, 기준점 기록이 통과하기 전에는 위 쓰기·판정을 하지 않는다. 실행 환경에서 NTP 동기화 상태를 직접 읽을 수 있는지는 **UNKNOWN** 이다. 그 결과는 보증으로 쓰지 않으며, δ ≤ O-2 와 ε_ttl 의 증명은 P2 Gate 가 맡는다(판독기 PASS 로 대체하지 않는다). P2 Gate 가 미증명이면 활성화는 차단된다. 관측된 최대 오차나 타임아웃, 판독 성공(판독기 PASS)은 δ·역행 부재·동기화 상태의 증명으로 쓰지 않는다. 시험 T8(동의 시각): consume 이 핸드오프 `consentedAt` 을 바꾸지 않고(덮어쓰기 금지), `Consent#` 에 같은 값이 저장되며, 확정 시각이 `createdAt` 과 같고 `consentedAt <= now + O-2`(O-2 = 10초, §5.5)를 통과하는지 확인한다. 시계 전제 δ 는 여기서 측정하지 않는다(NOT_RUN).
 
@@ -1521,14 +1686,64 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 | # | 전이 | 쓰기(조건) | 동의 유효성 | 연결 해제 상태 | 기록 보관 `ttl` | 토큰 폐기 |
 |---|---|---|---|---|---|---|
 | S1 | 동의 | Core 동의 확정 → 핸드오프(`consentedAt`) | 아직 없음 | 변화 없음 | 변화 없음 | 해당 없음 |
-| S2 | 기록 | (f) UpdateItem, `:new` 기준 (f1)(f2)(f3). 실패·타임아웃은 (i) 재조회 | 성공 시 유효 | 보존(SET 안 함) | `:new + 8h + 90d + 10s` | 해당 없음 |
-| S3 | Grant 발급 | grant 생성 TransactWriteItems 에 Consent `ConditionCheck`: `consentedAt` 존재, `consentedAt > :now − 8h`, `disconnectedAt` 없음 또는 `< consentedAt`, **`consentRef = :boundRef` 그리고 `consentedAt = :boundAt`**(인가 요청에 결합된 동의, 아래 동의 결합). 새 Grant 에 `consentedAt = :boundAt` 를 기록 | 확인만 | 확인만 | 변화 없음 | 새 Grant(그 동의의 Family) |
-| S4 | 연결 해제 | ① (h) 마커 UpdateItem → ② 해당 accountId+clientId 의 **해제 대상 Family**(Grant `consentedAt <= :d`) 전부 `revoked` 조건부 확정(조건에 `consentedAt <= :d` 포함, §17.2.c 보존 규칙) → ③ 토큰 정리 | 이후 무효((f2), S3 ConditionCheck) | `:d = t + O-2` | 기존 레코드 `max(기존 ttl, t + 80s + W_max)`((h1)·(h2), 단축 없음), 없으면 tombstone `t + 8h + 90d + 10s`((h3)) | ② 완료 전에는 성공 반환 금지 |
+| S2 | 기록 | (f) UpdateItem, `:new` 기준 (f1)(f2)(f3). 실패·타임아웃은 (i) 재조회. 행을 새로 만들 때 발급 이력이 있으면 그 Grant 목록을 이어받는다(DEC-183, 아래) | 성공 시 유효 | 보존(SET 안 함) | `:new + 8h + 90d + 10s` | 해당 없음 |
+| S3 | Grant 발급 | grant 생성 TransactWriteItems 에 Consent `ConditionCheck`: `consentedAt` 존재, `consentedAt > :now − 8h`, 같은 트랜잭션에서 상태 행의 `mcpRevokedAfter` 가 없거나 `:boundAt` 보다 작음, `disconnectedAt` 없음 또는 `< consentedAt`, **`consentRef = :boundRef` 그리고 `consentedAt = :boundAt`**(인가 요청에 결합된 동의, 아래 동의 결합). 새 Grant 에 `consentedAt = :boundAt` 를 기록. 같은 트랜잭션에서 발급 이력 `GrantHistory#` 를 쓴다(DEC-183, 아래) | 확인만 | 확인만 | 변화 없음 | 새 Grant(그 동의의 Family) |
+| S4 | 연결 해제 | ① (h) 마커 UpdateItem → ② 해당 accountId+clientId 의 **해제 대상 Family**(Grant `consentedAt <= :d`) 전부 `revoked` 조건부 확정(조건에 `consentedAt <= :d` 포함, §17.2.c 보존 규칙) → ③ 토큰 정리 | 이후 무효((f2), S3 ConditionCheck) | `:d = t + O-2` | 기존 레코드 `max(기존 ttl, t + 80s + W_max)`((h1)·(h2), 단축 없음), 없으면 tombstone `t + 8h + 90d + 10s`((h3)). 행 자체가 없고 발급 이력도 없으면 부재 확인 기록을 함께 쓴다(DEC-183, 아래) | ② 완료 전에는 성공 반환 금지. 부재 확인 기록이 유효하면 범위 안 유효한 Grant 없음으로 ② 를 충족한다(DEC-183) |
 | S5 | 폐기 실패 | ② 또는 ③ 실패 → 해당 grantId 로 연결 해제 사유 `RevokeRetry` 표식(`retryReason = disconnect`, `disconnectAt = :d`, `accountId`, `clientId`, `disconnectKey`, `disconnectId`, 폐기 확정 전 `ttl` 없음, §17.2.c). 재시도의 Grant 폐기 조건에도 `consentedAt <= :d`(경계값 포함) 를 넣는다, 해제 응답은 "진행 중"(성공 아님). 재요청은 ①부터 멱등 반복(외부 재전송은 같은 `disconnectKey`, 내부 복구는 `disconnectId` 기준) | 무효 유지 | 유지 | 불변 | `RevokeRetry` 자동 발견(§17.2.c.1)이 재시도 |
-| S6 | 재동의 | 새 핸드오프로 S2. `:new > t + O-2` 이고 신선해야 성공. **기본은 fail-closed**: 해당 accountId+clientId 의 기존 Family 논리적 폐기(`revoked` 확정)가 확인되기 전에는 재동의를 거부하고 "처리 중"을 응답한다(Q-447-1 결정됨 2026-12-14, 거부 유지). 판정은 두 상태를 구분한다. (가) 논리적 폐기 미완료(해제 범위 안 Grant 중 `revoked` 미확정이 있음): 거부하고 "처리 중". (나) 논리적 폐기 확인 뒤 물리적 토큰 정리 진행 중(표식이 남아 있어도 범위 안 Grant 가 모두 `revoked` 또는 없음): 재동의를 허용한다. 연결 해제 사유 `RevokeRetry` 표식은 (가)를 찾는 단서이며, 표식이 없다는 사실만으로 폐기 완료로 판단하지 않는다. 완료 확인 수단은 P3 에 남는다(UNKNOWN 이면 거부). 해제 직후(`:new ≤ t + O-2`) 동의는 실제 실패 → 클라이언트는 `/authorize` 부터 새 동의로 다시 시작 | 성공 시 유효 | 보존 | `:new + 8h + 90d + 10s` 로 갱신 | 이전 Grant 는 폐기된 채 남음(되살아나지 않음) |
+| S6 | 재동의 | 새 핸드오프로 S2. `:new > t + O-2` 이고 신선해야 성공. **기본은 fail-closed**: 해당 accountId+clientId 의 기존 Family 논리적 폐기(`revoked` 확정)가 확인되기 전에는 재동의를 거부하고 "처리 중"을 응답한다(Q-447-1 결정됨 2026-12-14, 거부 유지). 판정은 두 상태를 구분한다. (가) 논리적 폐기 미완료(해제 범위 안 Grant 중 `revoked` 미확정이 있음): 거부하고 "처리 중". (나) 논리적 폐기 확인 뒤 물리적 토큰 정리 진행 중(표식이 남아 있어도 범위 안 Grant 가 모두 `revoked` 또는 없음): 재동의를 허용한다. 연결 해제 사유 `RevokeRetry` 표식은 (가)를 찾는 단서이며, 표식이 없다는 사실만으로 폐기 완료로 판단하지 않는다. 부재 확인 기록이 유효한 해제 표시는 (나)로 본다. 기록이 없는 표시는 이 근거로 허용하지 않고 계속 거부한다(DEC-183, 아래). 완료 확인 수단은 P3 에 남는다(UNKNOWN 이면 거부). 해제 직후(`:new ≤ t + O-2`) 동의는 실제 실패 → 클라이언트는 `/authorize` 부터 새 동의로 다시 시작 | 성공 시 유효 | 보존 | `:new + 8h + 90d + 10s` 로 갱신 | 이전 Grant 는 폐기된 채 남음(되살아나지 않음) |
 | S7 | TTL 삭제 | DynamoDB TTL(시각 이후 임의 지연) | 판정에 쓰지 않음 | 마커 소멸 | 소멸 | 판정은 Grant·토큰 레코드(§4.7) |
 
 **Family 논리적 폐기 완료 (MUST, MAJOR-04).** 연결 해제의 성공은 S4 ①(마커 기록)과 ②(그 accountId+clientId 의 Grant 중 `consentedAt <= :d`(해제 시각 이하) 인 해제 범위 Grant(`consentedAt` 이 없는 Grant 포함, §17.2.c) 전부 `revoked=true` 또는 Grant 없음 확인)를 모두 충족할 때만 반환한다. 하나라도 실패하거나 결과를 모르면 성공을 반환하지 않고, 실패한 grantId 는 기존 `RevokeRetry` 계약(§17.2.c, §17.2.c.1 (a)–(h))으로 넘긴다. 토큰 레코드 정리(③)는 `RevokeRetry` 가 마칠 수 있다. 검증 3단계(§4.7)가 Grant `revoked` 를 보므로 정리가 늦어도 새 요청은 거부된다. 해제 대상 Grant 를 찾는 열거 경로는 **UNKNOWN** 이다(새 인덱스는 이 범위 밖, 강한 일관성 필요). 열거 경로와 해제 진입점이 정해지기 전에는 연결 해제 기능을 켜지 않는다(진입점은 미확정, §17.7.b F절).
+
+> **[개정 RPL-619 · DEC-183 · 2026-12-22 Owner 수정 방향 승인 · 발효는 main 병합 때(DEC-179)] 해제 표시의 부재 확인 기록과 Grant 발급 이력, 목록 이어받기 (S2·S3·S4·S6).** 목적은 연결 해제 뒤 재연결 문제를 고치는 것이다. 연결한 적이 없는 계정도 해제 뒤 정상으로 연결할 수 있어야 한다.
+> - **쓰기(MUST).** S4 ① 의 원자적 쓰기에서 `Consent#` 행이 없으면 두 가지를 같은 트랜잭션의 조건으로 건다. `Consent#` 의 `attribute_not_exists(pk)` 와, 같은 (accountId, clientId) 의 Grant 발급 이력(`GrantHistory#`, 아래)의 `attribute_not_exists(pk)` 다. 두 조건이 모두 성립한 쓰기에서만 그 사실(부재 확인 기록)을 해제 표시에 남긴다. 부재 확인 기록의 속성 이름은 구현 PR 이 정한다. 쓰기 전 읽기 결과만으로 기록하지 않는다(MUST NOT).
+> - **Grant 발급 이력(MUST, 항목 이름은 작성자 제안).** 동의 기록만 사라지고 Grant 가 남은 상태를 가려내기 위한 항목이다. 정의는 다음과 같다.
+>   - 위치: Grant 와 같은 테이블(`oauth-state`, 구현의 토큰 테이블). 동의 테이블을 따로 두더라도 Grant 쪽에 둔다.
+>   - 키: `pk = GrantHistory#<accountId>#<clientId>`. 구성 값에 `#` 이 있으면 거부한다(`Consent#` 키와 같은 규칙).
+>   - 속성: `model = "GrantHistory"`, `accountId`, `clientId`, `grants`, `version`, `ttl`(숫자, epoch 초). 최상위 `grantId`·`uid` 등 인덱스 키 속성은 넣지 않는다.
+>   - `ttl`: 그 쌍으로 발급된 Grant 의 `ttl` 중 가장 늦은 값 이상이다. Grant 의 `ttl` 은 `expiresAt + O-2`(10초)다(§17.2). 줄이지 않는다(MUST NOT).
+>   - `grants`: 그 쌍으로 발급된 Grant 의 목록이다. 형식은 Map 이며 키는 grantId, 값은 그 Grant 의 `ttl`(숫자, epoch 초)이다. `Consent#` 의 Grant 목록은 만료 시각이 없는 String Set 이라 만료된 항목만 골라 정리할 수 없다. 그래서 이력은 만료 시각을 함께 둔다. 비어 있을 수 없다.
+>   - `version`: 이력을 쓸 때마다 새로 만드는 128비트 이상의 무작위 값이다. 읽은 뒤 바뀌었는지를 이 값의 동등 비교로만 판단한다. 같은 초의 발급은 `ttl` 이 같을 수 있으므로 `ttl` 로 판단하지 않는다(MUST NOT).
+>   - 쓰기: Grant 를 쓰는 모든 트랜잭션(첫 발급과 재저장)에 함께 넣는다. 먼저 이력을 ConsistentRead 로 읽는다. 이력이 없으면 조건은 `attribute_not_exists(pk)`, 있으면 `version = :읽은 값` 이다. 새 Grant 를 목록에 더하고(같은 grantId 가 있으면 더 늦은 값), `ttl` 은 기존 값과 새 Grant 의 `ttl` 중 늦은 값으로 쓴다. 조건이 어긋나면 다시 읽어 제한된 횟수만 재시도한다. 이력을 읽거나 쓰지 못하거나, 목록·`ttl`·`version` 이 없거나 형식이 틀리거나, Grant 의 `ttl` 을 정할 수 없으면 Grant 도 발급하지 않는다. 형식이 틀린 이력을 새 목록으로 덮어쓰지 않는다(MUST NOT).
+>   - 정리: 위 쓰기에서 만료가 확실히 지난 항목만 함께 뺀다. 조건은 `now > 항목의 값 + O-2`(10초)다. 항목의 값에 이미 10초 여유가 있으므로, 발급 서버와 검증 서버의 시계가 서로 반대로 10초씩 어긋나도 아직 유효한 Grant 는 빠지지 않는다. 그 밖의 이유(개수, 크기, 폐기 여부)로는 빼지 않는다(MUST NOT).
+>   - 크기: 별도 개수 상한을 두지 않는다. `Consent#` 의 Grant 목록에도 지금 상한과 정리가 없다. 정리한 뒤에도 저장소의 항목 크기 한도(400KB)를 넘으면 트랜잭션 전체가 실패하고 Grant 는 발급되지 않는다. 자리를 만들려고 유효할 수 있는 권한을 목록에서 빼지 않는다(MUST NOT).
+>   - 삭제: 애플리케이션은 지우지 않는다(MUST NOT). TTL 로만 사라진다.
+>   - 판정: 해제의 부재 조건은 행의 존재만 본다. `ttl` 이 지났어도 행이 남아 있으면 이력이 있는 것이다.
+> - **기록하지 않는 경우(MUST NOT).** `Consent#` 행이 이미 있으면((h1)·(h2), `ttl` 만 없는 행 포함) 새로 기록하지 않는다. `Consent#` 행이 없어도 발급 이력이 있으면 기록하지 않는다. 이때는 부재 확인 기록 없는 표시만 쓰고, 해제는 지금처럼 완료로 답하지 않으며(incomplete) 재동의는 거부한다. 이력을 읽거나 확인하지 못한 때도 부재 확인 기록을 남기지 않는다. 이미 있는 표시에 나중에 덧붙이거나 일괄로 채우지 않는다. 연속 해제는 이미 있는 유효한 기록을 그대로 둔다.
+> - **목록 이어받기(MUST, 방식은 작성자 제안).** 동의 기록이 없는데 발급 이력이 있으면 이전에 발급된 권한이 아직 유효할 수 있다. 새 동의가 그 목록을 이어받아, 이후 해제가 이전 권한까지 실제로 폐기하게 한다. 재연결은 거부하지 않는다.
+>   - 쓰기: `Consent#` 행을 새로 만드는 모든 동의 쓰기에 적용한다(핸드오프 소비의 두 번째 단계 포함). 이력을 ConsistentRead 로 읽고, 같은 트랜잭션에서 `Consent#` 의 `attribute_not_exists(pk)` 와 이력 조건을 함께 건다. 이력이 있으면 조건은 `version = :읽은 값` 이고, 이력 `grants` 의 grantId 전체를 새 동의의 Grant 목록으로 쓴다. 이력이 없으면 조건은 `attribute_not_exists(pk)` 이고 목록을 쓰지 않는다.
+>   - 조건 실패: 이력이나 동의 기록이 그사이 바뀐 것이다. 둘 다 다시 읽어 제한된 횟수만 재시도한다.
+>   - 이력을 믿을 수 없는 경우: 읽기 실패, 목록 없음, 빈 목록, 형식 오류면 동의를 쓰지 않고 일시 오류로 답한다. 목록 없는 이력을 "권한 없음"으로 해석하지 않는다(MUST NOT). 이어받은 목록이 크기 한도를 넘어 쓰기가 실패해도 일부만 쓰지 않는다.
+>   - 행이 이미 있는 경우: 동의 갱신과 해제 뒤 재동의는 기존 목록을 그대로 둔다. 이력에서 다시 이어받지 않는다.
+>   - 이후 해제: 이어받은 Grant 도 평소 목록과 똑같이 다룬다. 각 Grant 자신의 `consentedAt` 으로 해제 범위(`consentedAt <= :d`)를 정하고, 모두 폐기 또는 부재가 확인되면 정상 완료한다. 완료를 늦추는 별도 기한은 없다.
+>   - 이어받기는 권한을 새로 주지 않는다. 목록은 해제 대상을 찾는 데만 쓰고 인가나 토큰 검증의 근거로 쓰지 않는다(MUST NOT). 이미 폐기된 Grant 의 식별자가 다시 들어와도 폐기 상태는 그대로다. `revoked` 가 있는 Grant 는 다시 저장할 수 없고 토큰 검증도 거부한다. 다시 해제하면 이미 폐기된 것으로 확인될 뿐이다.
+>   - 정상 만료: 동의 기록이 TTL 로 지워지고 이력 행만 늦게 남은 사용자는 만료된 식별자를 이어받을 수 있다. 해제 때 Grant 가 없으면 부재로, 남아 있으면 폐기로 확인되므로 연결도 해제 완료도 막히지 않는다.
+>   - 동의 기록이 없는 상태에서 바로 해제하면 이어받지 않는다. 아래 "이력만 있을 때의 해제"를 따른다.
+> - **이력만 있을 때의 해제(MUST, 방식은 작성자 제안).** 동의 기록은 없고 발급 이력만 있을 때도 이전 권한은 폐기한다. 다만 결과는 완료로 답하지 않는다(Owner 조건, DEC-183).
+>   - 순서: 부재 확인 기록 없는 해제 표시를 먼저 저장한다. 그 뒤 이력을 ConsistentRead 로 읽는다. 표시가 있으면 새 발급이 커밋되지 않으므로(위 (다)) 뒤에 읽은 목록에서 빠지는 새 Grant 가 없다. 표시 저장이 확인되지 않으면 폐기를 시작하지 않는다.
+>   - 폐기: 이력의 `grants` 에 있는 각 Grant 를 읽어 `accountId`·`clientId` 가 일치하고 `consentedAt <= :d` 인 것만 기존 조건부 폐기(§17.2.c 해제 범위 규칙)로 폐기한다. 실패하면 기존 `RevokeRetry` 표식(S5)을 남긴다. Grant 가 없거나 조건에 맞지 않으면 바꾸지 않는다.
+>   - 복사 금지: 이력의 목록을 해제 표시의 Grant 목록에 옮기지 않는다(MUST NOT). 옮기면 이후 판정이 이를 확인된 동의 목록으로 읽어 완료로 답할 수 있다.
+>   - 결과: 모두 폐기했어도 incomplete 로 답한다. 부재 확인 기록을 남기지 않고, 그 해제 표시 뒤의 재동의는 계속 거부한다. 이 폐기 결과를 완료 판정이나 S6 (나) 의 근거로 쓰지 않는다(MUST NOT).
+>   - 반복: 같은 `disconnectKey` 의 재시도는 저장된 `:d` 로, 새 `disconnectKey` 의 해제는 (h1)·(h2) 분기로 확정한 자기 `:d` 로 같은 폐기를 다시 한다. 대상은 `consentedAt`, Grant 목록, 부재 확인 기록이 모두 없는 해제 표시다. 이미 폐기된 Grant 는 그대로 둔다.
+>   - 이력을 믿을 수 없는 경우: 읽기 실패나 형식 오류면 일부만 추려 폐기하거나 폐기됐다고 추정하지 않는다. incomplete 로 답한다.
+> - **이력 이상 알림(MUST, 코드 이름은 작성자 제안).** 형식이 틀린 이력을 만나면 `oauth_grant_history_invalid`, 크기 한도 때문에 이력이나 이어받기 쓰기가 실패하면 `oauth_grant_history_too_large` 를 고정 로그 코드로 남긴다. 계정, 클라이언트, Grant 의 식별자와 그 해시, 이력의 내용은 넣지 않는다(MUST NOT). 로그 기록이 실패해도 거부 결과는 바뀌지 않는다. 애플리케이션은 손상된 이력을 스스로 고치거나 지우지 않는다. 복구는 별도 승인을 받은 운영 절차로만 한다.
+> - **판정(MUST).** 다음을 모두 만족할 때만 "유효한 Grant 없음"으로 판정한다: 부재 확인 기록이 있다, `consentedAt` 이 없다, Grant 목록이 없다. 판정은 ConsistentRead 로 한다. 하나라도 어긋나거나 읽지 못하면 확정 불가이며 거부한다(fail-closed).
+> - **옛 표시(MUST).** 부재 확인 기록이 없는 표시는 지금처럼 확정 불가다. 해제는 완료로 답하지 않고 재동의는 거부한다.
+> - **재동의 뒤.** S2 는 같은 원자적 쓰기에서 부재 확인 기록을 지운다(MUST). 그 뒤의 해제는 Grant 목록 열거로만 판정한다.
+> - **동시 연결·해제(MUST).** 두 쓰기는 같은 `Consent#` 항목에서 직렬화된다. (가) 동의가 먼저 커밋되면 `attribute_not_exists(pk)` 가 실패한다. 다시 읽어 (h1)·(h2) 로 처리하며 부재 확인 기록은 남기지 않고 Grant 를 열거한다. (나) 해제 표시가 먼저 커밋되면 표시가 없다고 읽은 동의 쓰기는 조건 실패로 거부된다. 다시 시도하는 동의는 (f1)–(f3)과 S6 을 처음부터 다시 통과해야 한다. (다) Grant 발급은 S3 의 Consent `ConditionCheck` 가 필요하므로, 표시만 있는 동안에는 발급되지 않는다. (라) Grant 발급과 해제가 겹치면 발급 트랜잭션은 `Consent#` 갱신·Grant·발급 이력을 함께 커밋하거나 아무것도 커밋하지 않는다. 발급이 먼저면 해제의 부재 조건이 실패하고, 다시 읽어 Grant 를 열거하거나, 이력만 있으면 폐기한 뒤 거부한다. 해제가 먼저면 발급의 Consent 조건이 실패해 Grant 와 이력이 모두 생기지 않는다. 트랜잭션 충돌은 부재로 해석하지 않고 다시 읽는다. (마) 동의 기록이 없고 이력이 있는 상태에서 새 동의와 해제가 겹치면 역시 같은 `Consent#` 항목에서 직렬화된다. 동의가 먼저면 해제는 이어받은 목록을 읽어 이전 Grant 까지 폐기한다. 해제가 먼저면 동의 쓰기가 조건 실패하고, 부재 확인 기록 없는 표시이므로 재동의는 거부된다. (바) 새 동의와 Grant 발급이 겹쳐도 발급은 커밋된 동의가 필요하므로, 이어받은 목록에는 이전 Grant 만 있고 새 Grant 는 발급 트랜잭션이 같은 동의 목록과 이력에 더한다. 이전 동의로 진행 중이던 발급은 동의 결합 조건(S3)이 달라 실패하므로, 이어받은 뒤 목록 밖 Grant 가 생기지 않는다. 결과를 모르면 (i)대로 재조회하고, 확인되지 않으면 성공으로 답하지 않는다.
+> - **행 부재를 근거로 쓰는 전제(MUST).** `Consent#` 행이 없다는 사실만으로는 "연결한 적 없음"과 "동의 기록이 사라짐"을 구분하지 못한다. 발급 이력이 이 둘을 구분한다. 다음 전제가 모두 성립할 때만 이 판정을 쓴다. (1) Grant 발급은 같은 트랜잭션에서 `Consent#` 의 존재를 확인하고 Grant 목록과 발급 이력을 기록한다. (2) 애플리케이션은 `Consent#` 와 발급 이력을 삭제하지 않는다. (3) 활성화 전 백링크 점검이 PASS 다. FAIL 이나 확인 불가면 켜지 않는다.
+> - **수명 계산.** Grant 는 동의 뒤 8시간 안에만 발급된다(S3). Grant 의 `expiresAt` 은 발급 뒤 90일 이하이고 `ttl` 은 거기에 10초를 더한다. 그래서 `Consent#` 의 `ttl`(`consentedAt + 8시간 + 90일 + 10초` 이상)과 발급 이력의 `ttl` 은 모두 그 Grant 의 `ttl` 보다 이르지 않다. TTL 삭제가 최대 10초 이르게 일어나도 그 Grant 는 이미 만료됐다. 이 계산은 TTL 오차가 10초 이하라는 가정에 기대며, 그 가정은 P2 로 아직 검증되지 않았다(NOT_RUN).
+> - **이력이 없는 Grant(MUST).** 활성화 전 점검은 Grant 마다 발급 이력이 있고 이력의 `ttl` 이 그 Grant 의 `ttl` 이상인지 ConsistentRead 로 확인한다. 하나라도 누락·부족·읽기 실패면 FAIL 이다. 아직 유효할 수 있는 Grant(`now <= Grant 의 ttl + O-2`)는 이력의 `grants` 에도 있어야 하고 그 값이 Grant 의 `ttl` 이상이어야 한다. 없거나 이르거나 이력에 목록이 없으면 FAIL 이다. 만료가 확실히 지나 이력에서 정리된 Grant 는 이 항목에서만 제외한다. `Consent#` 의 Grant 목록에 있어야 한다는 기존 확인은 모든 Grant 에 그대로 적용한다.
+>   - 도입 전 Grant: 이력이 없으므로 FAIL 이고 활성화가 차단된다. 이력을 나중에 채우는 작업은 이 개정의 범위가 아니며 별도 승인이 필요하다.
+>   - 배포 전환 중: 옛 버전은 이력 없이 Grant 를 발급할 수 있다. 옛 버전이 요청을 더는 받지 않고 진행 중이던 요청도 끝난 뒤에 점검한다. 그 전에는 연결 해제를 켜지 않는다.
+>   - 활성화 뒤: 이력과 그 목록을 쓰고 새 동의에 목록을 이어받는 버전만 동의 기록, Grant 발급, 해제를 처리한다. 둘 중 하나라도 모르는 버전으로 되돌리려면 연결 해제를 먼저 끈다. 다시 켜려면 새 점검 PASS 가 필요하다.
+>   - 발급 이력 조건 없이 부재 확인 기록을 남기는 버전과, 목록 없는 이력을 쓰는 버전은 배포하지 않는다(MUST NOT). 목록까지 담는 버전만 배포한다.
+> - **main 병합 전 시험.** 새 판정은 main 병합 때 발효한다. 그 전의 DEV 해제 시험(DEC-181)에는 새 판정을 쓰지 않는다(MUST NOT). 부재 확인 기록을 근거로 완료 판정하지 않는다. 예외는 DEC-183 의 "Owner 승인된 DEV 시험 예외"뿐이다. 그 기록의 dev 병합부터 만료까지 DEV 지정 시험 계정의 시험에만 새 판정을 쓸 수 있다. 연결 해제를 켜려면 DEC-181 의 조건과 승인이 따로 필요하다. 시험은 실제로 연결돼 동의 기록과 Grant 가 모두 있는 지정 시험 계정으로만 한다. 연결 이력이 없는 계정의 해제 결과는 시험 근거로 세지 않는다.
+> - **전제가 깨진 경우(MUST).** 백업 복원, 수동 삭제, 테이블 교체처럼 동의 기록이나 발급 이력이 정상 TTL 밖에서 사라졌을 수 있으면 연결 해제를 끄고, 백링크 점검 PASS 를 다시 받기 전에는 켜지 않는다(작성자 제안).
+> - **알려진 한계.** (1) 동의 기록과 발급 이력이 모두 사라지고 Grant 만 남으면 해제 시점에는 구분할 수 없다. 위 점검과 삭제 금지로만 막는다. (2) 동의 기록은 TTL 로 지워졌는데 발급 이력의 삭제가 늦어진 사이에 해제하면 거부로 남는다. 안전한 쪽의 실패이며, 그 해제 표시가 TTL 로 사라질 때까지 재연결이 막힐 수 있다. (3) 동의 기록이 사라진 뒤 재연결하지 않고 바로 해제하면 이전 권한은 폐기하지만 결과는 거부로 남고, 그 해제 표시가 TTL 로 사라질 때까지 재연결도 거부된다. Owner 조건에 따른 결과다. 이전 권한이 만료까지(발급 뒤 최대 90일) 남을 수 있는 경우는 폐기가 실패해 재시도가 끝나지 않았거나, 이력을 읽지 못하거나 이력이 손상된 때다. (4) `Consent#` 의 Grant 목록은 이 개정으로 정리되지 않는다. 동의를 계속 갱신하는 계정은 이 목록이 계속 늘 수 있고, 크기 한도에 이르면 새 발급이 실패한다. 이 목록의 정리는 별도 개정이다.
+> - **TTL 판정 금지와의 관계.** 만료·삭제된 Grant 를 TTL 만으로 완료 판정하지 않는다는 규칙은 그대로다. 목록에 있는 Grant 는 여전히 개별로 폐기 또는 부재를 확인한다. 이 판정은 목록을 가진 행이 없었음을 원자적으로 확인한 경우에만 쓴다. 이어받은 Grant 도 개별로 확인한다. 이력 목록의 정리는 행의 삭제 여부가 아니라 토큰 검증이 강제하는 `expiresAt` 이 여유를 두고 지났는지를 본다.
+> - **바뀌지 않는 것.** P1–P4 의 조건과 상태, 활성화 차단, DEC-181 시험 예외의 조건. IAM 의 허용 Action·Resource 도 바꾸지 않는다(같은 테이블, §17.3). 이 개정은 P3 를 닫지 않는다.
+> - **시험(NOT_RUN).** 기존 O472-M02 기대값을 나눈다. (1) 부재 확인 기록이 없는 표시: 확정 불가 유지. (2) 부재 확인 기록이 있고 `consentedAt`·Grant 목록이 없는 표시: 유효한 Grant 없음으로 완료, 이후 새 동의로 정상 연결. (3) 살아 있는 동의 기록에 Grant 가 없는 기존 양성 대조: 유지. (4) 동의 기록이 사라졌는데 Grant 와 발급 이력이 남은 상태(O472-M02 원래 상황): 거부 유지. 이전 Grant 는 폐기되고 그 access·refresh 가 거부되지만, 부재 확인 기록과 Grant 목록은 표시에 남지 않고, 해제는 완료로 답하지 않으며, 재동의는 거부된다. 같은 키 재시도와 새 키 해제도 같은 결과다. 다른 계정·클라이언트의 Grant 와 `consentedAt > :d` 인 Grant 는 바뀌지 않는다. 폐기 실패는 `RevokeRetry` 로 남고, 이력 읽기 실패와 형식 오류는 incomplete 다. 백링크 점검도 FAIL 이다. (5) 위 (가)·(나) 경합 각각, 연속 해제, 재동의 뒤 기록 제거. (6) 발급 이력: Grant 와 함께만 커밋되고, 이력 쓰기가 실패하면 Grant 도 없으며, 더 이른 `ttl` 의 발급이 기존 `ttl` 을 줄이지 않되 목록에는 더해진다. 동시 발급 둘이 모두 목록에 남는다. 정리는 `now > 값 + 10초` 인 항목만 빼고 경계값은 남긴다. 크기 한도를 넘으면 Grant 가 발급되지 않고 기존 목록이 그대로다. (7) 위 (라) 의 두 순서. (8) 이력이 없거나 이력의 `ttl` 이 짧은 Grant: 점검 FAIL. (9) 목록 이어받기: 동의를 쓰는 모든 경로에서 이력의 목록 전체가 새 동의에 들어가고, 이후 해제가 이전 Grant 와 새 Grant 를 모두 폐기한 뒤 완료되며, 폐기된 Grant 의 access·refresh 가 거부된다. 이력이 읽은 뒤 바뀌면(`ttl` 이 같은 경우 포함) 다시 읽는다. 읽기 실패, 목록 없음, 형식 오류면 동의도 Grant 도 쓰이지 않는다. 이미 폐기된 Grant 를 이어받아도 되살아나지 않는다. 이력 행만 늦게 남은 정상 만료 사용자는 연결과 해제 완료가 모두 된다. (10) 위 (마) 의 두 순서와 (바). (11) 유효할 수 있는 Grant 가 이력 목록에 없거나, 어떤 Grant 든 동의 목록에 없음: 점검 FAIL. (12) 이력 이상 알림: 손상과 크기 초과 각각 고정 코드가 남고 식별자와 해시는 남지 않는다.
 
 **동의 결합과 Family 구분 (MUST, MAJOR-04).** 반례: S4·S5 폐기가 진행 중일 때 S6 재동의가 성공하면, 해제 전에 시작된 인가 요청이 새 동의로 S3 ConditionCheck 를 통과하거나, 이전 해제의 `RevokeRetry` 가 새로 만든 Grant 를 폐기할 수 있다. 이를 다음 불변식으로 막는다. (1) **동의 결합.** 인가 요청(AS 세션·code)은 그 요청이 근거로 삼은 동의의 `consentRef` 와 `consentedAt` 을 기록한다(핸드오프로 새로 기록한 동의면 (f)의 `:ref`·`:new`, 기존 동의를 재사용하면, 계정을 이미 확인할 수 있는 요청은 `/authorize` 에서 ConsistentRead 로 읽은 원래 값을, 계정을 아직 모르는 요청은 계정 확정 시점(10.2.c-4)에 ConsistentRead 로 읽은 값과 `consentVersion`을 쓴다). S3 ConditionCheck 는 저장된 `consentRef`·`consentedAt` 이 이 값과 같을 때만 성공한다. 재동의로 Consent 가 바뀌면 이전 인가 요청은 새 동의로 Grant 를 받지 못한다. 기존 `consentRef`(nonce 해시, (f)·(i))를 그대로 쓰며 새 테이블은 없다. (2) **Family 구분.** Grant 는 결합된 `consentedAt` 을 갖는다. 해제 대상 Family 는 `consentedAt <= :d` 인 Grant 이고(정확히 같은 값도 폐기 대상), 정상 재연결 Family 는 (f2)에 따라 `consentedAt > :d` 이므로 두 집합은 겹치지 않는다. (3) **폐기 범위.** S4 ②와 연결 해제 사유 `RevokeRetry`(`retryReason = disconnect`) 의 Grant 폐기 조건은 `consentedAt <= :d` 와 `accountId`·`clientId` 일치를 포함한다(§17.2.c 해제 범위 규칙). 이전 해제의 재시도는 새 Family 를 폐기하지 못한다(조건 실패는 대상 아님으로 처리). 토큰 재사용 탐지 등 기존 Family 폐기 사유의 `RevokeRetry` 에는 이 범위 제한을 두지 않으며 기존 계약(§17.2.c·§17.2.c.1)을 그대로 따른다. (4) **폐기 중 재연결(fail-closed 기본).** 논리적 폐기(범위 안 Grant `revoked` 확정) 완료 전 재동의는 거부한다(S6 (가)). 물리적 토큰 정리만 남은 상태는 재동의를 막지 않는다(S6 (나)). 표식 부재는 완료 근거가 아니다. 완료 확인 수단은 Grant 열거 경로(P3)에 기대므로 UNKNOWN 이고 P3 와 함께 활성화 차단이다. **Q-447-1 결정됨(2026-12-14, 거부 유지, RPL-447).** 기존 Family 의 논리적 폐기가 확인되기 전에는 재동의·재연결을 허용하지 않는다. 판정 기준은 S6 (가) "논리적 폐기 미완료"(해제 범위 안 Grant 중 `revoked` 미확정이 있음)이며, 그러면 재동의를 거부하고 사용자에게 "처리 중"을 안내한다. 연결 해제 사유 `RevokeRetry` 표식은 단서일 뿐이고, 표식이 없다고 완료로 보지 않는다. 물리적 토큰 레코드 삭제 완료까지 기다리지 않는다. 완료 후에는 정상 재연결을 허용한다. 기존 `RevokeRetry` 를 재사용하며 별도 인프라는 추가하지 않는다. P1–P4 와 기존 Owner Gate 는 유지한다. (5) Grant 열거와 해제 진입점은 P3 미확정으로 유지한다.
 
@@ -1544,6 +1759,9 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 | 연속 해제 | S4 | (h) 조건 `disconnectedAt < :d`, 실패는 멱등 성공, 마커 감소 없음 |
 | 지연 쓰기와 SDK 재시도 | S2 | (f) W 정의(SDK 재시도 끔, 앱 재시도는 `:lower` 재계산), (i) `consentRef` 재조회로 멱등 성공·실제 실패 구분. 타임아웃·관측 지연은 증명으로 쓰지 않음. 전제 P1 |
 | 해제와 재동의의 경쟁 | S2·S4, 같은 Consent 항목에서 직렬화 | 해제 전 동의(`:new ≤ t`)는 먼저 커밋돼도 `:new < :d` 이므로 해제 뒤 무효(S3 ConditionCheck), 늦게 커밋되면 (f2) 거부. `:new > t + O-2` 인 새 동의만 유효(S6). T8 (바), 전제 P2 |
+| 부재 확인 직후 동의 생성(DEC-183) | S2·S4, 같은 Consent 항목에서 직렬화 | 동의가 먼저면 `attribute_not_exists(pk)` 실패로 부재 확인 기록이 남지 않는다. 표시가 먼저면 동의 쓰기가 조건 실패다. 위 "부재 확인 기록" 시험 (5) |
+| 동의 기록만 사라지고 Grant 가 남은 상태의 해제(DEC-183) | S3·S4, 발급 이력 `GrantHistory#` 의 부재 조건 | 해제 표시를 먼저 저장하고 이력으로 이전 Grant 를 폐기한다. 이력이 있어 부재 확인 기록은 남지 않고, 해제 결과는 incomplete 이며 재동의가 거부된다. 시험 (4)·(7) |
+| 동의 기록이 사라진 뒤 새로 동의하고 해제(DEC-183) | S2·S4, 발급 이력의 목록 이어받기 | 새 동의가 이전 목록을 이어받으므로 해제가 이전 Grant 와 새 Grant 를 모두 폐기하고 완료한다. 시험 (9)·(10) |
 | 폐기 부분 실패 | S5 | Family 논리적 폐기 완료, `RevokeRetry` |
 | 재동의 `ttl` SET 이 마커 보존 하한을 줄임 | S2·S6 | (f) 재동의 `ttl` 논증: `:new > t + O-2` 와 P1 상한 `W_max < 8h + 90d + 10s − 80s` 로 새 `ttl > t + 80s + W_max`. 상한 미보장 시 P1 차단. T8 (나) |
 | 한 서버 시계 역행·요청 내 불연속·판독기 오류 | S2·S3·S4 | (k) 두 시계 위험 구분. 이 세 가지는 fail-closed(기록·판정 거부). 직접 관측 불가(동기화 상태)는 거부 조건이 아니며 P2 Gate 가 맡는다. 요청 사이 벽시계 전진은 감지하지 못하는 한계다. T8 (라) |
@@ -1574,6 +1792,15 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 이 요약은 활성화 가능 여부를 판정하지 않는다. 한 조건만 충족돼도 나머지가 미증명이면 연결 해제와 ④a 는 켜지 않는다. 시간 검증(P2 (3))만으로 모든 활성화 조건이 충족되지 않는다.
 
+> **[Owner 승인 2026-12-22 RPL-447 · DEC-181 · dev 병합부터 효력(이 시험 예외 한 건만, DEC-179 의 한정 예외)] 격리된 연결 해제 시험 예외.** 위 활성화 차단 전제의 좁은 예외다. dev 병합 전에는 위 전제가 그대로 적용된다. DEC-179 의 일반 규칙(main 병합부터 발효)은 그대로이며, 다른 계약 변경에는 이 예외를 쓰지 않는다. 일반 계정과 PROD 에는 적용하지 않는다. 근거: Owner 조건부 승인 2026-12-22, [RPL-447 코멘트 12352](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=12352).
+> - **조건(MUST, 모두 충족).** (1) DEV 환경에서만 한다. (2) 서버 허용 목록에 든 시험 계정만 해제할 수 있다(§10.2.b 5단계 허용 목록 확인). (3) 한 번의 시험 동안만 켜고, 완료를 확인하면 끈다. 실패하거나 결과가 불명확해도 끈다(작성자가 제안한 안전 조건, Owner 원문 아님). (4) 켜기 전에 시험 계정 격리가 서버에서 보장되고 일반 사용자에게 영향이 없다는 증거를 남긴다. 서버가 허용 목록 밖 계정을 거부한다는 검증 증거가 없으면 켜지 않는다(MUST NOT). 격리가 불가능하면 실행하지 않는다. Owner 원문과 작성자 제안의 구분은 DEC-181 을 따른다.
+> - **격리 증거 두 단계(작성자 제안, Owner 원문 아님).** 쓰기 0건은 해제 기록·동의·Grant 기준이다.
+>   - 켜기 전: 배포할 SHA 와 같은 커밋에서 목록 밖 계정 거부와 쓰기 0건을 확인하는 자동 시험이 통과해야 한다. 배포본의 허용 목록 설정도 확인한다.
+>   - 켠 직후, 시험 계정의 해제보다 먼저: 목록 밖 시험용 계정 1개의 거부를 로그 고정 코드(§10.2.b 5단계)와 쓰기 0건으로 확인한다. 실패하면 즉시 끄고 진행하지 않는다.
+> - **복구 재시도(작성자 제안, Owner 원문 아님).** 미완료로 끈 경우, 같은 시험 계정·같은 `disconnectKey` 의 복구 재시도에 한해 나머지 조건을 다시 확인하고 켤 수 있다. 끝나면 끈다. 시험 배포(아래 시험 결과의 정의)가 다르면 이전 결과와 합쳐 PASS 로 하지 않는다(MUST NOT).
+> - **시험 결과.** 시험 배포는 "커밋 SHA + 허용 목록 설정" 조합으로 식별한다. 둘 중 하나라도 다르면 다른 배포 버전이며, 다른 조합의 결과를 합쳐 PASS 로 처리하지 않는다(MUST NOT). 허용 목록 설정은 값이나 해시 대신 비식별 설정 버전 번호로 기록하고, 목록이 바뀔 때마다 새 번호를 쓴다(MUST).
+> - **바뀌지 않는 것.** P1–P4 가 닫혔다는 뜻이 아니며 위 표의 상태는 그대로다. 일반 공개와 ④a 는 여전히 금지이고 PROD 조건도 그대로다. 해제 활성화의 다른 선행 조건과 별도 Owner Gate 도 그대로다. 여기서 별도 Owner Gate 는 배포·PROD·일반 공개 등 이 예외 밖의 승인을 뜻하며, 이미 승인된 격리 시험 자체의 재승인을 뜻하지 않는다. 위 격리 증거 조건은 그대로 충족해야 한다.
+
 #### 10.2.b 해제 Handoff (`purpose = disconnect`, 진입점 확정, RPL-447·RPL-464, Owner 승인 2026-12-14)
 
 > **상태.** 계약 문서만 바꾼다. 구현·IAM 변경·활성화는 이 PR 범위 밖이다. 새 DEC 를 만들지 않는다. DEC-140 이 "미정(제안)"으로 남긴 연결 해제 진입점을 이 절로 계약에 반영한다(DEC-140 본문은 고치지 않는다). 기존 `login_bridge`(consentedAt 등)의 의미는 바꾸지 않는다. **Owner 결정(2026-12-14, 외부 검수 R1 반영):** bindingHash 없는 해제는 채택하지 않는다. disconnect 에도 login_bridge 의 브라우저 결합(`__Host-devai_bind`, `bindingHash`)을 재사용한다. Core 가 깨어나는 동안의 해제 지연은 아래 표시 규칙을 지키는 조건으로 수용한다. §10.2.a P1–P4 활성화 차단 전제는 그대로다.
@@ -1582,12 +1809,19 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 
 **흐름(MUST, 브라우저 결합 포함).** 해제 화면은 Core(Identity) 쪽에 있고, `__Host-devai_bind` 쿠키는 `Domain` 이 없어 OAuth Lambda 호스트에만 붙는다(§10.3 M-9). 그래서 Core 는 쿠키를 보지 못하고 Lambda 가 계산한 `bindingHash` 만 받는 로그인 Bridge 와 같은 구조를 쓴다.
 
-1. **결합 시작(Lambda).** 해제 화면이 브라우저를 `GET {OAUTH_HOST}/disconnect/start?clientId=..&disconnectKey=..` 로 보낸다(최상위 이동. GET 이 아니면 405). Lambda 가 해제용 interaction 을 만든다: 난수 `interactionUid`(별도 해제 interaction 이며 인가 interaction 과 uid 를 공유하지 않는다)와 `clientId`·`disconnectKey`(브라우저가 첫 요청 전에 만든 값)를 oauth-state Interaction 레코드(`purpose = disconnect`)에 서버 측으로 저장한다. 쿠키 `__Host-devai_bind` 가 이미 있으면 같은 값을 재사용하고(진행 중인 로그인 interaction 을 깨뜨리지 않는다), 없으면 M-9 사양(32바이트 난수, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age=600`, `Domain` 없음)대로 발급한다. `bindingHash = lowercase_hex(SHA-256("devai-bind-v1:" || bindSecret || ":" || interactionUid))`(M-9 와 같은 계산식, 입력 uid 만 해제 interaction 의 값)를 계산하고, `303` 으로 응답하되 **서버 설정 상수인 고정 복귀 URL 1개로만** 보내고, 복귀 URL 을 요청에서 받지 않는다(open redirect 금지, MUST). `bindingHash` 와 `interactionUid` 는 복귀 URL 의 fragment(`#interactionUid=..&bindingHash=..`)에만 담고 수명은 600초다. FE 복귀 페이지(이 fragment 를 받는 페이지)는 fragment 를 즉시 삭제(`replaceState`)하고 제3자 스크립트를 쓰지 않는다(MUST). 응답 헤더는 `Referrer-Policy: no-referrer`, `Cache-Control: no-store` 다. `bindSecret` 은 Core 에 넘기지 않는다(MUST NOT). 주의: `disconnectKey` 는 쿼리에 실려 접근 로그에 남을 수 있다. 비밀이 아니며 인증된 `accountId` 와 결합할 때만 의미가 있다(§10.2 (h) 불변식 (i)). 근거: oh-my-ai c6a721e `server/oauth/lambda-entry.mjs:161`(GET 이 아니면 405), `disconnect-flow.mjs:45-48`. 재동의 경로는 §10.2.c(RC-11·RC-12, 10.2.c-2·10.2.c-3)가 우선한다.
-2. 브라우저 → Core: 해제 요청(`bindingHash`, `interactionUid`, `clientId`, `disconnectKey`). Core 가 Bearer 토큰 인증과 CSRF 검증을 하고, 인증된 `accountId` 를 확정한다. 인가(그 계정의 해제인지)는 Core 가 판정한다. Core 는 `bindingHash` 형식(`^[0-9a-f]{64}$`)만 검사한다. Core 응답은 성공 시 `200 {nonce, expiresAt(epoch seconds)}`, 오류 시 `{error}` 이며 코드는 400·401·403·404·503 이다. **503(Wake)** 은 "진행 중"으로 표시하고 기존 Wake 경로로 READY 를 기다린 뒤 1단계부터 같은 키로 다시 시작한다(재시도로 본다). 2단계만 다시 호출하면 MUST NOT 이다("Core 가 중지된 경우" 절). Wake 뒤 다시 시작하는 것은 FE 내부의 재시도이므로 같은 키를 쓰고 `#retry` 진입과 같은 재시도로 취급한다. 단, 처음 해제를 시작할 때 이미 사용자 버튼 확인을 받은 흐름 안에서만 그렇다. **해제 화면의 로그인 단계에서 Core 가 503 을 주면 Wake 를 거친 뒤 로그인부터 다시 시도하고, 이때 화면 표시는 "진행 중"이다.** **Core 경로 CORS(기본 OFF, 활성화는 별도 Owner Gate).** CORS 는 기본으로 꺼져 있다(MUST). 켜는 것은 이 계약의 승인이 아니라 별도 Owner Gate 다. 근거: [RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561), [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589) 2항. 켤 때의 형태: Gateway 에서 `/api/v1/auth/login`, `/api/v1/auth/dev-ai/consent/confirm`(G2), `/api/v1/auth/dev-ai/disconnect/handoff` 세 경로에만 열고, 허용 Origin 은 `DEV_AI_FE_ORIGIN` 하나와 정확히 일치할 때만, 허용 메서드는 POST 와 preflight OPTIONS, 허용 헤더는 `Authorization`, `Content-Type` 만이다. credentials 와 wildcard 는 허용하지 않으며 그 밖의 경로는 MUST NOT 이다. Core 호스트는 `api.devai.ranikunlabs.com` 이며 실제 값은 설정으로 넣는다. **CORS 는 인증·인가·CSRF 방어를 대체하지 않는다.** Bearer 인증, Core 인가, CSRF 검증은 CORS 설정과 무관하게 그대로 MUST 유지한다. **Bearer 토큰 출처(MUST).** 해제 화면은 기존 Identity 로그인(`POST /api/v1/auth/login`, JSON 본문 응답)으로 받은 access token 을 쓴다. login 응답의 access token 만 메모리에 두고 `sessionStorage`·`localStorage` 에 저장하면 MUST NOT 이다. 토큰이 없으면 2단계를 실행하지 않는다(fail-closed). **Owner 승인 2026-12-15([RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561)).** (1) Core 토큰은 메모리에만 둔다. refresh token 은 웹에 저장하면 MUST NOT 이고, 해제 화면에 들어올 때마다 다시 로그인한다. 기존 Core 인증 계약과 토큰 수명은 바꾸지 않는다. (2) 로그인 진입점은 해제 화면 안에 둔다([RPL-447 코멘트 11562](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11562)). 기존 Core 로그인 API 를 재사용하고, 새 공용 로그인·세션 체계를 만들면 MUST NOT 이다([RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561), [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)). FE 공통 컴포넌트 재사용은 구현 권장이며 비규범이다(Owner 결정 아님, 근거 미연결(확인 필요)). **FE 보관 규칙(MUST).** `clientId` 는 서버 설정값 `OAUTH_CLIENT_ID` 와 같다. `disconnectKey` 는 `sessionStorage` 에 둔다. 600초는 해제 interaction 과 쿠키의 수명이며 키의 수명이 아니다. 기존 키는 consume 미완료 페이지의 "다시 시도" 링크로 들어온 경우에만 재사용한다. 이 링크는 FE 고정 복귀 URL 에 `#retry` 표식을 붙인 진입이고, 이때 `sessionStorage` 의 키를 쓴다. 그 밖의 진입에서는 항상 새 `disconnectKey` 를 만든다(MUST). 해제를 새로 시작할 때마다 새 키를 만들어 `sessionStorage` 에 덮어쓴다. 저장된 키를 다시 쓰는 경우는 "다시 시도" 링크(`/oauth/disconnect#retry`)로 들어왔을 때 하나뿐이다. `#retry` 는 들어오자마자 fragment 에서 지운다. **사용자 확인(MUST).** 사용자가 버튼을 누르기 전에는 해제를 시작하지 않는다. 새 해제든 재시도든 같다. 페이지에 들어오는 것만으로 1단계를 자동 시작하면 MUST NOT 이다. `#retry` 로 들어왔고 저장된 키가 없으면 새 키를 만들지 않고 해제도 시작하지 않으며 `/connect#disconnect` 안내 화면으로 보낸다. `#retry` 로 들어왔고 저장된 키가 있으면 사용자가 "다시 시도" 버튼을 눌러야 그 키로 1단계를 시작한다. 이유: 위조된 링크로 사용자 의사 없이 해제되는 것을 막기 위해서다. 이유: 해제 → 재연결(새 Family) → 다시 해제할 때 예전 키를 쓰면 예전 `:d` 범위만 처리되고 새 Family 는 남은 채로 "완료"가 표시되어 거짓 완료가 된다. 결과는 consume 페이지가 표시하고 FE 는 결과를 받지 않으므로 "완료 시에만 삭제" 규칙은 두지 않는다. 키는 위 덮어쓰기와 탭 종료(`sessionStorage` 소멸)로만 사라진다. nonce, `bindingHash`, `interactionUid`, access token 은 저장하면 MUST NOT 이다.
+1. **결합 시작(Lambda).** 해제 화면이 브라우저를 `GET {OAUTH_HOST}/disconnect/start?clientId=..&disconnectKey=..` 로 보낸다(최상위 이동. GET 이 아니면 405). Lambda 가 해제용 interaction 을 만든다: 난수 `interactionUid`(별도 해제 interaction 이며 인가 interaction 과 uid 를 공유하지 않는다)와 `clientId`·`disconnectKey`(브라우저가 첫 요청 전에 만든 값)를 oauth-state Interaction 레코드(`purpose = disconnect`)에 서버 측으로 저장한다. 이 시작 기록에는 `ttl = expiresAt + O-2`(10초)를 넣는다(MUST, DEC-183, §17.2 의 Interaction 규칙과 같다). 만료 판정은 `expiresAt` 으로 하고 `ttl` 은 정리에만 쓴다. 쿠키 `__Host-devai_bind` 가 이미 있으면 같은 값을 재사용하고(진행 중인 로그인 interaction 을 깨뜨리지 않는다), 없으면 M-9 사양(32바이트 난수, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age=600`, `Domain` 없음)대로 발급한다. `bindingHash = lowercase_hex(SHA-256("devai-bind-v1:" || bindSecret || ":" || interactionUid))`(M-9 와 같은 계산식, 입력 uid 만 해제 interaction 의 값)를 계산하고, `303` 으로 응답하되 **서버 설정 상수인 고정 복귀 URL 1개로만** 보내고, 복귀 URL 을 요청에서 받지 않는다(open redirect 금지, MUST). `bindingHash` 와 `interactionUid` 는 복귀 URL 의 fragment(`#interactionUid=..&bindingHash=..`)에만 담고 수명은 600초다. FE 복귀 페이지(이 fragment 를 받는 페이지)는 fragment 를 즉시 삭제(`replaceState`)하고 제3자 스크립트를 쓰지 않는다(MUST). 응답 헤더는 `Referrer-Policy: no-referrer`, `Cache-Control: no-store` 다. `bindSecret` 은 Core 에 넘기지 않는다(MUST NOT). 주의: `disconnectKey` 는 쿼리에 실려 접근 로그에 남을 수 있다. 비밀이 아니며 인증된 `accountId` 와 결합할 때만 의미가 있다(§10.2 (h) 불변식 (i)). 근거: oh-my-ai c6a721e `server/oauth/lambda-entry.mjs:161`(GET 이 아니면 405), `disconnect-flow.mjs:45-48`. 재동의 경로는 §10.2.c(RC-11·RC-12, 10.2.c-2·10.2.c-3)가 우선한다.
+2. 브라우저 → Core: 해제 요청(`bindingHash`, `interactionUid`, `clientId`, `disconnectKey`). Core 가 Bearer 토큰 인증과 CSRF 검증을 하고, 인증된 `accountId` 를 확정한다. Dev AI Access 의 `iat` 이 `revokedAfter` 이하이면 거부한다(P.6). Google 로그인 사용자에게는 로그인 완료 시각이 600초 이내인지 더 확인한다(M.7.6). 인가(그 계정의 해제인지)는 Core 가 판정한다. Core 는 `bindingHash` 형식(`^[0-9a-f]{64}$`)만 검사한다. Core 응답은 성공 시 `200 {nonce, expiresAt(epoch seconds)}`, 오류 시 `{error}` 이며 코드는 400·401·403·404·503 이다. **503(Wake)** 은 "진행 중"으로 표시하고 기존 Wake 경로로 READY 를 기다린 뒤 1단계부터 같은 키로 다시 시작한다(재시도로 본다). 2단계만 다시 호출하면 MUST NOT 이다("Core 가 중지된 경우" 절). Wake 뒤 다시 시작하는 것은 FE 내부의 재시도이므로 같은 키를 쓰고 `#retry` 진입과 같은 재시도로 취급한다. 단, 처음 해제를 시작할 때 이미 사용자 버튼 확인을 받은 흐름 안에서만 그렇다. **해제 화면의 로그인 단계에서 Core 가 503 을 주면 Wake 를 거친 뒤 로그인부터 다시 시도하고, 이때 화면 표시는 "진행 중"이다.** **Core 경로 CORS(기본 OFF, 활성화는 별도 Owner Gate).** CORS 는 기본으로 꺼져 있다(MUST). 켜는 것은 이 계약의 승인이 아니라 별도 Owner Gate 다. 근거: [RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561), [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589) 2항. 켤 때의 형태([RPL-450 코멘트 11896](https://ranikunlabs.atlassian.net/browse/RPL-450?focusedCommentId=11896), 2026-12-20 정정): CORS 는 Identity Lambda 안의 Spring 설정이 담당한다(Gateway 설정이 아니다). 대상은 `POST`·`OPTIONS` 정확 경로뿐이다: `/api/v1/auth/dev-ai/session/login`(Dev AI 인증 체인, 기존 credentials 정책 그대로. 해제 화면 로그인은 `credentials: 'omit'`), `/api/v1/auth/dev-ai/consent/confirm`(G2, credentials 없음), `/api/v1/auth/dev-ai/disconnect/handoff`(credentials 없음, disconnect_enabled 일 때만 POST·OPTIONS 정확 경로로 연결, platform-infra#114). 허용 Origin 은 `DEV_AI_FE_ORIGIN` 하나와 정확히 일치할 때만, 허용 메서드는 POST 와 preflight OPTIONS, 허용 헤더는 `Authorization`, `Content-Type` 만이다. 이 밖에 M.7.4 의 두 경로(POST, credentials 불허), 부록 O 의 세 경로(조회 GET, 확인과 해제 전용 POST, credentials 허용), 부록 P.2 의 두 경로(POST, credentials 불허)를 더한다. 모두 OPTIONS 를 받고 Origin 은 `DEV_AI_FE_ORIGIN` 정확 일치다. wildcard 는 허용하지 않으며 그 밖의 경로는 MUST NOT 이다. 대체 전 원문: "Gateway 에서 `/api/v1/auth/login` 포함 세 경로". 현재 구현 사실: 해제 체인은 CORS credentials=false, OPTIONS permitAll 이다(platform-services `DevAiDisconnectHttpConfiguration.java:62-83`). Core 호스트는 `api.devai.ranikunlabs.com` 이며 실제 값은 설정으로 넣는다. **CORS 는 인증·인가·CSRF 방어를 대체하지 않는다.** Bearer 인증, Core 인가, CSRF 검증은 CORS 설정과 무관하게 그대로 MUST 유지한다. **Bearer 토큰 출처(MUST).** 해제 화면은 기존 Dev AI 세션 로그인(`POST /api/v1/auth/dev-ai/session/login`, 본문 `{loginId,password}`, 응답 JSON `accessToken`, Dev AI Access JWT)으로 받은 access token 을 쓴다([RPL-450 코멘트 11896](https://ranikunlabs.atlassian.net/browse/RPL-450?focusedCommentId=11896), Owner 승인 2026-12-20). 재동의가 필요한 Google 이용자는 O.5 의 해제 전용 Access 를 쓴다. 해제 요청만 받는 좁은 예외이며 새 로그인이나 세션 체계가 아니다. 대체 전 원문 출처는 `POST /api/v1/auth/login`(Core 로그인)이었다. access token 은 메모리에만 두고 `sessionStorage`·`localStorage` 에 저장하면 MUST NOT 이다. 토큰이 없으면 2단계를 실행하지 않는다(fail-closed). 해제 화면의 로그인 요청은 `credentials: 'omit'` 으로 보내 refresh 쿠키를 브라우저에 저장하지 않는다(MUST). 이메일 사용자의 해제 화면은 `session/refresh` 로 토큰을 얻으면 MUST NOT 이다. `login_method=google` 인 세션만, 해제 시작 직전에 새로 한 Google 웹 로그인의 Dev AI Access 를 쓸 수 있다. 해제 화면으로 돌아와 Access 가 없으면 `session/refresh` 를 한 번 호출해 받을 수 있다. 받은 Access 가 `google` 이 아니거나 M.7.6 의 시간 조건을 벗어나면 쓰지 않는다(MUST NOT). Access 는 메모리에만 둔다. 부수효과(사실): 서버는 로그인마다 refresh 세션을 만들며 그 세션은 D7 수명으로 만료된다. 쿠키를 저장하지 않으므로 해제 화면에서는 사용하지 않는다. **알려진 한계(결정 아님, Owner 확인 필요).** 해제 핸드오프 서버는 계정이 ACTIVE 면 자격이 REVOKED 여도 허용하지만(2차 블록), `session/login` 은 GRANTED 일 때만 토큰을 준다. 따라서 자격이 회수된 ACTIVE 계정은 해제 화면에서 스스로 해제할 수 없다. 해제 기능 활성화 전 Owner 확인 대상이다. 이 한계를 메우는 새 인증 경로는 만들지 않는다. 이 문장은 자격이 회수된 ACTIVE 계정에 대한 것이다. 예외는 자격은 유효하지만 약관 재동의가 필요한 Google 이용자에게만 주는 O.5 의 해제 전용 Access 하나다(Owner 승인 2026-12-23). 회수된 계정에는 주지 않으며 세션이나 refresh 를 만들지 않는다. **Owner 승인 2026-12-15([RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561)).** (1) Core 토큰은 메모리에만 둔다. refresh token 은 웹에 저장하면 MUST NOT 이고, 해제 화면에 들어올 때마다 다시 로그인한다. 예외로 Google 사용자의 refresh token 은 기존 Dev AI 웹 세션의 쿠키로만 다룬다. 기존 Core 인증 계약과 토큰 수명은 바꾸지 않는다. (2) Google 사용자는 해제 시작 직전에 기존 Google 웹 로그인을 쓴다(M.7.6). 이메일 사용자의 로그인 진입점은 해제 화면 안에 둔다([RPL-447 코멘트 11562](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11562)). 기존 Dev AI 세션 로그인 API(`session/login`)를 재사용하고(개정 RPL-450, 2026-12-20. 대체 전 원문: "기존 Core 로그인 API 를 재사용"), 새 공용 로그인·세션 체계를 만들면 MUST NOT 이다([RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561), [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)). FE 공통 컴포넌트 재사용은 구현 권장이며 비규범이다(Owner 결정 아님, 근거 미연결(확인 필요)). **FE 보관 규칙(MUST).** `clientId` 는 서버 설정값 `OAUTH_CLIENT_ID` 와 같다. `disconnectKey` 는 `sessionStorage` 에 둔다. 600초는 해제 interaction 과 쿠키의 수명이며 키의 수명이 아니다. 기존 키는 consume 미완료 페이지의 "다시 시도" 링크로 들어온 경우에만 재사용한다. 이 링크는 FE 고정 복귀 URL 에 `#retry` 표식을 붙인 진입이고, 이때 `sessionStorage` 의 키를 쓴다. 그 밖의 진입에서는 항상 새 `disconnectKey` 를 만든다(MUST). 해제를 새로 시작할 때마다 새 키를 만들어 `sessionStorage` 에 덮어쓴다. 저장된 키를 다시 쓰는 경우는 "다시 시도" 링크(`/oauth/disconnect#retry`)로 들어왔을 때 하나뿐이다. `#retry` 는 들어오자마자 fragment 에서 지운다. **사용자 확인(MUST).** 사용자가 버튼을 누르기 전에는 해제를 시작하지 않는다. 새 해제든 재시도든 같다. 페이지에 들어오는 것만으로 1단계를 자동 시작하면 MUST NOT 이다. `#retry` 로 들어왔고 저장된 키가 없으면 새 키를 만들지 않고 해제도 시작하지 않으며 `/connect#disconnect` 안내 화면으로 보낸다. `#retry` 로 들어왔고 저장된 키가 있으면 사용자가 "다시 시도" 버튼을 눌러야 그 키로 1단계를 시작한다. 이유: 위조된 링크로 사용자 의사 없이 해제되는 것을 막기 위해서다. 이유: 해제 → 재연결(새 Family) → 다시 해제할 때 예전 키를 쓰면 예전 `:d` 범위만 처리되고 새 Family 는 남은 채로 "완료"가 표시되어 거짓 완료가 된다. 결과는 consume 페이지가 표시하고 FE 는 결과를 받지 않으므로 "완료 시에만 삭제" 규칙은 두지 않는다. 키는 위 덮어쓰기와 탭 종료(`sessionStorage` 소멸)로만 사라진다. nonce, `bindingHash`, `interactionUid`, access token 은 저장하면 MUST NOT 이다.
    역참조(개정 제안, 미확정): Dev AI 로그인·refresh·로그아웃 경로의 credentials 허용은 §4.9 CORS credentials 항목(작성자 제안, Owner 확인 전 활성화 금지)에서 다룬다. 이 원문 문장은 그대로 유효하다. [DEC-158 로 허용 방향 확정, 활성화는 별도 Gate, 부록 J.1 참조]
 3. Core 가 `purpose = disconnect` 인 1회용 Handoff 를 `identity-handoff` 에 기록한다(`PutItem`, `attribute_not_exists(nonceHash)`). nonce 는 128비트 이상 난수이고 **해시만 저장**한다. Core 는 nonce 원문을 브라우저에 돌려준다.
 4. 브라우저 → OAuth 호스트 consume 페이지: FE 는 Core 에서 nonce 를 받은 뒤 `{OAUTH_HOST}/disconnect/consume#nonce=..&interactionUid=..` 로 최상위 이동한다. OAuth 호스트가 제공하는 consume 페이지가 fragment 를 읽은 즉시 지우고(`history.replaceState`) 같은 origin 으로 POST 한다(본문: nonce, interactionUid). 쿠키는 같은 origin 요청이라 `SameSite=Lax` 그대로 실린다. 이 방식은 로그인 Bridge 의 D4 콜백 패턴("F. 교차 확인 메모"의 "D4 콜백(제안)", 문서 2055행 근처)을 재사용한다. nonce 를 쿼리나 로그에 남기면 MUST NOT 이다(§10.3 전달·콜백 규칙. 응답 `Referrer-Policy: no-referrer`, `Cache-Control: no-store`). **CORS 와 Origin(MUST).** CORS 는 열지 않는다(`Access-Control-Allow-Origin`·credentials 헤더 없음). consume POST 는 `Origin` 이 OAuth 자기 origin 과 정확히 같을 때만 허용하고 그 외에는 403 이다. 이는 "Origin 이 있으면 전부 거부"하던 규칙을 좁게 바꾸는 보안 변경이며, **2026-12-15 Owner 직접 승인, [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)·[RPL-447 코멘트 11590](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11590)**(설계 계약 범위만. 코드 병합·IAM·배포·활성화는 제외)로 승인되었다. 승인 조건(MUST, 11589 1항): (1) OAuth 자신의 승인된 HTTPS Origin 과 정확히 일치할 때만 허용한다. (2) `POST /disconnect/consume` 경로에만 적용한다. (3) 허용 Origin 은 서버 설정값 `OAUTH_ORIGIN` 과 대조하며 요청 `Host` 헤더를 신뢰하지 않는다(11590 조건). (4) 다른 Origin, `null` Origin, Origin 누락은 거부한다. (5) 전체 CORS, wildcard, 교차 Origin credentials 허용은 하지 않는다. (6) 기존 브라우저 결합, `bindingHash`, CSRF, `purpose`, nonce, `disconnectKey`, 사용자 인가 검증을 유지한다. consume 의 CSRF 방어는 Origin 정확 일치, 1회용 nonce, bind 쿠키 결합 세 가지로 이루어진다. (7) GET 시작 요청(`/disconnect/start`)은 interaction 과 결합 준비만 하고 실제 연결 해제나 토큰 폐기는 하지 않는다(MUST NOT). 기존 구현 근거: oh-my-ai `feat/RPL-448-oauth-service-assembly` 브랜치 c6a721e `server/oauth/lambda-entry.mjs:150-152` 에서 `isOriginAllowed(headers.origin, [])` 가 허용 목록이 비어 있으면 403 `origin_not_allowed` 를 반환한다(판정 함수는 `server/src/request-guard.mjs` 의 `isOriginAllowed`, MCP 요청 검사와 함께 쓴다). 좁힌 구현은 ff8ed62 로, `POST /disconnect/consume` 에서만 `OAUTH_ORIGIN` 과 정확히 일치하는 경우를 허용한다. 버린 대안: 교차 origin CORS(credentials 허용). 버린 비용은 FE 안의 결과 UX 일관성이다.
 5. Lambda 가 Interaction 레코드의 `bindSecret`·쿠키 값 일치를 확인하고 `bindingHash` 를 다시 계산해 consume 조건(`bindingHash = :binding`)에 쓴다. 다른 브라우저(쿠키 없음·불일치)는 조건 실패다. consume 이 성공하면 **consume 응답(`ALL_NEW`)의 `accountId`·`clientId`·`disconnectKey` 만** 써서 해제(§10.2 (h), §10.2.a S4)를 처리한다. 요청 본문의 `accountId`·`clientId` 는 받지 않는다(MUST NOT). 성공하면 해제 interaction 을 폐기하고 쿠키를 삭제한다(로그인 interaction 이 쿠키를 쓰는 중이면 삭제하지 않는다. 구현 PR 이 확정, UNKNOWN). consume 응답 필드는 `{status: "completed"|"incomplete", disconnectId: string|null}` 이다. `completed` 는 Family 논리 폐기를 확인했을 때만 쓴다(아래 6단계 기존 완료 규칙 유지).
+   > **[Owner 승인 2026-12-22 RPL-447 · DEC-181 · dev 병합부터 효력(이 시험 예외 한 건만, DEC-179 의 한정 예외)] 허용 목록 확인.** 격리 시험 예외(§10.2.a)의 서버 강제 수단이다. 아래 consume 조건식은 바꾸지 않는다.
+   > - consume 성공 뒤 해제를 처리하기 전에, consume 응답(`ALL_NEW`)의 `accountId` 가 허용 목록에 있는지 먼저 확인한다(MUST). 없으면 해제 기록·동의·Grant 를 쓰지 않고 503 을 반환한다.
+   > - 이 거부 사유는 서버 로그에 고정 코드로 남긴다(MUST, 작성자 제안, 구현 대기). `accountId` 와 그 해시는 로그에 넣지 않는다(MUST NOT). 격리 증거로 쓰는 시점과 방법은 §10.2.a 격리 증거 두 단계를 따른다.
+   > - 설정 이름은 `OAUTH_DISCONNECT_ALLOWED_ACCOUNT_HASHES` 다. 값은 `sha256("devai-disconnect-allow-v1:" + accountId)`(소문자 16진수 64자)의 쉼표 목록이거나 단독 `all`(소문자)이다. 공백은 다듬지 않으며, 값 앞뒤나 쉼표 옆에 공백이 있으면 형식 오류다. 항목 하나라도 틀리면 목록 전체가 형식 오류다. 설정이 없거나 비었거나 형식이 틀리면 모두 거부한다(fail-closed, MUST). 목록에 `all` 을 섞은 경우도 형식 오류로 본다(작성자가 제안한 안전 조건, Owner 원문 아님).
+   > - `all` 은 P1–P4 종결과 별도 Owner 승인 뒤에만 쓴다(MUST). ④a·④b 의 기존 조건도 모두 충족해야 한다(§17.7.b A 표). 이 예외로는 쓸 수 없다.
+   > - 알려진 한계: 확인이 consume 뒤에 있으므로 목록 밖 사람도 해제 시작과 화면은 열린다. 이때 시작 기록 한 줄이 남고 본인의 60초 일회용 전달(Handoff)이 소모된다. 연결·동의·토큰은 바뀌지 않는다.
+   > - 알려진 한계: 목록에서 계정을 빼도 이미 접수된 해제의 폐기 재시도는 끝까지 진행된다.
 6. **화면 표시 규칙(MUST, Owner 결정).** 결과 표시는 OAuth 호스트의 consume 페이지가 직접 한다. FE 로 결과를 넘기지 않는다. consume 페이지는 세 상태를 구분한다. **진행 중**: 요청을 보냈고 결과가 아직 없음(Core Wake 대기 포함). **완료**: 응답이 §10.2.a 의 Family **논리적 폐기 완료**(마커 기록 + 해제 범위 Grant 전부 `revoked`)를 확인했을 때만 표시한다. **미완료**: 실패, 타임아웃, 응답 유실, 결과 미확정, 논리적 폐기 미완료는 모두 미완료로 표시하고 같은 `disconnectKey` 로 다시 시도할 수 있게 한다. 마커만 기록된 상태, 요청 전송 성공, HTTP 200 만으로 "완료"를 표시하면 MUST NOT 안 된다(S5, 성공 미반환 규칙과 같다). 미완료일 때 consume 페이지에 "다시 시도" 링크를 두고 FE 고정 복귀 URL 에 `#retry` 표식을 붙여(`/oauth/disconnect#retry`) 보낸다. 재시도는 1단계부터 같은 `disconnectKey` 로 다시 시작한다. 만료되거나 삭제된 Grant 도 TTL 이나 기록된 만료시각만으로 "완료"를 판정하면 MUST NOT 이다. "완료"는 §10.2.a "Family 논리적 폐기 완료"의 조건(마커 기록, 열거 완전성, 강한 일관성 읽기로 폐기 또는 부재 확인, 조회 실패와 부재의 구분, `disconnectKey` 범위 유지, 새 Family 보존)을 모두 충족하고, 부재 Grant 를 참조하는 토큰·코드로 접근하거나 발급받을 수 없음을 확인했을 때만 쓴다(§4.7 검증 3단계, §17.2.c).
 
 **`purpose` 필드와 purpose 별 필드 분리(MUST).**
@@ -1777,13 +2011,14 @@ Owner 결정(원문, 2026-12-16). 출처: [RPL-447 코멘트 11608](https://rani
 ##### 10.2.c-4 동의 버전과 고정 조건 (F110-R6-m01)
 
 - 최초 고정(계정 확정 판정)의 적격성은 **클라이언트 에폭과 `consentVersion`을 같은 조건부 쓰기 안에서 원자적으로 확인해** 얻는다. 인가 요청이 시작된 뒤 동의나 에폭이 바뀌면, 그 변경 이전에 시작된 요청은 새 값을 고정할 수 없다. 역할은 나뉜다. `consentVersion`(무작위 고유 값)은 고정 이후의 동일성을 보장하고, 클라이언트 에폭은 클라이언트 단위 변경을 감지한다. 에폭의 이름과 키 형태는 ClientEpoch(구현 PR #472와 정합)로 적는다.
+- **[정정 2026-12-23, RPL-557]** A20 이 세대 전환 불변식을 대신한 뒤에는 최초 고정도 사용자별 변경 표식의 시각을 비교한다. 따라서 시간 조건 없이 안전하다고 보지 않으며, 그 비교에 O-2(10초) 여유를 둔다. 아래 문장은 에폭과 동의 세대를 한 원자 쓰기로 바꾸는 원래 구조에만 해당한다.
 - 최초 고정에는 시계 오차 δ 조건을 쓰지 않는다. 이것이 이번에 빼는 유일한 δ 조건이다. 근거: 2026-12-16 Owner 질문 상자 결정, RPL-447 코멘트 11621·11622, 에폭·동의 버전 방식 채택. 이 δ 제거는 아래 세대 전환 불변식과 함께일 때만 유효하다. 토큰 만료, 해제 마커, Handoff 의 시계 오차 조건(P2·δ)은 그대로 둔다.
 - **세대 전환 불변식 (MUST, F110-R7M01).** 동의 세대 전환(새 `consentVersion` 생성과 ClientEpoch 증가)은 **하나의 원자적 쓰기**로 적용한다. 같은 안전성을 주는 다른 구조도 허용한다. 구체적 쓰기 방식(단일 항목 조건부 Update 또는 다항목 트랜잭션)은 구현 PR #472 가 정한다. 신규 테이블, 분산 락, 추가 상태 머신을 기본 해법으로 두지 않는다. 어느 방식이든 에폭 증가와 동의 세대 갱신은 함께 커밋되거나 함께 커밋되지 않는다(둘 중 하나만 적용된 상태는 없다).
   - 모든 인가 시작(AuthTx 고정, 발급 예약, 실제 발급)은 정확히 한 동의 세대에 속한다. 세대 전환 전이거나 전환 후여야 하며, 두 세대에 걸칠 수 없다.
   - 에폭만 바뀌고 `Consent#` 전환이 끝나지 않은 중간 상태는 인가 결합의 근거가 아니다. 그 상태에서 읽은 값으로 고정·예약·발급하지 않는다.
   - 최초 고정의 δ 제거는 이 불변식과 함께일 때만 유효하다. 이 불변식이 구현되고 10.2.c 경쟁 상황 시험(구현 PR 몫)으로 확인되기 전에는 δ 제거를 반영하지 않는다.
   - 이 불변식은 §10.2 쓰기 조건(UpdateItem·TransactWrite 조건식), S6, 해제 마커 TTL 보존, 멱등성, P1–P4 활성화 차단을 바꾸지 않는다. 근거: RPL-447 코멘트 11621·11622, R8 외부 검수 MINOR(검수 HEAD d78fc16).
-- 재동의 직후 정상 재연결은 허용된다(최초 로그인의 consume 뒤 재시작 절차는 §10.2 G1 세대 신뢰 기준 (c)을 따른다). 재동의 뒤 사용자가 새 `/authorize`로 다시 연결하면, 새 트랜잭션은 재동의 세대 전환이 끝난 뒤 시작된 것이므로 그 전환 이후의 동의 세대(`consentVersion`과 ClientEpoch)를 고정하고 정상 발급된다. 최초 고정에 시간 조건이 없으므로 동의 화면이 반복되지 않는다.
+- 재동의 직후 정상 재연결은 허용된다(최초 로그인의 consume 뒤 재시작 절차는 §10.2 G1 세대 신뢰 기준 (c)을 따른다). 재동의 뒤 사용자가 새 `/authorize`로 다시 연결하면, 새 트랜잭션은 재동의 세대 전환이 끝난 뒤 시작된 것이므로 그 전환 이후의 동의 세대(`consentVersion`과 ClientEpoch)를 고정하고 정상 발급된다. 다른 흐름이 동의를 바꾼 직후 10초 안에 시작한 연결은 거부되므로 다시 시도해야 한다(A20 개정 블록). 그 밖에는 동의 화면이 반복되지 않는다.
 - 지연 고정은 계정을 모르는 `/authorize` 에만 허용한다. 기존 AS 세션으로 계정을 이미 확인할 수 있는 요청은 `/authorize` 에서 읽은 원래 동의값을 그대로 결합한다(§10.2.a (1)). 이 경로에도 같은 에폭·버전 조건을 적용한다.
 - 동의 레코드(`Consent#`)에 `consentVersion`을 둔다. 값은 128비트 이상의 무작위 고유 값이며, **동의 세대가 실제로 바뀔 때만** 새로 생성한다. 동의 세대를 바꾸는 쓰기는 동의의 유효 상태를 바꾸는 쓰기뿐이다. 재동의(§10.2 (f))와 연결 해제 마커(§10.2 (h))가 여기에 해당한다. Grant 백링크 등 동의 상태를 바꾸지 않는 `Consent#` 쓰기는 `consentVersion`을 바꾸지 않는다. 비교는 동등 비교만 쓴다. 값을 재사용하지 않으므로 `Consent#`가 TTL로 삭제된 뒤 재생성되어도 과거 버전과 겹치지 않는다. 단조 카운터는 쓰지 않는다(삭제 뒤 값이 되돌아갈 수 있기 때문이다).
 - 적격성: 트랜잭션이 고정한 `consentVersion`이 발급 시점의 현재 버전과 같고, 그 레코드가 활성 상태다. 활성 = §10.2.a 동의 유효성(재사용 상한 8시간 이내, `disconnectedAt` 없음 또는 `< consentedAt`)을 모두 만족한다.
@@ -1791,7 +2026,7 @@ Owner 결정(원문, 2026-12-16). 출처: [RPL-447 코멘트 11608](https://rani
 - 발급 조건식은 저장소 조건식 안에서 강제한다. TransactWriteItems에 `Consent#` ConditionCheck(`consentVersion = :pinned` 그리고 활성 조건)과 AuthTx 상태 조건(고정됨, 열림, 미발급, `expiresAt > :now`)을 같은 트랜잭션에 넣는다. 호출자의 사전 검사에 의존하지 않는다.
 - 결합 안전조건은 §10.2.a와 동등 이상이다. 11608은 재시작 책임(클라이언트가 새 `/authorize`를 시작한다)에 대한 결정이며, 결합 안전조건을 완화해도 된다는 승인이 아니다.
 - 결합값 대응(§17.2.c): AuthTx 에 고정된 `consentRef`·`consentedAt`·`consentVersion` 은 Interaction·Session·AuthorizationCode 가 가진 `consentRef`·`consentedAt`(§17.2.c)과 같은 값으로 전달되고, Grant 발급의 S3 ConditionCheck 가 셋 모두를 비교한다. `consentVersion` 을 §17.2.c 속성 표에 행으로 추가하는 일은 구현 PR 의 정합화 항목이며, 이 계약에서는 §17.2.c 를 고치지 않는다(보고 대상).
-- S6 불변식 유지: 이전 인가 요청은 새 동의 세대를 쓸 수 없다. 근거 한 줄: 재동의는 `consentVersion`과 `consentedAt`을 바꾸고, 옛 AuthTx 는 고정 시점에 그 변경 이전 값만 볼 수 있으며, 고정과 발급이 현재 버전·에폭과 같은 값을 원자적으로 요구하므로 옛 요청은 새 세대를 고정하거나 쓸 수 없다. 동등 비교만 쓰고 값을 재사용하지 않는다.
+- S6 불변식 유지: 이전 인가 요청은 새 동의 세대를 쓸 수 없다. 근거 한 줄: 재동의는 `consentVersion`과 `consentedAt`을 바꾸고, 옛 AuthTx 는 고정 시점에 그 변경 이전 값만 볼 수 있으며, 고정과 발급이 현재 버전·에폭과 같은 값을 원자적으로 요구하므로 옛 요청은 새 세대를 고정하거나 쓸 수 없다. 버전은 동등 비교만 쓰고 값을 재사용하지 않는다. A20 을 적용하면 에폭 대신 사용자별 변경 표식의 시각 비교(O-2 여유 포함)가 옛 요청을 막는다.
 - §10.2.a S3 의 원자적 발급 MUST 문장은 바꾸지 않는다. 이 절의 조건은 S3 에 더해지는 추가 조건이다. S3 구현 연결은 #472 의 후속 조건으로 남긴다.
 - **§10.2.a보다 약해지는 지점(보고 대상, 이 계약에서 고치지 않음).**
   - 만료·활성 판정 시각: DynamoDB 조건식은 서버 시각을 읽지 못하므로 `expiresAt` 판정은 쓰기 지연 `W` 만큼 늦을 수 있다. §10.2.a 의 `W_max` 활성화 차단 전제(P1)를 그대로 상속하며, 이 설계가 그 전제를 없애지 않는다.
@@ -1801,24 +2036,24 @@ Owner 결정(원문, 2026-12-16). 출처: [RPL-447 코멘트 11608](https://rani
 > - 사용자 A 의 재동의·회수(해제)·동의 기록은 같은 클라이언트의 사용자 B 의 AuthTx·Grant·동의를 바꾸지 않는다(MUST).
 > - 동의 세대 전환(재동의·동의 기록·해제)은 사용자·클라이언트 단위 `Consent#` 행만 바꾼다. `ClientEpoch` 는 이 쓰기에서 **읽기 조건으로만** 본다. `ClientEpoch` 증가는 클라이언트 전체 무효화 사건에만 쓴다.
 > - 사용자 범위 변경이 진행 중 인가(AuthTx)를 막는지는 `Consent#` 행의 변경 표식(`changedAt`, 밀리초)과 `changedBy`(흐름 식별자)로 판정한다.
-> - 판정: AuthTx 시작 시각 `startedAtMs`(밀리초)보다 뒤에(같은 밀리초 포함, `changedAt >= startedAtMs`) 다른 흐름이 같은 사용자 행을 바꿨으면 **거부한다(fail-closed)**. 자신의 쓰기(`changedBy` = 자기 AuthTx)는 판정에서 뺀다.
+> - 판정: AuthTx 시작 시각 `startedAtMs`(밀리초)보다 10초(O-2) 이른 때부터 다른 흐름이 같은 사용자 행을 바꿨으면 **거부한다(fail-closed)**. 조건은 `changedAt >= startedAtMs − 10000` 이다(경계값 포함, 2026-12-23 RPL-557 강화. 이전 조건은 `changedAt >= startedAtMs`). 그래서 다른 흐름이 동의를 바꾼 직후 10초 안에 시작한 연결은 거부되고, 사용자가 새 `/authorize` 로 다시 시도해야 한다. 자신의 쓰기(`changedBy` = 자기 AuthTx)는 판정에서 뺀다.
 > - 변경 표식 시각은 쓰기 전송 직전에 확정한다(설계 메모 기준 커밋 a4e8e88a). 시계는 주입 지점(nowMs)으로 읽고 밀리초 정밀도가 필수다.
 > - 전역 `ClientEpoch` 와 사용자별 표식의 책임 비교:
 >
 > | 구분 | 전역 `ClientEpoch` | 사용자별 변경 표식 |
 > |---|---|---|
 > | 무엇을 바꾸나 | 클라이언트 전체 무효화 사건만 | 한 사용자의 재동의·기록·해제 |
-> | 진행 중 AuthTx 에서 | 시작 때 스냅샷, 고정·발급 조건으로만 읽음 | `startedAtMs` 이후 다른 흐름의 변경이면 거부 |
+> | 진행 중 AuthTx 에서 | 시작 때 스냅샷, 고정·발급 조건으로만 읽음 | `startedAtMs` 의 10초 전부터 있었던 다른 흐름의 변경이면 거부 |
 > | 다른 사용자에 대한 영향 | 전체 AuthTx 거부(RPL-447 B-PQ 결함의 원인) | 없음 |
 >
-> - 숨은 비용: 판정이 시계에 의존한다. 같은 밀리초 거부는 드문 정상 흐름을 막을 수 있다(안전 쪽 선택).
+> - 숨은 비용: 판정이 시계에 의존한다. 10초 여유는 동의를 바꾼 직후의 정상 연결을 막을 수 있다(안전 쪽 선택).
 > - 원문과의 차이: §10.2.c-4 원문의 "동의 세대 전환과 ClientEpoch 증가를 한 원자 쓰기"라는 문장과 다르다. 원문을 이 블록으로 대체할지는 Owner 확인 대기다(미결).
 > - 시험 근거: 같은 클라이언트의 A 재동의와 B 2단계 동시 실행 시험(R7(e))과 가짜 DynamoDB 위 동시성 시험(5차 4107ec01)은 순차 실행 안에서 경쟁을 흉내 낸다. 여러 Lambda 인스턴스의 실제 경쟁은 NOT_RUN이다.
 > - **[안전성 근거 · 2026-12-18 · Main 분석 반영 · 발효(DEC-170, 2026-12-18)] 사용자별 변경 표식의 시계·동시성 판정.** 아래 코드 위치는 Main 분석 기준(oh-my-ai 7db9d3bf)이며, 이 문서 작업에서 재확인하지 않았다.
->   - 변경 표식 `changedAt`·`changedBy` 는 쓰기 인스턴스의 벽시계(ms)로 찍는다. 같은 ms 는 "시작 뒤 변경"으로 보고 거부한다(consent-store.mjs:64·:665, 시험 oauth-rpl447-b-pq-account-switch "같은 ms … 거부").
+>   - 변경 표식 `changedAt`·`changedBy` 는 쓰기 인스턴스의 벽시계(ms)로 찍는다. 시작 시각의 10초 전부터는 "시작 뒤 변경"으로 보고 거부한다(2026-12-23 RPL-557 강화). 표식 시각은 전송 직전에 읽는다.
 >   - 동시 변경은 조건부 쓰기·TransactWrite 로 직렬화된다(handoff-step2.mjs:223, consent-store.mjs:554-568). 로그인 2단계는 경합에서 지면 재시도 없이 거부되며, 사용자는 `/authorize` 를 다시 시작한다(가용성 한계).
 >   - 자기 쓰기 예외(`changedBy`·`parentCid`)는 다른 흐름이 한 번이라도 쓰면 사라진다. 연결 해제는 빈 `changedBy` 를 쓴다.
->   - 인스턴스 사이 시계 차이는 감지하지 않으며 AWS 관리형 시간 동기화를 전제로 한다. 로그인 2단계는 시계 잠금 판독(clock-sync unknown)을 거치지 않는다(assemble.mjs:159). 전제가 깨지면 시작 이전 요청이 같은 계정의 현재 유효 동의에 묶일 수 있다(알려진 한계, MINOR-5 와 같은 종류). 이 경우에도 발급은 고정된 동의 버전 일치·해제 표식 부재·8시간 창(V0.1 은 새 `/authorize` 마다 명시 동의)·Family 폐기 확인을 다시 통과해야 하며, 연결 해제나 옛 동의를 우회하지 않는다.
+>   - 인스턴스 사이 시계 차이는 감지하지 않으며 AWS 관리형 시간 동기화를 전제로 한다. 시계 차이와 쓰기 전송 지연의 합이 10초(O-2) 이내면 위 여유가 흡수한다. 합이 10초를 넘으면 이 판정이 그 차이만큼 어긋날 수 있다(남은 위험). 발급은 고정된 동의 버전 일치·해제 표식 부재·8시간 창(V0.1 은 새 `/authorize` 마다 명시 동의)·Family 폐기 확인을 다시 통과해야 한다.
 >   - `ClientEpoch` 는 사용자 범위 변경에서 올리지 않으며, 이 판정의 방어 수단이 아니다.
 
 
@@ -1866,9 +2101,9 @@ Owner 결정(원문, 2026-12-16). 출처: [RPL-447 코멘트 11608](https://rani
 | 1회용 | MUST 조건부 consume 으로 1회만 성공. 재사용은 거부. 소비된 레코드는 MUST 최대 수명 + 시계 오차 허용값(O-2) 이상 보존한다 |
 | 결합 | MUST 인가를 시작한 브라우저의 쿠키와 대기 중인 인가 요청, 둘 다에 묶는다(다른 요청에 nonce 를 재사용하거나, 공격자가 자기 로그인 nonce 를 피해자 요청에 끼워 넣는 것을 막는다). 결합값 계산은 M-9 결정(아래 블록)으로 정했다 |
 | 저장 | nonce 는 MUST 해시로만 저장한다(원문 저장·로그 금지). Core 의 핸드오프 PutItem 은 MUST `attribute_not_exists` 조건을 건다 |
-| 콜백 페이지 | MUST `Referrer-Policy: no-referrer` 와 `Cache-Control: no-store` 로 응답하고 제3자 스크립트를 싣지 않는다. nonce 는 쿼리로 들어오므로 소비 직후 nonce 없는 URL 로 303 이동한다(DEC-142 개정 D4) |
+| 콜백 페이지 | MUST `Referrer-Policy: no-referrer` 와 `Cache-Control: no-store` 로 응답하고 제3자 스크립트를 싣지 않는다. nonce 는 쿼리로 들어오므로 성공하면 nonce 없는 URL 로 303 이동한다(DEC-142 개정 D4) |
 | 권한 | Core 역할은 핸드오프 테이블에 쓰기(PutItem)만 한다. OAuth Lambda 는 consume(조건부 UpdateItem)만 한다. 서로 상대의 다른 테이블 권한을 갖지 않는다 |
-| 전달 | 로그인 콜백(§10.2 3단계)은 쿼리 `nonce` 로 전달한다(DEC-142 개정 D4, 노출 점검과 303 이동 MUST). 해제 consume(§10.2.b)은 기존 fragment 전달을 유지한다. 어느 경우에도 원문을 로그에 남기지 않는다 |
+| 전달 | 로그인 콜백(§10.2 3단계)은 쿼리 `nonce` 로 전달한다(DEC-142 개정 D4, 노출 점검과 성공 때 303 이동 MUST). 해제 consume(§10.2.b)은 기존 fragment 전달을 유지한다. 어느 경우에도 원문을 로그에 남기지 않는다 |
 
 - Core 는 MUST DynamoDB 에 쓸 수 있어야 한다(§3.5 의 `account_status` 쓰기와 같은 전제). **네트워크 실측(2026-12-09)**: DEV Core ECS 는 public 서브넷(`subnet-0455e4d54a462cfc9`, `subnet-058cee92f2e969489`)에서 `assignPublicIp=ENABLED` 로 실행되고, 라우트 테이블 `rtb-0b47cf2fdcf451a58` 에 `0.0.0.0/0 → IGW` 가 있다. 따라서 DynamoDB 로 나가는 경로는 존재한다. 그러나 **경로 존재 ≠ 연결 성공**이다. MUST U-10 Gate(실제 연결 성공 + 권한 거부 테스트 통과, §12)를 통과하기 전에는 실제 인증 활성화에 착수하지 않는다. 기능 OFF 상태의 코드 구현·병합 준비는 허용한다(DEC-129). NAT 는 추가하지 않는다. DynamoDB Gateway VPC 엔드포인트와 엔드포인트 정책은 필수 경로가 아니라 보안·네트워크 개선안이다(RPL-450). Core 태스크 역할에는 현재 DynamoDB 정책이 없으므로 최소 IAM(필요한 테이블·Action 만)을 새로 정의해야 한다(§12 U-10).
 - 이 방식에서 Core 가 임의 계정의 핸드오프를 쓸 수 있다는 점은 Core 가 Identity 권한자라는 기존 신뢰와 같은 수준이다. Core 침해는 어차피 제품 로그인 위조를 뜻한다. 단 Core 는 OAuth 토큰·grant 테이블에 쓰기 권한이 없으므로 MCP 토큰·grant 를 직접 만들거나 되살리지 못한다(§4.7 권한).
@@ -1913,13 +2148,34 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 
 이 절은 요약이다. 상세 설계·수치는 RPL-450 이 정한다.
 
-- 각 Lambda 의 Function URL 직접 호출은 MUST 차단한다. 승인된 진입 경로(Cloudflare 등)를 거치지 않은 요청이 함수에 도달하면 MUST NOT 안 된다. 차단 방식은 RPL-450 이 정한다. 이 요구가 없으면 Cloudflare 의 WAF·rate limit 이 우회된다.
+- 각 Lambda 의 Function URL 직접 호출은 MUST 차단한다. 승인된 진입 경로(Dev AI 인증: 기존 `api.devai` API Gateway HTTP API 사용자 지정 도메인. 현재 구성은 DNS 전용·프록시 끔을 전제로 하고, 프록시 도입은 §11 RPL-450 진입 경로 전제의 재검증을 따른다)를 거치지 않은 요청이 함수에 도달하면 MUST NOT 안 된다. Dev AI 인증 Identity Lambda 는 Function URL 을 생성하지 않는다(MUST NOT). 차단 방식은 RPL-450 이 정한다. 이 요구가 없으면 Dev AI 인증 경로에서는 API Gateway throttle·정확 경로 제한이 우회되고, 다른 Lambda 경로에서는 Cloudflare 의 WAF·rate limit 이 우회된다.
 - 각 Lambda 에 MUST 예약 동시 실행 상한을 둔다. 수치는 RPL-450 이 정한다(**결정 필요(Owner) O-10**). 상한이 없으면 한 함수의 폭주가 계정 전체 동시 실행을 소진하고, Snapshot 서명 요청이 KMS 비용·한도를 소모한다(MCP 경로는 KMS 를 쓰지 않는다, §4.7).
 - 각 Lambda 는 MUST 함수별 IAM 역할을 갖고 최소 권한이다. 특히 §2.1 의 세 권한(`kms:Sign`, Snapshot 데이터 읽기, `ses:SendEmail`)을 한 함수에 모으지 않는다. MCP 측 쓰기는 OAuth Lambda 의 토큰·grant 테이블 쓰기(§4.7)로만 한정한다. Snapshot 읽기 Lambda 는 `kms:Sign` 을 갖지 않고, OAuth Lambda 는 Snapshot 데이터 읽기 권한이 없다.
 - Snapshot 폐기 Lambda(§9.6)도 같은 보호를 받는다. 특히 Function URL 직접 호출 차단, 예약 동시 실행 상한, 요청 속도 제한이 필수다(토큰 없는 요청이 서명 검증 비용을 소모하지 못하게 한다). 권한은 §9.6.1 로 고정한다.
 - 모든 Lambda 는 VPC 밖이며 Redis·Aurora 를 쓰지 않는다.
 
 > **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §11.** 위 줄은 "모든 Lambda 는 VPC 밖이며 Aurora 를 쓰지 않는다. Redis 는 Identity Lambda 만 §2.1 개정의 두 용도로 쓴다"로 바꾼다. Identity Lambda 도 Function URL 직접 호출 차단·예약 동시 실행 상한(O-10)·함수별 최소 권한을 MUST 따른다. OAuth·MCP Lambda 는 `identity` 테이블·제품 HMAC 에 접근하지 않는다(§10.4 개정).
+
+> **[개정 RPL-450 · 2026-12-19 · 발효 전] §11 IP 단위 요청 제한 계약 (Dev AI 인증 API).** 위 "RPL-450 에 위임" 항목의 세부 계약이다.
+> - 위 RPL-446 줄의 "Redis 두 용도"는 §2.1 개정 RPL-450 에 따라 (b) 하나로 읽는다(발효 전).
+> - **클라이언트 IP 출처.** 제한 키의 IP 는 API Gateway `requestContext` 의 `sourceIp` 만 신뢰한다(HTTP API payload 1.0 MUST, 2.0 금지). `X-Forwarded-For` 등 클라이언트가 보낼 수 있는 헤더는 무시한다(위조 가능). `requestContext.identity` 가 없으면(payload 2.0·Function URL) aws-serverless-java-container 3.0.6 이 `127.0.0.1` 을 돌려주므로 역시 단일 버킷이 된다. `sourceIp` 를 해석할 수 없으면 단일 `unknown` 버킷으로 계수한다(fail-closed). 두 경우 모두 우회가 아니라 전체 요청의 429 위험이므로, lambda 프로필은 이 설정 오류를 503 으로 거부한다(SHOULD).
+> - **진입 경로 전제(MUST).** Dev AI 인증의 진입 호스트는 기존 `api.devai` API Gateway HTTP API 사용자 지정 도메인이다(호스트 유지로 Cookie·CORS 계약 유지). Dev AI 인증 경로는 이 API Gateway HTTP API → Identity Lambda(AWS_PROXY, payload 1.0, 정확 경로만 등록, `{proxy+}` 금지) 직결이며 Gateway(SCG)·ECS 를 거치지 않는다. Cloudflare Tunnel 은 이 API Gateway 뒤의 기존 HTTP_PROXY origin 이며 앞단이 아니므로, `api.devai` 레코드를 DNS 전용으로 두어도 Tunnel origin 경로와 공존한다. 프록시 상태의 환경별 확인 결과는 머리의 표를 따르며, DNS 전용 확인이 IP 제한 활성화의 선행 조건이다. 기존 ECS 경로는 Dev AI 공개 경로를 Gateway가 401로 막으므로(AuthPublicRequestMatcher 공개 목록에 없음) Rollback 대상 경로가 아니다. Rollback 은 Dev AI 인증 기능 플래그 끄기로 정의한다. 앞단 프록시(Cloudflare 프록시 등)를 API Gateway 앞에 도입하면 신뢰 경계와 클라이언트 IP 판별을 다시 검증한 뒤 적용한다(MUST, Owner 2026-12-23, RPL-557). 다시 검증하지 않으면 `sourceIp` 는 프록시 주소가 되어 모든 사용자가 한 버킷을 공유한다. 이때는 정상 사용자가 대량 429 를 받거나 제한이 무력화된다. 진입 경로 구성이 확인되기 전에는 이 제한을 운영에 켜지 않는다(확인 전까지 UNKNOWN).
+> - **응답 계약.** 제한 초과는 `429`, 헤더 `Retry-After`(초, 창 끝까지 남은 시간, 최소 1), 본문 `{"error":"RATE_LIMITED"}`. 계정 존재 여부·한도 값·남은 횟수는 응답하지 않는다. 카운터 저장소 장애는 `503` 으로 fail-closed 한다(요청을 통과시키지 않는다).
+> - **429 구분.** 이 429 는 IP 단위다. 가입 응답 형식(2차) 항목의 "429 는 쓰지 않는다"는 계정·이메일 단위 제한에 대한 규칙이며, 이 IP 제한과 별개다. 서로 충돌하지 않는다.
+> - **버킷과 기본 한도.** 설정으로 바꿀 수 있는 기본값이며 계약 고정값이 아니다. 모두 고정 창이다.
+>   - login 20/60s
+>   - signup 30/600s(초기 운영값, 운영 중 설정으로 바꿀 수 있다. Owner 2026-12-23, RPL-557)
+>   - verify-request 30/600s(위와 같다)
+>   - verify-confirm 20/60s
+>   - google-start 20/60s
+>   - `consent` 공통 30/60s (consent-token·consent-confirm 두 경로 합산)
+>   - connect-code-request, connect-code-confirm 각각 30/60s (부록 M.7 의 연결 확인 코드 요청과 확인. `consent` 와 같은 설정값을 쓰고 횟수는 경로마다 따로 센다)
+>   - refresh 60/60s
+>   - 제외: logout, Google callback(state 검증으로 보호한다).
+>   - **버킷 판정 기준(MUST).** 버킷 판정은 원시 요청 문자열이 아니라 해당 핸들러에 실제로 도달하는 요청 기준이다. 디코딩·정규화 뒤의 경로를 핸들러 매핑과 같은 매처로 판정한다. 인코딩·대소문자·후행 슬래시·경로 매개변수 변형으로 계수 없이 통과하면 안 된다(MUST NOT). 판정할 수 없는 변형은 거부한다.
+> - **끄기 플래그.** `platform.identity.dev-ai-auth.ip-rate-limit.enabled`(기본 true). 운영 설정에서 이 값을 끄는 변경은 운영 설정 변경이므로 Owner 확인 대상이다.
+> - **§3.10.a 속도 제한 원칙과의 관계.** §3.10.a 는 "새 제한 장치를 설계하지 않고 기존 기능을 우선한다"고 정한다. API Gateway 스테이지 throttle 은 기존 기능이지만 IP 단위 계수를 제공하지 않아 이 항목을 막지 못한다. 따라서 이 IP 제한은 원칙의 예외가 아니라, 기존 기능으로 막을 수 없는 항목에 한한 보완이다.
+> - **한계(명시).** (1) 고정 창이라 창 경계 전후로 최대 2배 버스트가 가능하다. (2) 다수 IP 분산 공격은 막지 못한다. 보완은 API Gateway 스테이지 기본 throttle(10rps, burst 20)·경로별 route throttle·Identity Lambda 예약 동시 실행(값은 Owner 결정 O-10)과 예산 알람이다. 앞의 throttle 값은 계획 값이며 적용 여부는 UNKNOWN 이다(platform-infra 반영 전). 예산 알람은 별도 작업이며 아직 구현되지 않았다.
 
 - 토큰·code·state 원문은 MUST NOT 로그에 남긴다.
 
@@ -1931,7 +2187,7 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 
 | # | 항목 | 왜 문제인가 | 확인 방법 |
 |---|---|---|---|
-| U-1 | DEV 에서 `/api/v1/auth/**` 를 실제로 처리하는 곳(Core 인지 carelog-be 인지) | carelog-be 와 platform-core 양쪽에 인증 코드가 있다. 어느 쪽이 실제 로그인·refresh·로그아웃을 처리하는지에 따라 §3.7, §9 의 구현 대상이 달라진다 | DEV 라우팅(Gateway·Cloudflare) 확인 |
+| U-1 | DEV 에서 `/api/v1/auth/**` 를 실제로 처리하는 곳(Core 인지 carelog-be 인지) | carelog-be 와 platform-core 양쪽에 인증 코드가 있다. 어느 쪽이 실제 로그인·refresh·로그아웃을 처리하는지에 따라 §3.7, §9 의 구현 대상이 달라진다 | DEV 라우팅(Gateway·Cloudflare) 확인 (Dev AI 인증 경로: 계약상 처리 주체는 Identity Lambda로 확정. DEV 실제 라우팅은 인프라 반영 후 확인, UNKNOWN. 제품 경로는 미해결 유지) |
 | U-2 | 현재 제품 access / refresh 토큰 수명 값 | §3.7 의 제품 access 지연이 이 값이다 | 설정·코드 확인 |
 | U-3 | `/rag` 하류의 토큰 종류 검사 | Gateway 가 토큰 종류를 검사하지 않아 refresh JWT 가 Core 경로를 통과할 수 있다(추론, 테스트 없음). `/rag` 하류가 이를 막는지 확인하지 못했다 | 코드·테스트 확인 |
 | U-4 | Core 경로의 Redis 장애 동작, Redis 영속성(재시작 시 blacklist 유지 여부) | Finance 경로만 503 fail-closed 로 확인됐다(`JwtGlobalFilter.kt:96-112`). 그 외 경로는 오류 처리가 없고 테스트를 찾지 못했다(§9.8) | 코드·테스트·Redis 설정 확인 |
@@ -2016,7 +2272,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | **차단 후 해제 시 MCP grant·AS 세션 부활**(F2) | 차단이 `mcpRevokedAfter` 를 기록하므로 해제 후에도 refresh·code 교환·AS 세션 사용은 생성 시각 ≤ `mcpRevokedAfter` 이면 거부·폐기된다. 사용자는 다시 로그인한다(§3.5, §10.2) | 차단이 `revokedAfter` 도 기록하므로 해제 후에도 차단 전 발급 Snapshot 토큰은 거부된다 | 해당 없음 | 차단 1단계가 상태와 두 마커를 단일 조건부 `UpdateItem`(§3.5, §17.2.a)으로 쓴다 |
 | **전이 동시 실행·재조정 경쟁**(F3) | 사본이 `ACTIVE` 로 잘못 남는 경로를 막기 위해 `ACTIVE` 쓰기는 조건부(버전·기대 값, `attribute_not_exists`)만 허용 | 같음 | 해당 없음 | 계정 행 잠금 또는 버전 잠금으로 전이를 직렬화한다. 조건 불일치로 해제 2단계가 실패하면 사본은 차단 유지, 재조정이 처리(§3.5, §3.6) |
 | **Dev AI 자격 회수 실패·재조정 경쟁**(F4) | 회수 2단계 실패 뒤 사본은 `REVOKED` 로 막는 쪽에 남아 MCP 판정이 거부한다. 같은 회수 API 재실행으로 종결(§3.10 T41·T67) | 해당 없음 | 해당 없음 | 자격 전이는 계정 행 잠금 아래에서 직렬화한다. 해제는 회수 경보를 지우지 않고 다시 올린다(§3.10 회수 실패 처리) |
-| **마커 TTL 삭제 뒤 MCP grant 부활**(R2-1) | `mcpRevokedAfter` 는 TTL 없는 `account_status` 행에 있어 삭제되지 않는다(§3.5, §17.2.a). 차단 전 만들어진 grant 는 해제 후에도 거부된다. 값 조회 실패는 503, 행 없음은 거부로 구분 | 해당 없음(`revokedAfter` 도 같은 계정 행에 TTL 없이 둔다, §8.3, §17.2.a) | 해당 없음 | 재조정이 `mcpRevokedAfter` 를 낮추거나 지우지 않는다 |
+| **마커 TTL 삭제 뒤 MCP grant 부활**(R2-1) | `mcpRevokedAfter` 는 TTL 없는 `account_status` 행에 있다. 행은 이전 Grant 의 최대 수명이 지난 뒤 부록 N 으로만 삭제하며, 그 뒤에는 행 없음으로 거부한다. 차단 전 만들어진 grant 는 해제 후에도 거부된다. 값 조회 실패는 503, 행 없음은 거부로 구분 | 해당 없음(`revokedAfter` 도 같은 계정 행에 TTL 없이 둔다, §8.3, §17.2.a) | 해당 없음 | 재조정이 `mcpRevokedAfter` 를 낮추거나 지우지 않는다 |
 | **서버(ECS·Aurora) 꺼짐** | MCP refresh·access 는 동작(Spring 불필요, S✗A✗R✗). 최초 연결 로그인(Bridge)만 서버 필요 | 동작(마커·데이터는 DynamoDB) | 서버 폐기 3종은 불가. Snapshot 은 폐기 Lambda 로 세션 폐기(§9.6). 거짓 성공 금지, "서버 폐기 미완료" 표시(§9.5, §9.7) | 전이 불가(Identity 메서드가 켜져 있어야 함) |
 | **클라이언트 종료·네트워크 단절 중 로그아웃** | 해당 없음 | 폐기 Lambda 도달 시 세션 마커 `PENDING` 이 서버에 남아 읽기가 거부된다 | 영속 pending-revoke 표식(클라이언트)과 `PENDING` 마커(서버)가 상태를 보존. 다음 실행·Wake 에서 멱등 재시도(§9.6.5) | 해당 없음 |
 | **로그아웃 중 Redis 쓰기 실패·Redis 소실** | 영향 없음 | 영향 없음 | 503 + 재시도(§9.7). 소실 시 이미 등록된 blacklist 가 사라질 수 있음 → 잔여 위험 §9.8, Owner 결정 O-13 | 해당 없음 |
@@ -2113,7 +2369,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | 최대 처리량 | On-demand 를 유지하고 테이블별 최대 처리량(`MaxReadRequestUnits`·`MaxWriteRequestUnits`)을 설정한다. Owner 방향(2026-12-10): 초기 후보 읽기 100 RRU/s, 쓰기 20 WRU/s. 최종값은 platform-infra #56 에서 정한다(M-14). 초과하면 throttle 이 나며, 이때 MCP·Snapshot 경로는 503 으로 실패를 닫는다(fail-closed). 클라이언트 재시도는 backoff 로 제한해 재시도 폭주를 막아야 한다 | 폭주 시 비용 상한. 503 은 장애다(§3.8, §4.7) |
 | 암호화 | AWS 소유 키(기본값). 고객 관리형 KMS 키를 새로 만들지 않는다 | DEC-117: Auth KMS 키 제거. Snapshot 서명 키만 남는다. 추가 KMS 키는 키 정책·권한·비용을 늘린다 |
 | 삭제 보호 | `account-status`, `snapshot-session-revocation`, `oauth-state` 에 켠다 | 실수 삭제 시 `WITHDRAWN` 행 소실, 폐기 마커 소실(= 폐기된 토큰 부활)이 된다 |
-| PITR | §17.5 에 따라 3개 테이블은 켜고, `identity-handoff` 는 끈다 | 복원 시 폐기 표시가 과거로 돌아가는 위험이 있어 복원 절차가 필수다(M-13) |
+| PITR | §17.5 에 따라 3개 테이블은 켜고, `identity-handoff` 는 끈다 | 복원 시 폐기 표시가 과거로 돌아가고 지운 계정이 다시 나타나는 위험이 있어 복원 절차가 필수다(M-13, N.5) |
 | 일관성 | 판정용 조회는 모두 `ConsistentRead: true`. GSI 는 검증 판정에 쓰지 않는다 | §4.7 검증 3단계, §8.4. GSI 는 강한 일관성을 지원하지 않는다 |
 | TTL 속성 | 리소스별로 §17.2.x 에 정한 속성만 `ttl` 로 쓴다 | TTL 삭제는 정리용이다. 판정은 서버 시계 속성(`expiresAt` 등)으로 한다(§4.7) |
 
@@ -2122,17 +2378,17 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | 항목 | 값 |
 |---|---|
 | 키 | PK `accountId`(S). 정렬 키 없음 |
-| 속성 | `accountStatus`(S, 값 집합은 M-1), `version`(N, Aurora 계정 상태 버전과 같은 값, §3.5), `revokedAfter`(N, 초, 계정 전체 Snapshot 마커, §8.1), `mcpRevokedAfter`(N, 초, MCP 차단 시점, §3.5), `devAiAccess`(S, `GRANTED` 또는 `REVOKED`, Dev AI 자격 사본, §3.10), `updatedAt`(N) |
+| 속성 | `accountStatus`(S, 값 집합은 M-1), `version`(N, Aurora 계정 상태 버전과 같은 값, §3.5), `revokedAfter`(N, 초, 계정 전체 Snapshot 마커, §8.1), `mcpRevokedAfter`(N, 초, MCP 차단 시점, §3.5), `devAiAccess`(S, `GRANTED` 또는 `REVOKED`, Dev AI 자격 사본, §3.10), `updatedAt`(N), `withdrawnAt`(N, 초, `WITHDRAWN` 전이 때 한 번만 쓴다. 부록 N) |
 | GSI | 없음 |
 | TTL | **없음.** `ttl` 속성을 어떤 행에도 쓰지 않는다(§3.5, §8.3) |
-| 보존 | 무기한. `WITHDRAWN` 행과 `sub` 는 삭제·재사용하지 않는다(§3.3). 행 삭제 경로는 없다 |
-| 단조성 | `revokedAfter`·`mcpRevokedAfter` 는 감소하지 않는다(§8.1). 상태 전이(차단·해제)의 쓰기 절차: 앱이 ConsistentRead 로 읽은 값에서 `max(기존, 목표)` 를 계산한 뒤, 조건 `version = :readV AND (attribute_not_exists(revokedAfter) OR revokedAfter = :readRA) AND (attribute_not_exists(mcpRevokedAfter) OR mcpRevokedAfter = :readMRA)` 로 `UpdateItem` 1회를 낸다. 조건이 실패하면 재조회 후 재계산해 재시도한다. '조건 실패 = 성공'은 마커 단독 갱신(로그아웃, §8.2)에만 적용하며 상태 전이와 자격 회수 1단계(§3.10, 재조회·재시도)와 섞지 않는다 |
+| 보존 | `ACTIVE`·`SUSPENDED` 행은 삭제하지 않는다. `WITHDRAWN` 행과 조건을 만족한 미인증 `INACTIVE` 행은 부록 N 으로만 삭제한다. `sub` 는 재사용하지 않는다. 그 밖의 삭제 경로는 없다 |
+| 단조성 | `revokedAfter`·`mcpRevokedAfter` 는 감소하지 않는다(§8.1). 상태 전이(차단·해제)와 비밀번호 재설정의 쓰기 절차(재설정은 상태 값을 바꾸지 않으며, 상태 행 갱신은 트랜잭션의 한 항목이다): 앱이 ConsistentRead 로 읽은 값에서 `max(기존, 목표)` 를 계산한 뒤, 조건 `version = :readV AND (attribute_not_exists(revokedAfter) OR revokedAfter = :readRA) AND (attribute_not_exists(mcpRevokedAfter) OR mcpRevokedAfter = :readMRA)` 로 `UpdateItem` 1회를 낸다. 조건이 실패하면 재조회 후 재계산해 재시도한다. '조건 실패 = 성공'은 마커 단독 갱신(로그아웃, §8.2)에만 적용하며 상태 전이와 자격 회수 1단계(§3.10, 재조회·재시도)와 섞지 않는다 |
 | 단일 행 원자성 | 차단 전이(상태 + `version` + 두 마커)는 **단일 `UpdateItem`** 으로 쓴다. 같은 항목에 `TransactWriteItems` 의 두 연산을 넣을 수 없기 때문이다 |
-| 행 없음 경로 | 행이 있으면 위 단조성 조건의 `UpdateItem` 을 쓴다. 행이 없으면 `attribute_not_exists(accountId)` 조건부 `PutItem` 으로 차단 값·`version`·두 마커를 함께 만든다. 이 `PutItem` 이 `ConditionalCheckFailed` 로 실패하면(그 사이 다른 쪽이 행을 만든 경우) 행을 다시 읽고 `UpdateItem` 경로로 재시도한다. 이 순서로 기존 행을 덮어쓰지 않으며 차단 시각을 잃지 않는다. 행 생성 조건은 §3.5 의 가입·재조정 생성 규칙과 같다 |
+| 행 없음 경로 | 행이 있으면 위 단조성 조건의 `UpdateItem` 을 쓴다. Aurora 에 원천이 있는 계정은, 행이 없으면 `attribute_not_exists(accountId)` 조건부 `PutItem` 으로 차단 값·`version`·두 마커를 함께 만든다. Dev AI 계정은 상태 행이 없으면 가입 외의 경로가 행을 만들지 않는다. 차단과 회수도 행을 만들지 않으며, 행 없음은 거부다. 이 `PutItem` 이 `ConditionalCheckFailed` 로 실패하면(그 사이 다른 쪽이 행을 만든 경우) 행을 다시 읽고 `UpdateItem` 경로로 재시도한다. 이 순서로 기존 행을 덮어쓰지 않으며 차단 시각을 잃지 않는다. 행 생성 조건은 §3.5 의 가입·재조정 생성 규칙과 같다 |
 
-배치 근거(§8.3과의 관계): §8.3 의 보존 하한은 삭제가 없으므로 충족된다. §3.5(차단 1단계), §3.6(재조정), §8.3, §14 는 이 배치를 따르도록 개정했다(M-3 해소).
+배치 근거(§8.3과의 관계): §8.3 의 보존 하한은 부록 N 의 하한 91일로 충족된다. §3.5(차단 1단계), §3.6(재조정), §8.3, §14 는 이 배치를 따르도록 개정했다(M-3 해소).
 
-> **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §17.2.a `version` 의미.** `version` 은 "Aurora 계정 상태 버전과 같은 값"이 아니라 **이 항목 자체의 단조 증가 버전**이다. 계정 상태 전이와 자격 전이가 같은 `version` 을 공유한다(DEC-127 재정의: 공유는 유지, Aurora 일치 요건만 없어진다). 모든 쓰기는 `newV = :readV + 1`, 조건 `version = :readV` 다. 키·속성·TTL 없음·삭제 경로 없음·단일 행 원자성·행 없음 경로는 그대로다. 마커 단독 갱신(로그아웃, §8.1·§9)은 `version` 조건·증가 대상이 아니다. 조건은 마커 단조 조건만 쓴다.
+> **[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)] §17.2.a `version` 의미.** `version` 은 "Aurora 계정 상태 버전과 같은 값"이 아니라 **이 항목 자체의 단조 증가 버전**이다. 계정 상태 전이와 자격 전이가 같은 `version` 을 공유한다(DEC-127 재정의: 공유는 유지, Aurora 일치 요건만 없어진다). 모든 쓰기는 `newV = :readV + 1`, 조건 `version = :readV` 다. 키·TTL 없음·단일 행 원자성은 그대로다. 삭제 경로와 `withdrawnAt` 은 부록 N 을 따른다. 마커 단독 갱신(로그아웃, §8.1·§9)은 `version` 조건·증가 대상이 아니다. 조건은 마커 단조 조건만 쓴다.
 > 유지되는 안전 계약: `version` 단조, 두 마커 단조, TTL 없음.
 
 ### 17.2.b 리소스 (b) `<env>-platform-identity-handoff`
@@ -2159,6 +2415,7 @@ Owner 결정(2026-12-09)이 DEC-101~108 과 충돌하는지 대조했다.
 | `RefreshToken#<sha256hex>` | MCP refresh | 원문의 해시 | 회전·재사용 탐지(§4.3) |
 | `AuthorizationCode#<sha256hex>` | 인가 코드 | 원문의 해시 | 1회용 |
 | `Grant#<grantId>` | grant(family) | grantId 원문 | 폐기는 `revoked` 표시로 한다. 삭제하지 않는다(PR #415 방식, M-15 해소) |
+| `GrantHistory#<accountId>#<clientId>` | Grant 발급 이력(DEC-183, §10.2.a) | 계정·클라이언트 식별자 원문(`Consent#` 와 같음) | Grant 와 같은 트랜잭션에서 쓴다. `grants` 에 grantId 와 그 Grant 의 `ttl` 을 담고, 만료가 확실히 지난 항목만 발급 때 정리한다. `ttl` 은 가장 늦은 Grant 의 `ttl` 이상이며 줄이지 않는다. 애플리케이션은 삭제하지 않는다 |
 | `Session#<id>`, `Interaction#<id>` | AS 세션, 인가 상호작용 | 원문 키(현재 master 동작) | 해시 여부는 미결(M-6). 이 절은 해시를 강제하지 않는다 |
 | `RevokeRetry#<grantId>` | grant 정리 재시도 표식(PR #415) | grantId | 재시도 대상 표식. 표식의 grantId 속성명은 `retryGrantId` 다(M-10 해소) |
 
@@ -2289,9 +2546,9 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | Core ECS Task Role | identity-handoff | `PutItem`(`attribute_not_exists(nonceHash)`) | `GetItem`, `UpdateItem`, `DeleteItem`, `Query` 금지 |
 | Core ECS Task Role | oauth-state | **없음(0)**. 모든 Action, 모든 인덱스의 `Query` 포함 | §4.7 권한. U-10 테스트 T3 |
 | Core ECS Task Role | snapshot-session-revocation | `GetItem`(ConsistentRead, 발급 확인 §7.1 5), `UpdateItem`(`PENDING`→`DONE` 전환, 조건 `serverRevokeState = PENDING`), `Query` on `pending-revoke-index`(§8.5, 재조정 §9.6.5 4) | `PutItem`, `DeleteItem`, `Scan`, 테이블 `Query` 금지. 잔여 위험: 조건 없는 `UpdateItem` 으로 Core 가 마커를 만드는 것은 IAM 이 막지 못한다 |
-| OAuth Lambda | account-status | `GetItem`(ConsistentRead, `/authorize`·code 교환·AS 세션 확인 §10.2, §3.7, `devAiAccess` 판정 §3.10) | 모든 쓰기 금지(`ACTIVE`·`GRANTED` 쓰기 경로는 Core 전용, §3.5·§3.10) |
+| OAuth Lambda | account-status | `GetItem`(ConsistentRead, `/authorize`·code 교환·AS 세션 확인 §10.2, §3.7, `devAiAccess` 판정 §3.10), `ConditionCheckItem`(Grant 발급 트랜잭션에서 `mcpRevokedAfter` 를 확인하는 데만, 부록 P.6) | 모든 쓰기 금지(`ACTIVE`·`GRANTED` 쓰기 경로는 Core 전용, §3.5·§3.10) |
 | OAuth Lambda | identity-handoff | `UpdateItem`(소비, 조건부) | `PutItem`(쓰기는 Core), `GetItem`, `DeleteItem`, `Query` 금지 |
-| OAuth Lambda | oauth-state | `GetItem`(ConsistentRead), `PutItem`(토큰·code·session·interaction. Grant 는 `attribute_not_exists(revoked)` 조건. **Consent 기록에는 PutItem 을 주지 않는다**, DEC-141), `UpdateItem`(`consumed` 표시, Grant `revoked` 표시, **Consent 기록의 조건부 UpdateItem 만(동의 기록 §10.2 (f), 연결 해제 `disconnectedAt` §10.2 (h))**, DEC-141), `DeleteItem`(토큰 레코드 정리. Grant 삭제는 구현에서 금지. **Consent 기록 삭제 금지**, DEC-141), `ConditionCheckItem`(grant 미폐기 확인과 Grant 발급 시 Consent 동의 유효성·결합 확인(§10.2.a S3), 트랜잭션 내), `Query` on `grantId-index`·`uid-index`·`userCode-index`·`revoke-retry-index`(승인 2026-12-10, §17.2.c.1) | `Scan` 금지. 인덱스 `Query` 결과는 판정에 쓰지 않는다. `DeleteItem` 권한은 테이블 단위라 IAM 으로 Grant 삭제를 막지 못한다(잔여 위험, M-2). Consent 의 PutItem·DeleteItem·조건 없는 UpdateItem 금지는 애플리케이션 계약과 코드 검사·T8 로 검증하며, IAM 은 이를 강제하지 못한다(잔여 위험, DEC-141) |
+| OAuth Lambda | oauth-state | `GetItem`(ConsistentRead. 발급과 새 동의 전에 읽는 발급 이력 `GrantHistory#` 포함, DEC-183), `PutItem`(토큰·code·session·interaction. Grant 는 `attribute_not_exists(revoked)` 조건. **Consent 기록에는 PutItem 을 주지 않는다**, DEC-141), `UpdateItem`(`consumed` 표시, Grant `revoked` 표시, **Consent 기록의 조건부 UpdateItem 만(동의 기록 §10.2 (f), 연결 해제 `disconnectedAt` §10.2 (h))**, DEC-141, Grant 발급 이력 `GrantHistory#` 조건부 쓰기, DEC-183), `DeleteItem`(토큰 레코드 정리. Grant 와 발급 이력 삭제는 구현에서 금지. **Consent 기록 삭제 금지**, DEC-141), `ConditionCheckItem`(grant 미폐기 확인과 Grant 발급 시 Consent 동의 유효성·결합 확인(§10.2.a S3), 발급 이력의 존재·부재 확인(DEC-183), 트랜잭션 내), `Query` on `grantId-index`·`uid-index`·`userCode-index`·`revoke-retry-index`(승인 2026-12-10, §17.2.c.1) | `Scan` 금지. 인덱스 `Query` 결과는 판정에 쓰지 않는다. `DeleteItem` 권한은 테이블 단위라 IAM 으로 Grant 삭제를 막지 못한다(잔여 위험, M-2). Consent 의 PutItem·DeleteItem·조건 없는 UpdateItem 금지는 애플리케이션 계약과 코드 검사·T8 로 검증하며, IAM 은 이를 강제하지 못한다(잔여 위험, DEC-141) |
 | OAuth Lambda | snapshot-session-revocation | 없음 | 폐기 마커는 OAuth 가 다루지 않는다 |
 | MCP 리소스 Lambda | account-status | `GetItem`(ConsistentRead, `accountStatus`·`devAiAccess`·`mcpRevokedAfter` 판정 §3.10) | 쓰기·`Query`·`Scan` 금지 |
 | MCP 리소스 Lambda | oauth-state | `GetItem`(ConsistentRead, `AccessToken#`·`Grant#` 키만 사용) | 쓰기·`Query`·`Scan` 금지. 검증은 인덱스를 쓰지 않는다(§4.7) |
@@ -2319,7 +2576,7 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 - PITR 제안:
   - `account-status`, `snapshot-session-revocation`, `oauth-state`: 켠다. 계정 상태와 폐기 마커를 잃으면 폐기된 토큰이 살아난다.
   - `identity-handoff`: 끈다(§17.2.b).
-  - 숨은 위험: 복원하면 과거 시점의 `revokedAfter`·`mcpRevokedAfter`·`revoked` 가 되돌아간다. 복원 뒤에는 Aurora 계정 상태 기준 재조정(§3.6)과 `RevokeRetry` 재처리를 반드시 돌린다. 이 절차는 M-13 에 미결로 둔다.
+  - 숨은 위험: 복원하면 과거 시점의 `revokedAfter`·`mcpRevokedAfter`·`revoked` 가 되돌아간다. 복원 뒤에는 Aurora 계정 상태 기준 재조정(§3.6)과 `RevokeRetry` 재처리를 반드시 돌린다. N.5 의 삭제 재적용을 마치기 전에는 트래픽을 열지 않는다. 이 절차는 M-13 에 미결로 둔다.
 - 처리량 상한(On-demand `MaxRead/WriteRequestUnits`): Owner 방향(M-14, 2026-12-10)으로 On-demand 를 유지하고 테이블별 최대 처리량을 설정한다. 초기 후보는 읽기 100 RRU/s, 쓰기 20 WRU/s 이며 최종값은 platform-infra #56 에서 정한다. 초과하면 throttle 이 나므로 MCP·Snapshot 경로는 503 으로 실패를 닫는다(fail-closed). 클라이언트 재시도는 backoff 로 제한한다.
   - 처리량 값의 근거: 위 Owner 방향과 platform-infra #56 실측으로 정한다.
   - 트레이드오프: 상한을 낮추면 폭주 비용은 줄지만, 상한을 넘는 정상 요청이 503 으로 막힌다. MCP 경로에서는 이것이 곧 장애다.
@@ -2579,11 +2836,12 @@ NOT_RUN 사유: 이 PR 은 계약 문서 정합화다. AWS 리소스와 IAM 정�
 | ① 구현 착수 | DEC-099 독립 설계 검수와 기존 구현 위임 조건을 충족한 뒤, 담당 Lane 이 기능 OFF 상태로 코드를 작성한다. 기능 OFF가 기본이다 | 없음(준비) | DEC-129 는 기능 OFF 구현만 허용한다. DEC-099 독립 설계 검수 조건은 바꾸지 않는다(활성화는 ④) |
 | ② Source Merge | 해당 Lane 이 단독으로 실행할 수 있는 시험(의존 없음, 로컬·Testcontainers·로컬 DynamoDB)만 PASS하고, 기존 Foundation Governance 의 Review 조건과 Source Merge 승인 조건을 모두 충족하면 병합한다. 기능 OFF 유지. DEC-129 는 개별 Source Merge 승인이 아니다 | 순수 ② 36행 + 분할 5행의 코드 부분 | 기능 활성화가 아니므로 활성화 MUST 를 건드리지 않는다 |
 | ③ 격리된 DEV 통합 시험 | 다른 Lane 구현이나 실제 AWS·IAM·인프라가 필요한 시험만 한다. 외부 클라이언트는 활성화하지 않는다 | 순수 ③ 32행 + 분할 5행의 데이터·IAM 부분 | 실연결·권한 증거 |
-| ④a 제한 활성화 | 전부 PASS여야 한다. T1–T68 전부 PASS, D-D 확정, createHandoff GRANTED 확인 구현(MUST), G-1–G-5 종결, Owner 별도 승인. 필수 검증 조건 L-1·L-2·L-4·L-5·L-6 PASS(DEC-135). GRANTED 는 내부 테스트 계정에만 부여하고, CIMD 클라이언트도 내부 클라이언트로 한정한다(DEC-133). 활성화 직전 Aurora 와 사본의 GRANTED 계정 목록이 승인된 내부 계정 목록과 같음을 증거로 기록한다(DEC-133). 동의 유효성 필수 검증(T8 확장, DEC-138–141): 재사용 상한 8시간, 만료 동의 인가 거부, 연결 해제 후 재사용 불가, 기록 보관 TTL 을 판정에 쓰지 않음, 기존 refresh 수명 유지, Consent 쓰기는 조건부 UpdateItem 만(PutItem 거부)과 애플리케이션 경로 삭제 금지, Core oauth-state 권한 0 유지(§10.2 동의 유효성 계약). Consent 전이 검증표(§10.2.a) 반례 표 15행 전부 PASS, 실제 Core·OAuth 시계 차이 δ ≤ O-2 측정과 쓰기 지연 W 측정 기록(T8 (바), 측정 전 NOT_RUN), 활성화 차단 전제 P1–P4 근거 확보(§10.2.a, Owner 결정 2026-12-14) | 통과 조건 목록(L-3 제외) | §3.10·§10.2 활성화 조건 그대로. 외부 사용자 노출 없음은 위 목록 대조가 PASS이고 RPL-464 부여 호출이 ④b 승인 전까지 보류된 경우에만 성립한다 |
+| ④a 제한 활성화 | 전부 PASS여야 한다. T1–T68 전부 PASS, D-D 확정, createHandoff GRANTED 확인 구현(MUST), G-1–G-5 종결, Owner 별도 승인. 필수 검증 조건 L-1·L-2·L-4·L-5·L-6 PASS(DEC-135). GRANTED 는 내부 테스트 계정에만 부여하고, CIMD 클라이언트도 내부 클라이언트로 한정한다(DEC-133). 활성화 직전 Aurora 와 사본의 GRANTED 계정 목록이 승인된 내부 계정 목록과 같음을 증거로 기록한다(DEC-133). [DEC-182: 기본 이용 자격이 있어도 이 조건은 공개 전 순서 규칙으로 유지한다. 신규 가입 스위치를 끄고 코드 수명이 지난 뒤 대조하며, 모르는 계정은 회수한다(§3.10 적용 단계)] 동의 유효성 필수 검증(T8 확장, DEC-138–141): 재사용 상한 8시간, 만료 동의 인가 거부, 연결 해제 후 재사용 불가, 기록 보관 TTL 을 판정에 쓰지 않음, 기존 refresh 수명 유지, Consent 쓰기는 조건부 UpdateItem 만(PutItem 거부)과 애플리케이션 경로 삭제 금지, Core oauth-state 권한 0 유지(§10.2 동의 유효성 계약). Consent 전이 검증표(§10.2.a) 반례 표 15행 전부 PASS, 실제 Core·OAuth 시계 차이 δ ≤ O-2 측정과 쓰기 지연 W 측정 기록(T8 (바), 측정 전 NOT_RUN), 활성화 차단 전제 P1–P4 근거 확보(§10.2.a, Owner 결정 2026-12-14) | 통과 조건 목록(L-3 제외) | §3.10·§10.2 활성화 조건 그대로. 외부 사용자 노출 없음은 위 목록 대조가 PASS이고 RPL-464 부여 호출이 ④b 승인 전까지 보류된 경우에만 성립한다 |
 | L-3 사후 확인 | ④a 직후 실행. L-3 직전 GRANTED 목록 재대조. 실패 시 즉시 기능 OFF(롤백), ④b 미진행(DEC-132, DEC-137) | L-3 PASS | 채택(DEC-132) |
-| ④b 외부 개방 | L-3 PASS 이후에만. 별도 Owner 승인 | L-3 PASS + Owner 승인 | 외부 사용자 노출 시작 |
+| ④b 외부 개방 | L-3 PASS 이후에만. 별도 Owner 승인. 이때부터 신규 가입 스위치를 계속 켜 두며, 개별 사용자 승인은 없다(DEC-182). RPL-450·RPL-619 조건도 충족해야 한다 | L-3 PASS + Owner 승인 | 외부 사용자 노출 시작 |
 
 - 순환 방지 규칙: 시험은 **실제 의존이 있는 가장 이른 단계**에 둔다. 다른 Lane 구현이 필요하면 ③ 이다. 같은 Lane 안에서만 돌면 ②다. 모든 시험을 일괄 ②에 넣거나 일괄 ③에 넣지 않는다.
+- **[Owner 승인 2026-12-22 RPL-447 · DEC-181 · dev 병합부터 효력(이 시험 예외 한 건만, DEC-179 의 한정 예외)]** 격리된 연결 해제 시험 예외(§10.2.a)는 ④a 의 PASS 가 아니라 ④a 전에 하는 시험이다. 이 시험이 성공해도 ④a 의 "전부 PASS" 조건과 P1–P4 근거 확보 조건은 그대로 모두 필요하다.
 - 추천: 이 규칙을 D-D 의 단일 추천안으로 채택한다. 이유: 의존 없는 시험만 병합 조건이 되므로 Lane 간 대기가 생기지 않는다. 버리는 것: 교차 시험을 ② 에 묶어 병합 전에 모든 연동을 확인하는 방식. 숨은 비용: 교차 시험은 병합 후 DEV 에서 확인되므로 ③에서 실패하면 해당 Lane 을 되돌려야 한다.
 
 **B. 의존 그래프 (순환 0건)**
@@ -2776,7 +3034,7 @@ flowchart LR
 아래는 결정 요약이다.
 
 - 단일 테이블 대 분리(M-2): 단일 유지를 권고한다. 어댑터 구조와 트랜잭션 경계를 바꾸지 않는다. 버리는 것은 테이블 단위 IAM 세분화다. 숨은 비용: OAuth 역할이 침해되면 토큰·grant 전체가 노출된다.
-- `revokedAfter` 위치(M-3, 해소됨): 계정 행 배치를 §17.2.a 기준으로 §3.5·§3.6·§8.3·§14 에 반영했다. 버리는 것은 '삭제 없는 단순함'의 반대급부(행이 무기한 남음)다.
+- `revokedAfter` 위치(M-3, 해소됨): 계정 행 배치를 §17.2.a 기준으로 §3.5·§3.6·§8.3·§14 에 반영했다. 처음 배치의 단점은 행이 무기한 남는 것이었다. 이제 행은 부록 N 의 조건과 절차로 삭제한다.
 - RPL-448 (2026-12-10, Owner 결정): `RevokeRetry` 표식의 속성명은 `retryGrantId` 다(M-10 해소). 표식 TTL 은 §17.2.c 규칙을 따른다.
 - RPL-448 (2026-12-10, Owner 결정): 표식 경보 규칙(`attempts` 5 이상이면 `revoke_retry_stuck` 1회, `grantId` 는 해시만)은 §17.2.c 확정 규칙이다.
 - RPL-448 (2026-12-10, Owner 결정): Snapshot 읽기 역할의 `account-status` `GetItem` 은 `ProjectionExpression` 을 필수로 한다(§7.5).
@@ -2784,8 +3042,8 @@ flowchart LR
 - RPL-464 (2026-12-14, Owner 승인): D-2 Beta → Identity 서버 간 호출은 기존 내부 인증(`X-Service-Id`·`X-Service-Secret`, 서비스 ID `platform-beta`, Beta 전용 최소권한 자격증명)을 재사용하고 Gateway 는 공개 경로의 `/api/v1/internal/**` 을 차단한다(§3.11.9). 근거: [platform-services #96](https://github.com/ranikun-labs/platform-services/pull/96), [Jira RPL-464 코멘트 11588](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11588)(Owner 승인 원문, 2026-12-14T08:58Z. 세부 구현은 "기존 보안 계약 내 세부 구현은 Identity 가 자율 결정한다" 문장 범위).
 - RPL-464 (2026-12-14, Owner 승인): D-5 소유권 결합값은 `owner_hmac` = `HMAC-SHA256(키, 정규화한 이메일)`, 입력은 `ownerEmail`, 키는 Identity 만 갖고 Beta 와 공유하지 않으며 인증 수단으로 쓰지 않는다(§3.11.7). 근거: [platform-services #96](https://github.com/ranikun-labs/platform-services/pull/96), [Jira RPL-464 코멘트 11588](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11588)(Owner 승인 원문, 2026-12-14T08:58Z. 세부 구현은 "기존 보안 계약 내 세부 구현은 Identity 가 자율 결정한다" 문장 범위).
 - RPL-447 (2026-12-15 Owner 직접 승인, RPL-447 코멘트 11589·11590): 해제 consume POST 는 자기 OAuth Origin 만 허용한다(정확한 HTTPS 일치, consume POST 경로만, 서버 설정 기준, 다른·null·없는 Origin 거부, CORS·wildcard 없음, 기존 binding·CSRF·purpose·nonce·disconnectKey 검사 유지, GET start 는 준비만)(§10.2.b). 근거: [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)·[RPL-447 코멘트 11590](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11590) (11589 1항, 11590). 설계 계약 범위만이며 코드 병합·IAM·배포·활성화는 제외한다.
-- RPL-447 (2026-12-15, Owner 승인): Core 토큰은 메모리에만 두고 refresh token 은 웹에 저장하지 않으며 해제 화면 진입마다 다시 로그인한다. Core 인증 계약·수명 불변(§10.2.b). 근거: [Jira RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561).
-- RPL-447 (2026-12-15, Owner 결정): 연결 해제 시 재로그인은 해제 화면 안에서 한다([RPL-447 코멘트 11562](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11562)). 기존 Core 로그인 API 재사용, 새 공용 로그인·세션 체계를 만들면 MUST NOT 이다([RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561), [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)). 토큰 보관 규칙은 바로 위 행을 따른다(§10.2.b).
+- RPL-447 (2026-12-15, Owner 승인. Google 부분은 2026-12-23 부록 M.7): 이메일 사용자의 Core 토큰은 메모리에만 두고 refresh token 은 웹에 저장하지 않으며 해제 화면 진입마다 다시 로그인한다. Google 사용자는 해제 시작 직전에 Google 웹 로그인을 새로 하고 600초 안에만 해제한다. Access 는 메모리에만 두고, refresh token 은 기존 웹 세션의 쿠키로만 다룬다(M.7.6). Core 인증 계약·수명 불변(§10.2.b). 근거: [Jira RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561).
+- RPL-447 (2026-12-15, Owner 결정. Google 부분은 2026-12-23 부록 M.7): Google 사용자는 해제 시작 전에 기존 Google 웹 로그인을 쓴다. 이메일 사용자의 연결 해제 시 재로그인은 해제 화면 안에서 한다([RPL-447 코멘트 11562](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11562)). 기존 Core 로그인 API 재사용, 새 공용 로그인·세션 체계를 만들면 MUST NOT 이다([RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561), [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589)). 토큰 보관 규칙은 바로 위 행을 따른다(§10.2.b).
 - 구현 권장(비규범, Owner 결정 아님): FE 공통 컴포넌트를 재사용한다. 근거 미연결(확인 필요).
 - RPL-447 (2026-12-15, Owner 승인): 만료·삭제된 Grant 는 TTL·만료만으로 완료 판정하지 않는다. §4.7·§10.2.a·§17.2.c 조건이 모두 맞아야 완료다. 근거: 기존 계약 재확인(§10.2.a Family 논리적 폐기 완료 L1060, §10.2.b 6단계 L1099, §17.2.c 폐기 확정 L1500) 및 [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589) 5항.
 - RPL-447·RPL-464 (2026-12-15, CORS 형태 기록, 기본 OFF): Gateway 경로 한정 CORS 의 형태. Origin `DEV_AI_FE_ORIGIN`(설정값) 정확 일치, POST 와 preflight OPTIONS, 헤더 `Authorization`·`Content-Type`, credentials 없음, `/api/v1/auth/login`·`/api/v1/auth/dev-ai/consent/confirm`(G2)·`/api/v1/auth/dev-ai/disconnect/handoff` 세 경로만, wildcard 없음. **기본 OFF. 활성화는 별도 Owner Gate 이며 이 행은 승인이 아니다. CORS 는 인증·인가·CSRF 방어를 대체하지 않는다.** Core 호스트는 설정으로 넣는다(§10.2.b). 구현 platform-services #98. 근거: [RPL-464 코멘트 11561](https://ranikunlabs.atlassian.net/browse/RPL-464?focusedCommentId=11561), [RPL-447 코멘트 11589](https://ranikunlabs.atlassian.net/browse/RPL-447?focusedCommentId=11589) 2항.
@@ -2811,7 +3069,7 @@ flowchart LR
 | M-10 | `RevokeRetry` 보존 기간, 그리고 PR #415 에서 `RevokeRetry` 에 `grantId` 속성을 두는 것 | `grantId-index` 가 이 표식을 포함해 정리 질의에서 함께 지워진다. 의도인지 확인이 필요하다 | 해소(2026-12-10 Owner 결정). 표식 속성명은 `retryGrantId`, TTL 은 폐기 확정 뒤 `now + 7일`(실패마다 갱신)이다(§17.2.c) |
 | M-11 | 재조정이 Aurora 기준 순회인지 Scan 인지(§3.6) | Scan 여부에 따라 Core 권한이 바뀐다 | 이 절은 Scan 없이 Aurora 기준 키 조회를 가정한다 |
 | M-12 | O-2 시계 오차 허용값, O-4 재조정 주기, O-12 AS 세션 수명 | 모든 TTL 식의 상수다 | 해소(2026-12-10 Owner): O-2 10초, O-4 기동·Wake 1회 + 15분, O-12 절대 8시간. PR #415 의 O-2 = 0 은 구현 PR 에서 10초로 고친다 |
-| M-13 | PITR 복원 절차 | 복원하면 폐기 표시가 되돌아간다 | 절차 세부 반영(2026-12-10 Owner, m1): §3.6 PITR 절차 (1)~(3). 마커 상향은 복원된 테이블의 기존 행에만 attribute_exists 조건으로 쓰고, 끝나기 전에는 트래픽 전환을 하지 않거나 MCP 를 차단한다 |
+| M-13 | PITR 복원 절차 | 복원하면 폐기 표시가 되돌아간다 | 절차 세부 반영(2026-12-10 Owner, m1): §3.6 PITR 절차와 N.5 의 삭제 재적용. 마커 상향은 복원된 테이블의 기존 행에만 attribute_exists 조건으로 쓰고, 끝나기 전에는 트래픽 전환을 하지 않거나 MCP 를 차단한다 |
 | M-14 | On-demand 처리량 상한 수치 | Owner 방향 확정(2026-12-10): On-demand 유지, 초기 후보 읽기 100 RRU/s · 쓰기 20 WRU/s | 최종값은 platform-infra #56 에서 정한다(미결). GSI 적용 여부는 확인 필요 |
 | M-15 | master(#413)와 PR #415 의 차이 | 해소됨(2026-12-10). PR #415 가 병합됐다(master 29f81d5 이후). 계약은 `revoked` 표시(BOOL true)와 Grant 보존 방식을 따른다 | 해소 |
 | M-16 | 공개 단가 | 비용 산식의 단가가 확인되지 않았다 | NOT_RUN |
@@ -3004,11 +3262,11 @@ flowchart LR
 | 기존 §3.10(devAiAccess)·§3.3·§3.5·§10.2 (f)(h)(k), CLOSED 된 RPL-447 W·TTL 계약 | 변경 없음 |
 
 
-## 부록 J. 2026-12-17 Owner 결정 후속 개정 (RPL-446, DEC-158~DEC-167, 발효 전)
+## 부록 J. 2026-12-17 Owner 결정 후속 개정 (RPL-446, DEC-158~DEC-167, 발효 승인 DEC-170)
 
 > 제목 정정(2026-12-18): 기존 제목의 'DEC-158~DEC-163'은 J.8 의 DEC-164~DEC-167 을 빠뜨린 표기였다. 본문 범위는 DEC-158~DEC-167 이다. 번호 점검은 J.9 에 둔다.
 
-이 부록은 #119 위에 쌓은 후속 개정이다. #119 병합과 별도 Owner 발효 승인 전까지 효력이 없다(기존 개정 블록 효력 규칙과 같다). 표기 규칙은 다음과 같다. **[확정]** 은 2026-12-17 Owner 결정 원문 범위다. **[제안·미결]** 은 작성자 제안이며 Owner 확인 전에는 활성화·구현하지 않는다. **UNKNOWN** 은 저장소·계약에서 확인하지 못한 값이다. 값을 만들어 넣지 않는다. **[작성자 확정안]** 은 작성자 제안 값이며 Owner 문자열 확인 전 활성화 금지다.
+**상태.** Owner 가 2026-12-18 에 이 부록의 발효를 승인했다(DEC-170, 승인 묶음 A2). 그 뒤의 개정은 각 문장에 적은 결정 번호를 따르며, 효력은 `main` 병합 때 생긴다(DEC-179). **[제안·미결]** 과 **UNKNOWN** 항목은 이 승인으로 확정되지 않는다. 표기 규칙은 다음과 같다. **[확정]** 은 2026-12-17 Owner 결정 원문 범위다. **[제안·미결]** 은 작성자 제안이며 Owner 확인 전에는 활성화·구현하지 않는다. **UNKNOWN** 은 저장소·계약에서 확인하지 못한 값이다. 값을 만들어 넣지 않는다. **[작성자 확정안]** 은 작성자 제안 값이며 Owner 문자열 확인 전 활성화 금지다.
 
 ### J.1 토큰 전달과 CORS credentials (DEC-158)
 
@@ -3017,7 +3275,7 @@ flowchart LR
 - 승인된 Dev AI FE Origin 에 한해 CORS credentials 를 허용한다. wildcard Origin 과 credentials 의 조합은 금지한다. CSRF·Origin 검증을 유지한다.
 - 쿠키 `Domain` 은 최소 범위(§4.9 의 host-only 안과 양립)이고, 쿠키 이름은 기존 제품 쿠키와 분리한다.
 - Access 쿠키화는 이번 출시 범위에서 제외한다(§4.9 "선택 사항" 기록은 구현하지 않는다).
-- **적용·활성화 조건(MUST).** credentials 는 Dev AI 전용 로그인·refresh·로그아웃 경로에만 적용한다. 제품(Carelog·Finance) 경로와 기존 3개 경로에는 열지 않는다. 활성화는 엔드포인트 경로와 SameSite 가 확정되고 §10.2.b 의 별도 Owner Gate 를 통과한 뒤에만 한다. 이 결정은 허용 방향의 확정이며 활성화 승인이 아니다.
+- **적용·활성화 조건(MUST).** credentials 는 Dev AI 전용 로그인·refresh·로그아웃 경로와 부록 O 의 세 경로에만 적용한다. 제품(Carelog·Finance) 경로와 기존 3개 경로에는 열지 않는다. 활성화는 엔드포인트 경로와 SameSite 가 확정되고 §10.2.b 의 별도 Owner Gate 를 통과한 뒤에만 한다. 이 결정은 허용 방향의 확정이며 활성화 승인이 아니다.
 - 대체 범위: §4.9 의 "CORS credentials(작성자 제안 · Owner 확인 전 활성화 금지)" 항목 중 원문 문장 "확정 전까지 Dev AI 경로에 credentials 를 열지 않는다." 부분은 이 확정으로 대체된다. 허용 대상은 승인된 FE Origin 으로 한정된다. 2026-12-15 CORS 형태 기록(3개 경로, credentials 없음)은 그대로 유지하는 추가 규칙이다.
 
 **미결 (UNKNOWN·NOT_RUN)**
@@ -3041,7 +3299,7 @@ flowchart LR
 
 ### J.3 자격 자동 복구 — 부여 대기 표식 (DEC-160)
 
-> [2026-12-18 Owner 결정으로 대체(DEC-176): 이 절의 자동 복구와 `GRANT_PENDING#` 표식은 폐기한다. 이메일 인증 완료는 GRANTED 를 쓰지 않는다. 아래 원문은 이력이다.] `GRANT_PENDING#` 은 이메일 confirm 에서 쓰지 않고, 다른 쓰기 경로도 계약에 없다(운영자 부여는 version 조건만 쓴다). 키 이름은 재사용하지 않는다.
+> [2026-12-18 Owner 결정으로 대체(DEC-176): 이 절의 자동 복구와 `GRANT_PENDING#` 표식은 폐기한다. 이메일 인증 완료는 GRANTED 를 쓰지 않는다. 아래 원문은 이력이다.] [DEC-182 로 일부 대체: 이메일 인증 전이는 GRANTED 를 쓴다(§3.10 "Open Beta 기본 이용 자격"). 자동 복구와 표식의 폐기는 유지한다] `GRANT_PENDING#` 은 이메일 confirm 에서 쓰지 않고, 다른 쓰기 경로도 계약에 없다(운영자 부여는 version 조건만 쓴다). 키 이름은 재사용하지 않는다.
 
 §3.10 "자동 부여 실패 후 자동 복구 경로 [제안 · Owner 결정 대기]" 블록의 방향을 다음처럼 확정하고, 이름만 제안으로 둔다.
 
@@ -3075,7 +3333,7 @@ flowchart LR
 
 **[제안·미결] 구체 규칙 (작성자 제안, Owner 확인 전 활성화 금지)**
 
-| 항목 | 제안 |
+| 항목 | 값과 규칙 |
 |---|---|
 | 허용 문자 | 정규화 후 `[a-z0-9._-]`. 비 ASCII 문자는 변환(transliteration)하지 않고 거부한다 |
 | 길이 | 4~32자(정규화 후) |
@@ -3124,7 +3382,7 @@ flowchart LR
 | 2차 결정(Access 30분·쿠키·경로·표식·로그인 ID·HMAC) | 부록 J.8 |
 | 결정 기록 | `docs/decisions/decision-log.md` DEC-158~DEC-167 |
 
-### J.8 2차 결정 (Owner 2026-12-17, DEC-164~DEC-167, 발효 전)
+### J.8 2차 결정 (Owner 2026-12-17, DEC-164~DEC-167, 발효 승인 DEC-170)
 
 이 절은 계약 문장이다. 표기는 부록 J 머리와 같다.
 
@@ -3139,13 +3397,17 @@ flowchart LR
 - 활성화 조건은 J.1 그대로다. 구현은 Draft 로 진행할 수 있으나 미발효 계약에 의존하는 코드의 병합·활성화는 금지다.
 
 **[작성자 확정안] (Owner 가 방향을 정했고 문자열·경로는 기존 규칙에서 도출. 기존 코드에는 같은 값이 없다 = UNKNOWN. Owner 문자열 확인 전 활성화 금지)**
-- `iss = urn:ranikunlabs:identity:devai`, `aud = devai-identity-api`. 근거: Gateway Finance 참조 검증기가 `iss = urn:ranikunlabs:identity:finance:reference`, `aud = finance-journal-reference`, 수명 상한 300초를 고정한다(`FinanceReferenceProfileGuard.kt:20-24`, `FinanceReferenceJwtVerifier.kt:51`). 같은 `urn:ranikunlabs:identity:<대상>` 규칙을 따르고 다른 `aud` 를 써서 Finance 경로에서 거부되게 한다(30분 수명도 300초 상한과 맞지 않는다). OAuth·MCP 의 `https://oauth.devai.ranikunlabs.com`(`OAUTH_ISSUER`)과 MCP 리소스 식별자와는 값·용도가 다르다.
+- `iss = urn:ranikunlabs:identity:devai`, `aud = devai-identity-api`. 해제 전용 Access(O.5)는 같은 `iss` 와 `aud = devai-identity-disconnect` 를 쓴다. 연결 해제 요청에서만 받아들인다. 근거: Gateway Finance 참조 검증기가 `iss = urn:ranikunlabs:identity:finance:reference`, `aud = finance-journal-reference`, 수명 상한 300초를 고정한다(`FinanceReferenceProfileGuard.kt:20-24`, `FinanceReferenceJwtVerifier.kt:51`). 같은 `urn:ranikunlabs:identity:<대상>` 규칙을 따르고 다른 `aud` 를 써서 Finance 경로에서 거부되게 한다(30분 수명도 300초 상한과 맞지 않는다). OAuth·MCP 의 `https://oauth.devai.ranikunlabs.com`(`OAUTH_ISSUER`)과 MCP 리소스 식별자와는 값·용도가 다르다.
 - [DEC-177 · 2026-12-19 Owner 결정] 위 `iss`·`aud` 문자열(`urn:ranikunlabs:identity:devai`, `devai-identity-api`)을 Owner 가 확정했다. 발급 활성화는 J.1 조건과 발효 승인 뒤에만 한다.
-- access 클레임은 `iss`, `aud`, `sub`, `jti`, `iat`, `exp` 로 한다(§3.10 클레임 집합에 `iss`·`aud` 를 더한다. 제품 클레임 금지 유지).
+- access 클레임은 `iss`, `aud`, `sub`, `jti`, `iat`, `exp` 로 한다(§3.10 클레임 집합에 `iss`·`aud` 를 더한다. 제품 클레임 금지 유지). 연결용 최근 인증 시각 `login_at` 과 로그인에 묶인 연결 요청 `login_interaction`(부록 M.3), `login_method`·`login_ref`·`login_completed_at`(M.7.2)을 더한다.
 - 엔드포인트(모두 POST, 기존 `/api/v1/auth/dev-ai/*` 규칙): `/api/v1/auth/dev-ai/signup`, `/api/v1/auth/dev-ai/email-verification/request`, `/api/v1/auth/dev-ai/email-verification/confirm`, `/api/v1/auth/dev-ai/session/login`, `/api/v1/auth/dev-ai/session/refresh`, `/api/v1/auth/dev-ai/session/logout`. 쿠키 `Path=/api/v1/auth/dev-ai/session` 이면 쿠키는 세션 3개 경로에만 실리고 가입·인증·동의 경로에는 실리지 않는다. Gateway 의 공개 경로 목록(`AuthPublicRequestMatcher.kt:33-36`)과 CORS 허용 목록(`DevAiCorsConfiguration.kt:59-64`)에는 아직 없으므로 구현 PR 에서 추가하되 활성화는 J.1 조건 이후다.
   - 6개 경로의 CORS 허용과 공개 경로 추가는 §10.2.b 세 경로 규칙의 개정이며, J.1 조건과 같은 Owner Gate 뒤에만 반영한다.
-  - credentials 는 session 세 경로에만 적용한다(J.1).
-- 오류 코드는 기존 코드를 재사용한다: 400 `INVALID_REQUEST`, 401 `UNAUTHENTICATED`, 403 `CSRF_INVALID`, 403 `DEV_AI_NOT_GRANTED`, 503, 500 `GENERAL_FAILURE`. refresh 실패는 §4.8 의 `invalid_grant`, 판정 불가는 503 `temporarily_unavailable` 이다. 가입 유일성 충돌은 409 계열(§3.10)이다.
+  - credentials 는 session 세 경로와 부록 O 의 세 경로에만 적용한다(J.1). 부록 O 의 세 경로를 공개 경로, CORS, 속도 제한 목록에도 더한다.
+  - 부록 P.2 의 재설정 두 경로도 공개 경로, CORS, 주소별 제한 목록에 더한다. credentials 는 허용하지 않는다.
+  - M.7.4 의 연결 확인 코드 두 경로를 CORS 목록에 더한다. Bearer 가 필수이므로 공개 경로에는 넣지 않는다. credentials 는 허용하지 않는다.
+  - `login_method=google` 인 세션의 `session/refresh` 응답에만 표시용 `maskedEmail` 을 더한다. 이메일 세션의 응답은 바꾸지 않는다(M.7.6).
+  - `session/login` 요청에 선택 필드 `interactionUid` 를 더한다. Claude 연결 때문에 로그인할 때만 화면이 보낸다. 없으면 기존 로그인과 같고, 형식이 틀리면 계정 확인 전에 400 `INVALID_REQUEST` 다. 로그인 성공·실패 응답(DEC-184)은 이 필드 때문에 달라지지 않는다. 새 필드를 모르는 서버는 요청을 거부하므로 **서버를 화면보다 먼저 배포한다(MUST)**. 상세는 부록 M.3·M.5 다.
+- 오류 코드는 기존 코드를 재사용한다: 400 `INVALID_REQUEST`, 401 `UNAUTHENTICATED`, 403 `CSRF_INVALID`, 403 `DEV_AI_NOT_GRANTED`(refresh·동의·연결 경로. `session/login` 은 쓰지 않고 401 `UNAUTHENTICATED` 로 답한다, DEC-184, §3.10.a), 503, 500 `GENERAL_FAILURE`. refresh 실패는 §4.8 의 `invalid_grant`, 판정 불가는 503 `temporarily_unavailable` 이다. 가입 유일성 충돌은 409 계열(§3.10)이다.
 - HMAC 키 형식: pk `EMAIL#<keyId>#<hex(HMAC-SHA256(K_email, 정규화 이메일))>`, sk `OWNER`. `K_email` 는 서명 키·`owner_hmac` 키와 분리하는 안을 제안한다. 키 값은 문서에 쓰지 않는다.
 - HMAC 영향: (1) Secret — Identity 경계 안에서만 접근, 로그·오류 메시지에 키·평문 미기재. (2) 회전 — pk 에 키가 들어가므로 회전하면 잠금 키가 바뀐다. `keyId` 를 키에 넣고 회전 중에는 이전 `keyId` 키 부재를 같은 Transact 의 ConditionCheck 로 확인해야 유일성이 유지된다. 전량 재키잉은 별도 이전 작업이다.
   - 여러 번 회전한 경우 유일성 확인이 어느 `keyId` 범위까지 가야 하는지는 미결이다(UNKNOWN).
@@ -3189,7 +3451,7 @@ flowchart LR
 | 9. REVOKED 신규 연결 금지, 폐기 경로 유지 | §3.10.a | 확정, 운영자 재부여와의 관계 Owner 확인 대기 |
 | 10. MINOR-A 를 MAJOR 로 재분류, 활성화 전 해결 | §10.2 MINOR-A 블록 | 재분류 확정. 해결 문구는 2차로 대체됨(MINOR-A 해결 블록) |
 | 계정 혼동 방지 (독립 검수 MAJOR) | §10.2 1단계 앞 블록 | 개정안, 계정 식별 표시 안은 Owner 결정 대기 |
-| 연결 Grant 0개 해제 결과 | §3.10.a | Owner 결정 대기 (현재 fail-closed) |
+| 연결 Grant 0개 해제 결과 | §3.10.a, §10.2.a | 수정 방향 승인(DEC-183, 2026-12-22). 부재 확인 기록이 없으면 fail-closed 유지 |
 | 2차: 로그인 세션 1회 재사용 표식 (수명 300초, 원자 소비) | §10.2 1단계 앞 블록 | 잔여 위험(R5-m1 동류) 해결 방향 a~d 는 Owner 결정 대기. 추천: 해결 전 승인 보류 [폐기·대체: DEC-168, 연속 인가 트랜잭션 AuthTx#(A23)가 대신함, 2026-12-18] |
 | 2차: 가입 응답 201 통일, 409 폐지 | §3.10.a 가입 응답 블록 | 인증 API 998210e 독립 검수 통과. 안내 문구·ID 노출 수용·발송 방식은 Owner 결정 대기 |
 | 2차: 해제 핸드오프 허용 (ACTIVE 는 devAiAccess=REVOKED 여도 200, 비 ACTIVE 는 403) | §10.2.c 2차 MINOR-A 블록 | 2차 구현 반영, 결정 아님. 발효 시 Owner 확인 |
@@ -3204,24 +3466,24 @@ flowchart LR
 | 3차·4차: 로그인 실패 제한 (10회 실패 900초, 상한 86400초 등) | §3.10.a 블록 4차 갱신 | 구현 반영(PR #108 HEAD a7ca0e65…, 미병합, 검수 4라운드 MERGE_READY gate). Owner 결정 대기 4건 |
 | 3차: 시간 오차 구현 기본 10초·상한 30초 | §5.5 3차 구현 블록 | 구현 반영(PR #108, 미병합). 10초 확정 Owner 대기 |
 
-## 부록 L. Dev AI Google 로그인 계약 (RPL-557, Owner 결정 2026-12-18, 발효 전 · 구현 전)
+## 부록 L. Dev AI Google 로그인 계약 (RPL-557, Owner 결정 2026-12-18, 전체 발효 승인 없음)
 
-이 절은 계약 문장이다. 발효 전이며 구현 PR 의 검수 기준이다. 기능 플래그 ON(활성화)은 별도 Owner 승인 전에는 하지 않는다. 이 절은 Google 계정으로 로그인하거나 가입하는 경로만 정한다. 이메일 로그인, §3.10 자격 판정, §3.10.a 가입 응답, §3.5 의 기존 네 경로 문장, MCP OAuth 경로(§10.2 의 interactionUid·bindingHash·동의 흐름)는 바꾸지 않는다. §3.5 에는 (5) 경로 하나를 개정 블록으로 더한다(L.11).
+**상태.** 부록 L 전체의 발효 승인 기록은 없다(DEC-176 은 방향 결정). 부록 M·O 가 바꾼 문장과 그 전제가 되는 부분만 M·O 와 함께 효력이 생긴다. 나머지는 발효 전이며 구현 PR 의 검수 기준이다. 기능 플래그 ON(활성화)은 별도 Owner 승인 전에는 하지 않는다. 이 절은 Google 계정으로 로그인하거나 가입하는 경로만 정한다. 이메일 로그인, §3.10 자격 판정, §3.10.a 가입 응답, §3.5 의 기존 네 경로 문장, MCP OAuth 경로(§10.2 의 interactionUid·bindingHash·동의 흐름)는 바꾸지 않는다. §3.5 에는 (5) 경로 하나를 개정 블록으로 더한다(L.11).
 
 **L.1 결정 근거 (출처 표기)**
 
 [Owner 원문, RPL-557 2026-12-18]
-- "Google로 계속" 버튼 하나로 신규 회원가입과 기존 회원 로그인을 모두 처리한다(일반 SaaS 방식). 별도 Google 가입 화면은 없다.
+- "Google로 계속" 버튼 하나로 신규 회원가입과 기존 회원 로그인을 모두 처리한다(일반 SaaS 방식). 별도 Google 가입 버튼은 없다. 처음 가입하는 이용자에게만 연령 확인과 약관 동의 화면을 보인다. [원문은 "별도 Google 가입 화면은 없다." 였다. 2026-12-23 부록 O 로 바뀜]
 - 검증된 Google 이메일(email_verified=true)은 SES 이메일 인증을 생략한다. 기존 계정 중복과 안전한 계정 연결만 확인한다.
 - Dev AI 웹 로그인과 MCP OAuth 동의 진입 로그인이 같은 Google 로그인 기능을 재사용한다.
-- 회원가입·ACTIVE 와 Beta 이용 권한(GRANTED)은 분리한다. 두 가입 방식(이메일·Google) 모두 GRANTED 를 자동 부여하지 않는다. 권한은 기존 운영자 부여(RPL-537, §3.10 재부여)로만 준다. 신규 운영자 시스템은 없다.
+- 회원가입·ACTIVE 와 Beta 이용 권한(GRANTED)은 분리한다. 두 가입 방식(이메일·Google) 모두 GRANTED 를 자동 부여하지 않는다. 권한은 기존 운영자 부여(RPL-537, §3.10 재부여)로만 준다. 신규 운영자 시스템은 없다. [2026-12-22 Owner 결정으로 대체(DEC-182): 이메일 인증 확인과 Google 신규 가입 때 GRANTED 를 쓴다(§3.10 "Open Beta 기본 이용 자격"). 신규 운영자 시스템이 없다는 점은 유지한다]
 - Google 로그인은 기존 Identity(Identity Lambda, DynamoDB)에 최소 범위로 추가한다. 신규 인증 서버·DB 마이그레이션·새 테이블은 없다. 이메일 로그인은 유지한다.
 - 이메일 소유권 검증에 필요한 최소 보안 조건만 확인하고, 기존 계정은 보호한다.
 
 [Main 보충, 2026-12-18]
 - 같은 이메일의 기존 계정에는 자동 연결하지 않는다(ADR-0024). 안내는 email_in_use 로 한다. 연결 기능은 후속이다.
 - 권위 이메일 조건(§L.4 M1): 이메일 신규 가입·pending 인수·email_in_use 안내는 권위 이메일일 때만 한다. 권위 이메일은 도메인이 gmail.com 또는 googlemail.com 이거나 id_token 에 hd 클레임이 있는 경우다. 그 밖의 Google 계정은 가입하거나 인수하지 않고 general_error 로 끝내며, 사용자는 이메일 가입을 쓴다.
-- 동의 진입값이 있는 로그인은 재인증을 요구한다(§L.3 (3)). DEC-168 의 V0.1 재인증 조건을 이 경로에서도 충족한다.
+- 동의 진입값이 있으면 Google 로그인을 새로 하고, 연결 동의에는 M.7 연결 확인을 요구한다. DEC-168 의 재인증 조건에 대한 예외다(2026-12-23).
 - 계정 판정 세부: pending 잠금 인수 범위, EXT#google#sub 키 재사용, OAUTHSTATE# 의 Identity 테이블 배치, FE 오류 코드 5종.
 
 **L.2 작성자 기술 방향 (Owner 확정 아님)**
@@ -3230,7 +3492,7 @@ flowchart LR
 - 대안 버림: 기존 Kakao OAuth 계층(Redis·JPA 전제로 store=dynamodb 에서 켜지지 않음), Cognito·Spring OAuth2 Client(신규 인증 서버), FE GSI 팝업(JWKS 검증과 서드파티 스크립트 필요), 이메일 자동 연결(ADR-0024 위반, 계정 선점 공격).
 
 **L.3 흐름**
-1. 기능 플래그(PLATFORM_IDENTITY_DEVAIAUTH_GOOGLE_ENABLED)가 OFF 면 start 와 callback 모두 404 다(작성자 제안, 라우트를 노출하지 않는다).
+1. 기능 플래그(PLATFORM_IDENTITY_DEVAIAUTH_GOOGLE_ENABLED)가 OFF 면 start, callback, 부록 O 의 세 경로 모두 404 다(작성자 제안, 라우트를 노출하지 않는다).
 2. FE 의 "Google로 계속" 버튼은 start 로 전체 페이지 이동한다(302 응답이 필요하므로 XHR 을 쓰지 않는다).
    - 진입값 규칙: Google start 진입값은 §10.2 #116 쿼리 네 값(clientId·interactionUid·bindingHash·scope)을 따른다(Main 확정). 네 값은 모두 있거나 모두 없을 때만 받는다. 형식·길이·중복·알 수 없는 이름의 거부 규칙은 그대로 적용하며, 위반은 400 으로 거부한다. scope 의 형식은 §10.2 #116 G5 정규화 규칙을 따른다(허용 목록 검증의 출처는 OAuth /authorize 가 interaction 에 저장한 값이다).
    - 웹 로그인 진입(진입값 없음)은 쿼리가 없다.
@@ -3243,19 +3505,20 @@ flowchart LR
      - SameSite=Lax 이유: 콜백은 Google 에서 돌아오는 cross-site top-level GET 이다. Strict 면 쿠키가 전송되지 않아 로그인이 실패한다. None 은 쓰지 않는다.
    - Google authorization endpoint 로 302. redirect_uri 는 설정 고정값만 쓴다. 요청 값: response_type=code, scope=openid email profile, state, nonce, code_challenge, code_challenge_method=S256.
    - 진입값이 있으면 추가로 max_age=0 과 prompt=select_account 를 보낸다. 웹 로그인 진입은 prompt=select_account 만 보낸다.
-3-1. 재인증(M3, DEC-168 충족 수단): Google 문서의 prompt 값 목록에는 login 이 없다(작성자 확인). 그래서 진입값이 있는 로그인에서는 max_age=0 이 재인증 충족 수단이다. OIDC Core 3.1.2.1 에 따르면 max_age 를 요청하면 id_token 의 auth_time 이 필수다. 실제 Google 동작(auth_time 반환, 재인증 강제)은 DEV E2E 에서 확인하는 UNKNOWN 항목이다. 확인 전에는 활성화하지 않는다.
+   - `auth_time` 을 요청하는 claims 는 출시 동작에서 보내지 않는다(MUST NOT). DEV 실측 때만, 기본이 꺼진 DEV 전용 설정으로 보낸다. max_age 를 계속 보낼지는 실측 뒤 정하며 재인증 증거로 쓰지 않는다.
+3-1. 재인증(M3): Google 문서의 prompt 값 목록에는 login 이 없다(작성자 확인). OIDC Core 3.1.2.1 에 따르면 max_age 를 요청하면 id_token 의 auth_time 이 필수다. 실제 Google 동작(auth_time 반환, 재인증 강제)은 DEV E2E 에서 확인하는 UNKNOWN 항목이다. 확인 전에는 활성화하지 않는다. max_age=0 을 보낸 사실만으로 재인증을 충족한 것으로 보지 않는다. 최근 재인증의 증거는 검증된 id_token 의 auth_time 뿐이다. 연결 동의는 재인증 증거가 아닌 M.7 연결 확인을 예외로 받는다.
 4. callback (순서 고정, MUST):
    - (a) error 파라미터가 있으면 상태를 소비하고 완료·오류 경로(google_denied)로 302.
-   - (b) state 해시로 조건부 소비 UpdateItem 1회: 조건 attribute_exists(pk) AND attribute_not_exists(consumedAt) AND expiresAt > :now. 갱신은 consumedAt = :now 와 REMOVE codeVerifier, ReturnValues = ALL_OLD(code_verifier 와 진입값을 소비와 같은 호출에서 받기 위해). 실패면 invalid_state.
+   - (b) state 해시로 조건부 소비 UpdateItem 1회: 조건 attribute_exists(pk) AND attribute_not_exists(consumedAt) AND expiresAt > :now. 갱신은 consumedAt = :now 와 REMOVE codeVerifier, ReturnValues = ALL_OLD(code_verifier 와 진입값을 소비와 같은 호출에서 받기 위해). 실패면 invalid_state. 소비에 DeleteItem 을 쓰지 않으며 Identity Lambda 의 IAM 을 넓히지 않는다(MUST NOT, §17.3).
    - (c) 결합 쿠키 해시를 상수 시간 비교한다. 불일치면 invalid_state. 소비된 상태는 되살리지 않는다. 트레이드오프: state 를 알고 있는 제3자가 1회를 먼저 소진할 수 있다(로그인 재시작으로 복구, 수용).
    - (d) token endpoint 에 code, code_verifier, client_id, client secret(Secrets Manager), redirect_uri, grant_type=authorization_code 를 보낸다. 실패면 서버 사유 token_exchange_failed 를 로그에 남기고 FE 에는 general_error. 응답 본문은 로그에 남기지 않는다.
    - (e) id_token 은 token endpoint 의 TLS 직접 응답에서만 받는다. 이 경우 서명 검증 대신 아래 claim 을 검사한다(OIDC Core 의 직접 수신 예외). 다른 경로로 받은 id_token 은 쓰지 않는다. 서명 검증 라이브러리는 추가하지 않는다. 이 예외를 바꾸려면 Owner 확인이 필요하다.
    - (f) claim 검사(MUST): iss 는 https://accounts.google.com 과 accounts.google.com 둘 다 허용한다(m2). aud == 설정된 client id, azp 가 있으면 == client id, exp > now − O-2, iat ≤ now + O-2, nonce 는 저장값과 상수 시간 비교 일치, email_verified 는 불리언 true 만 허용(문자열 "true" 거부), email 형식 확인, sub 비어 있지 않음. 실패는 서버 사유(id_token_invalid)를 로그에 남기고 FE 에는 general_error. email_verified 가 true 가 아니면 서버 사유 email_not_verified, FE 에는 general_error.
-   - (f-1) 진입값이 있었던 경우(M3): id_token 의 auth_time 이 있어야 하고, auth_time ≥ OAUTHSTATE.createdAt − O-2 이어야 한다. 아니면 invalid_state. 웹 로그인(진입값 없음)은 이 검사를 하지 않는다.
+   - (f-1) auth_time 을 로그인과 동의 판정에 쓰지 않는다. 로그인은 끝내고, M.7 연결 확인이 없으면 Claude 연결 동의만 거부한다.
    - (f-2) 권위 이메일 조건(M1, §L.4): 이메일 도메인이 gmail.com 또는 googlemail.com 이거나 id_token 에 hd 클레임이 있어야 한다. 조건을 만족하지 않으면 신규 가입·pending 인수·email_in_use 안내를 모두 하지 않는다. 서버 사유 email_not_authoritative 를 로그에 남기고 FE 에는 general_error 를 보낸다. 사용자는 이메일 가입을 쓰면 된다. 이미 연결된 EXT#google#<sub> 로그인은 sub 기준이라 이 조건과 무관하다.
-   - (g) 계정 처리: §L.4 표를 따른다.
-   - (h) 계정이 ACTIVE 이고 devAiAccess = GRANTED 이면 기존 DevAiSessionService 의 세션 열기(openSession(accountId))를 재사용해 refresh 쿠키(__Secure-devai_refresh, DEC-165 규칙)를 심는다. access 는 쿠키나 URL 로 보내지 않는다(DEC-158). 302 목적지는 고정 FE Origin 의 완료 경로이고, 저장된 진입값(네 값)이 있을 때만 붙이며 같은 네 값을 되돌린다. 완료 후 동의 화면 또는 웹 홈 분기는 FE 소관이다(§L.10).
-   - (i) 계정이 ACTIVE 가 아니거나 devAiAccess 가 GRANTED 가 아니면 세션을 열지 않는다. not_granted 로 FE 오류 경로에 보내고, FE 는 기존 "권한 없음/승인 대기" 흐름을 보인다. 기존 403 DEV_AI_NOT_GRANTED 응답 규칙은 그대로다. Google 가입은 GRANTED 를 쓰지 않는다.
+   - (g) 계정 처리: §L.4 표를 따른다. 신규 가입이면 계정을 만들지 않고 O.3 의 대기를 만든다.
+   - (h) 계정이 ACTIVE 이고 devAiAccess = GRANTED 이면 기존 DevAiSessionService 의 세션 열기(openSession(accountId))를 재사용해 refresh 쿠키(__Secure-devai_refresh, DEC-165 규칙)를 심는다. access 는 쿠키나 URL 로 보내지 않는다(DEC-158). 신규 가입과 재동의는 확인 경로로 보내며, 확인이 끝난 응답에서 세션을 연다(부록 O). 그 밖의 302 목적지는 고정 FE Origin 의 완료 경로이고, 저장된 진입값(네 값)이 있을 때만 붙이며 같은 네 값을 되돌린다. 완료 후 동의 화면 또는 웹 홈 분기는 FE 소관이다(§L.10).
+   - (i) 계정이 ACTIVE 가 아니거나 devAiAccess 가 GRANTED 가 아니면 세션을 열지 않는다. not_granted 로 FE 오류 경로에 보내고, FE 는 이용 권한이 없다는 안내를 보인다(DEC-182: 정상 가입자에게 승인 대기를 요구하지 않는다). 기존 403 DEV_AI_NOT_GRANTED 응답 규칙은 그대로다(비밀번호 로그인은 401 로 통일, DEC-184, §3.10.a. Google 경로의 not_granted 는 바뀌지 않는다). Google 신규 가입은 L.4a 에서 GRANTED 를 쓰고, 기존 계정 로그인은 자격을 쓰지 않는다.
    - (j) 결합 쿠키는 어느 분기에서든 Max-Age=0 으로 지운다.
    - 모든 리다이렉트 목적지는 설정된 고정 FE Origin 뿐이다(open redirect 금지, 쿼리로 외부 URL 을 받지 않는다).
 
@@ -3263,10 +3526,10 @@ flowchart LR
 
 | 경우 | 처리 | 쓰기 |
 |---|---|---|
-| EXT#google#<sub> 있음 | 기존 Google 계정. ACTIVE·GRANTED 판정 후 로그인. 권위 이메일 조건과 무관(sub 기준) | 없음 |
-| EXT#google#<sub> 없음, 권위 이메일, EMAIL# 잠금 없음 | 신규 Google 가입(버튼 하나로 처리). SES 인증 생략. 계정은 ACTIVE 로 만든다 | Transact 1회(§L.4a) |
+| EXT#google#<sub> 있음 | 기존 Google 계정. ACTIVE·GRANTED 와 동의의 유효성(O.5)을 판정한 뒤 로그인. 권위 이메일 조건과 무관(sub 기준) | 없음 |
+| EXT#google#<sub> 없음, 권위 이메일, EMAIL# 잠금 없음 | O.3 의 가입 대기를 만든다. SES 인증은 생략한다. 연령 확인과 약관 동의를 받은 뒤 계정을 ACTIVE 로 만든다 | 콜백은 대기 1건. 확인 요청에서 Transact 1회(§L.4a) |
 | EXT#google#<sub> 없음, 권위 이메일, EMAIL# 잠금이 확정(verified) | 자동 연결 금지(ADR-0024). email_in_use | 없음 |
-| EXT#google#<sub> 없음, 권위 이메일, EMAIL# 잠금이 인증 전(pending) | 권위 이메일이 인증 전 잠금만 인수하고 신규 Google 가입 | Transact 1회(§L.4a, 인수 포함) |
+| EXT#google#<sub> 없음, 권위 이메일, EMAIL# 잠금이 인증 전(pending) | O.3 의 가입 대기를 만든다. 인수는 확인 트랜잭션에서만 한다 | 콜백은 대기 1건. 확인 요청에서 Transact 1회(§L.4a, 인수 포함) |
 | [개정 RPL-559 · Owner 결정 2026-12-22 · 발효는 main 병합 때(DEC-179)] EXT#google#<sub> 없음, 권위 이메일, EMAIL# 잠금에 legacyUnverified 표식 있음 | 인증 전(pending) 잠금으로 보지 않는다. 인수·자동 연결 금지. email_in_use (부록 R.1) | 없음 |
 | EXT#google#<sub> 없음, 권위 이메일 아님 | 가입·인수·안내 모두 없음. 서버 사유 email_not_authoritative, FE 는 general_error | 없음 |
 | email_verified 가 true 아님 | 거부. 계정 생성·연결 없음 | 없음 |
@@ -3278,16 +3541,17 @@ flowchart LR
 - Google 계정으로 이메일 소유를 보증받으려면 그 이메일을 Google 이 직접 관리하거나 조직이 관리하는 도메인이어야 한다. gmail.com·googlemail.com 주소는 Google 계정 생성 과정에서 Google 이 관리한다. hd 클레임은 Google Workspace 계정(조직 도메인)에만 붙는 것으로 알려져 있다(Google OpenID Connect 문서, https://developers.google.com/identity/openid-connect/openid-connect 인용 시점 기준의 작성자 이해. 구현 PR 이 실제 응답으로 확인한다 UNKNOWN).
 - 그 밖의 외부 이메일을 등록한 Google 계정은 Google 이 그 이메일 소유를 어느 강도로 검증했는지 이 계약이 가정하지 않는다. 그래서 가입·인수·안내를 하지 않는다. 이 제한으로 잃는 것: 외부 이메일 Google 계정 사용자의 SES 생략 편의. 이 사용자는 이메일 가입을 쓴다.
 
-**L.4a 신규 Google 가입 Transact (1회, 전부 성공 또는 전무, 권위 이메일일 때만)**
+**L.4a 신규 Google 가입 Transact (1회, 전부 성공 또는 전무, 권위 이메일일 때만)** 실행 시점은 O.4 의 확인 요청이다. 대기 소비와 동의 기록을 같은 트랜잭션에 넣는다.
 - ACCT#<accountId> / PROFILE: 정규화 이메일, createdAt, schemaVersion 을 쓴다.
 - EXT#google#<sub> / OWNER: 조건 attribute_not_exists(pk). 이미 있으면 가입이 아니라 로그인 경로로 간다. 속성은 accountId, createdAt 만 쓰며 emailSnapshot 은 쓰지 않는다(§L.5).
 - EMAIL#<정규화 이메일 키> / OWNER: 조건 attribute_not_exists(pk) OR attribute_not_exists(verifiedAt). 인증 전 잠금이면 덮어써 인수한다. 확정(verified) 잠금이면 조건 실패로 email_in_use. verifiedAt = now 를 쓴다.
   - [개정 RPL-559 · Owner 결정 2026-12-22 · 발효는 main 병합 때(DEC-179)] 조건을 attribute_not_exists(pk) OR (attribute_not_exists(verifiedAt) AND attribute_not_exists(legacyUnverified)) 로 바꾼다. 표식이 있는 잠금이면 조건 실패로 email_in_use 다(부록 R.1).
 - ACCT#<accountId> / EXT#google#<sub>: linkedAt 을 쓴다(역참조, 설계 §4.2 기존 행).
-- account_status 행: accountStatus = ACTIVE, version = 1, 조건 attribute_not_exists(accountId). devAiAccess 는 쓰지 않는다(자동 부여 없음).
+- account_status 행: accountStatus = ACTIVE, version = 1, 조건 attribute_not_exists(accountId). devAiAccess = GRANTED 를 같은 쓰기에 넣는다. 추가 조건은 REVOKE_PENDING#<accountId> 회수 표식 확인 하나다(§3.10 "Open Beta 기본 이용 자격", DEC-182. 이전 문구 '쓰지 않는다(자동 부여 없음)'를 대체).
   - 이 쓰기는 §3.5 의 ACTIVE 쓰기 경로 (5)(L.11 개정 블록)다. 이메일 인증 완료와 같은 상태(ACTIVE)로 만든다.
 - 감사 기록 1건(§L.8).
 - 인수 경쟁: 인수된 pending 가입의 이메일 인증 완료 Transact 는 설계 §4.4 "이메일 인증 완료" 행의 조건(EMAIL# 의 accountId 일치와 미인증)을 쓴다. 인수가 먼저 일어나면 그 조건이 실패한다. 인증 완료가 먼저면 인수가 email_in_use 로 실패한다. 같은 항목의 조건부 쓰기라서 둘 중 하나만 성공한다.
+- 인수 제한: 인증 전 계정의 상태가 INACTIVE 가 아니거나, 이용 자격이 회수됐거나, 회수 미완료 표식이 있으면 그 이메일 잠금을 인수하지 않는다(MUST NOT). 같은 트랜잭션의 조건으로 확인하고 general_error 로 답한다. 확인 대상은 읽은 `EMAIL#` 잠금의 accountId 이며, 쓰기 때 그 값이 바뀌었으면 인수도 실패한다. 상태 행이 없어도 인수하지 않는다.
 - 인수당한 이전 pending 가입: PROFILE, 비밀번호 자격, LOGIN# 잠금, INACTIVE 상태를 그대로 둔다. 새 상태(INACTIVE 전환 등)는 만들지 않는다. 인수 사실을 pending 계정 쪽 감사에 남긴다.
 - 정규화: 이메일 가입과 같은 정규화 규칙을 쓴다. Gmail 점·플러스 규칙 같은 제공자별 정규화는 추가하지 않는다.
 
@@ -3300,7 +3564,7 @@ flowchart LR
 | Google 로그인 시작 상태(1회용, 신규) | OAUTHSTATE#<sha256(state)> | STATE | nonce, codeVerifier(소비 시 삭제), cookieHash, entryValue(진입값), createdAt, expiresAt, consumedAt(소비 후에만 존재하는 sparse 속성) | ttl = createdAt + 300 (정리용. 판정은 expiresAt) |
 
 - Google 계정은 기존 외부 계정 키 형식(EXT#<provider>#<subject>, 설계 §4.2)을 그대로 쓴다. GOOGLE# 접두와 CRED#GOOGLE 행은 만들지 않는다. 역참조 행이 자격 역할도 함께 하므로 CRED#GOOGLE 은 중복이다.
-- emailSnapshot 평문을 Google 행에 저장하지 않는다. 이메일은 PROFILE(정규화 이메일)과 EMAIL# 잠금에만 있다.
+- emailSnapshot 평문을 Google 행에 저장하지 않는다. 이메일 평문은 PROFILE 과, 확인을 마치기 전의 가입 대기에만 있다. 대기의 값은 소비할 때 지운다.
 - OAUTHSTATE# 는 Identity 테이블에 둔다(IAM 신규 없음). MCP OAuth 의 oauth-state 테이블(§17.2.c)과는 다르다. oauth-state 테이블과 MCP 경로는 건드리지 않는다.
 - codeVerifier 는 소비 시 REMOVE 한다. PITR 설정은 구현 PR 이 확인한다(UNKNOWN).
 - DEC-167 의 HMAC 방향이 적용되면 EMAIL# 키는 그 함수를 쓰고, EXT# 키는 sub 를 쓰므로 영향이 없다.
@@ -3313,17 +3577,18 @@ flowchart LR
 | __Secure-devai_google_state | 무작위 256비트 | HttpOnly, Secure, host-only, Path=/api/v1/auth/dev-ai/google, SameSite=Lax | 300초, 콜백에서 삭제 |
 | __Secure-devai_refresh | DEC-165 규칙 | 기존 세션 쿠키 | 기존 규칙(유휴 30일, 절대 90일) |
 
-**L.7 FE 에 보이는 오류 코드 (계약에 두는 값은 이것뿐)**
+**L.7 FE 에 보이는 오류 코드 (계약에 두는 값은 이것뿐)** 오류가 아닌 결과 `signup_confirm`, `terms_confirm` 과 O.4 의 응답 코드를 더한다.
 - email_in_use: 이미 가입된 계정이 있다. 권위 이메일이고 Google 로 본인이 증명된 경우에만 보인다. 참고 문구(화면 문구는 FE 소관): "이미 가입된 계정이 있습니다. 기존 방법으로 로그인하세요." 비밀번호 계정이라고 단정하지 않는다.
-- not_granted: 로그인은 되었으나 Beta 이용 권한이 없다. 기존 권한 없음/승인 대기 흐름.
+- not_granted: 본인 확인은 되었으나 이용할 수 없는 계정이다(L.3 (i): ACTIVE 가 아니거나 GRANTED 가 아님). 회수됐거나, 기본 부여 규칙(DEC-182) 전에 가입한 계정 등이다. 정상 가입 절차의 승인 대기가 아니다. 응답은 원인을 구분하지 않는다.
 - google_denied: 사용자가 Google 동의를 취소했다.
-- invalid_state: 로그인 시도가 만료되었거나 변조되었다(재인증 auth_time 검사 실패 포함). 다시 시작하라는 안내.
+- invalid_state: 로그인 시도가 만료되었거나 변조되었다. 다시 시작하라는 안내. auth_time 이 없거나 오래된 것은 이 코드가 아니다. 이 경우 로그인은 성공하고, 동의 경로가 M.7 연결 확인을 요구한다.
 - general_error: 그 밖의 모든 실패(토큰 교환, id_token 검사, email_verified 거부, 권위 이메일 아님, 저장소 장애 포함).
 - 서버 사유(token_exchange_failed, id_token_invalid, email_not_verified, email_not_authoritative, temporarily_unavailable 등)는 앱 로그에만 남기고 FE 로 보내지 않는다. 리다이렉트 쿼리에는 위 코드만 넣고 사용자 식별값은 넣지 않는다.
-- start 응답: 플래그 OFF 404(start·callback 모두). 저장소 장애 503. 진입값 형식 위반 400 INVALID_REQUEST. 그 밖 500 GENERAL_FAILURE. 기존 코드 재사용이며 새 API 오류 코드는 만들지 않는다.
+- start 응답: 플래그 OFF 404(start·callback·부록 O 의 세 경로 모두). 저장소 장애 503. 진입값 형식 위반 400 INVALID_REQUEST. 그 밖 500 GENERAL_FAILURE. 기존 코드 재사용이며 새 API 오류 코드는 만들지 않는다.
 
 **L.8 감사 기록**
-- 기록 사건: DEV_AI_GOOGLE_SIGNUP, DEV_AI_GOOGLE_LOGIN, DEV_AI_GOOGLE_EMAIL_IN_USE, DEV_AI_GOOGLE_PENDING_TAKEOVER, DEV_AI_GOOGLE_NOT_GRANTED.
+- 사건별 시점·필드·실패 처리는 부록 M.4 다.
+- 기록 사건: DEV_AI_GOOGLE_SIGNUP, DEV_AI_GOOGLE_LOGIN, DEV_AI_GOOGLE_EMAIL_IN_USE, DEV_AI_GOOGLE_PENDING_TAKEOVER, DEV_AI_GOOGLE_NOT_GRANTED, DEV_AI_CONNECT_CODE_SENT, DEV_AI_CONNECT_CODE_VERIFIED, DEV_AI_CONNECT_CODE_LOCKED, DEV_AI_TERMS_REAGREED, DEV_AI_DISCONNECT_ACCESS_ISSUED. 연결 확인 사건의 필드는 M.7.5 를 따른다.
 - 식별자는 accountId 만 쓴다. 이메일 평문, sub, state·nonce·code·id_token·client secret·code_verifier 는 감사와 로그에 쓰지 않는다. 계정 식별 전 거부(claim 실패, 권위 이메일 아님 등)는 사유 코드만 앱 로그에 남긴다.
 
 **L.9 설정값 (값은 문서에 쓰지 않는다)**
@@ -3345,12 +3610,12 @@ flowchart LR
 | 5 | OAUTHSTATE# | Identity 테이블 | §L.5 |
 | 6 | FE 분기 | 계약에는 오류 코드 5종만. 화면 문구와 완료 분기는 FE 소관 | §L.7 |
 | 7 | 권위 이메일(M1) | gmail.com·googlemail.com 또는 hd 클레임일 때만 가입·인수·안내. 그 밖은 general_error(email_not_authoritative) | §L.3 (f-2), §L.4 |
-| 8 | 재인증(M3) | 진입값 있는 start 는 max_age=0 과 prompt=select_account, callback 은 auth_time 검사. 웹 진입은 prompt=select_account. 실제 Google 동작은 DEV E2E 확인(UNKNOWN) | §L.3 (3-1), (f-1) |
+| 8 | 재인증(M3) | 진입값 있는 start 는 max_age=0 과 prompt=select_account, callback 은 auth_time 을 판정에 쓰지 않는다. 웹 진입은 prompt=select_account. 실제 Google 동작은 DEV E2E 확인(UNKNOWN). 재인증 증거는 검증된 auth_time 뿐이다. 없거나 오래돼도 로그인은 허용하며, 연결 동의에는 M.7 연결 확인이 필요하다 | §L.3 (3-1), (f-1) |
 | 9 | 진입값·scope(Main 확정) | Google start 는 §10.2 #116 쿼리 네 값(clientId·interactionUid·bindingHash·scope)을 따른다. 모두 있거나 모두 없을 때만 받고, 형식·길이·중복·모르는 이름 거부 규칙은 그대로 적용한다. 완료 302 에도 같은 네 값을 되돌린다. 오래된 '로그인 시작 리다이렉트'(세 개) 문단은 고치지 않는다 | §L.3 (2), (h) |
-| 10 | iss·flag·속도 제한(m2·m3) | iss 둘 다 허용. flag OFF 시 start·callback 404. start 는 RPL-450 속도 제한 대상 | §L.3 (1)(f) |
+| 10 | iss·flag·속도 제한(m2·m3) | iss 둘 다 허용. flag OFF 시 start·callback·부록 O 의 세 경로 404. start 는 RPL-450 속도 제한 대상 | §L.3 (1)(f) |
 
-**Owner 결정 (1건, 2026-12-18 결정됨, DEC-176)**
-1. 이메일 가입과 Google 가입 모두 Beta 권한(GRANTED)을 자동 부여하지 않는다. 2026-12-17 '이메일 인증 완료 시 자동 GRANTED'(§3.10 자동 부여, DEC-160 자동 복구 포함)는 대체되었다. 구현 코드와 테스트의 정합화는 구현 PR 에 위임한다.
+**Owner 결정 (1건, 2026-12-18 결정됨, DEC-176. 2026-12-22 DEC-182 로 대체)**
+1. [대체됨: 현재 규칙은 §3.10 "Open Beta 기본 이용 자격"] 이메일 가입과 Google 가입 모두 Beta 권한(GRANTED)을 자동 부여하지 않는다. 2026-12-17 '이메일 인증 완료 시 자동 GRANTED'(§3.10 자동 부여, DEC-160 자동 복구 포함)는 대체되었다. 구현 코드와 테스트의 정합화는 구현 PR 에 위임한다.
 
 **구현 PR 확인 사항 (UNKNOWN, 판단 아님)**
 - 재인증 실제 동작: max_age=0 과 prompt=select_account 가 Google 에서 재인증을 강제하고 auth_time 을 반환하는지(DEV E2E).
@@ -3359,11 +3624,11 @@ flowchart LR
 - 설계 §12.1 "기존 Gateway 가 검증 통과"는 제품 클레임 전제다. Google 경로는 기존 쿠키·세션을 재사용하므로 추가 변경이 없는지 구현 PR 이 확인한다.
 - PITR 설정, 시험 전부(NOT_RUN). 구현 PR 의 시험 항목은 이 절의 MUST 를 기준으로 한다.
 - 기존 이메일 계정과 Google 계정의 연결 기능과 해제·재연결 흐름은 후속이며 이 절에 없다.
-- 자동 부여 코드·테스트 제거(구현 PR).
+- 자동 부여 코드·테스트 제거(구현 PR). [DEC-182 로 대체: §3.10 의 새 규칙대로 구현하고 시험한다. 별도 부여 트랜잭션과 `GRANT_PENDING#` 은 되살리지 않는다]
 
 **L.11 기존 규범 문장 변경 (명시)**
 - §3.5 ACTIVE 쓰기 경로에 (5)를 더하는 개정 블록을 추가했다(발효 전). 기존 네 경로 문장은 바꾸지 않았다. 개정 블록 내용: Google 권위 이메일 가입 생성(attribute_not_exists 조건부 PutItem, version = 1, devAiAccess 미기록). 근거: Owner 2026-12-18 "회원가입 및 ACTIVE 상태와 Beta 이용 권한은 분리한다."
-- §3.10 자동 부여 문장 등에는 2026-12-18 대체 메모를 달았다(DEC-176). 원문은 이력으로 남긴다.
+- §3.10 자동 부여 문장 등에는 2026-12-18 대체 메모를 달았다(DEC-176). 원문은 이력으로 남긴다. 2026-12-22 DEC-182 가 그 메모를 다시 대체했다.
 - 상단 변경 이력 1줄 추가.
 
 **L.12 변경 위치**
@@ -3376,11 +3641,1153 @@ flowchart LR
 | 키 행 | 부록 L.5, identity-dynamodb-transition-design.md §4.2 |
 | 결정 기록 | docs/decisions/decision-log.md DEC-176 (근거: RPL-557 코멘트 11760·11761, RPL-446 코멘트 11764) |
 
+## 부록 M. 연결 동의 전 최근 로그인 확인과 Google 최근 인증 증거 (RPL-557, 발효 승인 Accepted, 2026-12-23 Owner · 구현 전)
+
+> **상태.** Owner 가 M.7 과 DEC-168 예외를 포함해 발효를 승인했다(2026-12-23, Main 세션 전달). 이 저장소의 규칙(DEC-179)에 따라 효력은 이 내용이 `main` 에 병합된 때 생긴다. 서버 핵심 구현은 같은 날 명시적으로 위임됐다. **구현 전이며 지금 서비스의 실제 동작이 아니다.** 배포, 기능 활성화, AWS·권한 적용은 승인되지 않았고 각각 별도 승인이다. 본문의 방식, 이름, 값은 작성자가 제안했고 `main` 병합 때 계약이 된다. "잠정"이나 "미정"으로 적은 값은 확정이 아니다. Google 기능 플래그는 OFF 를 유지한다. 최근 인증 증거로 `auth_time` 을 쓰는 것은 실측(M-T19)과 별도 결정 전까지 적용하지 않는다. 결정 기록은 DEC-187 이다. 바꾼 문장은 M.7.7 에 모았다.
+
+**해결할 문제.** Claude 연결에 동의하기 전에 사용자가 최근에 로그인했는지를 서버가 같은 기준으로 확인해야 한다. Google 로그인은 우리가 비밀번호를 받지 않으므로 무엇을 최근 인증의 증거로 볼지 따로 정한다.
+
+**M.1 Owner 결정 요지 (2026-12-22, Main 세션 전달)**
+- Google 간편 가입·로그인을 유지한다. Google 사용자도 Claude 를 연결할 수 있게 한다. 이메일 가입도 유지한다.
+- 계정 선택, 새 ID Token 발급, OAuth Callback 성공만으로 최근 재인증을 인정하지 않는다.
+- 비밀번호 재입력을 필수로 요구하지 않는다. 패스키·생체인증 등 Google 이 제공하는 인증 수단을 인정한다.
+- 증거는 검증된 ID Token 의 `auth_time` 이다. 허용 시간은 10분이다. Claude 연결 요청 1건에 결합하고 다른 요청에 재사용하지 못한다.
+- 재인증 증거를 검증할 수 없으면 Google 웹 로그인은 허용하고 Claude 연결 동의는 유효한 M.7 연결 확인이 있을 때만 허용하고, 없으면 거부한다(fail-closed).
+- `auth_time` 제공 조건은 공식 문서와 실제 응답으로 재확인한다. 확인 전에는 이 계약을 확정하지 않는다.
+- IAM 최소 권한 정합, 최근 인증 검증, 동의 전 안전성, 감사 기록을 계약과 함께 보완한다.
+
+**M.2 Google 최근 인증 증거**
+
+확인 상태(공식 문서 2026-12-22 재확인: [OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), [Security bundle](https://developers.google.com/identity/siwg/security-bundle), [discovery](https://accounts.google.com/.well-known/openid-configuration)). DEV 클라이언트의 실제 응답은 모두 NOT_RUN 이다. **실측이 끝날 때까지 아래 항목은 미확정이다.**
+
+| 항목 | 공식 문서에 적힌 내용 | 계약에서의 취급 |
+|---|---|---|
+| `auth_time` 요청 방법 | `claims={"id_token":{"auth_time":{"essential":true}}}` 를 보내고 설정에서 켠다 | DEV 실측 때만 이 형식으로 요청한다. 출시 동작에서는 보내지 않는다. 실제 응답은 미확정 |
+| `auth_time` 의 뜻 | 사용자가 이 기기나 브라우저에서 Google 계정에 마지막으로 인증한 시각 | 증거로 쓴다 |
+| `auth_time` 제공 조건 | 앱이 공개(In production)되고 검증(Verified)됐으며 Advanced Settings 에서 Session age claims 를 켜야 한다. Testing 상태의 예외는 적혀 있지 않다 | 미확정. 실제 응답으로 재확인 |
+| 브랜드 검증만으로 Verified 가 되는지 | 적혀 있지 않다 | 미확정 |
+| 재인증 요청 | "Google does not support Google Account reauth requests." 인증이 오래됐으면 앱이 자체 추가 확인을 할지 판단하라고 안내한다 | 강제할 수 있다고 가정하지 않는다. 실제 동작은 미확정 |
+| `max_age`, `prompt=login` | 적혀 있지 않다 | 지원한다고 가정하지 않는다. 미확정 |
+| discovery 의 `claims_supported` | `auth_time` 이 없다 | 참고. 이것만으로 제공 여부를 판단하지 않는다 |
+
+(1) 로그인이 성립하는 조건(MUST). E1–E6 을 **모두** 서버가 검증해야 한다. 하나라도 어긋나면 로그인 실패다.
+
+| 번호 | 확인 | 기준 |
+|---|---|---|
+| E1 | 일회용 state | §L.3 (b)의 조건부 UpdateItem 으로 한 번만 소비, 만료 전 |
+| E2 | 브라우저 결속 | §L.3 (c) 결합 쿠키 일치 |
+| E3 | nonce | 저장값과 일치 |
+| E4 | 코드 교환 | PKCE 를 포함해 서버가 직접 교환 |
+| E5 | id_token | token endpoint 의 TLS 직접 응답으로만 받는다(§L.3 (e)). iss·aud(azp)·exp 는 §L.3 (f) |
+| E6 | 발급 신선도 | `state.createdAt − O-2 ≤ iat ≤ now + O-2` |
+
+(2) 연결용 최근 인증 증거(MUST). E1–E6 을 통과한 **같은** id_token 의 `auth_time` 이 아래를 모두 만족할 때만 증거로 기록한다. 이 항목은 실측과 별도 결정 뒤에만 적용한다. 그 전에는 응답에 `auth_time` 이 있어도 기록하거나 판정에 쓰지 않는다(MUST NOT).
+- JSON 정수다.
+- `now − 600초 ≤ auth_time ≤ now + O-2`. now 는 콜백을 처리하는 서버 시각이다. 이 연결 요청을 시작하기 전의 인증도 이 창 안이면 인정한다. 같은 증거를 다른 연결 요청에 다시 쓰는 것은 M.3 의 사용 기록이 막는다.
+- state 에 연결 요청(진입값)이 저장돼 있다.
+
+(3) 증거가 없을 때(MUST).
+- `auth_time` 이 없거나, 오래됐거나, 너무 미래이거나, 형식이 틀리면 **"연결용 최근 인증 증거 없음"**이다. 로그인 실패가 아니다.
+- 계정과 자격 판정을 통과하면 로그인을 끝내고 세션을 연다. 연결용 최근 인증 시각은 비워 둔다.
+- 유효한 M.7 연결 확인이 없으면 Claude 연결 동의를 거부한다.
+
+(4) 증거가 아닌 것(MUST NOT).
+- `prompt=select_account` 를 보낸 사실, 계정 선택, 새 id_token 과 그 `iat`, 콜백 성공과 콜백 시각, `max_age` 를 보낸 사실, 화면이나 브라우저가 보낸 주장.
+- 비밀번호를 다시 입력했는지는 요구하지 않는다. Google 이 어떤 인증 수단을 썼는지에 따라 거부하지 않는다.
+
+**한계.** `auth_time` 은 Google 이 알려 준 시각이며, 브라우저에 남아 있는 Google 로그인의 보호 수준에 의존한다. Google 의 최근 재인증을 확인할 수 없는 사용자는 M.7 연결 확인으로만 연결할 수 있다. 서비스가 Google 재인증을 강제할 방법은 확인되지 않았다. claims 요청은 출시 동작에서 보내지 않으므로, 실측에서 거부되더라도 출시 동작은 바뀌지 않는다. M.7 의 실제 연결 시험이 끝날 때까지 Google 사용자의 Claude 연결이 된다고 안내하지 않는다.
+
+대안 비교:
+
+| 안 | 내용 | 결과 |
+|---|---|---|
+| 이전 채택 | 로그인은 허용하고, 검증된 `auth_time` 이 있을 때만 연결 동의를 허용 | Owner 결정. `auth_time` 이 오지 않는 동안 Google 사용자는 웹만 쓰고 Claude 는 연결하지 못한다. 정상 Google 사용자가 연결하지 못할 수 있어 M.7 예외로 보완했다 |
+| 가 (버림, 이전 추천안) | E1–E6 을 통과한 새 로그인이면 `auth_time` 없이도 연결 허용 | Owner 가 승인하지 않았다. 계정 선택, 새 ID Token, 콜백 성공은 사용자가 최근에 인증했다는 증거가 아니기 때문이다 |
+| 나 (버림) | `auth_time` 이 없으면 로그인 자체를 거부(§L.3 (f-1)) | 웹 로그인까지 막아 Owner 결정과 맞지 않는다. 서비스가 요청할 방법은 없고, 사용자가 직접 다시 로그인해야 할 수 있다 |
+| 다 (채택, 예외 M.7) | 가입 이메일로 보낸 인증 코드를 추가로 확인 | 재인증은 아니지만 정상 Google 사용자가 연결할 방법이 필요하다. 발송 비용과 단계가 늘어난다 |
+| 라 (버림) | Claude 연결 중에는 Google 버튼을 숨김 | Google 사용자도 연결할 수 있게 한다는 결정과 맞지 않는다 |
+
+**M.3 연결 동의 전 최근 로그인 확인 (이메일·Google 공통)**
+- **로그인 방법별 기준.** 비밀번호 로그인은 아래의 최근 인증 시각으로, Google 로그인은 M.7 연결 확인으로 판정한다.
+- **연결용 최근 인증 시각(MUST).** 이메일은 서버가 비밀번호 검증에 성공한 시각이다. Google 은 별도 결정 전까지 이 값을 비워 둔다. 연결 동의는 M.7 연결 확인으로 판정한다. 콜백 시각, 세션을 연 시각, `iat` 으로 대체하지 않는다(MUST NOT). refresh family 를 만들 때 한 번만 기록하고 바꾸지 않는다. 증거가 없으면 비워 두며, 비어 있어도 로그인과 웹 사용은 그대로 된다. 클라이언트가 보낸 시각을 넣지 않는다.
+- **로그인과 연결 요청의 결합(MUST).** 로그인을 끝낼 때 서버가 그 로그인의 `interactionUid` 를 refresh family 에 함께 기록한다. Google 은 소비한 state 에 저장된 값을, 이메일은 로그인 요청의 선택 필드 값을 쓴다. Google 신규 가입과 재동의는 소비한 state 에서 대기로 옮겨 저장한 값을 쓴다. 연결 요청 없이 한 로그인은 비워 둔다. 동의 토큰 발급과 확정은 요청의 `interactionUid` 가 이 기록과 같을 때만 허용한다. 기록이 비어 있으면 거부한다. 갱신은 이 값을 바꾸지 않는다.
+  - 그래서 로그인 한 번은 연결 요청 하나에만 쓸 수 있다. 같은 연결 요청의 재시도는 허용된다. 같은 인증 시각을 받은 두 로그인을 구분하기 위해 아래 사용 기록을 함께 둔다.
+  - 로그인은 `interactionUid` 의 형식만 확인한다. 연결 요청이 실제로 있는지, 만료됐는지, 브라우저 결속이 맞는지는 기존 §10.2 확인이 그대로 맡는다.
+- **전달(MUST).** Dev AI Access JWT 에 서버가 `login_at`(연결용 최근 인증 시각, epoch 초, 비어 있으면 클레임을 넣지 않음)과 `login_interaction`(위 `interactionUid`, 비어 있으면 클레임을 넣지 않음)을 같은 길로 넣는다. 값은 refresh family 의 기록에서만 가져온다. 클레임 이름은 작성자 제안이다.
+- **갱신은 로그인이 아니다(MUST NOT).** refresh 로 받은 새 Access 도 처음 로그인의 값(`login_at`, `login_interaction`, M.7.2 의 세 값)을 그대로 갖는다. 비어 있던 값을 갱신 때 채우지 않는다. `iat` 이나 갱신 시각을 최근 로그인으로 쓰지 않는다.
+- **검사 위치(MUST).** 동의 토큰 발급(`consent/token`)과 동의 확정(`consent/confirm`) 양쪽에서 각각 검사한다. 한쪽의 결과를 다른 쪽이 믿지 않는다. 화면의 검사는 대신하지 못한다.
+
+| 경로 | 시간 조건 | 연결 요청 조건 |
+|---|---|---|
+| `consent/token` | 비밀번호 로그인: `−O-2 ≤ now − login_at ≤ 600초`. Google 로그인: 유효한 M.7 연결 확인. 로그인 방법이 없거나 알 수 없으면 거부 | 요청의 `interactionUid` == `login_interaction` |
+| `consent/confirm` | 비밀번호 로그인: `−O-2 ≤ now − login_at ≤ 600초`. Google 로그인: 유효한 M.7 연결 확인. 로그인 방법이 없거나 알 수 없으면 거부 | 요청의 `interactionUid` == `login_interaction` |
+
+- 시간 창은 두 경로 모두 10분(600초) 하나다. 미래 시각은 O-2(10초)까지만 허용하고 창의 끝은 늘리지 않는다. 비밀번호 로그인에서 `login_at` 이 없거나 형식이 틀리면 거부한다(fail-closed). 연결 확인으로 넘기지 않는다(MUST NOT). 동의 토큰의 수명이 남아 있어도 이 창을 넘으면 확정하지 않는다.
+- **인증 증거의 1회 사용(MUST).** 동의를 확정할 때 identity 테이블에 (accountId, `login_at`) 별 사용 기록을 조건부 PutItem 으로 쓴다. 기록에는 `interactionUid` 의 SHA-256 을 담는다. 조건은 "기록이 없거나, 기록된 `interactionUid` 해시가 이 요청과 같음"이다. 비밀번호 로그인에 적용한다. Google 로그인은 M.7.3 의 동의 확정 규칙을 쓴다.
+  - 이 쓰기와 동의 토큰 소비는 하나의 TransactWriteItems 로 한다(MUST). 사용 기록 조건이 실패하면 403 `RECENT_LOGIN_REQUIRED` 이며 동의 토큰을 소비하지 않고 핸드오프도 쓰지 않는다. 동의 토큰 조건이 실패하면 기존처럼 403 `CSRF_INVALID` 이며 사용 기록을 쓰지 않는다. 두 조건이 함께 실패하면 `CSRF_INVALID` 로 답한다.
+  - 핸드오프 쓰기가 실패했거나 응답을 잃으면, 같은 연결 요청에서 새 동의 토큰을 받아 다시 확정할 수 있다. 시간 창과 다른 검사는 그대로 적용한다.
+  - 사용 기록은 `login_at` + 600초 + O-2 전에 지우지 않는다. `ttl` 은 `login_at` + 600초 + 86400초로 두고 정리에만 쓴다. IAM 은 넓히지 않는다. 계정 상태 행에는 쓰지 않는다. 항목 키는 구현 PR 이 정한다.
+- **순서(MUST).** Bearer 인증 → 계정 상태, 이용 자격, `revokedAfter`와 `mcpRevokedAfter`(P.6) → 최근 로그인 → 동의 토큰 발급 또는 소비. 최근 로그인에서 거부하면 동의 토큰을 소비하지 않고 핸드오프도 쓰지 않는다.
+- **거부 응답.** 두 경로 모두 403 `{"error": "RECENT_LOGIN_REQUIRED"}` 이고 `Cache-Control: no-store` 다. 창 초과, 값 없음, 연결 요청 불일치를 구분하지 않는다. 예외로 Google 로그인이고 연결 요청이 일치하는데 유효한 연결 확인만 없으면 `"reason": "connect_confirmation_required"` 를 함께 준다. 401 을 쓰지 않는 이유는 화면이 토큰 갱신으로 처리해 같은 거부를 되풀이할 수 있기 때문이다. 저장소를 읽지 못하면 기존처럼 503 이다.
+- **화면 동작.** 이 응답을 받으면 토큰을 갱신하지 않는다. 사유가 `connect_confirmation_required` 면 동의 화면에서 연결 확인 단계를 보이고, 그 밖에는 로그인 화면으로 보낸다. 진입값 네 개를 유지해 로그인 뒤 같은 동의 화면으로 돌아온다. 이때 이메일 로그인 요청에는 진입값의 `interactionUid` 를 싣는다. 연결 요청이 만료됐으면(410) Claude 에서 다시 시작하도록 안내한다. Google 로그인 직후 같은 연결 요청에서 다시 이 응답을 받으면 자동으로 되풀이하지 않고, Claude 에서 연결을 다시 시작하도록 안내한다. 이 규칙은 이메일 로그인에도 적용한다. 안내에는 웹은 계속 쓸 수 있다는 점과, Claude 에서 연결을 처음부터 다시 시작하는 방법을 함께 보인다.
+- **적용하지 않는 곳.** 정상 MCP 호출, OAuth refresh, Dev AI 웹의 일반 사용, 연결 해제 경로에는 이 검사를 더하지 않는다. Google 사용자의 해제에는 M.7.6 의 로그인 완료 시각 확인을, 모든 해제에는 P.6 의 발급 시각 확인을 적용한다.
+- **사용자에게 보이는 결과.** Claude 를 연결할 때는 그 연결 요청에서 새로 로그인하고, 비밀번호 로그인은 최근 인증 시각부터, Google 로그인은 연결 확인부터 10분 안에 동의한다. 연결 요청의 만료가 먼저 올 수 있다. 이미 웹에 로그인해 있던 사용자도 다시 로그인한다.
+
+**M.4 감사 기록**
+
+| 사건 | 남기는 때 | 대상 accountId | 기록 실패 때 |
+|---|---|---|---|
+| DEV_AI_GOOGLE_SIGNUP | 신규 가입 Transact 안(§L.4a, O.4 의 확인 요청) | 새 계정 | 가입도 실패 |
+| DEV_AI_GOOGLE_PENDING_TAKEOVER | 인수 Transact 안(§L.4a) | 인수당한 계정 | 인수도 실패 |
+| DEV_AI_GOOGLE_LOGIN | 세션을 여는 트랜잭션 안. 신규 가입 직후의 로그인도 남긴다 | 로그인한 계정 | 세션을 열지 않는다(general_error) |
+| DEV_AI_GOOGLE_EMAIL_IN_USE | 같은 이메일의 기존 계정이 있어 거부할 때 | 기존 계정 | 거부는 그대로, 고정 코드만 앱 로그에 남긴다 |
+| DEV_AI_GOOGLE_NOT_GRANTED | 상태나 이용 자격 때문에 거부할 때 | 해당 계정 | 거부는 그대로, 고정 코드만 앱 로그에 남긴다 |
+
+- 필드는 사건 이름, accountId, 서버 시각, 결과, 고정 사유 코드, 진입 종류(web 또는 connect)만 쓴다. DEV_AI_GOOGLE_PENDING_TAKEOVER 에는 인수한 accountId 를 더한다. 연결 진입의 Google 로그인은 DEV_AI_GOOGLE_LOGIN 성공으로 남긴다. 증거 유무를 나누는 사유 코드는 `auth_time` 을 쓰기로 정한 뒤에만 쓴다.
+- 금지(MUST NOT): 이메일 원문과 그 해시, Google `sub`, 이름, access·refresh·id_token, code, state, nonce, code_verifier, client secret, 쿠키 값, 동의 토큰, Google 응답 본문.
+- 계정을 확정하기 전의 거부는 감사 항목을 만들지 않고 고정 사유 코드만 앱 로그에 남긴다(§L.8).
+- 최근 로그인 거부는 식별자 없는 고정 코드로만 앱 로그에 남긴다.
+- 보존 기간은 정해지지 않았다(UNKNOWN). 개인정보 보존 정책 결정을 따른다.
+
+**M.5 이메일 로그인에 주는 영향**
+- 로그인 응답(§3.10.a, DEC-184), 횟수 제한, 세션 수명, 일반 웹 사용은 바뀌지 않는다.
+- 연결 요청 없이 웹에 로그인해 있던 사용자는 Claude 를 연결할 때 다시 로그인해야 한다. 비밀번호를 확인한 뒤 10분이 지나도록 동의하지 않아도 같다.
+- 배포 순서(MUST): 서버를 화면보다 먼저 배포한다. 서버가 선택 필드를 받기 전에 화면이 그 필드를 보내면 로그인이 400 으로 실패하기 때문이다. 서버 검사가 켜진 뒤 화면이 바뀌기 전까지는 연결 동의가 거부된다. 일반 로그인은 영향받지 않는다. 필요한 로그인 값이 없는 기존 Access 로는 연결에 동의할 수 없고 다시 로그인해야 한다. 되돌릴 때는 화면을 먼저 되돌린다. 되돌리면 검사가 사라지므로 연결 시험 결과를 배포 버전별로 나눠 기록한다.
+
+**M.6 시험 목록 (전부 NOT_RUN)**
+
+Google 시험은 로그인 결과와 연결 동의 결과를 따로 판정한다. 아래 판정은 M.7 예외까지 반영한 것이다. "연결 확인"은 M.7 의 확인을 뜻한다.
+
+| 번호 | Given | When | Then |
+|---|---|---|---|
+| M-T1 | 만료 전 state | 콜백을 동시에 두 번 처리 | 하나만 성공. DeleteItem 권한 없이 동작 |
+| M-T2 | E1–E6 중 하나가 어긋남(각각) | 콜백 | 로그인: 실패, 세션 없음. 동의: 해당 없음 |
+| M-T3 | `iat` 가 state 생성보다 10초·11초 이름, 서버 시각보다 10초·11초 미래(각각) | 콜백 | 10초는 허용, 11초는 거부 |
+| M-T4 | 연결 진입, `auth_time` 이 콜백 시각보다 600초 이름, 10초 미래(각각) | 콜백 뒤 동의 | 로그인: 성공, `login_at` 없음. 동의: 연결 확인 전 403, 확인 뒤 허용 |
+| M-T5 | 연결 진입, `auth_time` 이 없음, 콜백 시각보다 601초 이름, 11초 미래, 문자열·소수 등 형식 오류(각각) | 콜백 뒤 `consent/token` | 로그인: 성공, `login_at` 없음. 동의: 연결 확인 전 403, 확인 뒤 허용 |
+| M-T6 | 연결 진입, `auth_time` 없음, 새 `iat` 과 콜백 성공 | 콜백, refresh 뒤 `consent/token` | 로그인: 성공, `login_at` 없음. 동의: 연결 확인 전 403, 확인 뒤 허용. `iat`·콜백 시각·갱신 시각으로 `login_at` 을 채우지 않음 |
+| M-T7 | 연결 요청 A 로 비밀번호 로그인(Google 은 M-T41, M-T42, M-T46) | `login_at` 부터 600초, 601초에 A 로 `consent/token` | 600초는 발급, 601초는 403 `RECENT_LOGIN_REQUIRED` |
+| M-T8 | 비밀번호 로그인으로 발급받은 동의 토큰(Google 은 M-T41, M-T42, M-T46) | `login_at` 부터 600초, 601초에 `consent/confirm`(토큰은 유효하다고 가정) | 600초는 확정, 601초는 403. 거부 때 토큰 미소비, 핸드오프 없음 |
+| M-T9 | 연결 요청 A 로 오래전에 로그인한 세션 | refresh 로 새 Access 를 받고 `consent/token` | `login_at` 과 `login_interaction` 이 처음 값 그대로이고 403 |
+| M-T10 | 비밀번호 로그인. `login_at` 이 없음, 형식 오류, 정확히 10초 미래, 11초 미래(각각) | 두 경로 | 정확히 10초 미래만 허용, 나머지는 403. Google 은 `login_at` 과 관계없이 연결 확인 전 403 |
+| M-T11 | 연결 요청 A 로 한 로그인 | 연결 요청 B 로 `consent/token` | B 는 403. A 의 재시도는 비밀번호 로그인이면 허용, Google 로그인이면 A 의 연결 확인이 유효할 때 허용 |
+| M-T12 | 연결 요청 A 로 한 로그인 | A 와 B 를 동시에 `consent/token` | B 는 403. A 는 비밀번호 로그인이면 발급, Google 로그인이면 A 의 연결 확인이 유효할 때 발급 |
+| M-T13 | 화면 검사 결과가 없음 | 서버가 동의 요청을 받음 | 서버가 같은 기준으로 거부 |
+| M-T14 | 저장소 장애 | 두 경로 | 503, 동의 토큰 발급 없음 |
+| M-T15 | M.4 의 각 사건 | 사건 발생 | 감사 1건, 금지 항목 없음 |
+| M-T16 | 감사 쓰기 실패 | Google 로그인 | 세션이 열리지 않음 |
+| M-T17 | 기존 이메일 사용자 | 일반 로그인, refresh, MCP 호출 | 기존과 같은 결과 |
+| M-T18 | 403 `RECENT_LOGIN_REQUIRED` | 화면이 다시 로그인으로 보냄 | 같은 동의 화면으로 돌아와 연결 완료. 갱신 반복 없음 |
+| M-T19 | 실제 Google DEV 클라이언트. Google 에 로그인된 상태와 로그아웃된 상태(각각) | `claims` 만, `claims` 와 `max_age=0` 을 함께 보냄(각각) | 요청이 받아들여지는지, 다시 인증하는 화면이 나오는지, `auth_time` 유무와 값이 갱신되는지 기록. 원문 토큰은 남기지 않음 |
+| M-T20 | 연결 요청 없이 한 로그인(이메일, Google 각각) | 연결 요청 A 로 두 경로 | 403. 토큰 발급·소비 없음 |
+| M-T21 | 연결 요청 없이 한 로그인 | 진입값이 있는 완료 화면에서 동의 요청 | 403. 주소의 값은 로그인 기록을 바꾸지 않음 |
+| M-T22 | 두 계정과 두 탭에서 연결 요청 A, B 로 각각 로그인 | 한쪽 로그인으로 다른 쪽 연결 요청에 동의 | 403. 자기 연결 요청만 허용 |
+| M-T23 | 연결 요청 A 로 발급받은 동의 토큰 | `interactionUid` 를 B 로 바꿔 `consent/confirm` | 403. 토큰 미소비, 핸드오프 없음. 이후 A 로는 확정 가능 |
+| M-T24 | 인증 전 계정이 정지 등 INACTIVE 아님, 자격 회수, 회수 미완료 표식, 상태 행 없음(각각) | Google 가입의 이메일 잠금 인수 | general_error. 새 계정, 잠금 변경, 인수 감사 모두 없음 |
+| M-T25 | 인증 전 계정 | 인수와 정지·회수를 동시에 실행 | 정지·회수가 먼저면 인수 실패. 인수가 먼저여도 정지·회수 결과는 유지 |
+| M-T26 | 이메일 잠금을 인수당한 계정 | 옛 비밀번호로 로그인, 옛 인증 코드로 인증 완료 | 둘 다 거부. 새 계정에 영향 없음 |
+| M-T27 | 진입값 네 개가 있는 로그인(이메일, Google 각각) | 로그인 뒤 동의 화면으로 복귀 | 네 값이 모두 그대로 |
+| M-T28 | `login_at`, `login_interaction` 이 있는 Access | 기존 Dev AI Access 검증기로 검증 | 통과하고 기존 경로의 결과가 같음 |
+| M-T29 | 이메일 로그인 요청의 `interactionUid` 가 없음, 정상, 형식 오류 | `session/login` | 없음과 정상은 기존 응답과 같음. 형식 오류는 계정과 무관하게 400 |
+| M-T30 | 웹 로그인 진입(연결 요청 없음), `auth_time` 있음과 없음(각각) | 콜백, 웹 사용, 동의 시도 | 로그인: 둘 다 성공하고 웹 사용 정상. 동의: 둘 다 403 |
+| M-T31 | Google 로그인. 연결 요청 A 의 연결 확인만 있음 | B 로 `consent/confirm`, 이어서 B 에서 새로 로그인하고 연결 확인 | 앞은 403, 동의 토큰 미소비, 핸드오프 없음. 뒤는 허용 |
+| M-T32 | 패스키 등 비밀번호가 아닌 수단으로 방금 인증, 유효한 `auth_time` | 연결 진입 콜백 뒤 `consent/token` | 로그인: 성공, `login_at` 없음. 동의: 연결 확인 전 403, 확인 뒤 허용 |
+| M-T33 | Google 또는 이메일 로그인 직후 같은 연결 요청에서 403 을 다시 받음 | 화면 처리 | 로그인을 자동으로 되풀이하지 않고 안내를 보임. 웹 계속 사용과 연결을 다시 시작하는 방법 포함. 사유가 `connect_confirmation_required` 면 연결 확인 단계를 보임 |
+| M-T34 | 비밀번호 로그인(Google 은 M-T41, M-T42, M-T46). 연결 요청 A, B 가 같은 `login_at` 과 각자의 동의 토큰을 가짐 | 동시에 `consent/confirm` | 하나만 성공. 다른 하나는 토큰 미소비, 핸드오프 없음 |
+| M-T35 | A 확정은 성공했으나 응답을 잃음 | A 에서 새 동의 토큰을 받아 다시 확정 | 비밀번호 로그인은 시간 창 안이면, Google 은 연결 확인 효력 안이면 허용 |
+| M-T36 | A 의 사용 기록과 토큰 소비 뒤 핸드오프 쓰기 실패 | A 에서 새 동의 토큰을 받아 다시 확정 | 비밀번호 로그인은 시간 창 안이면, Google 은 연결 확인 효력 안이면 허용 |
+| M-T37 | 비밀번호 로그인(Google 은 M-T41, M-T42, M-T46). 같은 계정, 두 기기의 서로 다른 `login_at` | 늦은 것부터 차례로 확정 | 둘 다 허용 |
+| M-T38 | 비밀번호 로그인(Google 은 M-T41, M-T42, M-T46). A 가 동의 없이 떠남, B 가 같은 `login_at` 을 받음 | B 확정 뒤 A 확정 | B 는 허용, 이후 A 는 403 |
+
+**M.7 Google 로그인의 연결 확인 메일 (DEC-168 예외, 발효 승인 2026-12-23 Owner · 구현 전)**
+
+> **상태.** 부록 M 의 상태와 같다. DEC-168 의 재인증 조건에 대한 예외이며 Owner 가 발효를 승인했다(2026-12-23, Main 세션 전달). 구현 전이다. `auth_time` 실측(M-T19)은 계속한다.
+
+**해결할 문제.** Google 이 최근 인증 시각을 주지 않거나 인증이 오래된 정상 사용자도 Claude 를 연결할 방법이 필요하다.
+
+**M.7.1 원칙**
+- Google 로그인 사용자는 가입한 Google 이메일로 받은 코드를 입력해 연결 동의를 진행한다. 이를 "연결 확인"이라고 부른다.
+- **연결 확인은 재인증이 아니다.** DEC-168 의 "새 연결마다 재인증"과 DEC-187 의 "재인증 증거를 검증할 수 없으면 동의 거부"에 대한 예외이며, Google 로그인에만 적용한다. 보호 수준은 사용자의 Google 계정과 메일함의 보호 수준에 의존한다.
+- 이메일·비밀번호 로그인의 규칙은 바꾸지 않는다. 연결 확인으로 비밀번호 확인을 대신하지 않는다(MUST NOT).
+- Google 로그인의 연결 동의에는 언제나 연결 확인이 필요하다. `auth_time` 이 있어도 생략하지 않는다. 생략할지는 실측 뒤 별도로 정한다.
+- 연결 요청마다 Google 로그인을 새로 하고 명시적으로 동의하는 규칙은 유지한다. 코드 입력은 동의가 아니다.
+- 정상 MCP 호출과 OAuth refresh 에는 요구하지 않는다.
+
+**M.7.2 로그인할 때 남기는 값 (MUST)**
+
+| 클레임 | 내용 | 용도 |
+|---|---|---|
+| `login_method` | `password` 또는 `google` | 어떤 규칙을 적용할지 판정 |
+| `login_ref` | refresh family 마다 만드는 난수 | 연결 확인과 동의가 같은 로그인인지 확인 |
+| `login_completed_at` | Google 콜백을 끝낸 서버 시각(epoch 초). 가입 확인이나 재동의를 거친 로그인도 저장해 둔 콜백 시각을 쓴다 | 코드 요청과 Google 사용자의 연결 해제 상한. 재인증 증거로 쓰지 않는다(MUST NOT) |
+
+- 서버가 refresh family 를 만들 때 한 번만 기록하고 Access 에 싣는다. 갱신은 값을 바꾸거나 채우지 않는다. 클라이언트가 보낸 값을 쓰지 않는다.
+- 코드 요청, 코드 확인, 동의 토큰 발급, 동의 확정은 각각 `login_method` 를 확인한다. `google` 일 때만 연결 확인을 인정한다. 값이 없거나 알 수 없으면 거부한다. `login_at` 이 비어 있다는 사실로 로그인 방법을 추정하지 않는다(MUST NOT).
+- 연결 확인은 `login_at` 을 채우거나 바꾸지 않는다(MUST NOT).
+
+**M.7.3 코드와 저장**
+
+| 항목 | 값과 규칙 |
+|---|---|
+| 묶음 | 용도, accountId, `interactionUid`, `clientId`, `login_ref`. 모두 같아야 한다 |
+| 코드 | 안전한 난수로 만든 숫자 6자리. 원문은 저장하지 않고 용도 접두를 넣은 HMAC 만 저장한다. 가입 인증 코드와 서로 쓸 수 없다 |
+| 요청 가능 시간 | `−O-2 ≤ now − login_completed_at ≤ 600초`. 값이 없으면 거부 |
+| 유효 시간 | 5분 |
+| 시도 | 연결 요청마다 5회, 이메일마다 24시간에 20회 |
+| 발송 | 사용자가 요청할 때만. 60초 간격, 연결 요청마다 3통, 이메일마다 24시간에 10통. 가입 관련 메일 한도와 따로 센다 |
+| 확인의 효력 | 확인 뒤 600초, 같은 묶음에만 |
+
+- 저장 위치는 identity 테이블이다. 연결 확인 행은 계정과 연결 요청마다 하나이고, 시도와 발송 횟수는 이메일 색인별 카운터로 센다. 항목 키는 구현 PR 이 정한다. IAM 은 넓히지 않는다.
+- **발급(MUST).** 기존 행을 먼저 확인하고 발송 한도를 예약한 뒤 코드를 저장하고 메일을 보낸다. 재발송은 읽은 값이 그대로이고 아직 확인되지 않았을 때만 쓴다. 시도와 발송 횟수는 이어 센다. 새 코드를 만들면 이전 코드는 무효다. 이미 확인된 기록을 덮어쓰지 않는다(MUST NOT).
+- **확인(MUST).** 연결 요청별 횟수와 이메일별 횟수를 모두 비교 전에 올린다. 하나라도 실패하면 비교하지 않는다. 맞으면 확인 표시와 감사 기록을 한 트랜잭션으로 쓴다. 코드는 한 번만 확인된다.
+- **동의 토큰 발급(MUST).** 연결 확인의 묶음과 효력을 ConsistentRead 로 확인한다.
+- **동의 확정(MUST).** 동의 토큰 소비와 연결 확인 조건 검사를 하나의 TransactWriteItems 로 한다. 연결 확인 조건이 실패하면 403 `RECENT_LOGIN_REQUIRED` 다. 동의 토큰 조건이 실패하거나 둘 다 실패하면 403 `CSRF_INVALID` 다. 실패하면 아무것도 바꾸지 않는다.
+- **다시 로그인(MUST).** 같은 연결 요청의 기존 기록과 `clientId` 또는 `login_ref` 가 다르면 기존 코드와 확인을 이어 쓰지 않는다. 다시 로그인한 경우가 여기에 든다. 409 `CONNECT_RESTART_REQUIRED` 로 답하고, 화면은 Claude 에서 연결을 처음부터 다시 시작하도록 안내한다.
+- 만료는 저장된 시각으로만 판정한다. `ttl` 은 코드 만료 + 600초 + 86400초이고 정리에만 쓴다.
+- 이메일별 횟수 기록에는 세는 기간의 끝 이후로 `ttl` 을 둔다(MUST). 기간 안의 판정은 저장된 시각으로 하고 `ttl` 은 정리에만 쓴다.
+- 저장소, 키, 메일 장애 때는 거부한다(fail-closed). 웹 로그인과 웹 사용은 계속된다.
+
+**M.7.4 API**
+
+둘 다 POST 이고 Bearer 와 Origin 을 확인하며 `Cache-Control: no-store` 다. CORS 는 `consent/token` 과 같은 규칙을 쓴다.
+
+| 경로 | 요청 | 200 응답 |
+|---|---|---|
+| `/api/v1/auth/dev-ai/consent/email-code/request` | `{clientId, interactionUid}` | `{maskedEmail, expiresIn, resendAfter}`. 같은 묶음의 확인 효력이 남아 있으면 메일 없이 `{verified: true}`. 효력이 지났으면 409 `CONNECT_RESTART_REQUIRED` |
+| `/api/v1/auth/dev-ai/consent/email-code/confirm` | `{clientId, interactionUid, code}` | `{verified: true}` |
+
+- 받는 주소는 계정이 소유한 확인된 이메일뿐이다. 요청에서 주소를 받지 않는다. 응답에는 첫 글자와 도메인만 보이는 가린 주소를 넣는다.
+- 오류: 400 `INVALID_REQUEST`(형식 위반, 모르는 필드), 401 `UNAUTHENTICATED`, 403 `CSRF_INVALID`(Origin), 403 `DEV_AI_NOT_GRANTED`, 403 `RECENT_LOGIN_REQUIRED`(로그인 방법, 연결 요청, 시간이 맞지 않음. 구분하지 않는다), 403 `CODE_INVALID`(틀림, 만료, 이미 씀, 다른 앱. 구분하지 않는다), 409 `CONNECT_RESTART_REQUIRED`(코드 요청에서만. `clientId` 또는 `login_ref` 가 다르거나 확인의 효력이 지남), 429 `CODE_LIMITED`, 503.
+- 코드 요청의 검사 순서(MUST): Bearer 와 Origin → 계정 상태와 자격 → 로그인 방법과 연결 요청 → 같은 연결 요청의 기존 기록 → 로그인 완료 시각 → 발송 한도. 기존 기록에서 409 나 `verified: true` 가 정해지면 뒤의 검사로 넘어가지 않는다.
+- 화면은 사용자가 버튼을 누를 때만 메일을 요청한다. 확인이 끝나면 앱 이름과 권한을 보여 주고 동의를 받는다.
+
+**M.7.5 메일과 감사**
+- 메일에는 고정 표의 앱 이름, 코드, 유효 시간, 요청하지 않았을 때 할 일을 적는다. 요청에서 받은 값과 바로 승인되는 링크는 넣지 않는다(MUST NOT). 코드는 제목에 넣지 않는다.
+- 연결 해제 안내는 그 경로가 실제로 동작함을 확인한 뒤에만 넣는다.
+
+| 사건 | 남기는 때 | 기록 실패 때 |
+|---|---|---|
+| DEV_AI_CONNECT_CODE_SENT | 발송 요청이 성공했을 때 | 고정 코드만 앱 로그에 남긴다 |
+| DEV_AI_CONNECT_CODE_VERIFIED | 확인 트랜잭션 안 | 확인도 실패 |
+| DEV_AI_CONNECT_CODE_LOCKED | 시도 상한에 닿았을 때 | 거부는 그대로, 고정 코드만 앱 로그에 남긴다 |
+
+- 필드는 M.4 의 필드에 고정 표의 `clientId` 를 더한다. 이메일, 코드, 코드 해시, `interactionUid`, `login_ref` 는 남기지 않는다(MUST NOT).
+
+**M.7.6 Google 사용자의 연결 해제와 활성화 조건**
+- Google 사용자는 해제를 시작하기 직전에 Google 웹 로그인을 새로 하고, 그 로그인의 Dev AI Access 로 기존 해제 절차(§10.2.b)를 진행한다. 재동의가 필요한 이용자는 새 Google 로그인 뒤 O.5 의 해제 전용 Access 로 진행한다. 해제 화면으로 돌아와 Access 가 없으면 `session/refresh` 를 한 번 호출해 받을 수 있다. 받은 Access 가 `google` 이 아니거나 아래 시간 조건을 벗어나면 쓰지 않는다(MUST NOT). Access 는 메모리에만 둔다. 새 공용 로그인이나 세션 체계는 만들지 않는다.
+- Core 는 `login_method=google` 이면 `−O-2 ≤ now − login_completed_at ≤ 600초` 를 확인한다. 벗어나거나 값이 없으면 403 `RECENT_LOGIN_REQUIRED` 로 답한다(MUST).
+- 화면은 대상 계정을 가린 이메일로 보여 주고 사용자의 확인을 받는다(MUST). 표시할 값이 없으면 진행하지 않는다. 이를 위해 Google 세션의 갱신 응답에 표시용 `maskedEmail` 을 더한다.
+- 이메일 사용자의 해제 절차, 검사, 응답은 바꾸지 않는다. 예외로 토큰 발급 시각과 폐기 마커의 비교(P.6)는 이메일 사용자에게도 적용한다.
+- **활성화 조건(MUST).** Google 사용자의 Claude 연결은, 사용자가 스스로 연결을 끊는 경로와 권한 회수가 실제로 동작함을 확인한 뒤에만 켠다. 운영자의 차단만으로 이 조건을 대신하지 않는다. 해제 기능의 활성화는 별도 승인이다.
+- **활성화 순서(MUST).** `login_method` 를 기록하는 서버를 배포한 뒤에만 Google 로그인을 켠다.
+
+**M.7.7 발효로 바꾼 문장 (이력)**
+
+2026-12-23 발효 승인에 따라 본문에 적용했다. "이전" 문장은 이력이며 규범이 아니다. 규범은 본문이다.
+
+| 위치 | 이전 | 적용한 내용 |
+|---|---|---|
+| DEC-168 | "새 `/authorize` 요청마다 Identity 재인증과 명시적 동의 확인을 수행한다." | 유지한다. Google 로그인의 재인증 부분만 M.7 연결 확인으로 예외를 둔다. 새 로그인과 명시적 동의는 유지한다 |
+| DEC-187 Owner 결정 | "실제 재인증 증거를 검증할 수 없으면 Google 웹 로그인은 허용하되 Claude 연결 동의는 fail-closed한다." | 유지하고, 발효를 승인하는 뒤이은 결정에 예외를 기록한다. 유효한 M.7 연결 확인이 있을 때만 동의할 수 있다 |
+| DEC-187 제안 (1)(2) | "auth_time이 없거나 오래되면 로그인은 성공시키고 연결용 증거만 비워 둔다." | 유지하고 더한다. 서버가 로그인 방법을 기록한다. Google 로그인의 동의는 M.7 연결 확인을 요구하고 확정과 한 트랜잭션으로 검사한다. 인증 증거의 사용 기록은 비밀번호 로그인에만 쓴다 |
+| DEC-187 DEC-168 과의 관계 | "이 범위에서 DEC-168 의 "새 /authorize 마다 재인증"을 좁힌다." | 유지하고 더한다. Google 연결은 재인증 없이 M.7 연결 확인으로 동의할 수 있다. 새 Google 로그인과 명시적 동의는 연결마다 한다 |
+| DEC-187 알려진 한계 | "auth_time을 받지 못하는 동안 Google 사용자는 웹만 쓰고 Claude를 연결하지 못한다. auth_time 을 받더라도 Google 인증이 10분을 넘은 사용자는 연결할 수 없다." | "M.7 이 활성화되기 전에는 Google 사용자는 웹만 쓴다. 연결 확인은 재인증이 아니며 Google 계정과 메일함의 보호 수준에 의존한다." |
+| M.1 | "재인증 증거를 검증할 수 없으면 Google 웹 로그인은 허용하고 Claude 연결 동의는 거부한다(fail-closed)." | "재인증 증거를 검증할 수 없으면 Google 웹 로그인은 허용한다. Claude 연결 동의는 유효한 M.7 연결 확인이 있을 때만 허용하고, 없으면 거부한다(fail-closed)." |
+| M.2 `auth_time` 요청 방법 | "이 형식으로 요청한다. 실제 응답은 미확정" | "DEV 실측 때만 이 형식으로 요청한다. 출시 동작에서는 보내지 않는다. 실제 응답은 미확정" |
+| M.2 (2) | "`auth_time` 이 아래를 모두 만족할 때만 증거로 기록한다." | 실측과 별도 결정 뒤에만 적용한다. 그 전에는 응답에 `auth_time` 이 있어도 기록하거나 판정에 쓰지 않는다 |
+| M.2 (3) | "Claude 연결 동의는 M.3 에 따라 거부한다." | "유효한 M.7 연결 확인이 없으면 Claude 연결 동의를 거부한다." |
+| M.2 한계 | "auth_time 을 받더라도 Google 인증이 10분을 넘은 사용자는 연결할 수 없다." | "Google 의 최근 재인증을 확인할 수 없는 사용자는 M.7 연결 확인으로만 연결할 수 있다." |
+| M.2 한계 | "Google 이 claims 요청을 오류로 거부하는 것이 실측되면, 이 요청을 빼고 연결용 증거 없이 웹 로그인만 허용하는 방식으로 고친 뒤에만 활성화한다." | "claims 요청은 출시 동작에서 보내지 않으므로, 실측에서 거부되더라도 출시 동작은 바뀌지 않는다." |
+| M.2 한계 | "실측으로 확인될 때까지 Google 사용자의 Claude 연결이 된다고 안내하지 않는다." | "M.7 의 실제 연결 시험이 끝날 때까지 Google 사용자의 Claude 연결이 된다고 안내하지 않는다." |
+| M.2 대안표 "채택" | "로그인은 허용하고, 검증된 `auth_time` 이 있을 때만 연결 동의를 허용" | "이전 채택"으로 바꾼다. 정상 Google 사용자가 연결하지 못할 수 있어 M.7 예외로 보완한다 |
+| M.2 대안표 "다" | "메일함 접근은 정해진 증거(`auth_time`)가 아니다. 발송 비용과 단계도 늘어난다" | "다 (채택, 예외)"로 바꾼다. 재인증은 아니지만 정상 Google 사용자가 연결할 방법이 필요하다. 발송 비용과 단계가 늘어난다 |
+| M.3 최근 인증 시각 | "Google 은 M.2 (2)를 만족한 `auth_time` 이다." | "Google 은 별도 결정 전까지 이 값을 비워 둔다. 연결 동의는 M.7 연결 확인으로 판정한다." |
+| M.3 전달·갱신 | "refresh 로 받은 새 Access 도 처음 로그인의 두 값을 그대로 갖는다." | "refresh 로 받은 새 Access 도 처음 로그인의 값(`login_at`, `login_interaction`, M.7.2 의 세 값)을 그대로 갖는다." |
+| M.3 검사 표 | "`−O-2 ≤ now − login_at ≤ 600초`" | 비밀번호 로그인에만 적용한다. Google 로그인은 유효한 M.7 연결 확인을 본다. 로그인 방법이 없거나 알 수 없으면 거부한다 |
+| M.3 시간 창 | "`login_at` 이 없거나 형식이 틀리면 거부한다(fail-closed)." | "비밀번호 로그인에서 `login_at` 이 없거나 형식이 틀리면 거부한다(fail-closed). 연결 확인으로 넘기지 않는다(MUST NOT)." |
+| M.3 1회 사용 | "이메일과 Google 에 똑같이 적용한다." | "비밀번호 로그인에 적용한다. Google 로그인은 M.7.3 의 동의 확정 규칙을 쓴다." |
+| M.3 거부 응답 | "창 초과, 값 없음, 연결 요청 불일치를 구분하지 않는다." | 유지하고 하나를 더한다. Google 로그인이고 연결 요청이 일치하는데 유효한 연결 확인만 없으면 `"reason": "connect_confirmation_required"` 를 함께 준다 |
+| M.3 화면 | "이 응답을 받으면 토큰을 갱신하지 않고 로그인 화면으로 보낸다." | "이 응답을 받으면 토큰을 갱신하지 않는다. 사유가 `connect_confirmation_required` 면 동의 화면에서 연결 확인 단계를 보이고, 그 밖에는 로그인 화면으로 보낸다." |
+| M.3 화면 | "지금은 Google 로그인으로 Claude 를 연결할 수 없다고 안내한다." | "Claude 에서 연결을 다시 시작하도록 안내한다." |
+| M.3 사용자에게 보이는 결과 | "최근 인증 시각부터 10분 안에 동의한다." | "비밀번호 로그인은 최근 인증 시각부터, Google 로그인은 연결 확인부터 10분 안에 동의한다. 연결 요청의 만료가 먼저 올 수 있다." |
+| M.3 적용하지 않는 곳 | "연결 해제 경로에는 이 검사를 더하지 않는다." | 유지한다. Google 사용자의 해제에는 M.7.6 의 로그인 완료 시각 확인만 적용한다 |
+| M.4 필드 | "연결 진입인데 연결용 최근 인증 증거가 없는 로그인은 DEV_AI_GOOGLE_LOGIN 성공으로 남기고 고정 사유 코드로 구분한다." | "연결 진입의 Google 로그인은 DEV_AI_GOOGLE_LOGIN 성공으로 남긴다. 증거 유무를 나누는 사유 코드는 `auth_time` 을 쓰기로 정한 뒤에만 쓴다." |
+| M.5 | "두 값이 없는 기존 Access 로는 연결에 동의할 수 없고 다시 로그인해야 한다." | "필요한 로그인 값이 없는 기존 Access 로는 연결에 동의할 수 없고 다시 로그인해야 한다." |
+| §10.2 G4 소비 | "같은 조건의 소비를 인증 증거 사용 기록과 하나의 `TransactWriteItems` 로 묶는다(부록 M.3)." | "비밀번호 로그인은 인증 증거 사용 기록과, Google 로그인은 연결 확인 검사와 하나의 `TransactWriteItems` 로 묶는다(부록 M.3·M.7)." |
+| §10.2 G2 확정 | "인증 증거 사용 기록을 같은 트랜잭션에 쓴다(부록 M.3)." | "비밀번호 로그인은 인증 증거 사용 기록을 쓰고, Google 로그인은 연결 확인을 같은 트랜잭션에서 검사한다(부록 M.3·M.7)." |
+| §10.2 G2 오류 표 | "최근 로그인 확인 실패. 동의 토큰은 소비하지 않는다(부록 M.3)" | "비밀번호 로그인의 최근 로그인 확인 실패, 또는 Google 로그인의 연결 확인 실패. 동의 토큰은 소비하지 않는다(부록 M.3·M.7)" |
+| §10.2.b 2단계(해제) | "Core 가 Bearer 토큰 인증과 CSRF 검증을 하고, 인증된 `accountId` 를 확정한다." | 유지하고 Google 로그인에만 M.7.6 의 시간 확인을 더한다. 이메일 사용자의 Bearer 출처와 검사는 바꾸지 않는다 |
+| §10.2.b 해제 화면의 토큰 | "해제 화면은 `session/refresh` 로 토큰을 얻으면 MUST NOT 이다." | "이메일 사용자는 유지한다. `login_method=google` 인 세션만, 해제 시작 직전에 새로 한 Google 웹 로그인의 Dev AI Access 를 쓸 수 있다. 해제 화면으로 돌아와 Access 가 없으면 `session/refresh` 를 한 번 호출해 받을 수 있다. 받은 Access 가 `google` 이 아니거나 M.7.6 의 시간 조건을 벗어나면 쓰지 않는다(MUST NOT). Access 는 메모리에만 둔다." |
+| §10.2.b 해제 화면의 진입점 | "로그인 진입점은 해제 화면 안에 둔다" | 이메일 사용자는 유지한다. Google 사용자는 해제 시작 직전에 기존 Google 웹 로그인을 쓴다 |
+| §10.2.b CORS 경로 | "wildcard 는 허용하지 않으며 그 밖의 경로는 MUST NOT 이다." | 유지하고 M.7.4 의 두 경로만 더한다. Origin 은 `DEV_AI_FE_ORIGIN` 정확 일치, 메서드는 POST 와 OPTIONS, credentials 는 허용하지 않는다. 부록 J 의 공개 경로와 CORS 목록에도 같은 두 경로를 더한다. 활성화는 별도 Owner Gate 다 |
+| RPL-447 해제 재로그인 | "Core 토큰은 메모리에만 두고 refresh token 은 웹에 저장하지 않으며 해제 화면 진입마다 다시 로그인한다." | 이메일 사용자는 유지한다. Google 사용자는 해제 시작 직전에 Google 웹 로그인을 새로 하고 600초 안에만 해제한다. Access 는 메모리에만 둔다. refresh token 은 기존 Dev AI 웹 세션의 쿠키로만 다룬다 |
+| RPL-447 해제 재로그인 위치 | "연결 해제 시 재로그인은 해제 화면 안에서 한다" | 이메일 사용자는 유지한다. Google 사용자는 해제 시작 전에 기존 Google 웹 로그인을 쓴다 |
+| 부록 J access 클레임 | "연결용 최근 인증 시각 `login_at` 과 로그인에 묶인 연결 요청 `login_interaction` 을 더하는 제안은 부록 M.3 이다." | M.7.2 의 세 클레임을 더한다 |
+| §L.3 3 | "도 보낸다. max_age 를 계속 보낼지는 실측 뒤 정한다(부록 M.2)." | "`auth_time` 을 요청하는 claims 는 출시 동작에서 보내지 않는다(MUST NOT). DEV 실측 때만, 기본이 꺼진 DEV 전용 설정으로 보낸다. max_age 를 계속 보낼지는 실측 뒤 정하며 재인증 증거로 쓰지 않는다." |
+| §L.3 3-1 | "증거는 검증된 id_token 의 auth_time 뿐이다." | "최근 재인증의 증거는 검증된 id_token 의 auth_time 뿐이다. 연결 동의는 재인증 증거가 아닌 M.7 연결 확인을 예외로 받는다." |
+| §L.3 (f-1) | "로그인은 끝내고 "연결용 최근 인증 증거 없음"으로 기록하며, Claude 연결 동의만 거부한다(부록 M.2·M.3)." | "auth_time 을 로그인과 동의 판정에 쓰지 않는다. 로그인은 끝내고, M.7 연결 확인이 없으면 Claude 연결 동의만 거부한다." |
+| invalid_state 안내 | "이 경우 로그인은 성공하고, 동의 경로가 403 `RECENT_LOGIN_REQUIRED` 로 답한다(부록 M.3)." | "이 경우 로그인은 성공하고, 동의 경로가 M.7 연결 확인을 요구한다." |
+| 부록 L 결정 표 8 | "발효되면 증거는 검증된 auth_time 뿐이고, 없거나 오래되면 로그인은 허용하고 연결 동의만 거부한다(부록 M.2·M.3)" | "재인증 증거는 검증된 auth_time 뿐이다. 없거나 오래돼도 로그인은 허용하며, 연결 동의에는 M.7 연결 확인이 필요하다" |
+| §L.8 감사 사건 | "기록 사건: DEV_AI_GOOGLE_SIGNUP, DEV_AI_GOOGLE_LOGIN, DEV_AI_GOOGLE_EMAIL_IN_USE, DEV_AI_GOOGLE_PENDING_TAKEOVER, DEV_AI_GOOGLE_NOT_GRANTED." | DEV_AI_CONNECT_CODE_SENT, DEV_AI_CONNECT_CODE_VERIFIED, DEV_AI_CONNECT_CODE_LOCKED 를 더한다. 필드는 M.7.5 를 따른다 |
+| 부록 J `session/refresh` 응답 | "`/api/v1/auth/dev-ai/session/refresh`" | 경로와 기존 응답은 유지하고, `login_method=google` 인 세션의 응답에만 표시용 `maskedEmail` 을 더한다. 이메일 세션의 응답은 바꾸지 않는다 |
+
+**M.7.8 추가 시험 목록 (전부 NOT_RUN)**
+
+| 번호 | Given | When | Then |
+|---|---|---|---|
+| M-T39 | 연결 진입 Google 로그인, `auth_time` 없음 | 코드 요청, 확인, 동의 | 연결 완료. `login_at` 은 비어 있음 |
+| M-T40 | 이메일 로그인, `login_method` 없음, 모르는 값(각각) | 코드 요청과 확인 | 거부, 메일 없음. 이메일 로그인의 동의는 기존 규칙대로, 나머지의 동의는 거부 |
+| M-T41 | 연결 요청 A, 앱 X 의 코드와 확인 | 다른 연결 요청, 다른 앱, 같은 계정의 다른 로그인에서 사용(각각) | 거부. 동의 토큰 미소비 |
+| M-T42 | 발급된 코드 | 299초, 300초에 확인 | 299초는 허용, 300초는 거부 |
+| M-T43 | 연결 요청 없는 웹 로그인 | 코드 요청 | 403, 메일 없음 |
+| M-T44 | 가입 인증 코드와 연결 확인 코드 | 서로 다른 용도에 입력 | 둘 다 거부 |
+| M-T45 | 연결 요청별, 이메일별 시도 상한, 횟수 쓰기 실패(각각) | 맞는 코드 확인 | 비교하지 않고 거부 또는 503. 재발송으로 풀리지 않음 |
+| M-T46 | 연결 확인 완료 | 600초, 601초에 동의 | 600초는 허용, 601초는 403. 동의 토큰 미소비 |
+| M-T47 | 같은 코드 | 동시에 두 번 확인 | 확인 전환 1회, 감사 1건 |
+| M-T48 | 확인과 재발송이 겹침, 두 탭의 동시 발송(각각) | 동시에 실행 | 확인 기록을 지우지 않음. 유효한 코드는 하나, 메일 1통 |
+| M-T49 | 60초 안 재발송, 연결 요청의 네 번째 발송, 이메일의 하루 11번째 발송(각각) | 코드 요청 | 429, 메일 없음 |
+| M-T50 | 연결 메일 한도 소진, 가입 관련 메일 한도 소진(각각) | 다른 쪽 메일 요청 | 서로 영향 없음 |
+| M-T51 | 연결 확인 뒤 토큰 갱신 | 동의 | 허용. 로그인 값이 그대로 |
+| M-T52 | 동의 확정 순간 연결 확인이 무효 | `consent/confirm` | 동의 토큰 미소비, 핸드오프 없음 |
+| M-T53 | 저장소, 키, 메일 장애(각각) | 코드 요청과 확인 | 503 또는 거부. 웹 사용은 정상 |
+| M-T54 | 코드를 받거나 확인한 뒤 같은 연결 요청에서 다시 Google 로그인, 다른 `clientId`, 확인 효력이 지남(각각) | 코드 요청 | 409 `CONNECT_RESTART_REQUIRED`, 메일 없음. 새 연결 요청에서는 정상. 같은 묶음의 효력이 남아 있으면 메일 없이 `verified: true` |
+| M-T55 | Google 로그인 완료 뒤 600초, 601초, 값 없음(각각) | 코드 요청, 연결 해제 | 600초만 허용 |
+| M-T56 | 출시 설정과 실측 설정(각각) | Google 로그인 시작 | 출시 설정은 `auth_time` 을 요청하지 않음. 실측 설정은 DEV 밖에서 시작 거부 |
+| M-T57 | 이메일 사용자 | 로그인, 갱신, MCP 호출, 연결 해제 | 기존과 같은 결과 |
+| M-T58 | Google 사용자가 새로 로그인하고 표시된 계정을 확인 | 연결 해제 | 이전 연결의 MCP 호출과 갱신이 거부됨. 표시 값이 없으면 진행하지 않음. `session/refresh` 는 한 번만 호출하고, 받은 Access 가 `google` 이 아니면 쓰지 않음 |
+| M-T59 | 응답, 로그, 감사 | 전체 흐름 | 코드, 코드 해시, 전체 이메일, `interactionUid`, `login_ref` 가 없음 |
+| M-T60 | DEV 의 Gmail 과 Google Workspace 계정 | 실제 Claude 연결과 해제 | 연결 요청 만료 전에 완료. 메일 도착 시간과 해제 시간을 기록 |
+
+## 부록 N. 탈퇴·이메일 미인증 계정의 삭제 (RPL-626, 발효 승인 Accepted, 2026-12-23 Owner · 구현 전)
+
+> **상태.** Owner 가 발효를 승인했다(2026-12-23, Main 세션 전달). 이 저장소의 규칙(DEC-179)에 따라 효력은 이 내용이 `main` 에 병합된 때 생긴다. 서버 핵심 구현은 같은 날 명시적으로 위임됐다. **구현 전이며 지금 서비스의 실제 동작이 아니다.** 배포, 기능 활성화, AWS·권한 적용은 승인되지 않았고 각각 별도 승인이다. 본문의 방식, 이름, 값은 작성자가 제안했고 `main` 병합 때 계약이 된다. "잠정"이나 "미정"으로 적은 값은 확정이 아니다. **실제 계정 삭제는 승인되지 않았다.** 기간은 모두 잠정값이고 법률 검토 전이다. 결정 기록은 DEC-189 다.
+>
+> **단계 구분.** 계약 발효와 구현 위임은 승인됐다. 독립 검수, DEV 배포, 기능 활성화는 각각 따로 거친다.
+
+
+**해결할 문제.** 이전 계약은 탈퇴한 계정의 상태 행을 무기한 남겼고, 이메일 인증을 마치지 않은 계정의 상태 행도 지울 수 없게 했다. 필요가 끝난 정보를 지우되, 폐기한 토큰이 되살아나거나 다른 사람의 계정이 지워지지 않아야 한다.
+
+**적용 범위.** DynamoDB 가 정본인 Dev AI 계정만 다룬다. Aurora 에 원천이 있는 계정, 다른 제품의 이용 정보가 있는 계정, 가입 처리가 `IN_PROGRESS` 인 계정은 이 절차로 지우지 않는다(MUST NOT). 판단할 수 없으면 지우지 않는다.
+
+**즉시 차단과 최종 삭제의 차이.** 탈퇴하면 먼저 이용을 막고, 그 뒤 정보를 나눠 지운다. 아래 절의 규칙을 옮긴 것이다.
+
+| 시점 | 일어나는 일 | 근거 |
+|---|---|---|
+| 탈퇴 처리(W2) 커밋 | 로그인, 웹 refresh, 새 AI 연결, Claude 의 다음 MCP 호출과 갱신이 모두 거부된다. 되돌릴 수 없다 | N.2 W2·W3, §3.10 |
+| 같은 시점의 이미 발급된 웹 access | 토큰 자체는 회수하지 않으며 최대 30분 뒤 만료된다. 계정 상태를 확인하는 동의와 연결 해제에는 바로 쓸 수 없다 | §4.8, N.1 의 1 |
+| 거부를 확인한 뒤(W4) | 이메일, 로그인 아이디, 비밀번호, 외부 로그인 연결, 프로필이 운영 저장소에서 지워진다 | N.2 W4·W5 |
+| 가입 정보가 0건임을 확인한 뒤(W5-1) | 로그인 묶음, 종결된 처리 표식, 감사 행이 지워진다. 91일을 기다리지 않는다 | N.2 W5-1 |
+| 91일 뒤부터 100일 안(W6) | 이름이나 이메일 없이 남긴 계정 번호, 상태, 연결 해제 요청 기록, 로그인 연결 기록이 지워진다 | N.2 W6 |
+| 각 삭제 뒤 최대 35일 | 백업에 남아 있던 사본이 사라진다. 복원하면 서비스를 열기 전에 다시 지운다 | N.2, N.5 |
+
+**데이터 종류별 삭제 시점.** "확정"은 이미 정해진 수명, "잠정"은 법률 검토 전의 계약 값, "미정"은 정하지 않은 값이다. 주요 종류만 보인다. 전체 목록과 예외는 N.2 표를 따른다. 폐기가 확정되지 않은 `RevokeRetry#`에는 `ttl`이 없으며, 남아 있으면 W6을 시작하지 않는다.
+
+| 데이터 | 탈퇴한 계정 | 이메일 인증을 마치지 않은 계정 | 구분 |
+|---|---|---|---|
+| 이메일, 로그인 아이디, 비밀번호, 프로필, 외부 로그인 연결 | W4 에서 삭제. 접수부터 W4 까지의 처리 기한은 미정 | 조건(U1–U6)을 만족하면 한 번에 삭제. 가입 신청 뒤 7일(잠정)에 자동으로 지우고, 본인이 요청하면 더 일찍 지운다(N.3.1) | 탈퇴 처리 기한은 미정, 미인증 7일은 잠정 · 법률 검토 |
+| 연령 확인과 약관 동의 기록(버전별 전부) | W4 에서 가입 정보와 함께 삭제. 처리 기한은 위와 같다 | 가입 정보와 함께 | 미정 · 법률 검토 |
+| 인증 코드 | W4 에서 삭제하거나 그 전에 만료 | 가입 정보와 함께 삭제하거나 그 전에 만료 | 확정(`ttl`) |
+| 이메일별 횟수 기록 | 지우지 않고 기존 `ttl` 로 정리 | 같다 | 확정(`ttl`) |
+| 웹 refresh | 탈퇴 때 거부. 기록은 최대 90일 뒤 `ttl` 로 정리 | 없다(U5) | 확정(§4.8) |
+| 로그인 묶음, 종결된 처리 표식, 감사 행 | W5-1 에서 삭제. 91일을 기다리지 않는다 | 로그인 묶음은 없다(U5). 종결된 표식과 감사 행은 가입 정보와 함께 | 잠정 · 법률 검토 |
+| 연결 동의, Grant, 발급 이력, MCP 토큰 | 탈퇴 때 거부. 기록은 최대 90일 8시간 10초 뒤 `ttl` 로 정리 | 없다(U6) | 확정(§10.2) |
+| 연결 해제 요청 기록, 로그인 연결 기록 | 91일 뒤부터 100일 안 | 없다 | 잠정 · 법률 검토 |
+| 계정 번호와 상태 행 | 91일 뒤부터 100일 안 | 가입 정보와 함께 | 잠정 · 법률 검토 |
+| 삭제 대장의 계정 번호 | 상태 행을 지운 뒤 40일까지 | 삭제 뒤 40일까지 | 잠정 · 법률 검토 |
+| 계정 번호를 뺀 처리 기록 | 개인정보 보존 정책이 정함 | 같다 | 미정 · 법률 검토 |
+| 백업 사본 | 각 삭제 뒤 최대 35일 | 같다 | 확정(PITR). 적정한 기간인지는 법률 검토 |
+
+`ttl` 정리는 만료 시각보다 늦어질 수 있다. 만료된 기록은 지워지기 전에도 쓸 수 없다. 부록 M·O·P 가 만드는 단기 기록은 N.2 표를 따른다. 앱 로그와 운영자 접근 기록은 이 계약이 정하지 않으며 개인정보 보존 정책을 따른다.
+
+### N.1 원칙 (MUST)
+
+1. **행이 없으면 거부한다.** 로그인, refresh, 동의 토큰 발급·확정, 핸드오프, code 교환, OAuth refresh, MCP 호출, 연결 해제, Snapshot 읽기는 계정 행이 없으면 모두 거부한다. 조회 실패는 503 이다. 행 없음을 "차단된 적 없음"으로 해석하지 않는다(MUST NOT).
+2. **번호를 다시 쓰지 않는다.** `sub`(accountId)는 가입 때마다 암호학적 난수로 만든 UUID v4 다. 사용자 입력, 이메일, 이전 계정 번호에서 만들지 않는다. 생성 때 부재 조건으로 기존 행과의 충돌을 거부한다. 지운 번호를 어떤 경로로도 지정해 만들 수 없다. 재사용이 없다는 보장은 영구 보존이 아니라 이 생성 규칙에서 얻는다. 무작위 값이 다시 나올 확률은 0 이 아니지만 무시할 수 있을 만큼 작다.
+3. **TTL 로 지우지 않는다.** `account_status` 행에 `ttl` 을 두지 않는 규칙은 유지한다. 애플리케이션과 예약 작업도 행을 지우지 않는다. 예외는 N.3.1 의 미인증 가입 정리 작업 하나다.
+4. **검수된 절차만 지운다.** 운영자 절차는 실행할 때마다 건별 승인을 받는다. N.3.1 의 정리 작업은 건별 승인 대신 기능 활성화 때 별도 Owner 승인을 받는다. 승인은 확인한 대상 계정에만 유효하다. Identity, OAuth, MCP 의 실행 역할에는 삭제 권한을 더하지 않는다. 삭제 전용 역할은 필요한 테이블과 항목으로 제한한다. oauth-state 에서는 `DisconnectOp#` 과 `LoginInteraction#` 접두사의 삭제만 허용한다. 권한 변경은 별도 승인이다.
+5. **삭제는 상태 전이가 아니다.** `WITHDRAWN` 은 계속 종단 상태다. 정지 해제와 자격 재부여를 하지 않는다.
+
+### N.2 탈퇴한 계정
+
+**기간.** 기준 시각은 `WITHDRAWN` 전이가 커밋된 서버 시각 `withdrawnAt` 이다. 상태 행에 한 번만 기록하고 바꾸지 않는다. 마커는 복원 때 올라가므로 기준으로 쓰지 않는다.
+
+| 항목 | 잠정값 | 근거 |
+|---|---|---|
+| 하한 | `withdrawnAt` + 91일 | 동의 뒤 Grant 발급 최대 8시간 + Grant·refresh 절대 수명 90일 + O-2(§5.5 의 시계 오차 10초). 진행 중이던 발급의 여유를 포함한다 |
+| 상한 | `withdrawnAt` + 100일 | 하한 뒤의 확인과 재시도를 위한 여유 9일(Owner 승인 2026-12-23). 이름이나 이메일 없이 남긴 최소 보안 기록에만 적용한다. 가입 정보는 W4 에서 먼저 지운다 |
+| 하한을 다시 계산할 때 | 토큰 수명이나 새 토큰 종류가 바뀔 때 | 모든 토큰의 최대 수명보다 하한이 짧으면 삭제를 시작하지 않는다(MUST NOT) |
+
+백업에는 삭제 뒤에도 보존 기간(PITR 최대 35일) 동안 남는다. 상한은 운영 저장소의 기간이며 백업에서 사라지는 날이 아니다.
+
+**기간의 계산(모두 잠정).** 기준은 `withdrawnAt` 이다.
+
+| 값 | 계산 | 뜻 |
+|---|---|---|
+| 91일 | 동의 재사용 8시간 + Grant·refresh 절대 수명 90일 + O-2 10초 = 90일 8시간 10초를 날 단위로 올림 | 탈퇴한 계정은 W2 부터 상태 행으로 거부되고, 행을 지운 뒤에는 행 없음으로 거부된다. 91일은 이 "행 없음 거부"가 실패해도 옛 연결이 모두 만료돼 있게 하고, 남은 연결 기록과 폐기 재처리를 끝까지 확인하는 기간이다(이중 방어) |
+| 100일 | 91일 + 확인과 재시도 여유 9일 | 최소 보안 기록과 상태 행을 지워야 하는 마지막 날이다. 백업 35일은 더하지 않는다. 복원하면 서비스를 열기 전에 삭제를 다시 적용하기 때문이다(N.5) |
+| 140일 | 100일 + 삭제 대장의 계정 번호 40일 | 100일 안에 지우고 복원이 없을 때 계정 번호가 처리 기록에서 사라지는 가장 늦은 날이다. 대장 번호는 마지막 삭제 뒤 40일 둔다. 상태 행을 91일에 지우면 131일이다 |
+
+- **35일과 40일.** 마지막 삭제 뒤에도 최대 35일 동안은 지운 정보가 든 백업으로 복원할 수 있다. 그때 무엇을 다시 지울지 알려면 대장의 계정 번호가 그보다 오래 있어야 한다. 40일은 35일에 여유 5일을 더한 값이다. 35일보다 짧게 두지 않는다(MUST NOT). 복원해서 다시 지웠으면 그날부터 다시 센다.
+- **100일을 넘으면(MUST).** Owner 에게 알린다. 막힌 이유를 매주 다시 확인하고, 이유가 풀리는 날 바로 지운다. 그때까지 접근 차단을 유지한다. 기존 단계별 재시도와 `RevokeRetry` 계약을 그대로 쓰며 새 재시도 장치는 만들지 않는다. 막힌 이유가 남아 있으면 100일이 지났다는 이유만으로 지우지 않는다(MUST NOT).
+- **줄일 수 있는 것.** 상한은 2026-12-23 에 130일에서 100일로 줄였다. 복원 뒤 삭제를 다시 적용하므로 백업 35일을 상한에 더할 보안상 이유가 없다. 91일도 접근을 막는 데 꼭 필요한 기간은 아니므로 이론상 더 줄일 수 있다. 다만 줄이면 이중 방어가 사라지고 만료 전 Grant 와 폐기 재처리를 확인하는 W6 조건도 바꿔야 하므로, 지금은 91일을 유지하고 법률 검토와 함께 다시 정한다. 탈퇴 계정의 대장 번호도 N.9 의 조건으로 줄일 수 있다. 해제 요청 기록과 로그인 연결 기록은 `ttl` 을 넣으면 91일을 기다리지 않게 할 수 있으며, N.2 표를 함께 고친다.
+- **구현 기준.** 하한이 지나면 상한을 기다리지 않고 지운다(MUST).
+
+**순서.** 앞 단계의 성공을 확인해야 다음으로 넘어간다.
+
+| 단계 | 할 일 | 통과 조건 |
+|---|---|---|
+| W1 | 삭제 대장(N.5)에 시작을 기록 | 같은 계정의 진행 중 기록이 없을 때만 조건부로 쓴다. 실패하면 시작하지 않는다 |
+| W2 | Dev AI 자격 회수, `WITHDRAWN` 전이, 두 마커 상향, `withdrawnAt` 기록 | `version` 과 마커 조건의 단일 `UpdateItem`(§17.2.a). 결과를 모르면 다시 읽는다 |
+| W3 | 모든 접근이 거부되는지 확인 | 상태 행을 강한 일관성으로 다시 읽어 `WITHDRAWN` 이고 두 마커가 `withdrawnAt` 이상이다. 이 값만으로 로그인, refresh, 연결, MCP 호출이 모두 거부된다(N-T1). Grant 마다 `revoked` 표시를 요구하지 않는다. 이때 대상 계정과 관련된 `RevokeRetry` 를 한 번 확인해 대장에 건수만 남긴다. 처리는 기존 예약 실행이 한다 |
+| W4 | 이메일 소유 잠금, 로그인 ID 잠금, 외부 로그인 연결, 비밀번호 해시, 인증 코드, 연령 확인과 약관 동의 기록(버전별 전부), 프로필 삭제 | N.4 의 조건을 건 하나의 트랜잭션. 여러 트랜잭션으로 나뉘면 프로필을 마지막에 지운다 |
+| W5 | 강한 일관성으로 다시 읽어 W4 대상이 0건인지 확인 | 남으면 W4 를 이어서 실행한다. 읽기 실패는 0건이 아니다 |
+| W5-1 | `RFAM#` 을 먼저, 이어서 `resolvedAt` 이 있는 표식과 `AUDIT#` 을 삭제 | 상태 행이 `WITHDRAWN` 임을 다시 확인한 뒤에만 한다. 여러 트랜잭션으로 나눌 수 있으며, 다시 읽어 0건임을 확인한다. 미종결 표식이 있으면 멈춘다. W6 전에 새로 생긴 기록이 없는지 한 번 더 확인한다 |
+| W6 | 하한이 지난 뒤 아래 표의 "하한 뒤 삭제" 기록과 상태 행을 삭제 | `accountId` 나 남은 Grant·발급 이력으로 이을 수 있는 미완료 `RevokeRetry`, 만료되지 않은 Grant·토큰, 미종결 표식이 없을 때만 한다. W4 와 W5-1 의 대상을 다시 읽어 새로 생긴 기록이 있으면 그 단계를 먼저 다시 한다. 상태 행은 `accountStatus = WITHDRAWN`, 읽은 `version`, `withdrawnAt <= now - 91일` 조건으로 마지막에 지운다 |
+| W7 | 행 없음과 모든 경로의 거부를 확인하고 대장에 완료를 기록 | 확인하지 못하면 완료로 적지 않는다 |
+
+- 발효 전에 `SUSPENDED`로 처리한 계정은 발효 뒤 W2로 `WITHDRAWN`에 옮긴다. `withdrawnAt`은 그 전이가 커밋된 시각이며 정지일로 소급하지 않는다.
+- W2 뒤에는 되돌리지 않는다. 취소는 W2 전에만 받는다.
+- 이메일별 횟수 기록은 정해진 기간 동안 유지한다.
+- **W5-1 의 순서.** 탈퇴 뒤에도 옛 refresh 요청이 오면 서버는 거부하면서 로그인 묶음을 폐기하고 감사 행을 새로 쓸 수 있다. 묶음이 없으면 이 감사 행도 생기지 않는다. 그래서 묶음을 먼저 지운다. 거부는 묶음이 아니라 상태 행과 마커가 보장하므로 91일을 기다릴 이유가 없다. W4 와 다른 트랜잭션으로 두는 이유는 건수가 계정마다 달라 항목 수 한도를 넘을 수 있기 때문이다.
+- **W5-1 로 포기하는 것.** 탈퇴한 계정의 로그인 묶음과 감사 이력으로 과거 침해를 조사할 수 없다. 삭제 실행의 기록은 대장에 남는다.
+- **배포 순서(MUST).** 연령 확인과 약관 동의 기록의 저장을 배포하기 전에, 삭제 도구가 이 종류를 알고 W4 와 N.3 에서 지울 수 있어야 한다. 그렇지 않으면 도구가 모르는 종류를 만나 멈추거나 기록이 남는다.
+
+**기록 종류별 처리(MUST).** `ttl` 로 사라진다고 적은 종류는 실제로 `ttl` 이 있는 것뿐이다. 대상 `accountId` 가 들어 있는데 표에 없는 종류를 찾으면 지우지 않고 멈춘다.
+
+| 구분 | 테이블 | 기록 | 처리 |
+|---|---|---|---|
+| 가입 정보 | identity | `EMAIL#`/`OWNER`, `LOGIN#`/`OWNER`, `EXT#`/`OWNER`, `ACCT#` 아래의 프로필, 비밀번호 자격, 외부 계정 역참조, 인증 코드, 로그인 실패 횟수, 연령 확인과 약관 동의 기록(Google 가입은 부록 O, 버전별 전부) | W4 에서 삭제. 잠금은 N.4 의 소유자 조건 |
+| 가입 정보 다음에 삭제 | identity | `ACCT#`/`RFAM#`(로그인 묶음), `ACCT#`/`AUDIT#` | W5-1 에서 삭제. 묶음을 먼저 지운다. `ttl` 이 없다 |
+| 가입 정보 다음에 삭제 | identity | `REVOKE_PENDING#`, `GRANT_PENDING#` | W5-1 에서 `resolvedAt` 이 있을 때만 삭제. `ttl` 이 없다. 미종결이면 멈추고 사람이 확인한다 |
+| 하한 뒤 삭제 | oauth-state | `DisconnectOp#`, `LoginInteraction#` 중 `accountId` 가 대상과 같은 것 | W6 에서 `accountId` 일치 조건으로 삭제. `ttl` 이 없다. `accountId` 가 없는 `LoginInteraction#` 은 계정과 이어지지 않으므로 이 절차의 대상이 아니다 |
+| 하한 뒤 삭제 | account-status | 상태 행 | W6 의 마지막 |
+| 남김 | oauth-state(동의 테이블을 따로 두면 그 테이블) | `Consent#`, `AuthTx#` | 지우지 않는다. `ttl` 로 정리된다. `ClientEpoch#` 은 계정이 아니라 클라이언트의 기록이라 대상이 아니다 |
+| 남김 | oauth-state | `GrantHistory#`, `Grant#`, `RevokedChain#`, `DisconnectInteraction#`, 토큰·code·세션·인터랙션 | 지우지 않는다. `ttl` 로 정리된다 |
+| 남김 | oauth-state | `RevokeRetry#` | 지우지 않는다. 폐기가 확정되기 전에는 `ttl` 이 없으며, 기존 예약 실행이 끝낸다. `accountId` 나 남은 Grant·발급 이력으로 대상 계정과 이을 수 있는 표식이 남아 있으면 W6 을 시작하지 않는다 |
+| 남김 | oauth-state | 더 만들지 않는 옛 기록 `LoginOnce#` | 지우지 않는다. 이 절차의 대상이 아니다 |
+| 남김 | identity, identity-handoff | refresh 토큰 `RT#`, 동의 확인 토큰, 핸드오프, `EMAIL#` 아래의 횟수 기록 | 지우지 않는다. `ttl` 로 정리된다 |
+| 남김 | identity | 부록 O 의 재동의 대기(O.3), 부록 P 의 재설정 코드(P.4), 부록 M 의 연결 확인 행(M.7.3)과 인증 증거 사용 기록(M.3). 모두 `accountId` 가 들어간다 | 지우지 않는다. 각 부록이 정한 `ttl` 로 정리된다. 탈퇴 뒤에는 상태 조건으로 쓸 수 없다 |
+| 대상 아님 | identity | 부록 O 의 신규 가입 대기(계정이 아직 없음), 부록 M·P 의 이메일별 횟수 | `accountId` 로 이어지지 않는다. 신규 가입 대기는 `ttl` 로 정리된다. 횟수 기록에는 세는 기간의 끝 이후로 `ttl` 을 둔다(MUST) |
+
+- `DisconnectOp#` 과 `LoginInteraction#` 은 계정 번호로 바로 찾는 색인이 없다. 도구가 읽기 전용으로 훑어 찾고, 끝까지 읽지 못하면 0건으로 보지 않는다.
+
+### N.3 이메일 인증을 마치지 않은 계정
+
+아래를 **모두** 만족할 때만 가입 정보와 상태 행을 함께 지운다(MUST). 하나라도 어긋나거나 읽지 못하면 지우지 않고 사람이 확인한다.
+
+| 번호 | 조건 |
+|---|---|
+| U1 | `accountStatus = INACTIVE` 이고 두 마커와 `devAiAccess` 가 없다. 한 번도 활성화되거나 회수된 적이 없다는 뜻이다. 예외는 복원 절차(§3.6)가 올린 두 마커다. 두 마커가 대장에 적힌 그 복원의 값과 각각 같을 때만 없는 것으로 본다 |
+| U2 | 이메일 소유 잠금이 이 계정의 것이면 `verifiedAt` 이 없다 |
+| U3 | 가입 신청 뒤 7일(잠정)이 지났고, 가입 대기 기한과 인증 코드의 유효 시간도 지났다. 본인이 메일함 소유를 확인하고 요청한 경우는 기한을 기다리지 않는다 |
+| U4 | 미종결 `REVOKE_PENDING#`, `GRANT_PENDING#` 이 없다. 종결된 표식이 있으면 같은 트랜잭션에서 함께 지운다 |
+| U5 | refresh family 가 0건이다(강한 일관성 조회) |
+| U6 | 지금까지 등록된 모든 클라이언트에 대해 `Consent#` 와 `GrantHistory#` 가 모두 없다(ConsistentRead). 클라이언트 목록을 확정할 수 없으면 0건으로 보지 않는다. 대상 `accountId`가 든 `DisconnectOp#`, `LoginInteraction#`도 0건이다. 끝까지 읽지 못하면 0건으로 보지 않는다 |
+
+- 삭제는 하나의 트랜잭션으로 한다(MUST). 상태 행 삭제에 `accountStatus = INACTIVE`, 읽은 `version`, 마커와 자격의 부재 조건(U1 의 복원 예외는 값 일치 조건)을 건다. 가입 정보 삭제에는 N.4 의 조건을 건다. 연령 확인과 약관 동의 기록(버전별 전부)과 감사 행도 같은 트랜잭션에서 지운다. 하나라도 실패하면 아무것도 지우지 않는다. 한 트랜잭션의 항목 수 한도를 넘으면 나누지 않고 멈추며 사람이 확인한다.
+- U5·U6 을 읽은 뒤 연결이 생길 수 없는 이유: `INACTIVE` 는 모든 발급 경로에서 거부된다. 연결하려면 먼저 활성화해야 하고, 활성화는 `version` 을 올리므로 삭제 조건이 실패한다.
+- `REVOKED` 로 표시된 미인증 계정은 U1 에서 제외된다. 회수된 계정은 별도 검토 대상이다(N.9).
+- 이메일 잠금이 이미 새 계정의 것이 된 옛 미인증 계정도 대상에 넣는다. 이메일로 찾으면 새 계정만 나오므로 계정 번호로 확인한다.
+
+**N.3.1 7일 뒤 자동 삭제(MUST).** 이메일 인증을 마치지 않은 가입은 가입 신청 시각부터 7일(잠정)이 지나면 자동으로 지운다.
+
+- 기준은 서버가 그 계정 번호로 가입을 받은 시각이다. 인증 코드를 다시 보내도 늘어나지 않는다. 시각이 없거나 읽지 못하면 지우지 않는다.
+- U1–U6, N.4 의 조건, 한 트랜잭션 규칙, 삭제 대장 기록을 운영자 절차와 똑같이 지킨다. 대장에 시작을 쓰지 못하면 지우지 않는다. `account_status` 행에 `ttl` 을 넣는 방식으로 대신하지 않는다(MUST NOT).
+- 조건 하나라도 어긋나거나 읽지 못한 계정은 건너뛰고 건수를 남겨 사람이 확인한다.
+- 정리 작업은 전용 역할로 실행한다. Identity, OAuth, MCP 의 실행 역할에 삭제 권한을 더하지 않는다. 한 번에 지우는 건수의 상한을 두고, 넘거나 오류가 이어지면 멈추고 알린다. 끄는 스위치를 두며 기본은 꺼짐이다.
+- 7일은 삭제를 시작하는 기준이다. 실제 삭제는 작업 주기만큼 늦어질 수 있으므로 "7일이 되는 즉시 지운다"고 안내하지 않는다. 백업에는 그 뒤 최대 35일 남는다.
+- 실행 주기, 대상을 찾는 방법, 실행 위치는 구현 담당이 제안하고 독립 검수로 확인한다. 켜기 전에는 지우지 않고 대상 수만 세는 실행으로 확인한다.
+
+### N.4 정상 이용자를 지우지 않기 위한 규칙
+
+모든 삭제는 확정한 accountId 를 기준으로 한다. 이메일이나 로그인 ID 로 다시 찾아 지우지 않는다(MUST NOT). 잠금을 지울 때는 잠금의 `accountId` 가 대상과 같다는 조건을 건다(MUST).
+
+| 겹치는 상황 | 규칙 | 결과 |
+|---|---|---|
+| 미인증 계정 삭제와 이메일 인증 완료 | 둘 다 상태 행의 `version` 과 `INACTIVE` 를 조건으로 쓴다 | 하나만 성공한다. 인증이 먼저면 삭제는 0건이고 대상에서 뺀다. 삭제가 먼저면 인증은 실패하고 다시 가입한다 |
+| 삭제 전 같은 이메일로 재가입해 잠금의 주인이 바뀜 | 잠금 삭제 조건이 실패한다. 잠금을 빼고 옛 계정 행만으로 다시 판정한다 | 새 계정과 잠금은 그대로다 |
+| 삭제와 같은 이메일의 재가입이 동시에 일어남 | 가입은 잠금의 부재 또는 인수 조건을, 삭제는 소유자 조건을 쓴다 | 재가입이 거부되거나 새 번호로 성공한다. 섞인 계정은 생기지 않는다 |
+| 삭제 뒤 같은 이메일이나 로그인 ID 로 재가입 | 새 번호를 만든다. 옛 요청을 다시 실행해도 옛 번호에만 작용한다 | 새 계정은 영향이 없다 |
+| Google 가입이 미인증 계정의 이메일을 인수함 | 위 소유자 조건과 같다(§L.4a) | 새 계정은 영향이 없다 |
+| 탈퇴와 정지 해제·자격 부여 | `version` 조건으로 직렬화한다. 부여와 해제는 `WITHDRAWN` 이면 거부한다 | 탈퇴가 먼저면 되살아나지 않는다 |
+| 삭제 중 인증 코드 발급이나 로그인 시도가 새 행을 씀 | 계정 행을 쓰는 경로는 상태 행 조건을 함께 확인한다. 확인하지 않는 경로가 남아 있으면 삭제 뒤 재확인에서 찾아 이어서 지운다 | 주인 없는 행이 남지 않는다 |
+| 같은 대상을 두 번 실행 | 대장의 조건부 시작 기록 | 하나만 진행한다 |
+
+실행 전에는 대상 종류와 건수만 보여 주는 미리보기를 한다. 미리보기와 실행 사이에 `version` 이 바뀌면 실행하지 않고 처음부터 다시 확인한다.
+
+### N.5 삭제 대장, 중간 실패, 복원
+
+**삭제 대장.** 계정 저장소와 복원 대상 밖에 둔다(MUST). 위치는 정해지지 않았다.
+
+- 남기는 것: 요청 번호, accountId, 대상 종류(탈퇴 또는 미인증), `withdrawnAt`, 단계와 시각, 결과 코드, 실행자, 승인 근거, 도구 버전.
+- 남기지 않는 것(MUST NOT): 이메일과 그 해시, 로그인 ID, 토큰, 요청 원문.
+- accountId 는 마지막 삭제 뒤 백업 보존 기간과 여유(잠정 40일)가 지날 때까지 둔다. 탈퇴 계정은 상태 행을 지우고 이 기간도 지난 때에 지운다. 상태 행 삭제 뒤의 복원에서는 복원된 행의 `WITHDRAWN` 과 `withdrawnAt` 으로도 대상을 찾을 수 있다.
+- accountId 를 뺀 처리 기록의 보관 기간은 개인정보 보존 정책이 정한다.
+
+**중간 실패.** 단계별 결과를 대장에 남기고 같은 요청 번호로 이어서 실행한다. 모든 단계는 멱등이다. 대상 행이 이미 없으면 성공으로 본다. 결과를 모르면 다시 읽기 전에는 성공으로 적지 않는다. 실패해도 차단을 풀지 않는다. 같은 단계가 세 번 실패하면 멈추고 Owner 에게 알린다.
+
+**복원.** M-13 절차에 아래를 더한다(MUST).
+
+1. 대장을 읽을 수 있는지 먼저 확인한다. 읽을 수 없으면 서비스를 열지 않는다.
+2. 가입, 로그인, refresh, 핸드오프, OAuth, MCP, Snapshot 트래픽을 닫는다.
+3. `identity`, `account-status`, `oauth-state` 를 같은 시점으로 복원한다. 일부만 복원하면 관계가 어긋날 수 있으므로 서비스를 열기 전에 별도 검토한다.
+4. 기존 행의 `revokedAfter` 와 `mcpRevokedAfter` 를 올리고(§3.6, M-13) 두 값을 대장에 남긴다. 이어서 복원 시점 뒤의 차단·회수·탈퇴를 다시 적용한다. `withdrawnAt` 은 대장의 처음 값을 쓴다.
+5. 대장의 완료 계정과 진행 중 계정을 다시 지운다. N.2–N.4 의 조건을 그대로 쓴다. 완료 기록이 있는 미인증 계정이 복원 뒤 조건에 맞지 않으면 지우지 않고 사람이 확인한다.
+6. 대상이 0건인지 강한 일관성으로 확인한다. 끝나기 전에는 트래픽을 열지 않는다.
+7. 연결 해제는 §10.2.a 의 "전제가 깨진 경우"에 따라 끈 채로 두고, 백링크 점검 PASS 뒤에만 켠다.
+
+### N.6 "사라진 기록은 계속 거부" 조건과 연결 해제 증명
+
+DEC-183 의 Owner 조건은 동의 기록이 사라진 계정의 해제를 완료로 답하지 않고, 그 해제 표시 뒤의 재동의도 거부하는 것이다. 이 부록은 그 조건을 바꾸지 않는다. 이를 위해 아래를 지킨다(MUST).
+
+| 확인한 점 | 규칙 |
+|---|---|
+| 해제 증명의 원천이 지워지는가 | 삭제 도구는 `Consent#`, `GrantHistory#`, `Grant#`, `RevokeRetry#`, `RevokedChain#`, 토큰 기록을 지우거나 고치지 않는다. 삭제 전용 역할의 oauth-state 권한은 읽기와 N.2 의 두 접두사 삭제뿐이다. `DisconnectOp#` 은 해제 요청을 특정하는 기록이며 백링크 점검과 재동의 판정은 읽지 않는다. 하한 뒤, 대상 계정과 이을 수 있는 `RevokeRetry#` 가 없을 때만 지운다 |
+| 백링크 점검의 전제가 깨지는가 | 위 기록은 정상 `ttl` 로만 사라지므로 수동 삭제에 해당하지 않는다. 점검 조건도 바꾸지 않는다 |
+| 폐기가 끝나지 않은 채 상태 행이 사라지는가 | 하한이 지났어도 대상 계정과 이을 수 있는 미완료 `RevokeRetry` 나 만료되지 않은 Grant·토큰이 확인되면 상태 행을 지우지 않는다 |
+| 상태 행이 없는 계정의 해제 요청 | 계정이 `ACTIVE` 가 아니므로 거부한다. 완료로 답하거나 부재 확인 기록을 만들지 않는다 |
+| 재가입 뒤 옛 기록과 섞이는가 | 동의와 이력의 키에 accountId 가 들어간다. 새 번호이므로 옛 기록을 이어받지 않는다 |
+| 미인증 계정에서 기록 부재를 증거로 쓰는가 | `Consent#` 부재만으로 판단하지 않는다. U1, U5, U6 과 `INACTIVE` 조건을 모두 요구한다 |
+
+작성자 판단은 "위 규칙을 지키면 약해지지 않는다"이다. 독립 보안 검수 전에는 확정하지 않는다. 대가로 탈퇴 뒤에도 동의와 Grant 기록이 최대 90일 8시간 10초와 TTL 지연만큼 남는다.
+
+### N.7 발효로 바꾼 문장 (이력)
+
+2026-12-23 발효 승인에 따라 본문에 적용했다. "이전" 문장은 이력이며 규범이 아니다. 규범은 본문이다.
+
+| 위치 | 이전 | 적용한 내용 |
+|---|---|---|
+| §3.3 상태 값 | "탈퇴(복구 불가, `sub` 재사용 금지)" | 유지한다. 재사용 금지는 N.1 의 번호 생성 규칙으로 보장한다 |
+| §3.3 탈퇴 전이 | "탈퇴는 P4 폐기 경로가 완성되기 전까지 MUST `SUSPENDED` 전이로 수행한다(`WITHDRAWN` 전이 경로는 그때까지 열지 않는다)." | 유지하고 더한다. "Dev AI 계정은 검수된 N.2 절차에서만 `WITHDRAWN` 전이를 쓸 수 있다. 그 밖의 경로는 계속 열지 않는다." |
+| §3.3 종단 상태 | "행과 `sub` 는 MUST NOT 삭제·재사용한다." | "`sub` 는 MUST NOT 재사용한다. 행은 부록 N 의 조건과 절차로만 삭제할 수 있다. 그 밖의 삭제는 MUST NOT 이다." |
+| §3.5 차단과 로그인 묶음 | "차단 시 제품 refresh 세션 삭제(MUST)는 "해당 계정의 refresh family 전부에 `revokedAt` 기록"으로 바꾼다." | 정지에는 유지한다. 부록 N 의 탈퇴에서는 상태 조건과 마커로 모든 refresh 를 거부하고, 로그인 묶음은 W5-1 에서 지운다 |
+| §3.6 재조정, 원천만 있는 경우 | "행 없음 = 거부이므로 MUST 상태에 맞는 행을 만든다." | 유지하고 더한다. "Aurora 에 원천이 없는 Dev AI 계정은, 상태 행이 없으면 가입 외의 경로가 행을 만들지 않는다(MUST NOT). Aurora 에 원천이 있는 계정은 부록 N 으로 지우지 않는다." |
+| §3.6 재조정, `INACTIVE` | "MUST NOT 삭제한다(DeleteItem 권한 없음)." | 유지한다. 재조정은 계속 삭제하지 않는다. 삭제는 부록 N 의 운영자 절차만 한다 |
+| §3.6 복원(DynamoDB 기준) | "복원 시점 이후에 일어난 차단·회수·탈퇴를 **테이블 밖 기록**에서 재적용한다" | "복원 시점 이후에 일어난 차단·회수·탈퇴와 삭제를 **테이블 밖 기록**에서 재적용한다. 삭제는 N.5 의 순서를 따르고, 끝나기 전에는 트래픽을 열지 않는다." |
+| §3.9 탈퇴 전이 | "그때까지 `WITHDRAWN` 은 값만 정의돼 있고 전이 경로는 열지 않는다." | "예외로 Dev AI 계정의 검수된 N.2 절차에서만 전이를 연다." |
+| §3.9 탈퇴 수행 | "탈퇴는 §3.3 대로 P4 전까지 `SUSPENDED` 전이로 수행한다(MUST)." | "부록 N 을 적용하는 Dev AI 계정을 뺀 탈퇴는 §3.3 대로 P4 전까지 `SUSPENDED` 전이로 수행한다(MUST)." |
+| §8.1 마커 | "`revokedAfter` 는 삭제하지 않는다(계정 행, §8.3)." | "`revokedAfter` 만 따로 삭제하지 않는다. 계정 행 전체는 부록 N 으로만 삭제한다." |
+| §8.3 하한 | "삭제가 없으므로 하한은 충족된다." | "부록 N 의 하한 91일이 7일 + O-2 보다 길므로 충족된다." |
+| §8.3 영구 보존 | "특히 `WITHDRAWN` 행은 `sub` 재사용 금지를 위해 영구 보존한다." | "`WITHDRAWN` 행은 하한(잠정 91일)이 지나기 전에는 삭제하지 않고, 상한(잠정 100일) 안에 부록 N 으로 삭제한다. `sub` 재사용 금지는 번호 생성 규칙으로 보장한다." |
+| §8.3 TTL | "TTL 속성을 설정해서는 안 된다(MUST NOT)." | 유지한다 |
+| §8.4 마커 조회 | "마커 행이 없는 것(폐기된 적 없음)과 조회 실패는 구분한다." | "계정 행이 있고 마커 속성만 없는 것(폐기된 적 없음), 계정 행이 없는 것(거부), 조회 실패(503)를 구분한다." |
+| §14 위험 표 | "`mcpRevokedAfter` 는 TTL 없는 `account_status` 행에 있어 삭제되지 않는다(§3.5, §17.2.a)." | "`mcpRevokedAfter` 는 TTL 없는 `account_status` 행에 있다. 행은 이전 Grant 의 최대 수명이 지난 뒤 부록 N 으로만 삭제하며, 그 뒤에는 행 없음으로 거부한다." |
+| §17.2 삭제 보호 | "실수 삭제 시 `WITHDRAWN` 행 소실, 폐기 마커 소실(= 폐기된 토큰 부활)이 된다" | 유지한다. 테이블 삭제 보호이며 부록 N 의 항목 삭제와 다르다 |
+| §17.2 PITR | "복원 시 폐기 표시가 과거로 돌아가는 위험이 있어 복원 절차가 필수다(M-13)" | "복원 시 폐기 표시가 과거로 돌아가고 지운 계정이 다시 나타나는 위험이 있어 복원 절차가 필수다(M-13, N.5)" |
+| §17.2.a 속성 | "`updatedAt`(N)" | `withdrawnAt`(N, 초)을 더한다. `WITHDRAWN` 전이 때 한 번만 쓴다 |
+| §17.2.a 보존 | "무기한. `WITHDRAWN` 행과 `sub` 는 삭제·재사용하지 않는다(§3.3). 행 삭제 경로는 없다" | "`ACTIVE`·`SUSPENDED` 행은 삭제하지 않는다. `WITHDRAWN` 행과 조건을 만족한 미인증 `INACTIVE` 행은 부록 N 으로만 삭제한다. `sub` 는 재사용하지 않는다. 그 밖의 삭제 경로는 없다" |
+| §17.2.a 행 없음 경로 | "행이 없으면 `attribute_not_exists(accountId)` 조건부 `PutItem` 으로 차단 값·`version`·두 마커를 함께 만든다." | Aurora 에 원천이 있는 계정은 유지한다. Dev AI 계정에는 "상태 행이 없으면 가입 외의 경로는 행을 만들지 않는다. 차단과 회수도 행을 만들지 않으며, 행 없음은 거부다."를 적용한다 |
+| §17.2.a 배치 근거 | "§8.3 의 보존 하한은 삭제가 없으므로 충족된다." | "§8.3 의 보존 하한은 부록 N 의 하한 91일로 충족된다." |
+| §17.2.a 개정 블록 | "키·속성·TTL 없음·삭제 경로 없음·단일 행 원자성·행 없음 경로는 그대로다." | "키·TTL 없음·단일 행 원자성은 그대로다. 삭제 경로와 `withdrawnAt` 은 부록 N 을 따른다." |
+| §17.5 복원 위험 | "복원 뒤에는 Aurora 계정 상태 기준 재조정(§3.6)과 `RevokeRetry` 재처리를 반드시 돌린다." | 유지하고 "N.5 의 삭제 재적용을 마치기 전에는 트래픽을 열지 않는다."를 더한다 |
+| §17.8 M-3 기록 | "버리는 것은 '삭제 없는 단순함'의 반대급부(행이 무기한 남음)다." | "부록 N 발효 뒤에는 행이 무기한 남지 않는다."를 더한다 |
+| §17.9 M-13 | "§3.6 PITR 절차 (1)~(3)." | "§3.6 PITR 절차와 N.5 의 삭제 재적용." |
+| 전환 설계 제약 | "WITHDRAWN 종단; id 재사용 금지" | 유지한다. 근거는 N.1 의 번호 생성 규칙이다 |
+| 전환 설계 보존 정책 | "account는 WITHDRAWN 후에도 id 재사용 방지용 묘비(tombstone) 영구 보존" | "account 의 WITHDRAWN 묘비는 인증 계약 부록 N 의 하한과 상한에 따라 삭제한다" |
+
+"전환 설계"는 `docs/architecture/backend-service-foundation/identity-dynamodb-transition-design.md` 다.
+
+### N.8 시험 목록 (전부 NOT_RUN)
+
+실제 이용자가 아닌 시험 계정으로만 한다. 구현할 때 N-T2 와 N-T28 의 각 단계는 읽기 판정뿐 아니라 쓰기 조건에도 상태 행이 존재한다는 조건을 넣는다(MUST).
+
+| 번호 | 조건 | 기대 |
+|---|---|---|
+| N-T1 | 탈퇴한 계정 | 로그인, refresh, 동의, code 교환, OAuth refresh, MCP, 해제, Snapshot 이 모두 거부 |
+| N-T2a | 상태 행을 지운 뒤, 만료 전으로 조작한 옛 웹 refresh 와 access | 로그인, 갱신, 동의 토큰 발급, 동의 확정이 각각 거부 |
+| N-T2b | 상태 행을 지운 뒤, 만료 전 핸드오프와 연결 요청 | 핸드오프 소비, 동의 기록, code 발급이 각각 거부. 새 기록 없음 |
+| N-T2c | 상태 행을 지운 뒤, 만료 전 code, OAuth refresh, access | code 교환, 갱신, MCP 호출이 각각 거부. 새 Grant·토큰 없음 |
+| N-T2d | 상태 행을 지운 뒤, 만료 전 Snapshot 토큰 | 읽기 거부 |
+| N-T2e | N-T2a–N-T2d 의 각 단계에서 상태 행 조회 실패 | 503. 행 없음과 구분 |
+| N-T3 | `withdrawnAt` 뒤 91일 직전과 직후 | 직전은 삭제 거부, 직후는 허용 |
+| N-T4 | `withdrawnAt` 없음, 형식 오류, 미래 시각(각각) | 삭제 거부 |
+| N-T5 | `ACTIVE`, `SUSPENDED`, 알 수 없는 상태(각각) | 상태 행 삭제 거부 |
+| N-T6 | 토큰 최대 수명 설정이 하한보다 김 | 도구가 시작을 거부 |
+| N-T7 | 미완료 폐기 표식 또는 만료되지 않은 Grant 가 있음 | 상태 행 삭제 거부 |
+| N-T8 | U1–U6 을 하나씩 어김, 하나씩 읽기 실패(각각) | 미인증 계정 삭제 거부. 0건으로 해석하지 않음 |
+| N-T9 | U1–U6 을 모두 만족 | 가입 정보와 상태 행이 한 트랜잭션에서 삭제됨 |
+| N-T10 | 미인증 계정 삭제와 인증 완료를 동시에 실행 | 하나만 성공. 인증된 계정은 지워지지 않음 |
+| N-T11 | 미리보기 뒤 인증을 마침 | 실행 거부 |
+| N-T12 | 잠금의 주인이 새 계정으로 바뀜 | 새 계정과 잠금은 그대로, 옛 계정만 정리 |
+| N-T13 | 삭제와 같은 이메일·로그인 ID 의 재가입을 동시에 실행 | 재가입 거부 또는 새 번호로 성공. 섞인 상태 없음 |
+| N-T14 | 삭제 뒤 같은 이메일로 재가입, 이어서 옛 요청을 다시 실행 | 새 번호 발급. 새 계정은 그대로 |
+| N-T15 | Google 가입의 이메일 인수와 삭제를 동시에 실행 | 새 계정은 그대로 |
+| N-T16 | 탈퇴와 정지 해제·자격 부여를 동시에 실행 | `WITHDRAWN` 이 유지됨 |
+| N-T17 | W1–W7(W5-1 포함)의 각 단계에서 중단하고 같은 요청으로 재실행 | 이어서 완료. 차단은 계속 유지 |
+| N-T18 | 응답을 잃어 결과를 모름 | 다시 읽기 전에는 성공으로 기록하지 않음 |
+| N-T19 | 같은 대상을 동시에 두 번 실행 | 하나만 진행 |
+| N-T20 | 대장 쓰기 또는 읽기 실패 | 삭제를 시작하지 않음 |
+| N-T21 | 대장, 로그, 도구 출력 | 이메일, 그 해시, 로그인 ID, 토큰 없음 |
+| N-T22 | 탈퇴 전, 정보 삭제 전, 상태 행 삭제 전 시점으로 복원(각각) | 삭제 재적용 뒤 0건. 그 전에는 트래픽이 닫혀 있음 |
+| N-T23 | 미인증 계정 삭제 전 시점으로 복원 | 조건을 다시 확인한 뒤 삭제. 조건이 다르면 사람이 확인 |
+| N-T23a | 복원으로 마커가 올라간 미인증 계정, 두 마커 중 하나라도 대장의 값과 다른 미인증 계정(각각) | 앞은 삭제 허용, 뒤는 거부 |
+| N-T24 | 복원 뒤 대장을 읽을 수 없음 | 서비스를 열지 않음 |
+| N-T25 | 복원으로 마커가 올라간 탈퇴 계정 | 기간은 처음 `withdrawnAt` 으로 계산 |
+| N-T26 | 삭제 도구의 권한으로 동의, 발급 이력, Grant, `RevokeRetry#`, `RevokedChain#`, 토큰의 쓰기와 삭제 시도 | 권한 거부. `DisconnectOp#`, `LoginInteraction#` 의 삭제만 허용 |
+| N-T27 | 삭제 전후의 백링크 점검 | 결과가 같음 |
+| N-T28a | 상태 행이 없는 계정으로 연결 해제 요청 | 거부. 해제용 핸드오프 없음 |
+| N-T28b | 해제용 핸드오프를 만든 뒤 상태 행이 없어짐 | 해제 소비 거부. `DisconnectOp#`, 완료 표시, 부재 확인 기록 없음 |
+| N-T28c | 해제 재시도 표식이 남은 채 상태 행이 없는 상태를 만듦 | 예약 실행은 폐기만 끝내고 완료 표시를 만들지 않음 |
+| N-T29 | 동의 기록만 사라진 계정의 해제와 재동의(회귀) | DEC-183 대로 계속 거부 |
+| N-T30 | 상태 행의 쓰기 전체 | `ttl` 속성 없음 |
+| N-T31 | Identity, OAuth, MCP 실행 역할로 상태 행 삭제 시도 | 권한 거부 |
+| N-T32 | 가입 요청에 번호를 넣음, 이미 있는 번호가 생성됨, 스냅숏에서 여러 실행 환경이 동시에 시작됨(각각) | 요청 값은 거부, 기존 행을 덮어쓰지 않음, 번호가 겹치지 않음 |
+| N-T33 | 상태 행이 없는 Dev AI 계정에 재조정, 차단, 회수, 자격 부여를 실행 | 행이 생기지 않음 |
+| N-T34 | 승인하지 않은 대상, 다른 요청의 승인 재사용(각각) | 실행 거부 |
+| N-T35 | 정상 이용자의 로그인, refresh, 연결, 해제(회귀) | 기존과 같음 |
+| N-T36 | 로그인 묶음, 종결된 표식, 감사 행, `DisconnectOp#`, `LoginInteraction#` 이 있는 탈퇴 계정 | 앞의 셋은 91일 전이라도 W5-1 에서 삭제. 뒤의 둘은 하한 뒤에만 삭제. 다른 계정의 같은 종류 기록은 그대로 |
+| N-T37 | 미종결 표식이 남음, 이을 수 있는 `RevokeRetry#` 가 남음, 기록을 끝까지 훑지 못함, 대상 `accountId` 가 들어 있는데 표에 없는 종류를 발견(각각) | 미종결 표식이면 W5-1 과 W6 을 하지 않고 멈춤. `RevokeRetry#` 면 W6 을 시작하지 않음. 나머지는 멈추고 사람이 확인 |
+| N-T38 | 미인증 계정의 기록이 한 트랜잭션의 항목 수 한도와 같음, 하나 넘음(각각) | 같으면 한 번에 삭제. 넘으면 나누지 않고 멈추며 아무것도 지워지지 않음 |
+| N-T39 | 감사 행이 있는 미인증 계정, 삭제 중 감사 행이 새로 생김(각각) | 앞은 가입 정보와 함께 삭제. 뒤는 재확인에서 찾아내며 0건이 되기 전에는 완료로 적지 않음 |
+| N-T40 | W5-1 도중 또는 뒤에 옛 refresh 로 갱신을 시도, W5-1 중간에 중단하고 재실행(각각) | 갱신은 거부. 새 감사 행이 생겼으면 재확인에서 찾아 삭제. 묶음이 0건이 된 뒤에는 새 감사 행이 생기지 않음. 재실행하면 이어서 0건 |
+| N-T41 | 상태가 `WITHDRAWN` 이 아니거나 상태 행을 읽지 못한 채 W5-1 실행(각각) | 아무것도 지우지 않음 |
+| N-T42 | 여러 버전의 연령 확인과 약관 동의 기록이 있는 탈퇴 계정과 미인증 계정(각각) | 앞은 W4, 뒤는 N.3 의 한 트랜잭션에서 모든 버전을 삭제. 다른 계정의 기록은 그대로 |
+| N-T43 | 대상 `accountId` 가 든 `DisconnectOp#` 또는 `LoginInteraction#` 이 있는 미인증 계정(각각) | 삭제 거부 |
+| N-T44 | 발효 전에 `SUSPENDED` 로 처리한 계정에 W2 실행 | `WITHDRAWN` 으로 바뀌고 `withdrawnAt` 은 전이 시각. 정지일 기준 91일이 지났어도 상태 행 삭제 거부 |
+| N-T45 | 부록 M·O·P 의 재동의 대기, 재설정 코드, 연결 확인 행, 인증 증거 사용 기록이 남은 탈퇴 계정(각각) | 표에 있는 종류로 인식해 멈추지 않음. 도구가 지우지 않으며 `ttl` 이 있음 |
+| N-T46 | 가입 신청 뒤 7일 직전, 직후, 신청 시각 없음, 7일이 지났지만 코드를 막 다시 보냄(각각) | 직전은 유지, 직후는 삭제, 시각이 없으면 유지, 코드가 유효한 동안은 유지 |
+| N-T47 | 정리 작업과 이메일 인증 완료를 동시에 실행 | 하나만 성공. 인증된 계정은 지워지지 않음 |
+| N-T48 | 정리 작업의 건수 상한 초과, 대장 쓰기 실패, 연속 오류, 스위치 꺼짐(각각) | 멈추거나 시작하지 않고 알림. 조건이 맞지 않는 계정은 그대로 |
+| N-T49 | 하한이 지난 탈퇴 계정 | 상한을 기다리지 않고 삭제 대상이 됨 |
+| N-T50 | 100일이 지났지만 미완료 폐기가 남은 탈퇴 계정. 이어서 그 폐기가 끝남 | 앞은 지우지 않고 Owner 에게 알리며 차단 유지. 뒤는 그날 삭제 |
+
+### N.9 정해지지 않은 것
+
+- 하한 91일과 상한 100일의 최종값과 법률 검토
+- 미인증 계정을 지우는 7일의 최종값, 정리 작업의 주기와 실행 위치(N.3.1)
+- 삭제 대장의 저장 위치와 처리 기록의 보관 기간
+- 자격이 회수된 미인증 계정의 삭제 방법과, 정지되거나 회수된 계정의 삭제 요청 처리
+- 접수부터 W4까지의 처리 기한. 법의 '지체 없이'를 전제로 하며 구체적인 날수는 개인정보 보존 정책과 법률 검토로 정한다.
+- 삭제 대장의 계정 번호 기간의 최종값. 지금은 마지막 삭제 뒤 잠정 40일이다. 탈퇴 계정은 줄일 여지가 있다. 세 테이블을 같은 시점으로 복원하고 N-T22 를 통과하는 것이 조건이다
+- 탈퇴 뒤 감사 행을 남기지 않는 것(W5-1)의 법률 검토
+
+실제 삭제와 정리 작업을 켜기 전에 N-T2 시험을 통과해야 한다(MUST).
+
+## 부록 O. Google 신규 가입의 연령 확인과 약관 동의 (RPL-557, 발효 승인 Accepted, 2026-12-23 Owner · 구현 전)
+
+> **상태.** Owner 가 이메일 가입(O.8)과 해제 전용 권한(§10.2.b 의 예외)을 포함해 발효를 승인했다(2026-12-23, Main 세션 전달). 이 저장소의 규칙(DEC-179)에 따라 효력은 이 내용이 `main` 에 병합된 때 생긴다. 서버 핵심 구현은 같은 날 명시적으로 위임됐다. **구현 전이며 지금 서비스의 실제 동작이 아니다.** 배포, 기능 활성화, AWS·권한 적용은 승인되지 않았고 각각 별도 승인이다. 본문의 방식, 이름, 값은 작성자가 제안했고 `main` 병합 때 계약이 된다. "잠정"이나 "미정"으로 적은 값은 확정이 아니다. 결정 기록은 DEC-190 이다.
+>
+> **단계 구분.** 계약 발효와 구현 위임은 승인됐다. 독립 검수, DEV 배포, 기능 활성화는 각각 따로 거친다.
+
+
+**해결할 문제.** Google 로 처음 가입하는 사람도 이메일 가입과 똑같이, 계정이 만들어지기 전에 만 14세 이상임을 확인하고 약관에 동의해야 한다. 화면이 아니라 서버가 이 조건을 지켜야 한다. 이미 동의한 이용자에게 매번 다시 묻지는 않는다.
+
+**누구에게 언제 묻나.** 아래 절의 규칙을 이용자 기준으로 옮긴 것이다.
+
+| 이용자 | 연령 확인 | 약관 동의 | 묻는 때 | 근거 |
+|---|---|---|---|---|
+| Google 로 처음 가입 | 받는다 | 받는다 | Google 인증 뒤, 계정을 만들기 전 | O.2, O.4 |
+| 이메일로 처음 가입 | 같은 기준으로 받는다 | 같은 기준으로 받는다 | 가입 요청 때, 계정을 만들기 전 | O.8 |
+| 동의가 유효한 기존 Google 이용자 | 묻지 않는다 | 묻지 않는다 | 해당 없음 | O.5 |
+| 재동의가 필요한 약관 변경이 있는 기존 Google 이용자 | 확인 기록이 없을 때만 받는다 | 새 버전에 받는다 | 시행일 뒤 다음 Google 로그인 때 | O.4, O.5 |
+| 동의 기록이 없는 기존 Google 이용자 | 받는다 | 받는다 | 다음 Google 로그인 때 | O.5 |
+| 위에 해당하는 기존 이메일 이용자 | O.5 와 같다 | O.5 와 같다 | 비밀번호 확인에 성공한 뒤 | O.8 |
+
+- Claude 연결 동의는 위와 별개다. 연결할 때마다 따로 받는다(O.1 의 5).
+- **Google 신규 가입은 로그인 아이디와 비밀번호를 만들지 않는다.** §L.4a 의 가입 쓰기에는 로그인 아이디 잠금(`LOGIN#`)과 비밀번호 자격이 없다. 확인 화면에서도 아이디나 비밀번호를 묻지 않는다(MUST NOT).
+- 그래서 이 이용자는 아이디·비밀번호 로그인과 비밀번호 재설정을 쓸 수 없고 "Google로 계속"으로만 로그인한다. 재설정을 요청하면 비밀번호를 새로 만들지 않고 Google 로그인을 안내한다(비밀번호 재설정 계약, RPL-631).
+
+### O.1 원칙 (MUST)
+
+1. **확인 전에는 계정이 없다.** 신규 이용자의 Google 인증이 성공해도 계정, 외부 계정 잠금, 이메일 잠금, 이용 자격, 세션을 만들지 않는다. 인증 전 가입의 이메일 잠금도 이때 인수하지 않는다.
+2. **서버가 판정한다.** 계정 생성은 서버가 연령 확인과 현재 약관 버전의 동의를 받은 요청에서만 한다. 화면을 거치지 않은 요청에도 같은 기준을 적용한다.
+3. **유효한 동의는 다시 쓴다.** 기존 이용자의 동의 기록이 유효하면 묻지 않고 로그인한다.
+4. **이메일이 같아도 자동 연결하지 않는다.** §L.4 의 "자동 연결 금지(ADR-0024). email_in_use" 를 그대로 유지한다. 확인 화면은 계정 연결의 동의가 아니다.
+5. **세 동의는 서로 다르다.** 약관 동의, Google 의 계정 정보 제공 동의, Claude 연결 동의는 서로를 대신하지 않는다.
+
+### O.2 흐름
+
+| 단계 | 서버가 하는 일 | 사용자에게 보이는 것 |
+|---|---|---|
+| 1 | Google 콜백에서 §L.3 (4)의 (a)–(f-2) 와 M.2 의 확인을 모두 마친다 | 없음 |
+| 2 | 외부 계정 잠금으로 기존 이용자인지 판정한다 | 없음 |
+| 3 | 기존 이용자이고 동의가 유효하면 기존 규칙대로 세션을 연다 | 바로 로그인 |
+| 4 | 기존 이용자이고 다시 동의해야 하면 계정 상태와 자격을 먼저 확인한 뒤 재동의 대기를 만든다 | 약관 재동의 화면 |
+| 5 | 신규이고 기존 규칙상 가입할 수 있으면 가입 대기를 만든다 | 가입 확인 화면 |
+| 6 | 확인 요청을 검사하고 한 트랜잭션으로 계정과 동의 기록을 만든다 | 처리 중 |
+| 7 | 기존과 같은 방식으로 세션을 연다 | 웹 홈 또는 연결 동의 화면 |
+
+- 신규가 아닌 거부(`email_in_use`, 권위 없는 이메일, 가입이 닫힘, 정지·회수)는 지금처럼 콜백에서 끝낸다. 대기를 만들지 않는다.
+- 5단계는 고정 FE Origin 의 확인 경로로 302 한다. 주소에는 결과값 `signup_confirm` 또는 `terms_confirm` 만 넣는다. 이메일, `sub`, 대기 식별자를 넣지 않는다(MUST NOT).
+- 확인 화면은 가린 이메일, 필수 개인정보 고지, 만 14세 이상 확인, 약관 동의를 보인다. 두 확인란은 기본 해제이고 하나로 합치지 않는다. 이용자가 표시된 Google 계정이 자기 것인지 볼 수 있게 한다.
+- Claude 연결 중이었다면 저장된 진입값 네 개로 연결 동의 화면에 돌아간다. 가입 확인으로 연결 동의를 대신하지 않는다.
+
+### O.3 대기 상태
+
+| 항목 | 규칙 |
+|---|---|
+| 위치 | identity 테이블. 새 테이블을 만들지 않고 IAM 을 넓히지 않는다. 항목 키는 구현 PR 이 정한다 |
+| 식별자 | 256비트 이상 난수. 서버에는 SHA-256 만 두고 원문은 쿠키에만 둔다 |
+| 쿠키 | `__Secure-devai_google_signup`. HttpOnly, Secure, host-only, SameSite=Strict, Path=/api/v1/auth/dev-ai/google, Max-Age=600 |
+| 유효 시간 | 600초. 저장된 시각으로만 판정하고 연장하지 않는다. `ttl` 은 정리에만 쓴다 |
+| 신규 가입에 저장하는 값 | 종류, Google `sub`, 정규화 이메일, 진입값 네 개(있을 때), 콜백 완료 시각, 생성·만료 시각 |
+| 재동의에 저장하는 값 | 종류, accountId, 진입값 네 개(있을 때), 콜백 완료 시각, 생성·만료 시각 |
+| 저장하지 않는 값(MUST NOT) | 이름, 사진, id_token, access token, code, nonce, 원문 식별자, IP, 브라우저 정보 |
+| 소비 | 조건부로 한 번만. 소비할 때 `sub` 와 이메일을 지운다. `DeleteItem` 은 쓰지 않는다 |
+
+- **브라우저 결합(MUST).** 쿠키가 없거나 다르면 거부한다. 시작 상태의 결합 쿠키(§L.3)를 확인한 콜백만 대기를 만든다.
+- **CSRF(MUST).** 확인 요청은 POST 와 JSON 만 받고 Origin 이 설정된 FE Origin 과 정확히 같아야 한다. 쿠키만으로 통과시키지 않는다.
+- **중간 이탈.** 아무 계정도 남지 않는다. 다시 "Google로 계속"을 누르면 처음부터 시작하고 새 쿠키가 옛 쿠키를 대신한다. 만료된 대기의 이메일과 `sub` 는 `ttl` 로 지워지며 정리에는 시간이 더 걸릴 수 있다.
+- **연결 정보.** 세션을 열 때 `login_interaction`(M.3)은 대기에 저장한 진입값에서 가져온다. `auth_time` 은 저장하지 않는다. 연결 증거로 쓰기로 따로 정하면 대기에도 더해야 하며, 그 전에는 증거가 없는 것으로 본다.
+- **기능 끄기(MUST).** Google 기능 플래그가 꺼지면 부록 O 의 세 경로(조회, 확인, 해제 전용 Access)도 404 다. 남아 있던 대기로 계정이나 세션을 만들지 않는다.
+- **시각.** 연결 확인(M.7.2)의 `login_completed_at` 에는 확인을 누른 시각이 아니라 저장해 둔 콜백 완료 시각을 쓴다(MUST). 가입 확인이 최근 로그인 시간을 늘리지 않는다.
+
+### O.4 확인 요청
+
+`POST /api/v1/auth/dev-ai/google/signup/confirm`
+
+- 요청: `{ageConfirmed, termsAgreed, termsVersion}`. 두 값은 불리언 `true` 만 인정한다. 문자열이나 숫자는 거부한다. 모르는 필드도 거부한다. 재동의에는 `ageConfirmed` 를 요구한다(기존 확인 기록이 없을 때만).
+- 조회: `GET /api/v1/auth/dev-ai/google/signup` 은 쿠키로 대기를 찾아 `{kind, maskedEmail, termsVersion, ageRequired, expiresIn}` 을 준다. 상태를 바꾸지 않는다. Origin 과 CORS 는 확인 요청과 같은 규칙이다.
+- 이 두 경로와 O.5 의 해제 전용 경로에만 credentials 를 허용한다. Origin 은 `DEV_AI_FE_ORIGIN` 정확 일치이고, 메서드는 조회 GET, 확인과 해제 전용 POST, OPTIONS 뿐이다. DEC-158 의 적용 경로를 넓힌다(J.1).
+- 모두 `Cache-Control: no-store` 로 답하고 속도 제한을 적용한다.
+
+**검사 순서(MUST).** Origin → 요청 형식 → 쿠키와 대기의 유효성 → 두 확인 값 → 약관 버전 → 가입 스위치(신규만) → 트랜잭션. 트랜잭션 앞의 거부는 대기를 소비하지 않는다.
+
+**신규 가입 트랜잭션(MUST).** 아래를 `TransactWriteItems` 1회로 쓴다. 전부 성공하거나 아무것도 바뀌지 않는다.
+
+1. 대기 소비: 종류가 신규, 미소비, 만료 전
+2. §L.4a 의 모든 쓰기와 조건. M 의 인수 제한도 여기서 확인한다
+3. 동의 기록(O.6)
+
+인증된 이메일 잠금이나 인증 전 잠금의 주인은 콜백 때 읽은 값이 아니라 이 시점의 값으로 다시 확인한다. 확인 화면이 떠 있는 동안 같은 이메일이 다른 계정에 쓰였으면 계정을 만들지 않는다.
+
+**재동의 트랜잭션(MUST).** 아래를 한 번에 확인하고 쓴다. 세션은 그 뒤 기존 자격 판정을 거쳐 연다.
+
+1. 대기 소비: 종류가 재동의, 미소비, 만료 전
+2. 계정이 `ACTIVE` 이고 저장된 콜백 완료 시각이 `revokedAfter` 와 `mcpRevokedAfter` 보다 뒤다(값이 없으면 통과). 정지나 회수 전에 한 인증으로 세션을 열지 않는다
+3. 동의 기록과 감사 기록. 같은 버전의 기록이 이미 있으면 덮어쓰지 않고 1과 2만 확인한 뒤 성공으로 본다
+
+재동의 대기로 신규 가입을 하거나 신규 대기로 재동의할 수 없다(MUST NOT).
+
+| 결과 | 응답 | 대기 | 화면 |
+|---|---|---|---|
+| 성공 | 200. 기존 로그인 응답과 같고 refresh 쿠키를 심는다. 연결 중이면 저장된 진입값 네 개를 함께 준다 | 소비 | 웹 홈 또는 연결 동의 화면 |
+| Origin 불일치 | 403 `CSRF_INVALID` | 유지 | 다시 시작 안내 |
+| 형식 위반, 모르는 필드 | 400 `INVALID_REQUEST` | 유지 | 입력 확인 |
+| 연령 확인이나 약관 동의가 없음 | 400 `SIGNUP_CONSENT_REQUIRED` | 유지 | 필요한 확인란 안내 |
+| 약관 버전이 현재와 다름 | 409 `TERMS_CHANGED` | 유지 | 새 약관을 보이고 다시 동의받음 |
+| 쿠키 없음, 대기 없음, 만료, 이미 소비, 그 사이 외부 계정이 연결됨 | 410 `SIGNUP_EXPIRED`. 이유를 구분하지 않는다 | 해당 없음 | "Google로 계속"으로 다시 시작. 진입값을 돌려주지 않으므로, 연결 중이었다면 Claude 에서 연결을 다시 시작하도록 안내 |
+| 이메일이 다른 인증 계정에 쓰임 | 409 `email_in_use`. 연결 중이면 저장된 진입값 네 개를 함께 준다 | 유지(만료로 정리) | 기존 방법으로 로그인 안내. 로그인 뒤 같은 연결로 돌아갈 수 있다 |
+| 인수할 수 없는 인증 전 계정 | 409 `general_error` | 유지(만료로 정리) | 일반 오류 안내 |
+| 그 사이 가입이 닫힘 | 503 `temporarily_unavailable` | 유지 | 지금 가입할 수 없다는 안내 |
+| 재동의 중 정지·회수됨, 또는 콜백 뒤 폐기 마커가 올라감 | 403 `not_granted` | 재동의가 커밋되기 전이면 유지 | 이용할 수 없다는 안내 |
+| 저장소 장애 | 503 `temporarily_unavailable` | 결과를 모르면 다시 읽어 확인 | 잠시 뒤 다시 시도 |
+
+- **두 번 누름, 동시 요청, 응답 유실.** 하나의 요청만 계정을 만든다. 나머지는 410 이다. 화면은 410 을 받으면 `session/refresh` 를 한 번 호출한다. 응답의 가린 이메일이 확인 화면에 보였던 것과 같을 때만 완료로 본다(MUST). 다르거나 값이 없으면 다른 계정의 로그인일 수 있으므로 완료로 보지 않고 Google 로 다시 시작하게 한다. 가린 이메일은 첫 글자와 도메인만 보이므로 같게 보이는 두 계정을 구분하지 못한다. 알려진 한계이며, 연결 동의는 M.3 의 결합으로 따로 막는다. 이미 만들어진 계정은 기존 이용자로 로그인된다.
+- **계정은 만들었지만 세션을 열지 못함.** 계정을 되돌리지 않는다. 503 으로 답하고, 다시 "Google로 계속"을 누르면 로그인된다. 동의를 다시 묻지 않는다.
+
+### O.5 기존 이용자와 약관 변경
+
+동의가 유효한지는 서버의 약관 목록으로 판정한다. 목록에는 버전, 시행일, 재동의가 필요한 변경인지를 둔다.
+
+| 이용자 | 처리 |
+|---|---|
+| 재동의가 필요한 가장 최근 버전 이후의 동의가 있음 | 다시 묻지 않는다 |
+| 그보다 오래된 동의만 있음 | 시행일부터 다음 Google 로그인 때 재동의 화면을 보인다. 동의하기 전에는 새 세션을 열지 않는다 |
+| 동의 기록이 없음 | 과거 동의를 추정해 만들지 않는다(MUST NOT). 다음 Google 로그인 때 연령 확인과 약관 동의를 받는다 |
+| 동의하지 않음 | 새 세션을 열지 않는다. 계정을 자동으로 지우거나 정지하지 않는다. 연결을 끊는 방법과 탈퇴·삭제 요청 방법을 안내한다 |
+| 동의 기록을 읽지 못함 | 503. 동의한 것으로 보지 않는다 |
+
+- **재동의를 거부해도 연결 해제는 할 수 있어야 한다(MUST).** 재동의 화면에 "AI 연결 끊기"를 둔다. `POST /api/v1/auth/dev-ai/google/signup/disconnect-access` 가 재동의 대기를 확인하고 해제 전용 Access 를 준다.
+  - 조건은 O.3 의 쿠키와 Origin, 유효한 재동의 대기, 계정 상태(`ACTIVE`)와 자격(`GRANTED`), 폐기 마커 확인이다. 자격이 회수된 계정에는 주지 않는다. 신규 가입 대기에는 주지 않는다. 대기를 소비하지 않으므로 이어서 동의할 수도 있다.
+  - 이 Access 는 일반 Access 와 다른 `aud` 를 쓴다. 연결 해제 요청(§10.2.b 2단계)만 받아들이고, 웹 이용, 동의 토큰, 새 연결, 갱신은 거부한다. refresh 는 주지 않는다.
+  - 만료는 대기의 만료를 넘지 않는다. `login_method` 는 `google`, `login_completed_at` 은 저장된 콜백 시각이며 M.7.6 의 시간 조건과 계정 확인을 그대로 적용한다. 화면은 메모리에만 둔다.
+  - **화면 이동 뒤(MUST).** 연결 해제는 OAuth 호스트로 이동했다가 돌아온다(§10.2.b 1단계). 이때 메모리의 Access 가 사라지므로, 돌아온 뒤 대기가 유효하면 이 경로를 다시 호출해 받는다. `session/refresh` 는 쓰지 않는다(MUST NOT). 대기가 만료됐으면 "Google로 계속"부터 다시 시작한다.
+  - 토큰의 `aud` 는 하나만 넣는다. 값은 `devai-identity-disconnect` 다(J.8). 동의 경로의 검증기는 이 값을 거부하고, 해제 경로만 두 값을 받아들인다(MUST).
+  - 발급은 감사에 DEV_AI_DISCONNECT_ACCESS_ISSUED 로 남긴다. 기록하지 못하면 발급하지 않는다.
+  - 이 경로가 O-T27–O-T29 를 통과하기 전에는 재동의 강제를 켜지 않는다(MUST NOT).
+- 재동의가 필요한 변경인지는 Owner 가 약관을 고칠 때 정하고 기록한다. 이용자에게 불리하거나 중요한 변경, 필수 동의 항목의 추가가 여기에 든다. 오탈자와 연락처 변경은 재동의 없이 버전만 올린다. 사전 고지 기간과 동의 방식은 법률 검토로 정한다.
+- 재동의가 필요해도 이미 열려 있는 웹 세션과 Claude 연결을 자동으로 끊지 않는다. 그래서 기존 세션이 끝날 때까지 새 약관에 답하지 않은 이용자가 남을 수 있다. 알려진 한계다.
+- 개인정보 처리방침은 고지이며 약관 동의로 대신하지 않는다. 별도 동의가 필요한 처리가 생기면 확인란을 따로 둔다.
+
+### O.6 동의 기록과 감사
+
+| 기록 항목 | 내용 |
+|---|---|
+| accountId | 행의 키에만 둔다 |
+| 약관 버전, 동의 시각 | 서버가 정한 현재 버전과 서버 시각. 클라이언트가 보낸 시각을 쓰지 않는다 |
+| 만 14세 이상 확인 시각 | 본인의 확인을 받은 시각. 생년월일과 나이는 받지 않는다 |
+| 보여 준 개인정보 고지의 버전 | 동의가 아니라 어떤 고지를 보였는지의 기록 |
+| 경로 | `google` |
+
+- 버전마다 새 기록을 쓰고 옛 기록을 덮어쓰지 않는다. `ttl` 을 두지 않는다. 삭제는 부록 N(탈퇴·미인증 계정의 삭제)을 따른다. 버전별 기록 전부를 가입 정보와 함께 지운다. 삭제 도구가 이 종류를 지울 수 있게 되기 전에는 기록 저장을 배포하지 않는다(MUST NOT).
+- DEV_AI_GOOGLE_SIGNUP 은 신규 가입 트랜잭션 안에 남긴다. 재동의는 DEV_AI_TERMS_REAGREED 로 남긴다. 어느 쪽이든 쓰지 못하면 본 작업도 실패한다.
+- 확인 전 이탈과 거부는 계정이 없으므로 식별자 없는 고정 코드만 앱 로그에 남긴다. 이메일, `sub`, 대기 식별자, 쿠키 값은 남기지 않는다(MUST NOT).
+
+### O.7 발효로 바꾼 문장 (이력)
+
+2026-12-23 발효 승인에 따라 본문에 적용했다. "이전" 문장은 이력이며 규범이 아니다. 규범은 본문이다.
+
+| 위치 | 이전 | 적용한 내용 |
+|---|---|---|
+| §L.1 | "별도 Google 가입 화면은 없다." | "별도 Google 가입 버튼은 없다. 처음 가입하는 이용자에게만 연령 확인과 약관 동의 화면을 보인다." |
+| §L.3 (g) | "계정 처리: §L.4 표를 따른다." | 유지하고 더한다. "신규 가입이면 계정을 만들지 않고 O.3 의 대기를 만든다." |
+| §L.3 (h) | "302 목적지는 고정 FE Origin 의 완료 경로이고" | 유지하고 더한다. "신규 가입과 재동의는 확인 경로로 보내며, 확인이 끝난 응답에서 세션을 연다." |
+| §L.4 기존 계정 | "기존 Google 계정. ACTIVE·GRANTED 판정 후 로그인." | "기존 Google 계정. ACTIVE·GRANTED 와 동의의 유효성(O.5)을 판정한 뒤 로그인." |
+| §L.4 신규 | "신규 Google 가입(버튼 하나로 처리). SES 인증 생략. 계정은 ACTIVE 로 만든다" | "O.3 의 가입 대기를 만든다. SES 인증은 생략한다. 연령 확인과 약관 동의를 받은 뒤 계정을 ACTIVE 로 만든다" |
+| §L.4 인증 전 잠금 | "권위 이메일이 인증 전 잠금만 인수하고 신규 Google 가입" | "O.3 의 가입 대기를 만든다. 인수는 확인 트랜잭션에서만 한다" |
+| §L.4a | "신규 Google 가입 Transact (1회, 전부 성공 또는 전무, 권위 이메일일 때만)" | 유지하고 더한다. "실행 시점은 O.4 의 확인 요청이다. 대기 소비와 동의 기록을 같은 트랜잭션에 넣는다." |
+| §L.5 이메일 위치 | "이메일은 PROFILE(정규화 이메일)과 EMAIL# 잠금에만 있다." | "이메일 평문은 PROFILE 과, 확인을 마치기 전의 가입 대기에만 있다. 대기의 값은 소비할 때 지운다." |
+| §L.7 | "FE 에 보이는 오류 코드 (계약에 두는 값은 이것뿐)" | 다섯 오류 코드는 유지한다. 오류가 아닌 결과 `signup_confirm`, `terms_confirm` 과 O.4 의 응답 코드를 더한다 |
+| §L.8 | "기록 사건: DEV_AI_GOOGLE_SIGNUP, DEV_AI_GOOGLE_LOGIN, DEV_AI_GOOGLE_EMAIL_IN_USE, DEV_AI_GOOGLE_PENDING_TAKEOVER, DEV_AI_GOOGLE_NOT_GRANTED." | DEV_AI_TERMS_REAGREED, DEV_AI_DISCONNECT_ACCESS_ISSUED 를 더한다 |
+| M.4 | "신규 가입 Transact 안(§L.4a)" | 유지한다. 시점은 O.4 의 확인 트랜잭션이다 |
+| M.7.2 | "Google 콜백을 끝낸 서버 시각(epoch 초)" | 유지하고 더한다. "가입 확인이나 재동의를 거친 로그인도 저장해 둔 콜백 시각을 쓴다." |
+| M.3 결합 | "Google 은 소비한 state 에 저장된 값을, 이메일은 로그인 요청의 선택 필드 값을 쓴다." | 유지하고 더한다. "Google 신규 가입과 재동의는 소비한 state 에서 대기로 옮겨 저장한 값을 쓴다." |
+| M.7.6 해제 | "Google 사용자는 해제를 시작하기 직전에 Google 웹 로그인을 새로 하고, 그 로그인의 Dev AI Access 로 기존 해제 절차(§10.2.b)를 진행한다." | 유지하고 더한다. "재동의가 필요한 이용자는 새 Google 로그인 뒤 O.5 의 해제 전용 Access 로 진행한다." |
+| J.1 credentials(DEC-158) | "credentials 는 Dev AI 전용 로그인·refresh·로그아웃 경로에만 적용한다." | "credentials 는 Dev AI 전용 로그인·refresh·로그아웃 경로와 부록 O 의 세 경로에만 적용한다." |
+| J.8 credentials | "credentials 는 session 세 경로에만 적용한다(J.1)." | "credentials 는 session 세 경로와 부록 O 의 세 경로에만 적용한다(J.1)." 부록 O 의 세 경로를 공개 경로, CORS, 속도 제한 목록에도 더한다 |
+| §10.2.b CORS 경로 | "wildcard 는 허용하지 않으며 그 밖의 경로는 MUST NOT 이다." | 유지하고 부록 O 의 세 경로만 더한다. Origin 은 `DEV_AI_FE_ORIGIN` 정확 일치, 메서드는 조회 GET, 확인과 해제 전용 POST, OPTIONS 다 |
+| §10.2.b 토큰 출처 | "**Bearer 토큰 출처(MUST).** 해제 화면은 기존 Dev AI 세션 로그인(`POST /api/v1/auth/dev-ai/session/login`" | 유지하고 더한다. "재동의가 필요한 이용자는 O.5 의 해제 전용 Access 를 쓴다." 해제 요청만 받는 좁은 예외이며 새 로그인이나 세션 체계가 아니다 |
+| §10.2.b 알려진 한계 | "이 한계를 메우는 새 인증 경로는 만들지 않는다." | 유지하고 더한다. "이 문장은 자격이 회수된 ACTIVE 계정에 대한 것이다. 예외는 자격은 유효하지만 약관 재동의가 필요한 Google 이용자에게만 주는 O.5 의 해제 전용 Access 하나다. 회수된 계정에는 주지 않으며 세션이나 refresh 를 만들지 않는다." |
+| J.8 `aud` | "`iss = urn:ranikunlabs:identity:devai`, `aud = devai-identity-api`." | 유지하고 더한다. "해제 전용 Access 는 같은 `iss` 와 `aud = devai-identity-disconnect`를 쓴다. 연결 해제 요청에서만 받아들인다." |
+| §L.3 1 | "OFF 면 start 와 callback 모두 404 다" | "OFF 면 start, callback, 부록 O 의 세 경로 모두 404 다" |
+
+### O.8 이메일 가입
+
+Owner 가 2026-12-23 에 O.1–O.7 과 함께 승인했다. 목표는 가입 방법과 관계없이 하나의 서버 기준을 쓰는 것이다.
+
+- 이메일 가입의 연령 확인, 약관 동의, 약관 버전, 거부 기준은 O.4 와 같다. 판정은 계정 조회보다 먼저 한다.
+- 동의 기록(O.6, 경로는 `email`)은 가입과 같은 트랜잭션에 쓴다. 인증을 마치지 않은 계정의 기록은 가입 정보와 같은 규칙으로 정리한다.
+- 동의가 유효하지 않은 이용자에게는 O.5 와 같은 규칙을 적용한다. 재동의 안내는 비밀번호 확인에 성공한 뒤에만 한다. 재동의를 거부해도 연결 해제는 할 수 있어야 한다.
+- 이메일 이용자가 재동의 없이 연결을 끊는 방법은 정해지지 않았다. O.5 의 해제 전용 Access 는 Google 이용자에게만 준다. 이메일까지 넓히려면 §10.2.b 의 예외도 다시 승인받는다. 방법을 정하고 시험하기 전에는 이메일 이용자의 재동의 강제를 켜지 않는다(MUST NOT).
+- 서버를 화면보다 먼저 배포하고, 일반 공개 전에 시험을 마친다(MUST).
+
+### O.9 활성화 조건과 시험 목록 (전부 NOT_RUN)
+
+Google 버튼은 서버의 확인이 배포되고, 아래 자동 시험을 모두 통과하고, O-T1–O-T5 를 실제 환경에서 확인한 뒤에만 켠다(MUST). 재동의 강제는 O-T27–O-T29 의 실제 환경 확인도 필요하다. 서버를 화면보다 먼저 배포한다. 되돌릴 때는 Google 로그인을 먼저 끈다.
+
+| 번호 | 조건 | 기대 |
+|---|---|---|
+| O-T1 | 신규 이용자가 Google 인증만 마침 | 계정, 잠금, 자격, 세션, 인수가 모두 없음 |
+| O-T2 | 확인 두 개와 현재 약관 버전으로 확인 | 계정과 동의 기록이 함께 생기고 로그인됨 |
+| O-T3 | 연령 확인 없음, 약관 동의 없음, `"true"`·`1`, 모르는 필드(각각) | 400. 계정 없음, 대기 유지 |
+| O-T4 | 화면을 거치지 않고 직접 요청. 쿠키 없음, 다른 브라우저의 쿠키, 다른 Origin·Origin 없음(각각) | 모두 거부. 계정 없음 |
+| O-T5 | 대기 생성 뒤 600초 직전과 직후 | 직전 허용, 직후 410 |
+| O-T6 | 같은 대기로 동시에 두 번 확인 | 계정 하나. 다른 하나는 410 |
+| O-T7 | 성공했으나 응답을 잃고 다시 요청 | 410 뒤 세션 확인 또는 Google 재시작으로 로그인. 동의를 다시 묻지 않음 |
+| O-T8 | 두 탭에서 같은 Google 계정으로 각각 확인 | 계정 하나 |
+| O-T9 | 확인 화면이 떠 있는 동안 같은 이메일의 가입이 인증을 마침 | 409 `email_in_use`. 계정과 연결 없음 |
+| O-T10 | 확인 화면이 떠 있는 동안 인증 전 계정이 정지·회수되거나 잠금의 주인이 바뀜(각각) | 인수 제한 규칙대로 판정. 옛 값으로 인수하지 않음 |
+| O-T11 | 확인 화면이 떠 있는 동안 가입을 닫음 | 503. 계정 없음. 기존 이용자의 로그인은 정상 |
+| O-T12 | 화면을 연 뒤 약관 버전이 바뀜 | 409 `TERMS_CHANGED`. 새 약관으로 다시 확인 가능 |
+| O-T13 | 유효한 동의가 있는 기존 이용자 | 확인 화면 없이 로그인 |
+| O-T14 | 재동의가 필요한 변경, 필요하지 않은 변경(각각) | 앞은 재동의 화면, 뒤는 바로 로그인 |
+| O-T15 | 동의 기록이 없는 기존 계정 | 확인 화면. 과거 시각의 기록을 만들지 않음 |
+| O-T16 | 재동의 화면에서 그만둠 | 새 세션 없음. 계정과 기존 세션·연결은 그대로 |
+| O-T17 | 정지·회수된 기존 이용자 | 재동의 화면 없이 `not_granted` |
+| O-T18 | 동의 기록 쓰기 또는 감사 쓰기 실패 | 계정도 만들어지지 않음 |
+| O-T19 | 계정 생성 뒤 세션 열기 실패 | 503. 다시 시작하면 로그인되고 계정은 하나 |
+| O-T20 | Claude 연결 중 신규 가입 | 진입값 네 개가 그대로 돌아오고 연결 동의를 따로 받음 |
+| O-T21 | 확인 화면에서 시간을 보낸 뒤 연결 진행 | `login_completed_at` 은 콜백 시각. 가입 확인으로 늘어나지 않음 |
+| O-T22 | 주소, 응답, 로그, 감사 | 전체 이메일, `sub`, 대기 식별자, 토큰 없음 |
+| O-T23 | 소비한 대기 | `sub` 와 이메일이 지워져 있음 |
+| O-T24 | 동의 기록 조회 실패 | 503. 동의한 것으로 처리하지 않음 |
+| O-T25 | 이메일이 같은 기존 비밀번호 계정 | `email_in_use`. 자동 연결 없음(회귀) |
+| O-T26 | Identity 실행 역할 | `DeleteItem` 없이 전체 흐름 동작 |
+| O-T27 | 재동의를 거부하고 "AI 연결 끊기" 선택, OAuth 호스트로 이동했다가 돌아옴 | 해제 전용 경로를 다시 호출해 연결 해제 성공. `session/refresh` 호출 없음. 이전 연결의 MCP 호출과 갱신이 거부됨 |
+| O-T28 | 해제 전용 Access 로 웹 이용, 동의 토큰 발급·확정, 새 연결, 갱신 시도(각각) | 모두 거부. refresh 쿠키 없음 |
+| O-T29 | 신규 가입 대기, 만료된 대기, 다른 브라우저, 콜백 뒤 정지된 계정, 콜백 뒤 자격이 회수된 계정으로 해제 전용 Access 요청(각각) | 모두 발급 거부 |
+| O-T30 | 브라우저에 다른 계정의 로그인이 있는 상태에서 410 | 가입 완료로 보지 않음 |
+| O-T31 | 대기를 만든 뒤 Google 기능을 끔 | 세 경로 모두 404. 계정과 세션 없음 |
+| O-T32 | 재동의 대기 중 정지됐다가 해제됨, 회수됐다가 다시 부여됨(각각) | 403. 새로 로그인해야 함 |
+| O-T33 | 두 탭에서 같은 버전에 각각 재동의 | 둘 다 성공. 동의 기록은 하나 |
+| O-T34 | 권위 없는 이메일, 콜백 때 가입이 닫혀 있음(각각) | 대기를 만들지 않음 |
+| O-T35 | 조회 GET 을 여러 번 호출 | 대기, 만료 시각, 계정이 바뀌지 않음 |
+| O-T36 | 재동의 대기로 신규 가입, 신규 대기로 재동의(각각) | 거부. 계정과 기록 없음 |
+| O-T37 | 연결 중 409 `email_in_use`, 410(각각) | 409 는 진입값 네 개를 돌려줌. 410 은 돌려주지 않고 다시 시작을 안내 |
+| O-T38 | Google 로 신규 가입한 계정 | 로그인 아이디와 비밀번호 자격이 없음. 확인 화면에 아이디·비밀번호 입력이 없음 |
+
+### O.10 정해지지 않은 것
+
+- 재동의가 필요한 변경의 기준과 사전 고지 기간(법률 검토)
+- 동의 기록을 탈퇴 때 함께 지우는 것(부록 N)의 법률 검토
+- 현재 동의 기록이 없는 Google 계정이 실제로 있는지(UNKNOWN)
+- 이메일 이용자가 재동의하지 않고 연결을 끊는 방법(O.8)
+- identity 테이블 `ttl` 정리가 실제로 걸리는 시간(UNKNOWN)
+
+## 부록 P. Dev AI 비밀번호 재설정 (RPL-631, 발효 승인 Accepted, 2026-12-23 Owner · 구현 전)
+
+> **상태.** Owner 가 발효를 승인했다(2026-12-23, Main 세션 전달). 일반 공개 전 필수 기능이다. 이 저장소의 규칙(DEC-179)에 따라 효력은 이 내용이 `main` 에 병합된 때 생긴다. 서버 핵심 구현은 같은 날 명시적으로 위임됐다. **구현 전이며 지금 서비스의 실제 동작이 아니다.** 배포, 기능 활성화, AWS·권한 적용은 승인되지 않았고 각각 별도 승인이다. 본문의 방식, 이름, 값은 작성자가 제안했고 `main` 병합 때 계약이 된다. "잠정"이나 "미정"으로 적은 값은 확정이 아니다. 결정 기록은 DEC-191 이다.
+>
+> **단계 구분.** 계약 발효와 구현 위임은 승인됐다. 독립 검수, DEV 배포, 기능 활성화는 각각 따로 거친다.
+
+
+**해결할 문제.** 비밀번호를 잊은 이용자가 운영자 도움 없이 다시 로그인할 수 있어야 한다. 이 과정에서 다른 사람의 계정 존재가 드러나거나, 비밀번호를 바꾼 뒤에도 옛 세션이 남으면 안 된다.
+
+**범위.** DynamoDB 가 정본인 Dev AI 의 이메일·비밀번호 계정만 다룬다. 로그인한 상태의 비밀번호 변경, 이메일 변경, 아이디 찾기, 다른 제품의 계정은 다루지 않는다.
+
+**언제 무엇이 끊기나.** 기준은 새 비밀번호가 저장되는 순간(P.5 의 트랜잭션 커밋)이다. 코드를 요청한 때가 아니다. 아래 절의 규칙을 옮긴 것이다.
+
+| 대상 | 거부가 시작되는 때 | 이용자에게 보이는 것 | 근거 |
+|---|---|---|---|
+| 웹 로그인 유지(refresh) | 바로. 모든 기기의 다음 갱신부터 | 다시 로그인해야 한다 | P.5, §4.8 |
+| 이미 발급된 웹 access | 바로 회수하지 않는다. 자기 만료(최대 30분)에 끝난다 | 열려 있던 화면이 최대 30분 보일 수 있다 | P.6 |
+| 위 access 로 새 AI 연결 동의, 연결 해제 | 바로 | 다시 로그인해야 한다 | P.6 |
+| Claude 의 MCP 호출 | 바로. 다음 호출부터 | 연결이 끊겨 다시 연결해야 한다 | P.6, §3.10 |
+| Claude 의 연결 유지(refresh) | 바로. 다음 갱신부터 | 위와 같다 | P.6, §3.10 |
+| 진행 중인 연결 | 바로. 핸드오프 소비, Grant 발급, code 교환 중 다음 단계부터 | 새로 로그인하고 다시 동의해야 한다 | P.6 |
+| 옛 비밀번호로 진행 중이던 로그인 | 바로. 세션이 열리지 않는다 | 로그인 실패 | P.5 |
+| 새 비밀번호 로그인 | 커밋 뒤 약 11초(잠정)부터 가능 | 그동안 로그인 버튼을 누를 수 없다 | P.2, P.5 |
+
+Google 로 가입해 비밀번호가 없는 계정에는 바뀌는 것이 없다. 재설정 대신 Google 로그인을 안내한다(P.3).
+
+### P.1 원칙 (MUST)
+
+1. **메일함 소유를 확인한 요청만 비밀번호를 바꾼다.** 계정이 소유한, 인증을 마친 이메일로만 코드를 보낸다. 요청에서 받은 다른 주소로 보내지 않는다.
+2. **재설정 전용 용도로 나눈다.** 가입 인증 코드, 연결 확인 코드(M.7)와 저장 행, 해시 접두, 횟수, 메일 문구를 따로 쓴다. 한 용도의 코드를 다른 용도에 쓸 수 없다.
+3. **응답으로 계정을 알 수 없다.** 계정이 없거나, Google 전용이거나, 미인증이거나, 정지·탈퇴됐어도 응답의 상태 코드, 본문, 헤더, 시간이 구분되지 않아야 한다.
+4. **비밀번호와 세션 무효를 함께 확정한다.** 비밀번호만 바뀌고 옛 세션이 살아 있는 중간 상태를 만들지 않는다.
+5. **상태를 되살리지 않는다.** 재설정은 정지 해제, 이메일 인증, 이용 자격 부여를 하지 않는다.
+6. **자동으로 로그인하지 않는다.** 새 비밀번호로 직접 로그인한다. 재설정 코드를 최근 로그인(M.3)의 증거로 쓰지 않는다.
+
+### P.2 API 와 화면
+
+둘 다 POST, JSON 이다. Origin 이 설정된 FE Origin 과 정확히 같아야 하고 `Cache-Control: no-store` 로 답한다. Bearer 와 쿠키는 쓰지 않는다.
+
+| 경로 | 요청 | 성공 |
+|---|---|---|
+| `/api/v1/auth/dev-ai/password-reset/request` | `{email}` | 202 `{"status": "accepted"}` |
+| `/api/v1/auth/dev-ai/password-reset/confirm` | `{email, code, newPassword}` | 200 `{"status": "password_changed", "loginAvailableAfter": <초>}` |
+
+| 오류 | 때 |
+|---|---|
+| 400 `INVALID_REQUEST` | 이메일·코드·새 비밀번호의 형식 위반, 모르는 필드. 계정을 조회하기 전에 판정하고 코드 시도로 세지 않는다 |
+| 403 `CSRF_INVALID` | Origin 불일치 |
+| 403 `CODE_INVALID` | 틀림, 만료, 이미 씀, 횟수 초과, 계정 없음, 재설정할 수 없는 계정, 그 사이 상태 변경. 구분하지 않는다 |
+| 429 | 주소별 제한. 계정과 무관하게 같은 기준이다 |
+| 503 `temporarily_unavailable` | 요청한 계정과 무관한 사전 확인에서 저장소나 키 장애가 확인됨. 또는 코드가 맞은 뒤 저장에 실패함 |
+
+- **계정별 단계만 실패할 때(MUST).** 요청은 202 로 답한다. 확인에서 코드가 맞는지 끝까지 확인하지 못하면 `CODE_INVALID` 로 답한다. 맞는 코드를 낸 뒤의 저장 실패만 503 이다. 특정 계정에서만 503 이 나지 않게 하기 위해서다. 원인은 고정 코드로만 로그에 남긴다.
+- 재설정은 신규 가입을 닫아도 동작한다. 가입 스위치에 묶지 않는다(MUST NOT). 별도 기능 스위치를 두고 기본은 꺼짐이다.
+- 새 비밀번호의 규칙은 가입과 같다. 확인을 두 번 입력받는 것은 화면이 맡는다.
+
+화면은 네 단계다.
+
+1. 로그인 화면의 "비밀번호를 잊으셨나요?"를 누른다.
+2. 이메일을 입력한다. 결과와 관계없이 같은 안내를 보인다: "입력한 주소로 가입한 계정이 있으면 메일을 보냈어요. 몇 분 안에 오지 않으면 스팸함을 확인하거나 다른 가입 방법(Google)을 써 보세요. 가입할 때 이메일 인증을 마치지 않았다면 인증부터 마쳐 주세요."
+3. 코드와 새 비밀번호를 한 화면에서 입력한다. 다시 보내기는 60초 뒤에 누를 수 있다. 이전 코드를 쓸 수 없다는 점을 알린다.
+4. 완료를 알린다: "비밀번호를 바꿨어요. 모든 기기에서 로그아웃되고 연결한 AI도 끊었어요. 새 비밀번호로 로그인한 뒤 AI를 다시 연결해 주세요." 로그인 버튼은 `loginAvailableAfter` 가 지난 뒤 누를 수 있다.
+
+화면은 이메일, 코드, 비밀번호를 주소나 브라우저 저장소에 넣지 않는다(MUST NOT).
+
+### P.3 계정별 처리
+
+아래 처리는 서버 안의 구분이다. 응답은 모두 같다.
+
+| 계정 | 요청할 때 | 확인할 때 |
+|---|---|---|
+| 없음 | 메일 없음 | `CODE_INVALID` |
+| 이메일·비밀번호, 인증 완료, `ACTIVE` | 코드 메일 | 코드가 맞으면 변경 |
+| 위와 같으나 이용 자격이 회수됨 | 코드 메일 | 변경한다. 자격은 회수된 그대로여서 로그인은 계속 거부된다 |
+| Google 전용(비밀번호 없음) | 코드 없이 "Google로 로그인하세요" 안내 메일 | `CODE_INVALID`. 비밀번호를 새로 만들지 않는다 |
+| 이메일 미인증 | 메일 없음. 화면의 공통 안내가 인증을 권한다 | `CODE_INVALID`. 인증 완료로 처리하지 않는다 |
+| 이메일 잠금을 다른 계정이 인수한 옛 계정 | 현재 잠금의 주인 기준으로만 처리 | 현재 주인 기준 |
+| 정지 | 메일 없음 | `CODE_INVALID` |
+| 탈퇴, 삭제 진행 중 | 메일 없음 | `CODE_INVALID` |
+| 상태를 알 수 없음 | 메일 없음 | `CODE_INVALID` |
+
+- Google 안내 메일에도 같은 발송 한도를 쓴다. 메일은 그 주소의 주인만 볼 수 있으므로 응답으로는 드러나지 않는다.
+- 정지 계정의 이용자가 안내를 받지 못하는 것은 알려진 한계다. 고객 지원으로 안내한다.
+
+**시간이 구분되지 않게 하는 방법(MUST).**
+- 모든 결과에 같은 최소 응답 시간을 적용한다. §3.10.a 의 방식을 재사용한다.
+- 메일 호출의 최대 대기 시간은 최소 응답 시간보다 짧아야 한다. 넘으면 끊고 고정 코드로 기록한다. 이 관계를 지키지 못하는 설정이면 시작을 거부한다.
+- 새 비밀번호의 해시 계산은 코드가 맞는지, 계정이 있는지와 관계없이 형식 검사를 통과한 모든 확인 요청에서 한다.
+- 계정이 없는 이메일도 이메일 색인별 횟수를 같은 방식으로 센다.
+- DEV 에서 P.3 의 군별로 30회 이상 재고 중앙값과 p95 를 비교한다. 분포가 갈리거나 재지 않았으면 켜지 않는다. 다른 활성화 조건은 P.10 에 있다.
+
+### P.4 코드와 제한
+
+| 항목 | 값 | 규칙 |
+|---|---|---|
+| 코드 | 숫자 6자리 | 안전한 난수. 원문은 저장하지 않고 재설정 전용 접두를 넣은 HMAC 만 저장한다. accountId 와 이메일 색인에 묶는다 |
+| 유효 시간 | 10분 | 저장된 시각으로만 판정한다. `ttl` 은 정리에만 쓴다 |
+| 코드별 시도 | 5회 | 비교 전에 조건부로 횟수를 올린다. 올리지 못하면 비교하지 않는다 |
+| 이메일별 시도 | 24시간에 20회 | 재발송하거나 계정이 바뀌어도 이어 센다. 가입 인증의 횟수와 따로 센다 |
+| 이메일별 발송 | 60초 간격, 24시간에 5통 | 코드 메일과 Google 안내 메일을 함께 센다. 가입 메일 한도와 따로 센다 |
+| 주소별 제한 | 요청 10분에 5회, 확인 1분에 20회 | 기존 주소별 제한을 재사용하고 전용 묶음을 쓴다 |
+| 전체 메일 한도 | 하루 상한을 설정으로 둔다(값 미정) | 재설정 메일이 가입과 연결 메일을 막지 않도록 몫을 나눈다. 넘으면 보내지 않고 202 로 답하며 운영자에게 알린다 |
+
+- **재발송(MUST).** 새 코드를 저장하는 순간 이전 코드는 무효다. 코드별 시도 횟수는 이어 센다. 상한에 닿은 코드는 원래 만료 시각까지 재발송으로 풀리지 않는다. 발송 한도에 닿으면 기존 코드를 건드리지 않는다.
+- 이메일별 횟수 기록에는 세는 기간의 끝 이후로 `ttl` 을 둔다(MUST). 기간 안의 판정은 저장된 시각으로 하고 `ttl` 은 정리에만 쓴다.
+- **순서(MUST).** 발송 한도 예약 → 코드 저장 → 메일. 메일이 실패해도 예약을 되돌리지 않는다.
+- **한 번만(MUST).** 성공한 코드는 비밀번호 변경과 같은 트랜잭션에서 소비한다.
+- 다른 사람이 이메일을 알고 한도를 모두 쓰면 그날은 재설정을 못 할 수 있다. 알려진 한계다. 기존 비밀번호로 하는 로그인에는 영향이 없다.
+- 전체 메일 한도가 차면 그날 모든 이용자의 재설정 메일이 멈춘다. 화면으로는 알 수 없으므로 한도의 80% 와 100% 에서 운영자에게 알린다. 알려진 한계다.
+
+### P.5 비밀번호 변경의 확정
+
+**트랜잭션(MUST).** 아래를 `TransactWriteItems` 1회로 쓴다. 하나라도 조건이 어긋나면 아무것도 바뀌지 않는다.
+
+| 번호 | 쓰기 | 조건 |
+|---|---|---|
+| 1 | 재설정 코드 소비 | 미소비, 만료 전, 해시 일치, 시도 횟수 이내 |
+| 2 | 비밀번호 해시 교체, 자격증명 버전 +1, 변경 시각 | 자격증명 행이 있고 버전이 읽은 값과 같음 |
+| 3 | 계정 상태 행의 `revokedAfter` 와 `mcpRevokedAfter` 를 올리고 `version` +1 | `accountStatus = ACTIVE`, §17.2.a 의 `version`·마커 조건 |
+| 4 | 이메일 잠금 확인 | 주인이 이 계정이고 `verifiedAt` 이 있음 |
+| 5 | 로그인 실패 횟수와 잠금을 0 으로 | 이 계정의 행 |
+| 6 | 감사 기록 | 새 행 |
+
+- 두 마커의 값은 §3.5 와 같이 `현재 시각 + O-2` 이고 낮아지지 않는다. `accountStatus` 와 `devAiAccess` 는 바꾸지 않는다.
+- 그래서 비밀번호가 바뀌는 순간 옛 refresh 는 모두 거부된다. 기기별 refresh 기록은 그 뒤에 정리하며, 정리가 실패해도 거부는 유지된다.
+- 마커가 O-2 만큼 앞서므로 바로 만든 새 세션도 그 시간에는 거부된다. `loginAvailableAfter` 는 이 시간에 여유를 더한 값이다(잠정 11초). 계산은 O-2 10초 + 1초다. 비교를 초 단위로 하고 같은 초는 거부하므로 1초가 더 필요하다. 서버마다 시계가 조금 달라도 재설정 직전에 나간 세션이 살아남지 않게 하려는 대기다. 메일 전송이나 서버 처리 속도와는 관계없다.
+- `revokedAfter` 는 계정 전체의 Snapshot 토큰도 무효로 한다. 다른 제품을 함께 쓰는 계정이 생기면 그 제품의 Snapshot 이용도 끊긴다. 의도한 범위이며 화면과 메일 문구는 그때 다시 정한다.
+- **옛 비밀번호 로그인과의 경쟁(MUST).** 비밀번호 로그인은 세션을 여는 트랜잭션에서 자격증명 버전이 비밀번호를 확인할 때 읽은 값과 같은지 확인한다. 다르면 로그인을 거부한다. 재설정 직전에 확인한 옛 비밀번호로 재설정 뒤에 세션이 열리지 않는다. 버전이 없는 기존 자격증명은 0 으로 본다.
+- **로그인 잠금 초기화.** 메일함 소유를 확인했고 비밀번호가 새것이므로 초기화한다. 하지 않으면 재설정한 이용자가 남은 잠금 때문에 바로 로그인하지 못한다.
+
+**중간 실패와 재시도.**
+
+| 상황 | 결과 |
+|---|---|
+| 트랜잭션이 조건에서 실패 | 변경 없음. `CODE_INVALID` |
+| 버전이나 마커만 경합 | 다시 읽어 조건을 새로 확인하고 정해진 횟수만 다시 시도한다. 계속 지면 503, 코드는 소비되지 않음 |
+| 코드가 맞은 뒤 저장소 장애 | 503. 같은 코드로 다시 시도할 수 있다. 시도 횟수는 되돌리지 않는다 |
+| 코드가 맞는지 확인하기 전의 계정별 실패 | `CODE_INVALID`. 코드를 맞은 것으로 처리하지 않는다 |
+| 커밋됐지만 응답을 잃음 | 다시 보내면 `CODE_INVALID`. 화면은 새 비밀번호로 로그인해 보도록 안내한다 |
+| 커밋 뒤 refresh 기록 정리나 완료 메일 실패 | 비밀번호 변경을 되돌리지 않는다. 고정 코드만 남긴다 |
+
+### P.6 외부 AI 연결
+
+| 안 | 내용 | 결과 |
+|---|---|---|
+| **추천: 함께 끊음** | `mcpRevokedAfter` 를 올려 모든 연결을 무효로 한다 | 비밀번호를 아는 다른 사람이 만든 연결까지 한 번에 막는다. 단순히 잊은 이용자도 AI 를 다시 연결해야 한다 |
+| 유지함 | 웹 세션만 끊는다 | 편하다. 비밀번호를 바꿨는데도 원하지 않은 연결이 최대 90일 남을 수 있다 |
+| 이용자가 고름 | 확인 화면에서 유지 여부를 묻는다 | 이용자가 어떤 연결이 있는지 모르면 고르기 어렵다. 연결 목록 화면이 생긴 뒤 다시 검토한다 |
+
+- 끊긴 연결은 되살리지 않는다. 새 로그인과 새 동의로만 다시 연결한다.
+- 이 무효 처리는 이용자의 연결 해제(§10.2.b)와 다르다. `Consent#`, `GrantHistory#`, Grant 를 지우거나 해제 완료 표시를 만들지 않는다(MUST NOT). DEC-183 의 판정은 바뀌지 않는다.
+- **진행 중이던 연결(MUST).** 각 단계는 아래 시각이 `mcpRevokedAfter` 보다 뒤일 때만 허용한다. 같으면 거부한다.
+  - 핸드오프 소비: 핸드오프의 `consentedAt`. 상태와 자격 확인에 더한다. 거부하면 동의 기록과 AS 세션을 만들지 않는다.
+  - Grant 발급(S3): 결합된 `consentedAt`. 상태 행의 조건 확인을 발급과 같은 트랜잭션에 넣는다. 읽은 뒤 마커가 올라가도 발급되지 않는다.
+  - code 교환, AS 세션 재개, refresh, access: §3.10 의 기존 비교를 그대로 쓴다.
+  - 연결 요청 자체의 생성 시각은 비교하지 않는다. 재설정 뒤 새 로그인과 새 동의를 거치면 같은 요청으로 이어갈 수 있다.
+- **발급 시각 확인(MUST).** Dev AI Access 를 받는 모든 경로는 토큰의 `iat` 을 상태 행의 폐기 마커와 비교한다. 상태 행은 ConsistentRead 로 읽고, 행이 없으면 거부하며, 읽지 못하면 503 이다.
+
+| Dev AI Access 를 받는 경로 | 상태와 자격 | `iat` 비교. 이하이면 거부 |
+|---|---|---|
+| 동의 토큰 발급 `consent/token`, 동의 확정 `consent/confirm` | `ACTIVE`, `GRANTED` | `revokedAfter`, `mcpRevokedAfter` |
+| 연결 확인 코드 `consent/email-code/request`, `consent/email-code/confirm`(M.7.4) | `ACTIVE`, `GRANTED` | `revokedAfter`, `mcpRevokedAfter` |
+| 연결 해제 `disconnect/handoff` | `ACTIVE` | `revokedAfter` |
+
+  - 연결 해제에서 `mcpRevokedAfter` 를 비교하지 않는 이유: 자격이 회수된 이용자도 자기 연결을 끊을 수 있어야 한다. 자격 회수는 `mcpRevokedAfter` 만 올린다.
+  - 거부 응답은 401 `UNAUTHENTICATED` 이며 이유를 구분하지 않는다. 화면은 새로 로그인하게 한다. 이 확인은 이메일과 Google 로그인에 똑같이 적용하며 M.7.6 의 "이메일 사용자의 해제 절차는 바꾸지 않는다"보다 우선한다.
+  - 이 밖에 Dev AI Access 만으로 계정 정보를 보거나 바꾸는 경로는 두지 않았다. 이메일, 비밀번호, 탈퇴처럼 계정 정보를 다루는 경로를 새로 만들면 이 표에 더하고 같은 확인을 넣는다(MUST).
+
+**이미 발급된 access.** 웹의 access 는 서버가 기기마다 바로 회수하지 않는다. 비밀번호를 바꿔도 이미 발급된 access 는 자기 만료(최대 30분)까지 남을 수 있다. 새로 갱신하거나, 새 AI 를 연결하거나, 연결을 해제하는 데는 쓸 수 없다. 화면과 메일에서 "모든 접근이 즉시 끝난다"고 말하지 않는다(MUST NOT). 외부 AI 의 access 는 요청마다 마커를 확인하므로 다음 호출부터 거부된다.
+
+### P.7 메일 문구 (초안)
+
+| 메일 | 제목 | 본문 |
+|---|---|---|
+| 코드 | [Dev AI] 비밀번호 재설정 코드 | 로그인 아이디는 (아이디)예요. 비밀번호 재설정 코드는 123456 이에요. 10분 동안 쓸 수 있어요. 새 코드를 받으면 이전 코드는 쓸 수 없어요. 직접 요청하지 않았다면 이 메일을 무시하세요. 비밀번호는 바뀌지 않아요. Dev AI 는 코드를 물어보지 않아요. |
+| Google 안내 | [Dev AI] 로그인 방법 안내 | 이 이메일은 Google 로 가입했어요. 비밀번호 없이 "Google로 계속"을 눌러 로그인하세요. 직접 요청하지 않았다면 이 메일을 무시하세요. |
+| 완료 | [Dev AI] 비밀번호가 바뀌었어요 | 비밀번호가 바뀌었어요(변경 시각). 모든 기기에서 로그아웃되고 연결한 AI도 끊었어요. 이미 열려 있던 화면은 최대 30분 동안 보일 수 있어요. 직접 바꾸지 않았다면 바로 비밀번호를 다시 재설정하고 고객 지원에 알려 주세요. |
+
+- 코드를 제목에 넣지 않는다. 바로 바뀌는 링크, 요청에서 받은 값, IP, 비밀번호를 넣지 않는다(MUST NOT). 코드 메일에는 로그인 아이디를 함께 적는다. 이메일로 재설정하지만 로그인에는 아이디가 필요하기 때문이다. 별도의 아이디 찾기 기능은 만들지 않는다. 메일이 유출되면 아이디와 코드가 함께 드러나는 위험이 있다. 다른 메일에는 넣지 않는다.
+- 완료 메일은 발송 한도 때문에 막히지 않아야 한다. 성공한 변경마다 한 통이다.
+
+### P.8 감사 기록
+
+| 사건 | 때 | 기록 실패 때 |
+|---|---|---|
+| DEV_AI_PASSWORD_RESET_REQUESTED | 재설정할 수 있는 계정에 코드를 보냈을 때 | 고정 코드만 앱 로그에 남긴다 |
+| DEV_AI_PASSWORD_RESET_LOCKED | 코드별 시도 상한에 닿았을 때 | 거부는 그대로, 고정 코드만 앱 로그에 남긴다 |
+| DEV_AI_PASSWORD_CHANGED | 변경 트랜잭션 안 | 변경도 실패 |
+
+- 필드는 사건, accountId(키), 서버 시각, 결과, 고정 사유 코드만 쓴다.
+- 이메일과 그 해시, 로그인 아이디, 코드와 그 해시, 비밀번호와 그 해시, 토큰, IP 는 남기지 않는다(MUST NOT). 요청 본문을 로그에 남기지 않는다.
+- 계정이 없거나 대상이 아닌 요청은 감사 행을 만들지 않는다. 로그로도 이유를 구분하지 않는다.
+- 보존 기간은 개인정보 보존 정책을 따른다(미정).
+
+### P.9 발효로 바꾼 문장 (이력)
+
+2026-12-23 발효 승인에 따라 본문에 적용했다. "이전" 문장은 이력이며 규범이 아니다. 규범은 본문이다.
+
+| 위치 | 이전 | 적용한 내용 |
+|---|---|---|
+| §3.5 마커 기록 | "`mcpRevokedAfter` 는 차단 전이와 Dev AI 자격 회수·재조정의 차단 방향(§3.10)에서만 기록한다." | "`mcpRevokedAfter` 는 차단 전이, Dev AI 자격 회수·재조정의 차단 방향(§3.10), Dev AI 비밀번호 재설정(부록 P)에서만 기록한다." |
+| §3.10 마커 표 MCP | "계정 차단(§3.5), Dev AI 자격 회수(이 절)" | 비밀번호 재설정(부록 P)을 더한다 |
+| §3.10 마커 표 Snapshot | "로그아웃(§8.2), 계정 차단(§3.5)" | 비밀번호 재설정(부록 P)을 더한다 |
+| §3.10 발급 조건 | "**발급 조건(MUST).** `accountStatus = ACTIVE`, `devAiAccess = GRANTED`" | 유지하고 더한다. "비밀번호 로그인은 세션을 여는 트랜잭션에서 자격증명 버전이 확인 때 읽은 값과 같아야 한다." |
+| §3.10 핸드오프 소비 | "(상태·자격만 확인. 핸드오프는 60초 1회용)" | "핸드오프의 `consentedAt`. 상태·자격도 확인한다. 핸드오프는 60초 1회용이다" |
+| §10.2 4단계 | "`account_status` 와 `devAiAccess`(§3.10)를 다시 확인한다. 하나라도 실패하면 AS 세션을 만들지 않는다." | "`account_status`, `devAiAccess`(§3.10), `consentedAt > mcpRevokedAfter` 를 같은 ConsistentRead 로 다시 확인한다. 하나라도 실패하면 동의 기록과 AS 세션을 만들지 않는다(MUST)." |
+| §10.2.a S3 | "grant 생성 TransactWriteItems 에 Consent `ConditionCheck`: `consentedAt` 존재, `consentedAt > :now − 8h`" | 유지하고 더한다. "같은 트랜잭션에서 상태 행의 `mcpRevokedAfter` 가 없거나 `:boundAt` 보다 작은지 확인한다." |
+| §17.3 OAuth Lambda, account-status | "`GetItem`(ConsistentRead, `/authorize`·code 교환·AS 세션 확인 §10.2, §3.7, `devAiAccess` 판정 §3.10)" | 유지하고 `ConditionCheckItem` 을 더한다. Grant 발급 트랜잭션에서 `mcpRevokedAfter` 를 확인하는 데만 쓴다. 쓰기 금지는 유지한다 |
+| §3.10.a 로그인 잠금 | "10회·15분(900초) 잠금 유지." | 유지하고 더한다. "재설정에 성공하면 그 계정의 횟수와 잠금을 0 으로 한다." |
+| §8.2 기록 시점 | "MUST 기록(§3.5 차단 1단계에 포함)" | 유지하고 표에 한 행을 더한다. "Dev AI 비밀번호 재설정: MUST 기록(부록 P.5)" |
+| §17.2.a 단조성 | "상태 전이(차단·해제)의 쓰기 절차:" | "상태 전이(차단·해제)와 비밀번호 재설정의 쓰기 절차:" 재설정은 상태 값을 바꾸지 않으며, 상태 행 갱신은 트랜잭션의 한 항목이다 |
+| M.3 순서 | "Bearer 인증 → 계정 상태와 이용 자격 → 최근 로그인 → 동의 토큰 발급 또는 소비." | "Bearer 인증 → 계정 상태, 이용 자격, `revokedAfter` → 최근 로그인 → 동의 토큰 발급 또는 소비." |
+| 부록 J 공개 경로 | "`/api/v1/auth/dev-ai/session/refresh`" | 유지하고 P.2 의 두 경로를 공개 경로, CORS, 주소별 제한 목록에 더한다. credentials 는 허용하지 않는다 |
+
+### P.10 활성화 조건과 시험 목록 (전부 NOT_RUN)
+
+- **배포 순서(MUST).** (0) OAuth Lambda 의 account-status `ConditionCheckItem` 권한이 실제 환경에 적용됐는지 확인한다. 적용 전에는 (1)로 넘어가지 않는다. 권한 변경이 필요하면 별도 승인이다. (1) OAuth 서버의 핸드오프 소비와 Grant 발급 비교(P.6) (2) Identity 서버의 자격증명 버전 확인(P.5)과 Dev AI Access 를 받는 모든 경로의 `iat` 확인(P.6) (3) 재설정 서버 기능(꺼진 상태) (4) 화면. 앞 단계가 실제 배포 버전에서 확인되기 전에는 재설정을 켜지 않는다.
+- **켜는 조건(MUST).** P-T4 와 P-T14–P-T21, P-T24 를 포함한 자동 시험을 모두 통과하고, P-T1, P-T18, P-T19, P-T32 를 실제 환경에서 확인한다.
+- **되돌리기.** 재설정 기능을 먼저 끈다. 이미 바뀐 비밀번호와 올라간 마커는 되돌리지 않는다. 추가한 비교는 재설정이 꺼지기 전에 빼지 않는다.
+
+| 번호 | 조건 | 기대 |
+|---|---|---|
+| P-T1 | 정상 계정이 코드로 새 비밀번호를 정함 | 새 비밀번호 로그인 성공, 옛 비밀번호 실패 |
+| P-T2 | P.3 의 모든 계정 종류로 요청 | 상태 코드, 본문, 헤더가 같음 |
+| P-T3 | P.3 의 모든 계정 종류로 확인 | 정상 계정의 맞는 코드만 성공. 나머지는 같은 403 |
+| P-T4 | P-T2, P-T3 을 군마다 30회 이상 | 시간 분포가 갈리지 않음 |
+| P-T5 | 메일 서비스가 느림, 실패, 응답 없음(각각) | 응답과 시간이 계정 없음과 같음 |
+| P-T6 | 가입 인증 코드, 연결 확인 코드를 재설정에 사용. 반대도 확인 | 모두 거부 |
+| P-T7 | 만료 직전과 직후 | 직전 허용, 직후 거부 |
+| P-T8 | 틀린 코드 5회 뒤 맞는 코드, 이어서 재발송 | 거부. 원래 만료 전에는 재발송으로 풀리지 않음 |
+| P-T9 | 재발송과 재가입을 섞어 이메일별 시도 20회 | 21번째부터 거부 |
+| P-T10 | 재발송 뒤 이전 코드 | 거부 |
+| P-T11 | 60초 안의 재요청, 하루 6통째, 전체 메일 한도 초과(각각) | 202. 메일 없음. 기존 코드 유지 |
+| P-T12 | 재설정 한도를 모두 씀 | 가입 인증 메일은 정상 |
+| P-T13 | 같은 코드로 동시에 두 번 확인 | 하나만 성공 |
+| P-T14 | 여러 기기에 로그인한 상태에서 재설정 | 모든 옛 refresh 거부 |
+| P-T15 | 옛 비밀번호 확인과 세션 열기 사이에 재설정 | 옛 로그인의 세션이 열리지 않음 |
+| P-T16 | refresh 갱신과 재설정을 동시에 실행 | 재설정 뒤에는 어느 쪽의 refresh 도 쓸 수 없음 |
+| P-T17 | 재설정 전에 발급된 access | 만료(최대 30분) 전 웹 동작을 기록. P.6 표의 모든 경로는 거부 |
+| P-T18 | 연결된 AI 가 있는 상태에서 재설정 | 다음 MCP 호출과 갱신이 거부. 새 로그인과 새 동의로 재연결 성공 |
+| P-T19a | 동의로 핸드오프를 만든 뒤 재설정, O-2 가 지난 뒤 60초 안에 소비 | 거부. 동의 기록과 AS 세션 없음 |
+| P-T19b | 핸드오프 소비 뒤, Grant 발급 전에 재설정 | Grant 와 code 없음 |
+| P-T19c | code 발급 뒤, 교환 전에 재설정 | 교환 거부 |
+| P-T19d | Grant 발급과 재설정을 동시에 실행 | 재설정 뒤에는 어느 순서로도 연결을 쓸 수 없음 |
+| P-T19e | `consentedAt` 이 `mcpRevokedAfter` 와 같음, 1초 뒤(각각) | 같으면 거부, 뒤면 허용 |
+| P-T19f | 재설정 뒤 새 로그인과 새 동의 | 연결 성공 |
+| P-T20 | 재설정 뒤 연결 해제와 백링크 점검(회귀) | DEC-183 의 판정과 같음 |
+| P-T21 | 재설정과 정지, 탈퇴, 자격 회수를 각각 동시에 실행 | 정지·탈퇴·회수의 결과가 유지됨 |
+| P-T22 | 이용 자격이 회수된 계정의 재설정 | 비밀번호는 바뀌나 로그인은 계속 거부 |
+| P-T23 | 로그인 잠금 중 재설정 | 새 비밀번호로 로그인 가능 |
+| P-T24 | 트랜잭션의 각 항목 실패, 감사 쓰기 실패 | 비밀번호, 마커, 코드가 모두 그대로 |
+| P-T25 | 커밋 뒤 응답 유실, refresh 기록 정리 실패, 완료 메일 실패(각각) | 변경 유지. 옛 세션은 계속 거부 |
+| P-T26 | `loginAvailableAfter` 직전과 직후의 로그인 | 직후에는 로그인과 갱신이 정상 |
+| P-T27 | 새 비밀번호가 규칙에 맞지 않음 | 400. 코드 시도 횟수 그대로 |
+| P-T28 | 신규 가입을 닫음 | 재설정은 정상 |
+| P-T29 | 다른 Origin, Origin 없음 | 403. 메일 없음 |
+| P-T30 | 응답, 로그, 감사, 메일 | 금지 항목 없음 |
+| P-T31 | 자격증명 버전이 없는 기존 계정 | 기존 로그인과 재설정 모두 정상 |
+| P-T32 | 실제 메일로 전체 흐름 | 도착 시간을 기록하고 10분 안에 완료 |
+| P-T33 | 특정 계정의 단계만 실패: 요청, 코드 비교 전, 맞는 코드의 저장(각각) | 202, `CODE_INVALID`, 503 |
+| P-T34 | 전체 메일 한도의 80%, 100% | 응답은 같고 운영자에게 알림 |
+| P-T35 | OAuth Lambda 역할로 account-status 의 조건 확인과 쓰기 시도(각각) | 조건 확인은 허용, 쓰기는 거부 |
+| P-T36 | P.6 표의 경로마다 `iat` 이 비교할 마커보다 1초 앞, 같음, 1초 뒤(각각) | 앞과 같음은 401, 뒤는 기존 규칙대로 |
+| P-T37 | 자격만 회수된 계정의 유효한 access 로 연결 해제 | 허용. 연결 동의는 거부 |
+| P-T38 | P.6 표의 경로마다 상태 행 없음, 읽기 실패(각각) | 거부, 503 |
+
+### P.11 알려진 한계와 정해지지 않은 것
+
+- **메일함을 빼앗기면 막지 못한다.** 메일함에 들어갈 수 있는 사람은 비밀번호를 바꿀 수 있고, 완료 메일도 같은 메일함으로 간다. 이 방식의 보호 수준은 메일함의 보호 수준을 넘지 않는다.
+
+- 전체 메일 한도의 값과 메일 서비스의 현재 한도(UNKNOWN)
+- 해제 핸드오프를 만든 직후 재설정하면 그 핸드오프는 만료(최대 60초)까지 남는다. 그 계정의 연결을 끊는 데만 쓸 수 있다
+- 제한 값과 메일 문구의 최종 확정
+- 정지된 이용자에게 보낼 안내
+- 두 갈래(비밀번호와 Google)를 함께 가진 계정. 계정 연결 기능이 생기면 다시 정한다
+
 ## 부록 R. 저장소 전환 규칙 — 이전 이메일 잠금·Finance 이용 자격·세션 (RPL-559, RPL-564)
 
 출처: R.1~R.3 의 방향은 Owner 결정(2026-12-22)이다. 작성 측이 더한 규칙은 항목마다 표시한다. R.4 와 R.5 의 출처는 각 절의 표에 있다.
 
 이 부록은 Aurora 의 기존 계정을 DynamoDB 로 옮길 때 지킬 규칙이다. R.4 와 R.5 는 전환 뒤 새 Finance 가입과 이용의 규칙이다. 발효는 `main` 병합 때다(DEC-179). 에픽 브랜치 안의 작업은 DEC-178 을 따른다. 이 부록은 데이터 이전 실행, 전환(Cutover), 배포를 승인하지 않는다. 열별 매핑은 [매핑 명세](../../architecture/backend-service-foundation/identity-dynamodb-mapping-spec.md)가 정한다.
+
+- **2026-12-23 발효와의 관계.** 부록 M·N·O·P 의 발효 승인(DEC-193)에는 이 부록과 본문의 `[개정 RPL-559 …]` 블록이 들어 있지 않다. 둘은 아직 발효 전이다.
 
 ### R.1 인증 근거 없는 이전 계정의 이메일 잠금
 

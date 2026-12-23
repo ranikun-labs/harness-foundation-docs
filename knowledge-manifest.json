@@ -326,6 +326,72 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "ADR-0026",
+      "type": "adr",
+      "status": "draft",
+      "status_raw": "proposed",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "remaining_valid_scope": [
+        "ADR-0025 §1·§2.1·§2.3·§2.4·§3(나머지 금지 항목)·§4·§5, ADR-0017·ADR-0020의 다른 서비스 schema 소유권, 서비스 간 FK·JOIN 금지, 제품의 Identity 데이터 직접 수정 금지"
+      ],
+      "path": "docs/adr/ADR-0026-serverless-transition-for-core-products.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0027",
+      "type": "adr",
+      "status": "draft",
+      "status_raw": "proposed",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "superseded_scope": [],
+      "remaining_valid_scope": [
+        "ADR-0015 §7.6 Transactional Outbox 비강제 원칙, ADR-0021 Producer Outbox 소유 원칙, ADR-0023 SQS 목표 Provider·DLQ 계약은 그대로 유지"
+      ],
+      "path": "docs/adr/ADR-0027-shared-notification-outbox-and-dynamodb.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0028",
+      "type": "adr",
+      "status": "draft",
+      "status_raw": "proposed",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "superseded_scope": [
+        "ADR-0012 §6, ADR-0017, ADR-0018의 Commerce 구현 유예와 ADR-0013 remaining_valid_scope·§4, ADR-0020 remaining_valid_scope·§12의 Commerce 유예·미승인 상태 중 이 ADR §2의 구현 대상 범위 (Accepted 시)",
+        "ADR-0013의 PostgreSQL 목표 배치 원칙과 ADR-0020 §1·§6.1의 'future product/shared schemas'를 Commerce 1단계(§2 구현 대상) 데이터에 적용하는 부분. 이 범위의 저장소는 DynamoDB다 (Accepted 시)"
+      ],
+      "remaining_valid_scope": [
+        "ADR-0012의 Identity와 Commerce 논리 경계(Product Membership 항목과의 관계는 §3.2), ADR-0017의 서비스 경계와 데이터 소유권은 그대로 유지한다",
+        "ADR-0012·0017·0018의 Commerce 구현 유예와 ADR-0013·0020의 Commerce 미승인 상태는 §2 범위 밖에서 그대로 유지한다. ADR-0013·0020의 Audit 상태는 바꾸지 않는다",
+        "ADR-0013·0020의 데이터 소유권 분리, 서비스 간 직접 접근·FK·JOIN 금지와 다른 서비스의 PostgreSQL 스키마 배치는 그대로 유지한다. 구독·결제 등 §2 밖 Commerce 데이터의 저장소는 이 ADR이 정하지 않는다"
+      ],
+      "path": "docs/adr/ADR-0028-commerce-phase-1-entitlement-and-usage-reservation.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "ADR-0029",
+      "type": "adr",
+      "status": "draft",
+      "status_raw": "proposed",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "superseded_scope": [
+        "ADR-0018 constraints·§1·§7·§10·§11·§12·§15, remaining_valid_scope 둘째 줄, ADR-0017의 단일 프로세스 전제 중 Shared AI와 Identity의 동일 프로세스 실행 부분 (Accepted 시, Shared AI 실행 단위와 회수 실행 단위에 한정). §11은 in-process adapter 전제만, §15는 대체 문구의 same JVM 부분만, §12는 같은 프로세스 전제 부분만 고치고 추출 조건은 유지한다"
+      ],
+      "remaining_valid_scope": [
+        "ADR-0018의 논리 모듈 배치, Gateway 경계, 데이터 소유, 독립 산출물·저장소 추출 조건(§12의 추출 기준)은 그대로 유지한다"
+      ],
+      "path": "docs/adr/ADR-0029-shared-ai-durable-execution-state.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "decision-log",
       "type": "decision",
       "status": "draft",
@@ -334,6 +400,16 @@
       "superseded_by": [],
       "path": "docs/decisions/decision-log.md",
       "id_source": "filename"
+    },
+    {
+      "id": "HIST-REVIEW-LESSONS",
+      "type": "history",
+      "status": "accepted",
+      "owner": "harness",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/history/review-lessons.md",
+      "id_source": "frontmatter"
     }
   ]
 }
