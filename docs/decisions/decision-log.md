@@ -5947,6 +5947,8 @@ affected_docs:
 - oh-my-ai `docs/architecture/remote-harness-model-policy-contract.md` (상충 표시)
 supersedes: []
 superseded_by: []
+partial_superseded_by:
+  - DEC-198 (constraints의 "남은 상충 2건이 정리되기 전에는 기존 비공개 문서 방향을 바꾸지 않는다" 중 oh-my-ai `instructions/harness.md` 문구 1건만. DEC-198이 `main`에서 발효한 때부터 적용하며 그 전에는 이 제약이 모두 유효하다. D1·D2·D7에 대한 제약과 나머지는 유효, 2026-12-23)
 
 ---
 
@@ -11372,9 +11374,9 @@ superseded_by: []
 **Status:** accepted_with_constraints (Owner가 2026-12-23에 방향을 승인했다. `main`에 반영되기 전에는 효력이 없다)
 **Owner / scope:** governance / 공개 저장소에 두는 문서의 공개 기준
 **Decision date:** 2026-12-23
-**Approval source:** Owner 결정 2026-12-23(Main 세션 전달, 아래 원문). 기록 티켓: [Jira RPL-393](https://ranikunlabs.atlassian.net/browse/RPL-393)
-**Document review:** 독립 검수 NOT_RUN(결정 기록 작성 단계)
-관련: DEC-128, DEC-148, DEC-179 (모두 본문 미수정)
+**Approval source:** Owner 결정 2026-12-23(Main 세션 전달, 아래 원문). 기록 티켓: [Jira RPL-393](https://ranikunlabs.atlassian.net/browse/RPL-393). 해석의 확정: 같은 날 Owner가 [PR #200](https://github.com/ranikun-labs/harness-foundation-docs/pull/200)의 해석 6개를 제한 범위 그대로 확정하고 `dev` 병합을 승인했다(Main 세션 전달, RPL-393 코멘트에 기록). `main` 승격 승인은 아니다.
+**Document review:** PR #200에서 독립 검수(r-393-dec, HEAD 7d33434f1993cff66d37ea8c9f6c07a4afa30741) [MERGE_READY](https://github.com/ranikun-labs/harness-foundation-docs/pull/200#issuecomment-7986336186), MINOR 1건(Finance 저장소의 대상 범위를 해석으로 표시하지 않음). 그 뒤의 보정은 이 검수에 포함되지 않으며, 보정 PR에서 따로 확인한다.
+관련: DEC-128, DEC-148, DEC-179 (모두 결정 본문 미수정, DEC-128에는 부분 대체 표기만 추가)
 
 해결할 문제: DEC-128은 일반 로드맵과 기술 설계의 공개를 허용한다. 그러나 일부 지침은 같은 종류의 문서를 통째로 금지한다. 그래서 같은 문서를 두고 저장소마다 다른 판단이 나온다.
 
@@ -11394,19 +11396,19 @@ Owner 원문:
 - 비공개로 둔다: 가격 전략, AI 원가 목표, 매출 계획, 개인 정책, 고객 정보.
 - DEC-128의 다른 비공개 예외(비밀정보·인증정보, 개인정보, 그 밖의 비공개 사업 정보, 제3자 비공개 정보, 외부 공개 금지 정보)는 그대로 유효하다. 위 다섯 가지는 전체 목록이 아니다. AI 원가 목표는 DEC-128에 이름이 없던 항목이며, "가격·매출 등 비공개 사업 정보"에 속한다고 명시한다.
 
-적용 방법(Owner 원문에 없는 운영 해석이다. `main` 병합 때 Owner가 함께 확인한다):
+적용 방법(Owner 원문에 없던 해석이며 2026-12-23 Owner가 제한 범위 그대로 확정했다):
 
 - 한 문서에 섞여 있으면 민감한 부분을 비공개 위치로 분리한다. 판단이 애매하면 비공개로 두고 Owner에게 묻는다.
 - 다른 문서의 "내부 계획 공개 금지" 같은 문구는 바꾸기 전까지 표현과 관계없이 더 엄격한 기존 문구를 그대로 따른다. 문구는 그 문서의 변경 절차로 바꾸며, 그때의 목표 기준이 민감정보 포함 여부다.
 
-DEC-128에 남은 상충 2건의 처리(Owner 원문에 없는 해석이다. `main` 병합 때 Owner가 함께 확인한다):
+DEC-128에 남은 상충 2건의 처리(Owner 원문에 없던 해석이며 2026-12-23 Owner가 제한 범위 그대로 확정했다):
 
 DEC-128은 남은 상충 2건이 모두 정리되기 전에는 oh-my-ai의 기존 비공개 문서 방향을 바꾸지 말라고 한다. 이 결정은 그 제약을 아래 첫째 항목의 문서 문구 1건에 한해 부분 해제한다.
 
 - oh-my-ai `instructions/harness.md`의 내부 계획 문서 금지(부분 해제): 이 결정이 발효하면 DEC-128이 기다리던 Owner 재결정으로 본다. D1·D2·D7을 기다리지 않고 문구를 바꿀 수 있다. 실제 문구는 발효 뒤 oh-my-ai의 별도 PR로 바꾼다.
 - oh-my-ai `docs/architecture/remote-harness-server.md` D1·D2·D7(제약 유지): 이 결정은 다루지 않는다. DEC-128의 제약을 그대로 적용하며 Owner 재결정 대기로 남는다. 문서 문구가 아니라 저장소 공개 여부의 문제이므로 위 항목과 나눠 처리한다.
 
-이 저장소 안의 더 엄격한 조항:
+이 저장소 안의 더 엄격한 조항(Owner 원문에 없던 해석이며 2026-12-23 Owner가 제한 범위 그대로 확정했다):
 
 - `README.md` §26(Public Candidate): 공개 후보도 실제 공개 전에 별도 Review가 필요하다.
 - `README.md` §27(Private): 비공개 V2·V3 우선순위, 핵심 IP 구현 방식, 내부 Risk 평가, 미채택 Product Option 등을 비공개로 둔다.
@@ -11421,9 +11423,11 @@ DEC-128은 남은 상충 2건이 모두 정리되기 전에는 oh-my-ai의 기�
 finance-harness-docs의 기존 문서(Owner 결정 2026-12-23, 기록: [Jira RPL-393 코멘트 12776](https://ranikunlabs.atlassian.net/browse/RPL-393?focusedCommentId=12776)):
 
 - Owner가 finance-harness-docs 저장소와 그 안의 기존 문서의 공개를 허용했다. 그대로 유지한다.
+- 대상 범위: Owner 원문의 "Finance 저장소"는 finance-harness-docs를 뜻한다(Owner 원문에 없던 해석이며 2026-12-23 Owner가 제한 범위 그대로 확정했다).
+- 이 공개 유지 지시는 이 결정의 발효 조건과 무관하게 지금부터 따른다.
 - 비공개 이전, 공개본 제거, 저장소 비공개 전환, Git 이력 수정은 하지 않는다.
 - 일반적인 민감정보 보호 정책은 유지한다.
-- 해석(Owner 원문에 없다. `main` 병합 때 Owner가 함께 확인한다): 이 허용은 이 기준의 완화가 아니다. 다른 저장소나 앞으로 새로 생기는 민감정보에 자동으로 적용되지 않는다.
+- 허용의 한계(Owner 원문에 없던 해석이며 2026-12-23 Owner가 제한 범위 그대로 확정했다): 이 허용은 이 기준의 완화가 아니다. 다른 저장소나 앞으로 새로 생기는 민감정보에 자동으로 적용되지 않는다.
 
 이 결정이 다루지 않는 것:
 
