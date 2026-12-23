@@ -6270,7 +6270,7 @@ Jira: https://ranikunlabs.atlassian.net/browse/RPL-208
 
 ---
 
-## DEC-194 — Jira 버그 생성을 건별 예외 승인 없는 정식 경로로 지원하는 계약 방향을 수락한다 (RPL-225)
+## DEC-195 — Jira 버그 생성을 건별 예외 승인 없는 정식 경로로 지원하는 계약 방향을 수락한다 (RPL-225)
 
 **Status:** accepted_with_constraints (방향 수락. 발효 아님)
 **Owner / scope:** governance / RPL 신규 버그(Bug, TypeId 10012) 생성 계약(Taxonomy §8.3-X)
