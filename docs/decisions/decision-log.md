@@ -10630,6 +10630,67 @@ partial_supersedes:
 
 ---
 
+## DEC-193 — 2026-12-23 Dev AI 인증 계약 A1~A23의 정식 발효일은 main 병합일로 하고, 2026-12-18은 Owner 계약 승인일로 기록한다 (RPL-294, RPL-446)
+
+**Status:** accepted_with_constraints (Owner 2026-12-23 승인). DEC-170의 발효 시점만 부분 대체한다. A1~A23은 아직 정식 발효 전이다. main 승격, PROD 배포, 공개 가입, 운영 인증 활성화의 승인이 아니다.
+**Owner / scope:** Dev AI 인증 계약 A1~A23(DEC-170)의 발효 시점과, 정식 발효 전 DEV에서의 효력
+**Decision date:** 2026-12-23
+**Approval source:** 2026-12-23 Owner 승인(Main 세션 전달). 원문은 아래에 그대로 적는다. Jira 코멘트 링크는 아직 없다.
+Jira: RPL-294 (관련 RPL-446)
+관련: DEC-148, DEC-169, DEC-170, DEC-179
+
+해결할 문제: DEC-170은 계약을 2026-12-18에 발효했다고 적었다. DEC-148과 DEC-179는 main 병합을 발효 시점으로 정한다. 계약은 아직 main에 없어서, 같은 계약이 문서에 따라 발효됨과 발효 전으로 다르게 읽혔다.
+
+Owner 원문:
+
+> DEC-170의 A1~A23 내용 승인은 유지한다.
+
+> 2026-12-18은 Owner 계약 승인일로 기록한다.
+
+> 정식 발효일은 해당 계약의 실제 main 병합일로 한다.
+
+> 12월 18일부터 정식 발효 전까지 승인된 범위의 DEV 구현·시험 근거로 인정한다.
+
+> 기존 DEC-170을 수정하지 않고 새 결정으로 발효 시점만 부분 대체한다.
+
+> 계약 본문, 승인 묶음, 로드맵, 계약 목록의 상태 표현을 일치시킨다.
+
+> 기존 DEV 작업 중 실제 의존 범위와 운영 반영 여부를 확인한다. 과거 위반이나 PROD 적용을 포괄적으로 추인하지 않는다.
+
+> 소급 발효하지 않는다. 이 결정은 main 승격, PROD 배포, 공개 가입, 운영 인증 활성화를 승인하는 것이 아니다.
+
+결정:
+
+- A1~A23의 내용 승인과 DEC-170의 조건은 그대로 유효하다.
+- 2026-12-18은 Owner 계약 승인일이다. 정식 발효일이 아니다.
+- 정식 발효일은 이 계약이 실제로 main에 병합된 날이다. 아직 정해지지 않았다. 소급하지 않는다.
+- 2026-12-18부터 정식 발효 전까지 A1~A23은 승인된 범위의 DEV 구현·시험 근거로만 쓴다.
+
+문서 읽는 법 (작성 측 정리, Owner 원문이 아니다):
+
+- 계약과 승인 묶음에 남은 `발효(DEC-170, 2026-12-18)` 표기는 "Owner 승인(2026-12-18), 정식 발효 전"으로 읽는다. 블록마다 고치지 않고 계약 머리의 "발효 상태" 항목 한 곳에서 이 규칙을 정한다.
+- DEV 근거 인정은 A1~A23에만 적용한다. DEC-182·183·184 같은 뒤의 개정과 부록 L은 각자의 결정을 따른다.
+- 이 인정은 개별 작업의 병합·배포·활성화 승인이나 검수를 대신하지 않는다.
+
+발효일 기록 절차 (작성 측 정리):
+
+- 별도로 승인된 main 승격에서 이 계약이 병합되면, GitHub의 실제 병합 시각을 확인해 후속 기록 PR로 계약 머리, 승인 묶음, 계약 목록, 로드맵에 적는다. 그 전에는 예상 날짜를 적지 않는다.
+
+별도 확인:
+
+- 2026-12-18 이후 A1~A23에 의존한 DEV 작업의 실제 범위와 운영 반영 여부는 별도 확인한다. 이 기록은 그 결과를 단정하지 않는다.
+
+DEC-170과의 관계 (부분 대체):
+
+- 대체: 제목과 Status, 결정 첫 항목이 정한 발효 시점(2026-12-18)만.
+- 유지: 내용 승인, 발효 대상 내용 SHA, 조건, 결정하지 않은 것. DEC-170 본문은 고치지 않는다.
+
+affected_docs: [docs/decisions/decision-log.md, docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/contracts/backend-service-foundation/devai-v01-activation-bundle.md, docs/contracts/backend-service-foundation/README.md, docs/architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md]
+partial_supersedes:
+  - DEC-170 (발효 시점만. A1~A23의 내용 승인과 조건은 유효)
+
+---
+
 ## DEC-번호 미정(RPL-450) — 2026-12-19 IP 단위 요청 제한 카운터는 Redis 가 아니라 DynamoDB identity 테이블에 둔다 (RPL-450)
 
 **Status:** 제안 (Main 기술 판단 2026-12-19, Owner 확인 전). 계약 발효·구현 승인·운영 반영이 아니다.
