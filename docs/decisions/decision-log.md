@@ -10568,7 +10568,7 @@ partial_supersedes:
 **Status:** accepted_with_constraints (우선순위와 전환 원칙, Owner 2026-12-23 결정). 발효는 main 병합 때다(DEC-179). 구현 완료나 실행 승인이 아니다. AWS Apply, DB Cutover, 데이터 삭제, Aurora 제거는 승인하지 않았다.
 **Owner / scope:** Finance·Carelog 저장소 전환의 시점과 원칙, Carelog 계정 표의 최종 제거 범위
 **Decision date:** 2026-12-23
-**Approval source:** 2026-12-23 Owner 결정(Main 세션 전달). 우선순위 결정의 원문은 [RPL-566](https://ranikunlabs.atlassian.net/browse/RPL-566) (전 서비스 서버리스 전환)에 둔다. 아래 전환 원칙과 실행 승인 문장은 전달받은 원문 그대로다.
+**Approval source:** 2026-12-23 Owner 결정(Main 세션 전달). 원문: [RPL-566 코멘트 12587](https://ranikunlabs.atlassian.net/browse/RPL-566?focusedCommentId=12587) (전 서비스 서버리스 전환). 우선순위 결정은 요지만 적는다. 아래 전환 원칙과 실행 승인 문장은 전달받은 원문 그대로다.
 Jira: RPL-566
 관련: DEC-151, DEC-171, DEC-178, DEC-179, DEC-186, DEC-188, ADR-0026, ADR-0027
 
@@ -10616,6 +10616,7 @@ DEC-188과의 관계 (부분 대체):
 
 - 실제 전환일과 Aurora 제거 일정.
 - Aurora 최종 제거 조건 6개의 확정.
+- 에픽 → dev 병합 시점(DEC-178)을 앞당길지. 이 결정으로 자동으로 바뀌지 않는다.
 
 세부 기준: [출시 전 전환 기준](../architecture/backend-service-foundation/serverless-platform-and-backend-foundation.md) §3.11
 
