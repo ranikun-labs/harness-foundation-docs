@@ -20,9 +20,9 @@
 | b. DynamoDB Streams 실패 복구(주력) | Streams는 Relay를 깨우는 신호. 놓친 건은 공통 모듈의 due 색인을 10분 주기로 보정해 회수 | §4 |
 | c. DynamoDB 접근 패턴(주력) | 테이블 2개, sparse GSI 2개, 조건부 쓰기. 예약은 정본 항목과 due 포인터를 분리 | §5 |
 | d. Consumer 멱등성과 ACK | 검증 실패는 ACK하지 않고 DLQ로 보낸다. 성공 기록은 한 트랜잭션 뒤 ACK | §6 |
-| e. Lease·재시도·불확실 결과 | 외부 호출 전 `sending` 기록. 만료된 `sending`은 이메일 재발송 없이 unknown_outcome(결정 2 추천안 기준, 미확정). 조회 실패는 retry_wait | §7 |
+| e. Lease·재시도·불확실 결과 | 외부 호출 전 `sending` 기록. 응답을 받지 못한 `sending`(이메일·Web Push 공통)은 재발송 없이 unknown_outcome(결정 2 추천안 기준, 미확정). 누락은 In-App 설정이 켜진 경우 Inbox가 보완한다. 조회 실패는 retry_wait | §7 |
 | f. 예약 발화·변경·취소 | 정본 META를 강한 일관성으로 읽어 판단. 발화는 한 트랜잭션. 중복 생성 없음. 누락 없음은 보장하지 않음(최대 1분 지연 재시도) | §8 |
-| g. 발송 직전 재검증 | 계정 상태는 Identity `account_status` 정본을 발송 직전에 읽는다(선행: 계약 개정·IAM). 이메일 주소는 결정 12. 계정 정본 복제 없음(DEC-093) | §9 |
+| g. 발송 직전 재검증 | 계정 상태와 이메일 주소는 Identity의 서비스 인증 조회 경로 하나로 발송 직전에 얻는다(결정 12 (나)와 같은 경로, 미확정). 발송 경로에 Identity 가용성과 호출 비용이 들어온다. 계정 정본 복제 없음(DEC-093) | §9 |
 | h. Envelope 명명 | 정본 snake_case envelope. 입력 camelCase 필드는 payload로 옮긴다 | §10 |
 | i. DLQ 런북·관측·큐 수 | 환경별 수신 큐 1 + DLQ 1. 보존은 수신 4일, DLQ 14일 | §11 |
 | j. 비용 | 주력 경로는 VPC 고정비가 없다. 전환기 Relay의 VPC 비용은 §3.9. 단가는 재확인 전 추정 | §12 |
@@ -57,7 +57,7 @@
 | Inbox | 사용자 앱 안의 알림 목록 항목 |
 | Dispatch | Intent 한 건을 채널 한 곳으로 보내는 작업 단위. 상태와 lease를 가진다 |
 | Schedule | 미래 시각에 Intent를 만들 예약. 정본 항목과 due 포인터로 나뉜다 |
-| 참조 조회 | 계정 정본을 복제하지 않는다. 발송 직전에 원천(`account_status` 정본 읽기 또는 결정 12 조회 경로)을 확인하고 값을 저장하지 않는다(§9.1) |
+| 참조 조회 | 계정 정본을 복제하지 않는다. 발송 직전에 Identity 조회 경로(결정 12 (나))로 원천을 확인하고 값을 저장하지 않는다(§9.1) |
 | Tombstone | 취소된 예약의 종결 기록. 늦게 도착한 생성 이벤트를 막는 데 쓴다 |
 
 ## 2. 구성과 데이터 흐름
@@ -70,7 +70,7 @@
         |-- 보정 경로(주력 DynamoDB, §4.3): 독립 10분 주기 runOnce
         |-- 보정 경로(전환기 PostgreSQL, §3): 깨어 있을 때 보정 + 3시간 강제 보정
         v
-[SQS Standard: notification-intake-<env>] --(redrive)--> [DLQ: notification-intake-dlq-<env>]
+[SQS Standard: <env>-notification-intake] --(redrive)--> [DLQ: <env>-notification-intake-dlq]
         |
         v
 [Consumer Lambda]
@@ -247,8 +247,9 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 - 샤드 수는 환경별 Outbox 테이블마다 값 하나다. 기록하는 앱, Relay, 측정 함수, 운영자 재처리가 모두 같은 설정값을 쓴다. 값이 다르면 일부 샤드를 아무도 읽지 않아, 그 이벤트는 발행되지 않고 미발행 나이 알람에도 잡히지 않는다.
 - 샤드 수 변경은 설정 변경이 아니라 이주 작업이다. 이미 기록된 항목의 색인 키가 옛 샤드 수로 정해져 있기 때문이다. 이주 절차는 변경이 필요할 때 따로 정한다.
 - 유예 시간은 두지 않는다. Streams 실행과 보정이 겹쳐도 임대가 한쪽에만 주어진다.
-- 색인은 최종 일관성이다. Streams가 깨운 실행이 방금 쓴 항목을 못 볼 수 있다. 그 항목은 다음 신호나 보정이 회수하므로 최대 약 10분 늦을 수 있다.
+- 색인은 최종 일관성이다. Streams가 깨운 실행이 방금 쓴 항목을 못 볼 수 있다. 그 항목은 다음 신호나 보정이 회수하므로 최대 약 10분 늦을 수 있다. 이 10분은 막힌 항목이 없을 때만 성립한다(재개 위치 항목 참고).
 - `runOnce` 한 번은 정한 건수(`limit`)까지만 처리한다. 남은 건은 다음 신호나 보정이 이어 처리한다. `limit`은 Streams 배치 크기 이상으로 둔다.
+- 재개 위치는 어댑터 인스턴스 메모리에만 있다(샤드당 하나, 정합성에 쓰지 않는다). 실행마다 새 어댑터를 만드는 Lambda에서는 재개 위치가 실행 사이에 남지 않는다. 그러면 샤드 앞쪽에 막힌 항목이 많을 때 같은 샤드의 정상 건이 여러 실행 동안 밀릴 수 있다. 측정(foundation-outbox README, 검증 범위): 샤드 9·상한 10·샤드마다 막힌 항목 240건이면 새 어댑터 실행 3회 모두 발행 0건이고 `stalled()`가 true다. 같은 상황에서 어댑터를 유지하면 두 번째 실행에 나간다. 막힌 항목이 199건이면 새 어댑터 한 실행에 전부 나간다. 재개 위치를 저장소에 남기는 방식은 스키마·권한 변경이 필요해 이번 설계에 넣지 않았다(§17).
 - 재시도 대기 시간이 지나도 다음 신호나 보정이 와야 집힌다. 실제 재시도 간격은 설정값보다 최대 약 10분 길다.
 - 샤드 수를 10으로 두면 조회 페이지 상한(`maxPagesPerClaim`)은 11 이상이어야 한다. 모듈 기본값 10으로는 생성자가 거부해 기동하지 못한다. 11은 최솟값이며, 올릴 때는 claim 한 번의 시간이 임대 시간보다 충분히 짧은지 다시 계산한다.
 
@@ -258,9 +259,9 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 |---|---|
 | Relay Lambda 일시 오류 | Streams 재시도 후 보정이 회수 |
 | 24시간 넘게 Relay 중단 | Streams 신호는 사라지지만 항목이 색인에 남아 있어 보정이 회수 |
-| 특정 항목만 계속 실패 | RETRY_WAIT를 거쳐 시도 한도에서 DEAD. 운영자가 원인을 고친 뒤 `requeueDead`로 재처리 |
+| 특정 항목만 계속 실패 | RETRY_WAIT를 거쳐 시도 한도에서 DEAD. 운영자가 원인을 고친 뒤 `requeueDead`로 재처리. 재처리 전에 처리 이력을 확인한다. DEAD 건은 발행기가 실패로 돌려준 건이라 실제로는 큐에 도착했을 수 있다. 처리 기록 보존 기간(16일, §6.3)이 지난 뒤에는 Intent 고유 키 방어에만 의존한다 |
 | 손상된 항목 | 모듈이 격리해 뒤 항목을 막지 않는다. 격리된 이벤트는 스스로 발행되지 않으므로 격리 건수 알람(§11.3)으로 찾고, 고친 뒤 `releaseQuarantined`로 되돌린다. 되돌린 직후 Relay를 한 번 실행한다. 옛 `due_at`이 그대로 살아나므로, 바로 발행하지 않으면 미발행 나이 알람이 울린다 |
-| 막힌 항목이 많아 발행이 멈춤 | §11.3 정체 알람으로 확인 |
+| 막힌 항목이 많아 발행이 멈춤 | §11.3 정체 알람(`stalled()`)으로 확인. 새 어댑터 실행에서는 샤드 앞쪽 막힌 항목 때문에 같은 샤드의 정상 건이 여러 실행 동안 밀린다(§4.3) |
 | Relay가 매번 예외로 끝나거나 한 샤드만 막힘 | 실행 요약이 없거나 다른 샤드의 발행에 가려진다. §11.3 미발행 나이 알람으로 확인 |
 | 발행 후 완료 표시 실패 | 중복 발행 가능. Consumer 멱등성으로 흡수 |
 
@@ -277,7 +278,7 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 - 결정적 event ID: Outbox 행을 만들 때 `event_id`를 생성하고, 재발행 때 바꾸지 않는다(정본 envelope §6).
 - TTL 삭제는 지연될 수 있으므로 TTL로 발행 여부를 판단하지 않는다.
 
-### 4.7 공통 Outbox 모듈 현황 (2026-12-22, platform-services dev `5db629b` 확인)
+### 4.7 공통 Outbox 모듈 현황 (2026-12-23, platform-services dev `537dca29138be932774a9ca2a23ff71b50c2278b` 확인)
 
 `platform-core/foundation-outbox`(RPL-599, PR #128·#129·#131·#133·#135·#140·#142)가 dev에 병합돼 있다. 라이브러리이며 아직 어떤 앱도 쓰지 않는다.
 
@@ -285,6 +286,7 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 |---|---|
 | 있음 | 기록·Relay Port, DynamoDB Adapter, 기준 구현용 InMemory Adapter(운영용 아님), 모든 Adapter가 통과해야 하는 공통 계약 시험 |
 | 있음 | Relay 실행기 `OutboxRelayRunner.runOnce(limit, relayId)`. 호출할 때만 한 번 돈다. 스스로 주기 실행하지 않는다 |
+| 있음 | 정체 신호: 실행 요약의 `deadlineReached`, `emptyClaimLimitReached`, `stalled()`(platform-services PR #148, 커밋 `088dbe9ecf4b67c45c9424c4a981c484a051e8e5`, dev 병합 확인) |
 | 있음 | DEAD 조회(`listDead`)와 명시 재처리(`requeueDead`). 자동 재처리는 없다 |
 | 있음 | 손상 항목 격리와 복구(DynamoDB Adapter). §6.3의 Consumer Quarantine과 다른 기능이다 |
 | 없음 | PostgreSQL Adapter, SQS 발행 구현, Consumer, 앱 연결, Streams 연결, 주기 실행, 테이블·색인 생성, 발행 완료 항목 TTL |
@@ -320,9 +322,9 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 
 PostgreSQL Adapter는 전환기 경로(§3)를 실제로 쓸 때만 필요하다. SQS 발행은 모듈의 `OutboxPublisher`를 구현하는 일이며 모듈 확장이 아니다.
 
-#### 정체 신호 (병합 전)
+#### 정체 신호 (dev 병합 확인)
 
-platform-services PR #148(HEAD `2a97ed574167c3f165fea82d2b64e78da02316a2`)은 실행 요약에 `emptyClaimLimitReached`와 `stalled()`를 더한다. 2026-12-22 기준 병합 전이므로 dev에는 없다. `stalled()`는 조회 한도를 다 쓰고도 한 건도 발행하지 못했다는 뜻으로, 할 일이 없는 상태와 구분된다. 병합되면 §11.3 정체 알람의 원천으로 쓴다. 지표 전송은 Relay를 실행하는 쪽(RPL-579)이 만든다.
+platform-services PR #148(커밋 `088dbe9ecf4b67c45c9424c4a981c484a051e8e5`)이 dev(`537dca2`)에 병합돼 있다. 실행 요약에 `deadlineReached`, `emptyClaimLimitReached`, `stalled()`가 있다. `stalled()`는 조회 한도를 다 쓰고도 한 건도 발행하지 못했다는 뜻으로, 할 일이 없는 상태와 구분된다. §11.3 정체 알람의 원천으로 쓴다. 지표 전송은 Relay를 실행하는 쪽(RPL-579)이 만든다.
 
 ## 5. (c) DynamoDB 접근 패턴, 테이블, GSI, 조건부 쓰기 (주력 경로)
 
@@ -372,7 +374,7 @@ GSI1 `unread-by-user` (sparse, core):
 - `dest_hash`: 이메일은 `HMAC-SHA256(KMS 키, account_id)`로 만든다. 주소를 저장하지 않으므로 해시에서 주소를 얻을 수 없다. Web Push는 `SHA-256(endpoint)`다.
 - GSI1 `dispatch-due` (sparse, pipeline): `status`가 `pending`, `retry_wait`, `leased`, `sending`일 때만 `gsi1_pk = DUE#<shard>`, `gsi1_sk = <next_at>#<dispatch_key>`. `shard = hash(dispatch_key) mod 10`. `sending`이 포함된 이유는 만료된 `sending`을 찾기 위해서다(§7.2).
 - 예약 포인터 샤드는 `SCHEDDUE#<shard>`(0~9)로 나눈다. 샤드마다 `sk < now#` 범위로 조회한다.
-- 포인터 TTL은 `fire_at + 30일`이다. 정리 목적뿐이며 TTL 삭제는 지연되므로 발화 판단에 쓰지 않는다. 정본 TTL은 종결 뒤 400일이다.
+- 포인터 TTL은 `fire_at + 30일`이다. 정리 목적뿐이며 TTL 삭제는 지연되므로 발화 판단에 쓰지 않는다. 정본 TTL은 종결 뒤 400일이다(O-10 결정 전 미확정, §19).
 
 ### 5.4 예약 정본과 포인터의 규칙
 
@@ -423,7 +425,7 @@ GSI1 `unread-by-user` (sparse, core):
    d. Dispatch 생성(채널별, 조건부)
 5. 4가 ConditionalCheckFailed면 원인 분기:
    - ProcessedEvent 존재 + payload_hash 동일: 중복. 성공으로 보고 ACK
-   - ProcessedEvent 존재 + payload_hash 다름: 무결성 위반. Quarantine 항목(§6.3)을 남기고 ACK
+   - ProcessedEvent 존재 + payload_hash 다름: 무결성 위반. Quarantine 항목(§6.3)을 남기고 ACK. ACK 뒤에는 SQS에도 본문이 남지 않는다(§6.3, §17)
    - Intent만 존재: 같은 사실의 다른 event_id. 중복으로 보고, ProcessedEvent를 단독 조건부 기록(멱등)한 뒤 ACK
 6. 성공 시 ACK(SQS DeleteMessage)
 ```
@@ -438,7 +440,7 @@ GSI1 `unread-by-user` (sparse, core):
 
 ### 6.3 Quarantine과 ProcessedEvent 보존
 
-- Quarantine(무결성 위반)은 `QUAR#event_id` 항목에 reason_code, payload_hash, 원천 메타데이터(producer, event_type, occurred_at)를 남긴다. 본문은 저장하지 않는다. TTL 90일.
+- Quarantine(무결성 위반)은 `QUAR#event_id` 항목에 reason_code, payload_hash, 원천 메타데이터(producer, event_type, occurred_at)를 남긴다. 본문은 저장하지 않는다. TTL 90일. 원본 대조는 Producer Outbox 원본과 해시 비교로만 한다(§11.2). ADR-0023 §4와의 차이는 §17에 적는다.
 - ProcessedEvent TTL은 16일이다. 근거: 수신 큐 보존 4일, DLQ 보존 14일, DLQ 재처리 여유 2일. DLQ에서 재처리된 메시지도 중복 판단이 가능해야 하므로 DLQ 보존 기간을 기준으로 한다.
 - TTL 이후에 같은 `event_id`가 오면 중복 판단은 Intent 고유 키(scoped_business_key)가 2차로 막는다.
 
@@ -485,14 +487,14 @@ leased  -- 조회 실패(Identity 경로 불가·권한·시간 초과) --> retr
 sending -- 응답 성공 --> provider_accepted
 sending -- 4xx 확정 실패 --> permanent_failure
 sending -- 일시 실패(응답 확인) --> retry_wait
-sending -- 응답 없음·시간 초과(이메일) --> unknown_outcome   (재발송 없음, 결정 2 추천안 기준·미확정)
-sending -- 응답 없음(Web Push) --> lease 만료 뒤 §7.2 보정 (attempt < 5: retry_wait, attempt >= 5: dead)
+sending -- 응답 없음·시간 초과(이메일, Web Push) --> unknown_outcome   (재발송 없음. 결정 2 추천안 기준·미확정. Web Push에도 같은 규칙을 적용한 제안 기본값)
 leased  -- lease 만료, attempt >= 5 --> dead   (외부 호출 없이 종료, §7.2)
 suppressed: 발송 직전 재검증 실패(계정 비활성, 수신 설정 꺼짐, 억제 목록, 예약 상태 불일치 등)
 dead: 최대 시도 또는 재시도 기간 초과
 ```
 
 - 상태 `sending`과 `unknown_outcome`은 입력 명세에 없던 상태다(Drift D17).
+- `unknown_outcome`은 종료 상태다. 자동으로 재발송하거나 재처리하지 않는다. 확인 경로는 §7.4를 본다.
 - 모든 채널의 시도 횟수 한도는 5회다. claim마다 `attempt`를 올린다.
 - `dead`는 종료 상태다. due 인덱스에서 빠지고 claim 대상이 아니며, 자동으로 다시 처리하지 않는다. 운영자가 `dead`를 되돌리는 절차는 v1에 없다. 필요하면 이 문서를 먼저 고친다.
 - `retry_wait`는 대기 상태다. `next_at`이 지나면 §7.2 claim이 바로 `leased`로 바꾼다. `pending`은 Dispatch 생성 직후의 첫 상태뿐이다.
@@ -510,7 +512,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 - `pending`·`retry_wait`인데 `attempt >= 5`이고 `next_at <= now`이면 보정 루틴이 `dead`로 바꾼다(조건 `status IN (pending, retry_wait) AND fence = :old_fence AND attempt >= 5 AND next_at <= :now`). 정상 경로에서는 생기지 않지만, 생기면 claim 조건에 맞지 않아 due 인덱스에 영구히 남기 때문이다.
 - 만료된 `sending`은 claim 조건에 없다. 보정 루틴이 due 인덱스의 `sending` 항목을 조건부로 바꾼다.
   - 이메일: `unknown_outcome`(조건 `status = sending AND fence = :old_fence`). 재발송하지 않는다(결정 2 추천안 기준, 미확정).
-  - Web Push: `attempt < 5`이면 `retry_wait`, `attempt >= 5`이면 `dead`(쓰기 조건은 이메일과 같다). 정상 경로에서는 5를 넘지 않지만, 결함이나 수동 수정으로 넘은 값도 `dead`로 끝내 `sending`에 남지 않게 한다. `Topic` 헤더로 제공자가 중복을 흡수한다.
+  - Web Push: 이메일과 같다. `unknown_outcome`(조건 `status = sending AND fence = :old_fence`)이며 재발송하지 않는다. 응답을 받지 못한 발송을 다시 보내면 중복 알림이 생길 수 있으므로, 시도 횟수와 무관하게 이 규칙을 쓴다. 제공자가 중복을 흡수한다고 가정하지 않는다(§7.4).
 - 완료 기록: 조건 `fence = :my_fence`. 실패하면 다른 실행이 인수했으므로 결과를 버린다.
 - fencing은 우리 DB 상태만 보호한다. 제공자 쪽 중복은 막지 못한다. 그래서 `sending`을 외부 호출 직전에 기록하는 순서가 핵심이다.
 - lease 60초는 발송 제한 시간 10초와 함수 제한 시간 30초보다 길다.
@@ -526,7 +528,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | Web Push 404, 410 | 구독 소멸 | permanent_failure + 구독 inactive |
 | Web Push 5xx | 일시 | 백오프 재시도. 5회 한도 |
 | 응답 없음(이메일) | 불확실 | unknown_outcome, 재발송 없음(§7.4, 결정 2 추천안 기준, 미확정) |
-| 응답 없음(Web Push) | 불확실 | §7.2 만료 인수: attempt < 5면 retry_wait, 5 이상이면 dead. 자동 재처리 없음 |
+| 응답 없음(Web Push) | 불확실 | unknown_outcome, 재발송 없음(이메일과 같은 규칙, §7.4). 누락은 In-App Inbox가 보완한다(설정이 켜진 경우) |
 
 - 조회 실패를 suppressed로 바꾸지 않는다. 서버가 꺼져 있을 때 알림이 영구히 사라지는 것을 막기 위함이다. 72시간 뒤 dead는 알람으로 확인한다(§11.3).
 
@@ -534,14 +536,14 @@ dead: 최대 시도 또는 재시도 기간 초과
 
 | 항목 | 선택 A: 재발송 금지(추천) | 선택 B: 불명 건 재발송 |
 |---|---|---|
-| 보장하는 것 | 같은 Dispatch의 이메일이 두 번 나가지 않는다 | 제공자가 받지 않았을 때 알림이 나간다 |
-| 포기하는 것 | 실제로는 나갔는데 결과를 못 받은 이메일이 누락으로 보일 수 있다 | 실제로 나간 이메일이 한 번 더 나갈 수 있다 |
-| 사용자 영향 | 누락은 Inbox에서 보완된다(같은 Intent) | 중복은 사용자가 바로 보고 되돌릴 수 없다 |
-| 운영 조정 방법 | unknown_outcome 건을 SES 결과 수신(§11.5)으로 확인하고, 확인되지 않은 건만 운영자가 수동 판단한다. 일일 검토 | 중복 신고를 받은 뒤에야 알 수 있다 |
-| 전제 | SES 결과 수신 경로가 있어야 조정이 가능하다(결정 11) | 없음 |
+| 보장하는 것 | 같은 Dispatch의 이메일·Web Push가 응답 불명 상태에서 두 번 나가지 않는다 | 제공자가 받지 않았을 때 알림이 나간다 |
+| 포기하는 것 | 실제로는 나갔는데 결과를 못 받은 이메일·Web Push가 누락으로 보일 수 있다 | 실제로 나간 알림이 한 번 더 나갈 수 있다 |
+| 사용자 영향 | 누락은 In-App 설정이 켜진 경우 Inbox에서 보완된다(같은 Intent). 이메일만 켜진 설정이면 보완되지 않는다 | 중복은 사용자가 바로 보고 되돌릴 수 없다 |
+| 운영 조정 방법 | 이메일: unknown_outcome 건을 SES 결과 수신(§11.5)으로 확인하고, 확인되지 않은 건만 운영자가 수동 판단한다. 일일 검토. Web Push: 제공자 결과 수신 경로가 없어 도달을 확인할 수 없다. 누락으로 남는다 | 중복 신고를 받은 뒤에야 알 수 있다 |
+| 전제 | 이메일 조정은 SES 결과 수신 경로가 있어야 가능하다(결정 11). Web Push에는 대응 경로가 없다 | 없음 |
 
-- 추천: 선택 A. 이메일 중복은 계정 관련 알림에서 신뢰 사고가 되기 때문이다.
-- Web Push는 `Topic` 헤더(최대 32자 URL-safe, 같은 값이면 제공자가 대기 메시지를 대체)를 `dispatch_key` 해시로 설정한다. 불명 건 재시도도 채널 한도 5회 안에서 허용한다(§7.2). 웹 알림 `tag`를 함께 써서 화면 중복도 막는다.
+- 추천: 선택 A. 중복 알림은 계정 관련 알림에서 신뢰 사고가 되기 때문이다. 이 규칙을 Web Push에도 적용한다(결정 2 추천안의 확장, 미확정).
+- Web Push의 `Topic` 헤더(최대 32자 URL-safe)는 `dispatch_key` 해시로 설정한다. 같은 값이면 제공자가 대기 메시지를 대체하기를 기대할 뿐이며, 이것으로 중복이 막힌다고 보지 않는다. 대체 동작은 확인하지 못했다(NOT_RUN). 웹 알림 `tag`는 화면 중복을 줄이는 수단이며 보장하지 않는다.
 - SES 송신 API가 호출자 지정 멱등 토큰을 받는지는 확인하지 못했다(NOT_RUN). 받는다면 이 표를 다시 본다.
 
 ### 7.5 숨은 비용
@@ -604,7 +606,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 보장하지 않는다(누락 가능 시나리오):
 - 발화 트랜잭션이 계속 실패하면(조절 오류 등) 발화가 지연된다. 재시도 기간 동안 알람한다(§11.3).
 - 재검증 뒤 외부 호출 전 수 초 사이에 취소가 들어오면 발송된다.
-- 외부 호출 뒤 응답이 불명이면 이메일은 누락으로 보일 수 있다(§7.4 선택 A, 결정 2 추천안 기준, 미확정).
+- 외부 호출 뒤 응답이 불명이면 이메일과 Web Push는 재발송하지 않으므로 누락으로 보일 수 있다(§7.4 선택 A, 결정 2 추천안 기준, 미확정). In-App 설정이 켜진 경우 Inbox가 보완한다.
 - 예약 시각부터 발송까지 지연은 발화 1분 + 발송 1분 + SES 지연이다.
 - 취소·변경 이벤트의 발행이 늦으면 그 사이 발화하는 예약에는 제때 반영되지 않는다. Streams 신호를 놓친 이벤트는 정상 상태에서도 최대 약 10분 늦을 수 있다(§4.3). 발행 재시도나 Relay 장애가 겹치면 더 늦는다. 늦게 온 취소는 아직 대기 중인 발송만 막고, 늦게 온 변경은 거부된다.
 - exactly-once를 주장하지 않는다.
@@ -623,14 +625,14 @@ dead: 최대 시도 또는 재시도 기간 초과
 
 발송 직전 Dispatch Worker는 다음을 확인한다. 판단할 수 없으면 발송하지 않는다.
 
-- 계정 상태: `account_status`는 정본 자체다(platform-v2-auth-contract §3.2, DEC-170). 발송 직전에 강한 일관성 읽기로만 읽고, Notification에 값을 복제하지 않는다. 연락처 사본 금지는 DEC-093을 이렇게 읽은 해석이며 확인이 필요하다. 이 읽기 주체는 Notification이 새로 된다. 계약 개정과 IAM 읽기 권한이 선행 의존이다(D25).
+- 계정 상태: 정본은 Identity다(platform-v2-auth-contract §3.2, DEC-170). 발송 직전에 Identity의 서비스 인증 조회 경로 하나로 읽고(결정 12 (나)와 같은 경로, 미확정), Notification에 값을 복제하지 않는다. 연락처 사본 금지는 DEC-093을 이렇게 읽은 해석이며 확인이 필요하다. 조회의 최신성(강한 일관성 여부)은 Identity 계약에서 정한다. 이 조회 주체는 Notification이 새로 된다. 계약 개정과 서비스 인증 키 권한이 선행 의존이다(D25). 다른 테이블(`account_status`)을 직접 읽는 IAM 권한은 채택하지 않는 대안이다.
 - 이메일 주소: 결정 12의 경로로 조회한다. 주소는 저장하지 않고 발송 호출 안에서만 쓴다.
 
 | 확인 | 근거 | 실패·불일치 시 |
 |---|---|---|
 | Intent 만료 전 | `expires_at` | suppressed |
 | 수신 설정 켜짐 | Preference | suppressed |
-| 계정 활성 | `account_status` 정본 읽기 | 비활성 → suppressed. 조회 실패 또는 행 없음 → retry_wait. 행 없음은 키·읽기 경로 오류와 구분할 수 없어 suppressed로 보내지 않는다. 72시간이 지나도 행이 없으면 dead이고 알람이다 |
+| 계정 활성 | Identity 서비스 인증 조회(결정 12 (나)) | 비활성 → suppressed. 조회 실패 → retry_wait. 계정 없음 응답의 처리는 "없음과 비활성을 같은 응답으로 돌려준다"는 결정 12 조건과 맞지 않으므로 미정이다(§19 O-13). 확정 전에는 retry_wait로 둔다. 72시간이 지나도 확정되지 않으면 dead이고 알람이다 |
 | 이메일 주소 해석(이메일 채널) | 결정 12 경로 | 조회 실패 → retry_wait. 이메일 없음 → suppressed |
 | 세션 유효(Push) | `SESS#<id>/STATE` | revoked → 구독 inactive + suppressed |
 | 구독 활성(Push) | `PUSH#` status | inactive → suppressed |
@@ -674,7 +676,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 
 ### 9.5 숨은 비용
 
-- 재검증이 Identity 조회에 의존한다. Identity 가용성과 조회 지연이 발송 경로에 들어온다. 조회 실패율을 관측한다(§11.3).
+- 재검증이 Identity 조회에 의존한다. Identity 가용성과 조회 지연이 발송 경로에 들어온다. 조회 실패율을 관측한다(§11.3). 결정 12가 확정되지 않았으므로 이 가용성·호출 비용 영향은 추정이다(§12).
 
 ## 10. (h) 이벤트 Envelope 명명 차이 해소
 
@@ -719,9 +721,9 @@ dead: 최대 시도 또는 재시도 기간 초과
 
 ### 11.1 큐 구성과 보존
 
-- 환경별 수신 큐 1개(`notification-intake-<env>`) + DLQ 1개(`notification-intake-dlq-<env>`).
+- 환경별 수신 큐 1개(`<env>-notification-intake`) + DLQ 1개(`<env>-notification-intake-dlq`). ADR-0023 §7 규칙 `<environment>-<service>-<purpose>[-dlq]`을 따른다. 정확한 이름은 Use Case 계약이다.
 - 카테고리별 큐와 채널별 큐는 만들지 않는다.
-- 수신 큐 보존 4일, DLQ 보존 14일. ADR-0023 §5가 DLQ를 Source보다 길게 두라고 했으므로 이 값을 쓴다(Drift D20).
+- 수신 큐 보존 4일, DLQ 보존 14일. ADR-0023 §5는 DLQ 보존을 Source보다 길게 검토하라고 권고한다. 그 검토 권고에 따라 이 값을 쓴다(Drift D20).
 - Standard 큐이므로 순서는 보장하지 않는다. 예약 순서는 §6.5가 맡는다.
 - 큐·테이블·IAM 생성은 운영 세션(platform-infra) 요청으로 분리한다. 이 문서는 생성을 승인하지 않는다.
 
@@ -731,12 +733,12 @@ dead: 최대 시도 또는 재시도 기간 초과
 2. 원인 분류: 검증 실패, 미지원 타입·스키마, 무결성 위반(Quarantine 조회), 일시 오류 누적, 독성 payload.
 3. 원인별 조치:
    - 검증 실패·미지원 타입: Consumer가 이 버전을 지원하는지 확인한다. 미지원이면 Consumer 배포 후 재처리. 계약 위반이면 Producer 티켓으로 전달하고 재처리하지 않는다
-   - 무결성 위반: 원본 해시와 Quarantine 항목을 비교한다. 기존 기록은 바꾸지 않는다
+   - 무결성 위반: Quarantine 항목의 payload_hash를, Producer Outbox에 있는 같은 `event_id`의 원본으로 계산한 해시와 비교한다. Producer Outbox 원본은 발행 완료 뒤 보존 7일(§4.6, 확장 E-1 뒤 적용)이므로 그 안에 조사한다. 해시 알고리즘과 정규화 규칙이 양쪽에서 같아야 비교가 성립한다. 원본이 이미 없으면 원인을 특정하지 못한 채 기록만 남긴다. 기존 기록은 바꾸지 않는다
    - 일시 오류 누적: 원인 복구 후 재처리
    - 독성 payload: 격리 유지. 개인정보 여부 확인 뒤 삭제 판단
 4. 재처리: 같은 환경 DLQ에서 수신 큐로 재이동. 속도 제한을 건다. 이동 전 건수와 샘플을 확인한다.
 5. 재처리 기록: 날짜, 건수, 원인, 실행자를 운영 기록에 남긴다.
-6. 재생(replay, Outbox 쪽): 같은 `event_id`로 Outbox에서 재발행한다. 발행 완료 항목의 재발행은 모듈 확장 E-2가 있어야 한다(§4.7). Consumer 멱등성이 중복 효과를 막는다.
+6. 재생(replay, Outbox 쪽): 같은 `event_id`로 Outbox에서 재발행한다. 발행 완료 항목의 재발행은 모듈 확장 E-2가 있어야 한다(§4.7). Consumer 멱등성이 중복 효과를 막는다. DEAD 건은 실제로 큐에 도착했을 수 있으므로 재처리 전에 처리 이력(ProcessedEvent)을 확인한다. 처리 기록 보존 기간(16일, §6.3)이 지난 뒤에는 Intent 고유 키 방어에만 의존한다.
 
 원칙:
 - 원인을 고치기 전에 무한 재처리하지 않는다.
@@ -751,11 +753,11 @@ dead: 최대 시도 또는 재시도 기간 초과
 | 수신 큐 가장 오래된 메시지 나이 | > 5분 경고, > 30분 호출 | Consumer 오류·동시성 확인 |
 | DLQ 메시지 수 | > 0 호출 | §11.2 |
 | Streams 반복 나이(IteratorAge, 주력) | > 5분 경고 | Relay 확인 |
-| Outbox 미발행 나이(주력, 샤드별 가장 이른 `due_at`이 지난 시간의 최댓값) | > 30분 호출. 측정값이 없어도 호출 | Relay 예외, 막힌 샤드 확인. 정상이면 보정 주기 때문에 약 10분을 넘지 않는다 |
+| Outbox 미발행 나이(주력, 샤드별 가장 이른 `due_at`이 지난 시간의 최댓값) | > 30분 호출. 측정값이 없어도 호출 | Relay 예외, 막힌 샤드 확인. 막힌 항목이 없을 때만 보정 주기 때문에 약 10분을 넘지 않는다. 막힌 항목이 샤드 앞쪽에 많으면 정상 건이 여러 실행 동안 밀린다(§4.3) |
 | Relay Lambda 오류 수(시간 초과 포함) | 연속 2회 경고 | 로그의 예외 확인. 발행이 실제로 밀리면 위 행이 호출한다 |
 | Outbox 격리 건수(주력, `QUARANTINE` 파티션) | > 0 호출 | 손상 원인을 고친 뒤 `releaseQuarantined`하고 바로 Relay를 한 번 실행한다(§4.4). 아래 Consumer의 Quarantine 생성과 다르다 |
-| Outbox DEAD 건수(주력, `DEAD` 파티션) | > 0 호출 | 이벤트가 큐에 가지 못했다. 원인을 고친 뒤 `requeueDead`(§4.4) |
-| Outbox 발행 정체(`stalled()`가 true) | 연속 2회 호출 | 색인 앞쪽의 막힌 항목 확인. PR #148 병합 전에는 쓸 수 없다(§4.7) |
+| Outbox DEAD 건수(주력, `DEAD` 파티션) | > 0 호출 | 발행기가 시도 한도까지 실패로 돌려준 건이다. 실제로는 큐에 도착했을 수 있다. 원인을 고친 뒤 `requeueDead`(§4.4). 재처리 전에 처리 이력을 확인한다. 처리 기록 보존 기간(16일) 뒤에는 Intent 키 방어에만 의존한다 |
+| Outbox 발행 정체(`stalled()`가 true) | 연속 2회 호출 | 색인 앞쪽의 막힌 항목 확인. dev에 병합돼 있다(§4.7) |
 | Relay가 기한에 닿았는데 발행 0건(`deadlineReached`이고 `published = 0`) | 연속 2회 경고 | 조회가 느리면 정체가 이 모양으로 나타난다. 조회 시간과 기한 확인. dev 모듈에 이미 있는 값이다 |
 | 전환기 Outbox 미발행 나이(깨어 있는 동안, 보정 시도가 끝난 뒤 앱이 잰 값. 성공과 실패를 가리지 않는다) | > 1시간 호출 | Producer와 Relay 점검. 정상 보정은 수 분 안에 끝난다. 회수 실행이 잰 값은 이 지표에 넣지 않는다 |
 | 전환기 회수 직전 나이(방식 C, 회수 실행이 잰 값) | > 4시간 경고 | 정상 상한은 약 3시간(강제 보정 주기 + 5분 유예)이다. 넘으면 앞선 회수가 그 건을 처리하지 못한 것이다 |
@@ -824,7 +826,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | EventBridge 주기·발화 | 1분 발화 약 4.3만 + Outbox 측정 약 4,300(Producer별) + 전환기 보정 | 무료 구간 또는 소액 | UNKNOWN |
 | SES | 3만 건 × 0.10 USD/1,000 | 약 3 USD | 단가 UNKNOWN |
 | SES 결과 수신 경로 | 이벤트 수 × 경로 단가 | 소액 | UNKNOWN |
-| Identity 계정 상태 읽기 | 정본 읽기만 한다. Identity 서버 깨움 없음 | 읽기 단가만 | 단가 UNKNOWN |
+| Identity 계정 상태 조회 | 결정 12 (나) 경로와 같은 호출로 발송 배치마다 최대 한 번. Identity 서버가 발송 시간대에 깨어 있어야 한다 | Identity 쪽 깨움 비용이 추가된다 | 단가 UNKNOWN |
 | Identity 이메일 조회 경로(결정 12 (나) 가정) | 발송 배치(1분 주기)마다 최대 1회 호출. 최악은 하루 1440회 연속이며 Identity 서버가 상시 깨어 있게 된다. 발송이 있을 때만 호출하면 깨움은 발송 시간대에 한정된다 | Identity 쪽 깨움 시간에 따라 변동. 최악 상한은 상시 가동 | UNKNOWN(Identity 런타임 확인 필요) |
 | 전환기 Relay VPC 경로 | §3.9 방식 A·B·C. 방식 A가 최대 고정비(약 20 USD 이상) | 방식별 상이 | 단가 UNKNOWN |
 | CloudWatch 알람·로그 | 알람 약 20종. Outbox 알람은 Producer마다 따로 생긴다 + 로그 수 GB | 수 USD | UNKNOWN |
@@ -878,7 +880,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | D4 | 3 | 순서·fan-out 요구 | 전역 순서 없음. 예약 순서는 §6.5. SNS 보류 | — |
 | D5 | 3 | DLQ 런북 소유자 없음 | §11.2 초안. 운영 세션이 소유자 지정 | — |
 | D6 | 3 | Aurora 접근 Relay의 VPC 비용 | 전환기 한정. 방식 A·B·C 비교(§3.9) | 결정 4 |
-| D7 | 2 | ADR-0025·0026은 dev에 있으나 둘 다 Proposed | Proposed 문서로만 인용. 기본값은 진행. ADR-0026 확정 시 Carelog·Finance Outbox 위치 재검토 | 결정 8 |
+| D7 | 2 | ADR-0025·0026은 dev에 있다. 머리말은 둘 다 document_status: proposed, decision_status: accepted_with_constraints(dev 74431a2 확인) | 발효를 전제하지 않는다. 기본값은 진행. 두 문서의 방향이 바뀌면 Carelog·Finance Outbox 위치와 Relay를 재검토한다 | 결정 8 |
 | D8 | 3 | SQS Gate 1 미승인(gate.sqs-introduction deferred) | 본 문서는 Gate 1 입력. Dev 큐 생성은 별도 승인 | 결정 7 |
 | D9 | 4 | Shared Audit 책임 중복 위험 | Notification 사건은 감사 사실이 아니다. RPL-107·RPL-111과 책임을 나눈다. 본문 확인 NOT_RUN | — |
 | D10 | 4 | Finance 저장소의 NATS 문구 | 본 저장소에 근거 없음. Finance 저장소에서 확인 NOT_RUN | — |
@@ -891,12 +893,12 @@ dead: 최대 시도 또는 재시도 기간 초과
 | D17 | 4 | 입력 상태 목록에 `sending`·`unknown_outcome` 없음 | §7.1에 추가 | — |
 | D18 | 4 | 입력 요청의 레인 명명(B~F)과 명세(A~D) 불일치 | §15.1 티켓 기준 | — |
 | D19 | 2 | ADR-0023 §8 "내부 Job = Spring Boot Worker + JPA"와 Lambda + DynamoDB lease 차이 | ADR-0023 §8 적용 범위를 알림 파이프라인에는 적용하지 않는다고 정본에 명시 개정 | 결정 13 |
-| D20 | 4 | ADR-0023 §5 DLQ 보존 | 수신 4일, DLQ 14일로 반영 완료(§11.1) | — |
+| D20 | 4 | ADR-0023 §5 DLQ 보존 | ADR-0023 §5는 DLQ 보존을 길게 "검토"하라고 권고한다. 그 권고에 따라 수신 4일, DLQ 14일로 반영(§11.1) | — |
 | D21 | 2 | 정본 distributed-consistency §5 요구(결정적 ID, 보존, 재생) | §3.10, §4.6, §11.2 반영. 정본 개정 PR은 D1과 함께 | D1 |
 | D22 | 2 | Identity 계약(`identity.account.*`, 내부 조회 API)이 Draft 후보 | Identity 계약 승인이 RPL-581 시작 조건 | §15.4 |
 | D23 | 1 | 연락처 이메일을 이벤트에 싣는 방식이 정본 민감정보 규칙(§13)과 충돌 | 이벤트에 싣지 않는다. 발송 직전 조회로만 얻는다. 조회 방식은 결정 12 | 결정 12 (추천안 기준, 미확정) |
-| D24 | 2 | DEC-093: 계정 정본 복제 금지. 초안의 투영 방식은 위반이었다 | 복제하지 않는다. 계정 상태는 `account_status` 정본을 읽는다. 이 읽기 주체 추가는 계약 개정과 IAM 선행(정정 완료) | D25 |
-| D25 | 2 | platform-v2-auth-contract §3.2: `account_status` 정본 읽기 범위는 Identity다. Notification 읽기는 계약 밖이다 | 계약 개정으로 Notification 읽기 주체를 추가하고 IAM 읽기 권한을 부여한다(운영 세션) | §15.4 |
+| D24 | 2 | DEC-093: 계정 정본 복제 금지. 초안의 투영 방식은 위반이었다 | 복제하지 않는다. 계정 상태는 Identity 정본을 결정 12 (나) 경로로 조회한다. 이 조회 주체 추가는 계약 개정 선행(정정 완료) | D25 |
+| D25 | 2 | platform-v2-auth-contract §3.2: `account_status` 정본 읽기 범위는 Identity다. Notification 조회는 계약 밖이다 | 계약 개정으로 Identity의 서비스 인증 조회 경로(결정 12 (나))에 Notification 호출 주체를 추가한다. 다른 테이블의 IAM 읽기 권한은 대안으로만 남긴다 | §15.4 |
 | D26 | 2 | 세션 폐기 이벤트 계약 없음 | `identity.session.revoked` 계약 추가 | §15.4 |
 | D27 | 2 | 하트비트 쓰기 역할이 Producer에서 `notification-pipeline`에 쓰는 cross-service IAM(방식 A·B에서만 필요) | 키 조건으로 자기 producer 키만 허용. 운영 세션이 IAM 생성. 방식 C는 불필요 | §3.8 |
 | D28 | 3 | 제품 멤버십 재검증 원천 없음 | v1 제외(Producer 이벤트 시점 확인). 한계로 기록 | §9.1, §17 |
@@ -912,7 +914,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | 5 Carelog 리마인더 원천 | 1 | §16 |
 | 6 저장소 해석 | 3 | 설계 기본값: 기존 DynamoDB 사용 범위 내 2 테이블 |
 | 7 SQS Gate 1 승인 | 3 | 기존 Gate 유지. 큐 생성은 Gate 1 승인 뒤 운영 세션이 한다. 이 문서로 승인되지 않는다 |
-| 8 ADR-0025·0026 Proposed 상태로 진행(dev 반영) | 2 | D7, D14 정본 확인. 기본값 진행 |
+| 8 ADR-0025·0026을 document_status proposed 상태로 두고 진행(dev 반영) | 2 | D7, D14 정본 확인. 기본값 진행 |
 | 9 VAPID 키 | 3 | 기존 Gate 유지. 비밀값 생성은 승인 뒤 운영 세션이 Secrets Manager에 둔다 |
 | 10 DLQ 장기 보관 | 3 | 설계 기본값 14일, 장기 보관 없음 |
 | 11 SES 발신 분리와 평판 위험 | 1 | §16 |
@@ -966,7 +968,7 @@ A(RPL-578 계약 승인, 스키마 동결)
 
 | 항목 | 이유 | 담당 후보 | 시작 조건 |
 |---|---|---|---|
-| 계정 상태 읽기 계약 개정과 IAM 읽기 권한 | D25. RPL-581 재검증의 선행 | Identity 계약, 운영 세션(IAM) | RPL-581 시작 전 |
+| 계정 상태 조회 경로 계약 개정과 서비스 인증 키 권한 | D25. 결정 12 (나)와 같은 경로 하나로 계정 상태와 이메일을 조회한다. RPL-581 재검증의 선행 | Identity 계약, Gateway, 운영 세션(IAM) | RPL-581 시작 전 |
 | 이메일 주소 조회 경로(결정 12 (나)) | D23, D25. 서비스 인증 조회 경로 신설 | Identity, Gateway | 결정 12 확정 뒤 |
 | 세션 폐기 이벤트 `identity.session.revoked` | D26. 구독 비활성화 원천 | Identity | RPL-580 구독 API 전 |
 | 계정 상태 변경 이벤트(`identity.account.*`) | 계정 비활성화 우선 발행. Draft | Identity | 계약 승인 뒤 |
@@ -982,7 +984,7 @@ A(RPL-578 계약 승인, 스키마 동결)
 
 ### 15.5 숨은 비용
 
-- 선행 의존이 빠지면 구현이 끝나도 발송되지 않는다. 계정 상태 읽기 계약과 IAM이 RPL-581 시작 조건이다.
+- 선행 의존이 빠지면 구현이 끝나도 발송되지 않는다. 계정 상태 조회 경로 계약과 서비스 인증 키 권한이 RPL-581 시작 조건이다.
 - 이 의존은 Identity 쪽 계약 개정이 필요하므로 일정이 Notification 자체 구현보다 길어질 수 있다.
 
 ## 16. Owner 결정 (분류 1: 실제 제품·보안·비용 결정)
@@ -991,7 +993,7 @@ Owner에게 올리는 결정은 5건이다(실제 제품·보안·비용). 각 �
 
 | # | 결정 | 선택지 | 추천 | 추천 근거 |
 |---|---|---|---|---|
-| 2 | 이메일 결과 불명 건 | A: 재발송 금지 / B: 재발송 | A | 중복은 되돌릴 수 없다. 누락은 Inbox로 보완된다(§7.4). 결정 11의 결과 수신을 전제로 한다 |
+| 2 | 이메일(Web Push 적용 포함) 결과 불명 건 | A: 재발송 금지 / B: 재발송 | A | 중복은 되돌릴 수 없다. 누락은 In-App 설정이 켜진 경우 Inbox로 보완된다(§7.4). 이메일 조정은 결정 11의 결과 수신을 전제로 한다. Web Push 적용은 이 결정의 확장이며 Owner 확인 대상이다 |
 | 3 | Inbox 보존 기간 | 90일 / 365일 / 무기한 | 90일 | 개인정보 최소화와 저장 비용 |
 | 5 | Carelog 리마인더 원천 소유자 | Carelog가 업무 사실 발행, Notification은 발송 예약 소유 / Notification이 업무 판단까지 소유 | 전자 | 업무 판단을 Notification이 가지면 도메인 경계가 깨진다 |
 | 11 | SES 알림 발신 분리와 평판 위험 | 알림 전용 하위 도메인 + configuration set + 반송률 킬 스위치, 계정 평판 공유 위험 수용 / 인증 메일과 발신 경로 공유 | 전자 | 인증 메일 도달률을 보호한다. 계정 단위 평판 공유 위험은 남는다. Owner 수용이 필요하다 |
@@ -1023,6 +1025,10 @@ Owner에게 올리는 결정은 5건이다(실제 제품·보안·비용). 각 �
 - 재검증과 외부 호출 사이 수 초의 창에서 취소가 들어오면 발송된다.
 - 취소 이벤트의 발행이 최대 약 10분 늦을 수 있어, 그 안에 발화하는 예약은 취소했는데도 발송될 수 있다(§8.4). Streams 배치 대기 1~2초로 신호를 놓치는 경우를 줄일 수 있는지는 RPL-579에서 검토한다. 정한 값이 아니다.
 - 전환기 PostgreSQL 경로는 트래픽이 없을 때 방치 건이 최대 3시간 지연된다(결정 1, 제안 기본값).
+- 웹 푸시(Web Push) 응답 불명 건은 재발송하지 않으므로 사용자가 받지 못할 수 있다. 제공자 결과 수신 경로가 없어 확인할 수 없다. In-App 설정이 켜진 경우에만 Inbox가 보완한다(§7.4).
+- 재개 위치 손실: 실행마다 새 어댑터를 만드는 Lambda에서는 샤드 앞쪽 막힌 항목이 많을 때 같은 샤드의 정상 건이 여러 실행 동안 밀린다. 측정값은 §4.3이다. 재개 위치를 저장소에 남기는 방식은 스키마·권한 변경이 필요해 이번 설계에 넣지 않았다.
+- 격리 본문 미보관(ADR-0023 §4와의 차이): 무결성 위반 메시지는 ACK하므로 SQS에도 Quarantine에도 본문이 남지 않는다. Quarantine은 해시와 메타데이터만 둔다. ADR-0023 §4는 "제한된 Quarantine·Alert·Terminal Handling"을 요구하며, 본문 보관 여부는 원문에 없다. 원본 대조는 Producer Outbox 원본과 해시 비교로만 한다(§6.3, §11.2).
+- DEAD 재처리 중복: DEAD 건은 실제로 큐에 도착했을 수 있다. 재처리는 처리 이력 확인 뒤 한다(§4.4, §11.2).
 - 하트비트 600초 판정은 기록 간격 300초와 시계 편차를 가정한다. 편차가 크면 깨어 있음 판정이 틀릴 수 있다.
 - 대상별 발행 상태(목적지별 성공 여부)는 향후 과제다. 지금은 Outbox 행 단위 `published_at`만 있다.
 - 템플릿 본문의 다국어 처리는 v1 범위가 아니다. `template_version` 기준으로만 고정한다.
@@ -1058,8 +1064,8 @@ Owner에게 올리는 결정은 5건이다(실제 제품·보안·비용). 각 �
 이 절의 항목은 새 설계가 아니라 질문으로만 남긴다. 해결 전에는 구현 착수 근거로 쓰지 않는다.
 
 - O-1 (정리됨) Streams 실패 목적지 큐는 두지 않는다(§4.2). 따라서 "수신 큐 1 + DLQ 1" 수치는 그대로다.
-- O-2 큐 이름(`notification-intake-<env>`)과 ADR-0023 §7 명명 규칙 대조는 NOT_RUN이다. 불일치하면 이름을 바꾼다.
-- O-3 ADR-0023 §4의 Quarantine 알람 요구 원문 대조는 NOT_RUN이다. §11.3에 행을 추가했으나 요구 충족은 확인하지 못했다.
+- O-2 (닫음) 큐 이름을 ADR-0023 §7 규칙(`<environment>-<service>-<purpose>[-dlq]`)에 맞춰 `<env>-notification-intake`, `<env>-notification-intake-dlq`로 고쳤다(§11.1). 원문 §7을 직접 확인했다. 정확한 이름은 Use Case 계약이라는 §7 단서를 따른다.
+- O-3 (닫음) ADR-0023 §4 원문은 무결성 위반을 "제한된 Quarantine·Alert·Terminal Handling"으로 보내라고 한다. §11.3의 "Quarantine 생성 > 0 호출" 행이 Alert를 맡는다. 본문 보관 여부는 원문에 없어 차이로 §17에 적는다.
 - O-4 SES 결과 조회 경로(§11.5): `dispatch_key_hash` 태그로 Dispatch를 찾는 접근 경로가 없다. GSI는 unread와 dispatch-due 두 개뿐이다. 역인덱스 추가 또는 조회 키 재설계가 필요하다.
 - O-5 "ACTIVE 정본인데 대응 포인터가 없음"을 찾는 질의(§11.3 알람, §8.2)에 맞는 인덱스가 없다. 전체 스캔은 금지 원칙과 충돌한다.
 - O-6 `address_hash`(§5 SUPPRESS 키)는 정의가 없다. 해시 방식, 키 사용 여부, 입력 정규화가 미정이다.
@@ -1074,6 +1080,7 @@ Owner에게 올리는 결정은 5건이다(실제 제품·보안·비용). 각 �
   | B. 종결 기록 유지(추천) | 종결할 때 템플릿 필드를 지우고 판정에 쓰는 값(식별자, 상태, 버전, 취소 표시)만 남긴다. TTL은 걸지 않는다 | 늦은 생성과 변경을 모두 막는다. §6.5 순서 규칙은 그대로다 | 예약마다 작은 항목이 계속 남는다. 식별자를 기한 없이 두어도 되는지 보존 정책 확인이 필요하다 |
 
   추천은 B다. 이미 종결된 예약이 다시 발송되는 것을 도착 순서와 관계없이 막기 때문이다. 새 테이블이나 정리 작업은 필요 없다.
+- O-13 계정 없음과 비활성의 구분(§9.1, §16.1). 결정 12 (나)는 "계정 없음"과 "비활성"을 같은 응답으로 돌려주라고 한다. 그러면 Notification은 비활성 건을 suppressed로 보낼 수 없다. 응답 형태(두 상태를 구분할지, 호출 주체 권한을 좁혀 대신 할지)를 결정 12 확정 때 정한다. 확정 전에는 retry_wait로 둔다.
 - O-11 방향은 정리했다. 공통 모듈에 설계를 맞춘다(§4.7). 남은 것은 모듈 확장 E-1·E-2의 구현과, RPL-579가 정할 Relay 시도 한도·대기·임대 시간·페이지 상한 값이다.
 - O-12 PostgreSQL Adapter가 공통 계약 시험의 임대·세대 비교를 §3.7의 한 트랜잭션 방식과 어떻게 함께 만족할지 정하지 않았다. 새 규칙은 여기서 만들지 않는다. Adapter를 만들기 전에 정한다.
 
@@ -1100,8 +1107,8 @@ Owner에게 올리는 결정은 5건이다(실제 제품·보안·비용). 각 �
 
 | 항목 | 알림 | 감사 |
 |---|---|---|
-| 큐 | `notification-intake-<env>` | 감사 전용 큐. 이름과 설정은 미정(AU-G3) |
-| DLQ | `notification-intake-dlq-<env>` | 감사 전용 DLQ. 조회·재처리 권한도 따로 둔다 |
+| 큐 | `<env>-notification-intake` | 감사 전용 큐. 이름과 설정은 미정(AU-G3). 알림 큐 이름은 §11.1을 따른다 |
+| DLQ | `<env>-notification-intake-dlq` | 감사 전용 DLQ. 조회·재처리 권한도 따로 둔다 |
 | 보존 | 큐 4일, DLQ 14일. Inbox 보존은 결정 3 대기 | 큐 보존은 미정. Ledger 보존은 `retention_class`로 분류하며 기간은 미정(AU-G4). 큐는 감사 보관소가 아니다 |
 | 완료의 뜻 | Consumer가 Intent·Inbox·Dispatch를 기록한 뒤 ACK. 발송 성공이 아니다 | Append-only Ledger에 Commit한 뒤 메시지 삭제. SQS 전송 성공은 완료가 아니다 |
 | 실패의 뜻 | 알림이 늦거나 빠진다. 만료·수신 거부는 `suppressed`, 한도 초과는 `dead`로 끝낼 수 있다 | 기록 누락이다. `SECURITY_CRITICAL`은 업무 Commit 뒤 유실을 허용하지 않으므로 알림의 `dead` 종료 규칙을 가져다 쓰지 않는다. 복구 방식은 AU-G8에서 정한다 |

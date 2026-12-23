@@ -21,7 +21,7 @@ constraints:
   - "업무 데이터와 Outbox를 서로 다른 저장소에 쓰는 Dual Write를 금지한다. Outbox는 Producer 자신의 저장소·트랜잭션에 둔다"
   - "Notification은 별도 MSA·별도 Database 제품을 만들지 않는다. DynamoDB는 DEC-093(V2 상태 저장소는 DynamoDB On-demand)의 방향을 따른다(해석 확인 필요, 상세 문서 결정 6 제안 기본값)"
   - "계정 정본은 복제하지 않고 발송 직전 Identity 내부 조회로 참조한다(DEC-093 계정 정본 복제 금지)(결정 12 추천안 기준, 미확정)"
-  - "계정 상태 사본(DynamoDB account_status)은 현재 계약상 Identity 범위다. Notification의 읽기 주체 추가는 계약 개정과 IAM이 선행 의존이다(상세 설계 D25)"
+  - "계정 상태는 Identity의 서비스 인증 조회 경로 하나로 발송 직전에 조회한다(결정 12 (나)와 같은 경로, 미확정). 다른 테이블의 IAM 읽기 권한은 채택하지 않는 대안이다. 조회 주체 추가는 계약 개정이 선행 의존이며, 가용성과 호출 비용이 발송 경로에 들어온다(상세 설계 D25)"
   - "기존 SES는 재사용하며 인증 메일(OTP·가입 확인 등)은 이 경로로 이관하지 않는다"
   - "상시 서버, 신규 NAT Gateway, ElastiCache, Kafka, 카테고리별 Queue를 도입하지 않는다"
   - "Aurora는 주력 운영 저장소가 아니며 상시 운영하지 않는다. 전환기 호환 경로(PostgreSQL Outbox)에서만 Scale-to-Zero를 전제로 보정 정책(상세 설계 §3)을 쓴다. 이 정책은 주력 설계와 분리한다"
@@ -42,7 +42,7 @@ evidence_refs:
   - "docs/adr/ADR-0021 §6.9 Producer-owned Outbox 및 Notification을 미래 Producer 후보로 기재한 항목"
   - "docs/adr/ADR-0023 §4·§5 SQS Standard·멱등·DLQ 계약, catalog gate.sqs-introduction (deferred)"
   - "docs/contracts/backend-service-foundation/event-envelope-contract.md (canonical snake_case envelope)"
-  - "ADR-0025(relational-first DynamoDB-first) 및 ADR-0026(Serverless 전환)은 dev(74431a2 기준)에 있으며 둘 다 document_status: proposed다. 이 ADR은 Proposed 문서를 전제로만 인용하고, 그 발효 여부는 각 ADR이 정한다"
+  - "ADR-0025(relational-first DynamoDB-first)와 ADR-0026(Serverless 전환)은 dev(74431a2 기준)에 있다. 머리말은 둘 다 document_status: proposed, decision_status: accepted_with_constraints다. 이 ADR은 두 문서의 발효를 전제로 하지 않으며, 두 문서의 방향이 바뀌면 재검토한다"
   - "DEC-093 (2026-12-08, RPL-422): V2 상태 저장소 DynamoDB On-demand, 계정 정본 복제 금지"
   - "상세 설계 v2: docs/architecture/backend-service-foundation/shared-notification-detailed-design.md (독립 설계 검수 지적 반영)"
 supersedes: []
@@ -109,6 +109,17 @@ product_release_status: not_released
 - 승인 기록은 `docs/decisions/decision-log.md`에 한 줄로 남긴다.
 - 상세 설계 문서 §16의 Owner 결정 5건(2·3·5·11·12). 정본 개정 필요 10건, 설계 기본값(제안) 6건, 문서 정합화 10건은 상세 설계 §14에서 처리한다.
 
+### 발효 전에 필요한 것
+
+이 ADR은 아래가 끝나기 전까지 발효 근거가 아니다. 각 항목은 확정이 아니라 조건이다.
+
+- 최종 HEAD 독립 검수와 그 결과 기록
+- Owner 결정 5건(2·3·5·11·12)과 설계 입력(2026-12-21)의 승인 확인. 상세 설계의 추천안은 확정이 아니다
+- 결정 로그(`docs/decisions/decision-log.md`)에 승인 결과 한 줄 기록
+- ADR-0023 §8의 "내부 Job = Spring Boot Worker + JPA" 문구를 알림 파이프라인(Lambda + DynamoDB lease)에 맞게 정합(상세 설계 D19)
+- `distributed-consistency-policy.md` §5에 DynamoDB Outbox 추가(상세 설계 D1)
+- 위 두 정본 파일(ADR-0023, distributed-consistency-policy)은 이번 변경에서 고치지 않는다
+
 ## 3. Context
 
 ### 3.1 문제
@@ -134,7 +145,7 @@ product_release_status: not_released
 - ADR-0021 §6.9: Producer Outbox는 Producer 소유 Schema에 둔다. `audit` Schema에 Producer Outbox를 두지 않는다. 미래 Producer 후보에 Notification이 포함돼 있다.
 - ADR-0023: 목표 Provider는 SQS Standard, 구독자별 Queue와 DLQ, Commit 후 Delete 원칙을 따른다. 단 Gate 1 Dev 생성은 별도 승인 전까지 실행하지 않는다.
 - Event Envelope: snake_case canonical 형식과 at-least-once 전달을 따른다.
-- ADR-0025, ADR-0026: dev(74431a2 기준)에 있다. 둘 다 `proposed`이며 Accepted가 아니다. 이 ADR은 두 문서의 DynamoDB 중심 방향과 Aurora 유지 계약을 전제로 설계하되, 그 발효 여부에 의존하지 않도록 Relay 위치와 Outbox 저장소를 제품별로 분리했다.
+- ADR-0025, ADR-0026: dev(74431a2 기준)에 있다. 머리말은 둘 다 `document_status: proposed`, `decision_status: accepted_with_constraints`다. 이 ADR은 두 문서의 발효 여부에 의존하지 않도록 Relay 위치와 Outbox 저장소를 제품별로 분리했다. 두 문서의 DynamoDB 중심 방향이나 Aurora 유지 계약이 바뀌면 Producer Outbox 위치를 재검토한다.
 
 ### 3.3 공백
 
@@ -196,7 +207,7 @@ Producer 트랜잭션 + Outbox
 | 상시 ECS Worker 또는 EC2 Relay | 버림 | 상시 서버 금지 |
 | SNS Fan-out | 보류 | 구독자 3개 이하에 독립 필터·재시도 요구가 확인되지 않는다. ADR-0023 §3 기준으로 후속 결정 |
 | 카테고리별 SQS Queue(Dev AI, Finance, Carelog 또는 채널별) | 버림 | 큐 증가와 운영 복잡도. 분류는 메시지 `event_type` allowlist와 Dispatch 테이블에서 한다 |
-| Notification을 PostgreSQL에 둠 | 버림(현재) | Owner 설계 입력(출처 확인 중)이 DynamoDB 우선이다. 단 ADR-0026 확정 시 재검토 가능 |
+| Notification을 PostgreSQL에 둠 | 버림(현재) | Owner 설계 입력(출처 확인 중)이 DynamoDB 우선이다. 단 ADR-0026의 전환 방향이 바뀌면 재검토한다 |
 | 채널별 Dispatch Queue 분리 | 보류 | SES 발송 한도는 Lambda reserved concurrency로 제한한다. 측정 후 필요하면 재검토 |
 
 ## 6. 결과
@@ -211,11 +222,11 @@ Producer 트랜잭션 + Outbox
 
 - Producer마다 Outbox 기록과 Relay 연결이 필요하다. DynamoDB 쪽 기록·임대·실행기는 공통 모듈(`foundation-outbox`, RPL-599)이 platform-services dev에 있다. PostgreSQL Adapter, SQS 발행, Consumer, 앱 연결은 없다(상세 설계 §4.7).
 - 빠른 경로와 보정 경로가 같은 이벤트를 두 번 발행할 수 있다. Consumer 멱등성이 필수다.
-- 주력 경로(DynamoDB)에서 Streams가 놓친 건은 10분 주기 보정이 회수한다. 전환기 PostgreSQL 경로는 트래픽이 없을 때 방치된 Outbox 건의 최악 지연이 3시간(강제 보정 주기)이다. 트래픽이 있으면 빠른 경로와 깨어 있을 때 보정으로 수 분 안에 발행된다. 최악 지연 기준은 결정 1의 제안 기본값이다(Owner 확인 대상).
-- 이메일 발송 결과가 불확실할 때 중복 발송과 누락 중 하나를 고르게 된다(상세 설계 §7).
+- 주력 경로(DynamoDB)에서 Streams가 놓친 건은 10분 주기 보정이 회수한다. 이 약 10분은 막힌 항목이 없을 때만 성립한다. 막힌 항목이 샤드 앞쪽에 많으면 정상 건이 여러 실행 동안 밀릴 수 있다(상세 설계 §4.3). 전환기 PostgreSQL 경로는 트래픽이 없을 때 방치된 Outbox 건의 최악 지연이 3시간(강제 보정 주기)이다. 트래픽이 있으면 빠른 경로와 깨어 있을 때 보정으로 수 분 안에 발행된다. 최악 지연 기준은 결정 1의 제안 기본값이다(Owner 확인 대상).
+- 이메일과 Web Push의 발송 결과가 불확실하면 재발송하지 않으므로 누락으로 보일 수 있다. In-App 설정이 켜진 경우 Inbox가 보완한다(상세 설계 §7.4, §17).
 - 전환기 Aurora Relay의 접근 비용은 방식마다 다르다. 방식 A는 Interface Endpoint 고정비(약 20 USD 이상)가 있고, B는 사용량 과금이며, C는 추가 고정비가 없다. 결정 4의 제안 기본값은 C다(상세 설계 §3.9).
 - 보정이 DB를 깨우는 횟수는 하루 8회 이하로 제한한다(상세 설계 §3.4).
-- ADR-0026 확정 후 Carelog·Finance가 DynamoDB로 전환되면 Aurora용 Relay는 해당 제품에서 불필요해진다. 그때 Relay 구현을 재평가해야 한다.
+- ADR-0026의 전환 방향이 Carelog·Finance의 DynamoDB 전환으로 정해지거나 바뀌면 Aurora용 Relay는 해당 제품에서 불필요해질 수 있다. 그때 Relay 구현을 재평가해야 한다.
 
 ### 숨은 비용
 
@@ -231,8 +242,8 @@ Producer 트랜잭션 + Outbox
 | ADR-0021 §6.9 | 확장 | Producer-owned Outbox 원칙을 알림 Producer에 적용한다. Shared Audit 의미와 Ledger는 변경하지 않는다 |
 | ADR-0023 | 확장, 단 §8 실행 모델은 Drift(D19) | SQS Provider와 DLQ 계약을 알림에 적용한다. §8의 "내부 Job = Spring Boot Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)과 다르다. Owner가 해석을 확인한다. Gate 1 Dev Queue 생성은 별도 승인 대상이다 |
 | DEC-093 (V2 상태 저장소 DynamoDB, 계정 정본 복제 금지) | 준수 | 계정 정본을 복제하지 않는다. 발송 직전 Identity 내부 조회(참조)로 확인한다(결정 12 추천안 기준, 미확정. 연락처 사본 금지 해석은 확인 필요) |
-| ADR-0025 (dev 반영, Proposed) | 전제 조건 | DynamoDB 중심 방향을 따른다. 상태가 Proposed이므로 발효 전에는 참고 근거다 |
-| ADR-0026 (dev 반영, Proposed) | 전제 조건, 재검토 트리거 | Carelog·Finance의 Aurora 유지 여부가 바뀌면 Producer Outbox 위치를 재검토한다 |
+| ADR-0025 (dev 반영, document_status proposed, decision_status accepted_with_constraints) | 재검토 조건 | 설계는 DynamoDB 중심 방향과 같은 방향이다. 이 방향이 바뀌면 재검토한다. 발효 여부에 의존하지 않는다 |
+| ADR-0026 (dev 반영, document_status proposed, decision_status accepted_with_constraints) | 재검토 조건 | Carelog·Finance의 Aurora 유지 여부가 바뀌면 Producer Outbox 위치를 재검토한다 |
 
 이 ADR은 기존 ADR을 대체하거나 부분 대체하지 않는다. `supersedes`, `superseded_by`는 비워 둔다.
 
@@ -240,11 +251,11 @@ Producer 트랜잭션 + Outbox
 
 상세 설계 문서 §16의 Owner 결정(분류 1, 실제 제품·보안·비용) 5건이다. 추천 1개씩이다.
 
-- 이메일 결과 불명 건: 재발송 금지 추천(결정 11 전제)
+- 이메일 결과 불명 건(Web Push 불명 건 포함): 재발송 금지 추천. 이메일 조정은 결정 11의 결과 수신을 전제로 한다
 - Inbox 보존 기간: 90일 추천
 - Carelog 리마인더 원천 소유자: Carelog가 업무 사실 발행, Notification은 발송 예약 소유 추천
 - SES 발신 분리와 평판 위험 수용: 알림 전용 하위 도메인과 킬 스위치 추천
-- 이메일 주소와 계정 조회 방식: (나) 서비스 인증 조회 경로 추천. (다) 연락처 사본은 DEC-093 때문에 추천하지 않는다
+- 이메일 주소와 계정 상태 조회 방식: (나) 서비스 인증 조회 경로 추천(계정 상태도 같은 경로). (다) 연락처 사본은 DEC-093 때문에 추천하지 않는다
 
 제안 기본값으로 둔 항목(결정 1·4·6·7·9·10·14)과 정본 개정 항목(분류 2)은 상세 설계 §14에서 처리한다. 큐 생성과 비밀값 생성은 기존 Gate가 그대로 적용된다.
 
