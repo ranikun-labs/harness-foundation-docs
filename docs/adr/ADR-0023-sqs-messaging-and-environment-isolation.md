@@ -180,6 +180,8 @@ Prod→Dev 구성 거부를 Negative Test로 증명해야 한다. AWS 계정 자
 Owner의 별도 결정이며, 동일 계정도 위 격리 의무를 면제하지 않는다.
 이 문서에는 실제 ARN·URL·Credential을 넣지 않으며 AWS 환경이 배포됐다고 가정하지 않는다.
 
+> 상호 참조(ADR-0027, RPL-578): 알림 파이프라인(Lambda + DynamoDB lease)은 이 §8의 Worker + JPA 방식을 따르지 않는다. ADR-0027 §4.4의 명시적 예외는 Owner 확인 대기 상태다. 이 ADR 본문은 이번 변경에서 고치지 않는다.
+
 ## 8. 비용·운영·보안과 Provisioning Trigger
 
 SQS는 Broker 서버·업그레이드 운영을 줄이지만 AWS/Region/네트워크에 의존한다.
