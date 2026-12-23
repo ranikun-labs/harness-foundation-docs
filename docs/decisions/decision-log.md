@@ -11521,7 +11521,9 @@ superseded_by: []
 
 ## DEC-208 — 2026-12-24 Shared Notification 한정으로 ADR-0023 §8의 JPA·별도 Worker 의무 예외를 승인한다 (RPL-577)
 
-- 승인 원문(2026-12-24 Owner, Platform Main 대화): "ADR-0023 §8의 JPA 및 별도 Worker 의무에 대한 Shared Notification 한정 예외를 승인한다."
-- 범위: 알림 파이프라인(Lambda + DynamoDB lease)에 한정한다. ADR-0023 §8의 일반 규칙은 그대로다. 일반화는 별도 Owner Gate다(ADR-0030 §10 결정 10).
-- 미승인 범위: ADR-0027 발효, 계정 단위 SES 평판 위험 수용(O-14), 독립 검수 기록은 이 항목으로 승인되지 않는다. ADR-0030은 계속 제안 상태다.
+- 승인 원문 1(2026-12-24 Owner, Platform Main 대화): "ADR-0023 §8의 JPA 및 별도 Worker 의무에 대한 Shared Notification 한정 예외를 승인한다. RPL-599 저장소 중립적 Outbox 계약을 유지한다."
+- 승인 원문 2(2026-12-24 Owner, Platform Main 대화): "ADR-0027 최종 변경 범위를 확인하고 발효 절차를 준비한다. 발효 조건을 충족한 뒤 RPL-579·580 구현을 시작한다. 독립적으로 준비할 수 있는 후속 알림 작업은 병렬 진행한다."
+- 범위: 예외는 ADR-0027이 main에서 발효한 때부터 적용한다. 대상은 알림 Consumer·Dispatch·예약 발화·알림용 DynamoDB Relay다. 제품의 일반 내부 Job은 제외한다. 전환기 Aurora Relay 포함 여부는 원문에 없어 미확정이며 포함으로 읽지 않는다. ADR-0023 §8의 일반 규칙은 그대로다. 일반화는 별도 Owner Gate다(ADR-0030 §10 결정 10).
+- 'RPL-599 계약 유지'는 ADR-0030 발효가 아니다. ADR-0030은 계속 proposed다.
+- 미승인 범위: ADR-0027 발효(발효 조건 미충족 항목이 남아 있다), 계정 단위 SES 평판 위험 수용(O-14), 독립 검수 기록은 이 항목으로 승인되지 않는다.
 - 출처: 2026-12-24 Owner가 Platform Main 대화에서 직접 지시(공개 링크 없는 대화 기록). 근거: ADR-0027 §4.4, ADR-0023 §8 상호 참조. Jira: RPL-577.
