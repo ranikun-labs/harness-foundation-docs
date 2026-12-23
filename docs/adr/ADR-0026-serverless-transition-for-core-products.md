@@ -16,8 +16,8 @@ effective_from: null
 implementation_status: not_started
 constraints:
   - "Owner 확정 전략 결정(2026-12-21)이며 개별 YOU-CORE 구현 위임, Source Merge, 실제 DB Cutover, 파괴적 변경, 운영 배포, 인프라 Apply에 대한 포괄 승인이 아니다"
-  - "이 PR은 정본 개정 PR이다. 병합 시점에 발효하며, 병합 전에는 ADR-0025(proposed)·DEC-171의 현행 방향이 문서상 적용되며, 이 ADR 자체는 효력이 없다"
-  - "발효 = Owner 병합. 병합 전 구현 착수, 운영 데이터 이전, Aurora 중단 근거로 쓸 수 없다"
+  - "이 문서는 초안(proposed)이며 효력이 없다. dev나 main에 병합돼도 발효하지 않는다. 발효에는 §11의 별도 Owner 승인과 상태·발효일 기록이 필요하다"
+  - "발효 전에는 이 ADR을 구현 착수, 운영 데이터 이전, Aurora 중단의 근거로 쓸 수 없다. 기존 문서와 결정은 각자의 상태를 따른다"
   - "실제 운영 데이터 Migration·Cutover는 별도 Owner Gate다"
   - "상시 이중 쓰기, 실시간 RDB 동기화, 범용 SQL-to-DynamoDB Query Engine은 기본 요구사항이 아니다"
 affected_docs:
@@ -65,7 +65,8 @@ Carelog·Finance: Port 분리 → DynamoDB Adapter → Parity 검증 → Lambda 
 ```text
 상시 이중 쓰기, 실시간 RDB 동기화, 범용 SQL-to-Dynamo Query Engine은 채택하지 않는다.
 양방향 Migration 가능성 확보 ≠ 두 DB의 상시 동기화
-이 ADR 병합 = 전략 정본 발효. 구현 위임·Cutover·Apply 승인 아님
+이 ADR 병합 ≠ 발효. 발효는 §11의 별도 Owner 승인과 상태·발효일 기록이 필요하다
+이 ADR 발효 ≠ 구현 위임·Cutover·Apply 승인
 ```
 
 ## 2. Status
@@ -82,7 +83,7 @@ proposed
 accepted_with_constraints (scope: owner_policy_direction_only)
 ```
 
-Owner 전략 결정(2026-12-21)은 확정됐다. 다만 이 문서 자체는 정본 개정 PR이므로 병합 전에는 효력이 없다.
+Owner 전략 결정(2026-12-21)은 확정됐다. 다만 이 문서 자체는 초안이며, 병합 여부와 관계없이 §11의 발효 조건을 갖추기 전에는 효력이 없다.
 
 ```text
 Owner 전략 결정 확정
@@ -130,26 +131,26 @@ decision_scope: architecture
 
 ## 5. 기존 계약과의 대체·유지 범위
 
-이 표가 기존 계약의 어느 부분을 바꾸는지 정본 기준으로 정한다. 역사적 결정 본문은 삭제하지 않는다.
+이 표는 이 ADR이 발효하면(§11) 기존 계약의 어느 부분을 바꾸는지 적는다. 발효 전에는 아무것도 바꾸지 않는다. 역사적 결정 본문은 삭제하지 않는다.
 
-| 대상 | 원문 요지 | 이 ADR 처리 | 병합 전 상태 |
+| 대상 | 원문 요지 | 이 ADR 처리 (발효 시) | 이 ADR 발효 전 상태 |
 |---|---|---|---|
-| DEC-151 "Finance·Carelog는 당분간 Aurora 유지" 조항 | 대체. 병합 시 Serverless 전환 추진으로 바꾼다 (결정 기록 DEC는 PR #133 병합 후 추가) | 현행 방향(발효 전) |
+| DEC-151 "Finance·Carelog는 당분간 Aurora 유지" 조항 | 대체. 이 ADR 발효 시 Serverless 전환 추진으로 바꾼다 (결정 기록 DEC는 PR #133 병합 후 추가) | 현행 방향(발효 전) |
 | ADR-0025 §1 맥락 | Identity 서버리스 전환 근거, Aurora 기동 병목 | 유지. 역사적 근거로 보존 | 현행 방향(발효 전) |
 | ADR-0025 §2.1 Relational-first Design | 논리 모델은 PostgreSQL ERD로 먼저 설계 | 유지. SQL-first 도메인 설계로 재확인 | 현행 방향(발효 전) |
 | ADR-0025 §2.2 DynamoDB-first Runtime | 신규 서비스 운영 저장소 기본값 DynamoDB | 유지. 적용 대상을 Carelog·Finance까지 확대 (부분 개정) | 신규 Dev AI·Identity 한정 |
 | ADR-0025 §2.3 Migration-ready Architecture | Port·Adapter 분리, 일회성 Migration Converter | 유지. Migration Toolkit을 양방향 단계형으로 구체화 | 현행 방향(발효 전) |
 | ADR-0025 §2.4 Identity 인증 정본 DynamoDB | Identity Lambda, Upstash 보조 전용 | 유지. 변경 없음 | 현행 방향(발효 전) |
-| ADR-0025 §2.5 Finance·Carelog Aurora 유지 | 당분간 Aurora 유지, 장기적으로 Aurora 의존 축소 | **대체**. Serverless 전환 추진으로 바꾼다 | 현행 방향(발효 전) — 병합 시 대체 |
-| ADR-0025 §3 하지 않는 것 중 "모든 신규 서비스의 PostgreSQL Adapter 의무 구현" | 의무 구현 금지 | **부분 대체**. 핵심 도메인은 JPA/PostgreSQL 기준 구현을 유지하고 Parity 대상으로 둔다. 의무가 아니라 제품별 Parity 대상 한정 | 현행 방향(발효 전) — 병합 시 부분 대체 |
+| ADR-0025 §2.5 Finance·Carelog Aurora 유지 | 당분간 Aurora 유지, 장기적으로 Aurora 의존 축소 | **대체**. Serverless 전환 추진으로 바꾼다 | 현행 방향(발효 전) — 이 ADR 발효 시 대체 |
+| ADR-0025 §3 하지 않는 것 중 "모든 신규 서비스의 PostgreSQL Adapter 의무 구현" | 의무 구현 금지 | **부분 대체**. 핵심 도메인은 JPA/PostgreSQL 기준 구현을 유지하고 Parity 대상으로 둔다. 의무가 아니라 제품별 Parity 대상 한정 | 현행 방향(발효 전) — 이 ADR 발효 시 부분 대체 |
 | ADR-0025 §3 나머지 (AOP로 JPA를 DynamoDB로 변환, 범용 SQL 변환기, 자체 ORM, 영구 Dual-write, 실사용 없는 추상화, 범용 Converter Framework 선행 개발) | 금지 | **유지**. 신규 전략도 같은 금지를 따른다 | 현행 방향(발효 전) |
 | ADR-0025 §4·§5 결과·개정 대상 결정 목록 | DEC-091·093·095·119·123·127·151 관련 | 유지 | 현행 방향(발효 전) |
 | DEC-171 통합 방향 (회원 정본 SSOT DynamoDB, 공통 Identity) | 방향 채택 | **유지** | 현행 방향(발효 전) |
-| DEC-171 "Aurora는 제품별 비즈니스 데이터 중심 유지" 해석 | Aurora 유지 | **대체** (Carelog·Finance 전환 추진). 결정 기록 DEC는 PR #133 병합 후 부분 대체로 추가 | 현행 방향(발효 전) — DEC 추가 후 발효 |
+| DEC-171 "Aurora는 제품별 비즈니스 데이터 중심 유지" 해석 | Aurora 유지 | **대체** (Carelog·Finance 전환 추진). 결정 기록 DEC는 PR #133 병합 후 부분 대체로 추가 | 현행 방향(발효 전) — 이 ADR 발효 시 대체. DEC 추가만으로 이 ADR이 발효하지 않는다 |
 | DEC-171 시점 항목 | 출시 이후 | DEC-178에서 이미 부분 대체됨. 이 ADR은 시점을 바꾸지 않는다 | DEC-178 기준 |
 | DEC-178 격리 에픽 브랜치 진행 방식 | 준비 작업 병렬 진행 | 유지 | 현행 방향(발효 전) |
 
-병합 전에도 Aurora 유지 계약(ADR-0025 §2.5)은 문서상 현행 방향이며, 이 ADR은 아직 그것을 바꾸지 않는다. 병합 후에도 Finance·Carelog 실제 DB Cutover는 별도 Gate가 필요하다.
+이 ADR은 발효하기 전에는 Aurora 유지 계약(ADR-0025 §2.5)을 바꾸지 않으며, 병합만으로도 바꾸지 않는다. 발효 후에도 Finance·Carelog 실제 DB Cutover는 별도 Gate가 필요하다.
 
 ## 6. 결정
 
@@ -244,11 +245,20 @@ Fable 검수(2026-12-21, CHANGES_REQUIRED)가 제기한 위험을 기록한다. 
 
 ## 11. 발효 조건
 
-- 이 PR의 Owner 병합 시점에 발효한다.
-- ADR-0026·ADR-0025의 `document_status`(proposed)와 `effective_from`(null)은 병합 뒤 후속 PR에서 정합화한다 (ADR-0023 선례: 병합 후 effective_from 메타데이터를 별도 PR로 맞춤). 이 PR에서는 병합 전 상태를 그대로 적는다.
-- ADR-0025 frontmatter는 이 PR에서 건드리지 않는다. `knowledge check`가 `superseded_by`를 `supersedes` 계산값과 맞추므로, 같은 PR에 넣으면 FAIL이 난다. ADR-0025의 `superseded_by` 표기는 이 ADR 병합 후 후속 PR에서 맞춘다.
-- 결정 기록 DEC 항목은 PR #133 병합 뒤 후속 PR로 추가한다 (부록 A).
-- 병합 전 구현 위임, Source Merge, 운영 DB 이전, 인프라 Apply는 이 ADR로 승인되지 않는다.
+이 문서는 초안(proposed)으로 유지한다. `dev` 병합도 `main` 병합도 그 자체로는 발효가 아니다. `proposed`인 동안에는 `main`에 있어도 효력이 없다.
+
+발효는 아래 세 가지가 모두 갖춰진 때다.
+
+1. Owner가 이 ADR의 발효를 별도로 승인하고, 승인자와 승인일(`approvers`, `approved_at`)이 기록된다. 2026-12-21 전략 결정과 PR 병합 승인은 이 발효 승인을 대신하지 않는다.
+2. `document_status`가 승인 상태로 바뀌고 `effective_from`에 발효일이 기록된다.
+3. 위 기록이 담긴 내용이 `main`에 반영된다 (DEC-179: `dev` 병합은 발효가 아니다).
+
+함께 지킬 것:
+
+- 이 ADR의 발효는 ADR-0025나 다른 결정·계약을 발효시키지 않는다. 각 문서의 상태는 그 문서의 승인 절차로 정한다.
+- ADR-0025 frontmatter는 이 ADR의 초안 단계에서 건드리지 않는다. `knowledge check`가 `superseded_by`를 `supersedes` 계산값과 맞추므로, 한쪽만 바꾸면 FAIL이 난다. ADR-0025의 `superseded_by` 표기는 이 ADR 발효 후 후속 PR에서 맞춘다.
+- 결정 기록 DEC 항목은 PR #133 병합 뒤 후속 PR로 추가한다 (부록 A). DEC 항목 추가는 이 ADR의 발효가 아니다.
+- 구현 위임, Source Merge, 운영 DB 이전, 인프라 Apply는 발효 전후 모두 이 ADR로 승인되지 않는다. 각각 별도 승인이 필요하다.
 
 ## 부록 A. 결정 기록 DEC 초안 (PR #133 병합 후 추가)
 
@@ -256,11 +266,11 @@ Fable 검수(2026-12-21, CHANGES_REQUIRED)가 제기한 위험을 기록한다. 
 ## DEC-번호 미정 — 2026-12-21 Identity·Carelog·Finance를 Lambda+DynamoDB 중심 Serverless로 전환하고 Aurora 유지 계약을 개정한다 (RPL-566)
 
 Status: accepted_with_constraints (Owner 2026-12-21 전략 확정). 이 DEC는 전략 방향만 확정한다. 구현 위임·Source Merge·실제 DB Cutover·파괴적 변경·운영 배포·인프라 Apply 승인이 아니다.
-부분 대체: ADR-0025 §2.5(Finance·Carelog Aurora 유지), §2.2 적용 대상 확대, §3 중 PostgreSQL Adapter 의무 해석. DEC-151의 "Finance·Carelog는 당분간 Aurora 유지" 조항. DEC-171의 "Aurora는 제품별 비즈니스 데이터 중심 유지" 해석.
+부분 대체(ADR-0026 발효 시): ADR-0025 §2.5(Finance·Carelog Aurora 유지), §2.2 적용 대상 확대, §3 중 PostgreSQL Adapter 의무 해석. DEC-151의 "Finance·Carelog는 당분간 Aurora 유지" 조항. DEC-171의 "Aurora는 제품별 비즈니스 데이터 중심 유지" 해석.
 유지: DEC-171 통합 방향(회원 정본 SSOT DynamoDB), DEC-151의 Identity 정본 조항(ADR-0025 §2.4), DEC-178.
 근거: docs/adr/ADR-0026-serverless-transition-for-core-products.md
 Jira: RPL-566
-발효: ADR-0026 정본 개정 PR 병합 시
+발효: 병합만으로 발효하지 않는다. ADR-0026 §11의 발효 조건(별도 Owner 승인, 상태·발효일 기록, main 반영)을 따른다
 ```
 
 ## 부록 B. 열린 PR 관계
