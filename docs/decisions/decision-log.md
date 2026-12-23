@@ -11518,3 +11518,10 @@ superseded_by: []
 - 구현 착수만 정한다. 병합, 배포, 실제 발송은 포함하지 않는다.
 - 이 항목은 이미 내린 결정의 기록이다. 새 승인이나 계약 발효가 아니다.
 - 출처: 2026-12-24 Owner 결정(Dev AI Main 세션 전달, 공개 링크 없는 대화 기록).
+
+## DEC-208 — 2026-12-24 Shared Notification 한정으로 ADR-0023 §8의 JPA·별도 Worker 의무 예외를 승인한다 (RPL-577)
+
+- 승인 원문(2026-12-24 Owner, Platform Main 대화): "ADR-0023 §8의 JPA 및 별도 Worker 의무에 대한 Shared Notification 한정 예외를 승인한다."
+- 범위: 알림 파이프라인(Lambda + DynamoDB lease)에 한정한다. ADR-0023 §8의 일반 규칙은 그대로다. 일반화는 별도 Owner Gate다(ADR-0030 §10 결정 10).
+- 미승인 범위: ADR-0027 발효, 계정 단위 SES 평판 위험 수용(O-14), 독립 검수 기록은 이 항목으로 승인되지 않는다. ADR-0030은 계속 제안 상태다.
+- 출처: 2026-12-24 Owner가 Platform Main 대화에서 직접 지시(공개 링크 없는 대화 기록). 근거: ADR-0027 §4.4, ADR-0023 §8 상호 참조. Jira: RPL-577.
