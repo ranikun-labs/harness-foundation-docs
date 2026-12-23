@@ -9981,3 +9981,34 @@ Jira: RPL-562 (에픽 RPL-559)
 affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md §3.11.2, §3.11.7]
 관련: RPL-562 (RPL-559 에픽)
 번호: 다른 브랜치와 충돌을 피하려고 병합 시 부여한다.
+
+## DEC-번호 미정(RPL-559) — 2026-12-23 공통 계정 생성과 Finance 이용 시작을 나누고, Finance 약관 동의는 Finance를 처음 이용할 때 받는다 (RPL-559, RPL-564)
+
+**Status:** accepted_with_constraints (방향 결정, Owner 2026-12-23). 구현 완료, 배포, 기능 활성화 승인이 아니다. 계약의 효력은 `main` 병합 때 생긴다(DEC-179).
+**Owner / scope:** Finance의 가입, 약관 동의, 이용 판정과 제품별 동의 기록의 책임
+**Decision date:** 2026-12-23
+**Approval source:** Owner 원문(2026-12-23, Main 세션 전달). 작성자는 원문 위치를 직접 확인하지 않았다. 원문은 인증 계약 부록 R.5에 옮겼다.
+Jira: RPL-559, RPL-564
+관련: DEC-178, DEC-179, DEC-182, DEC-185, DEC-188, DEC-190
+
+결정:
+
+- 공통 Identity 계정을 만들 때는 공통 가입 조건을 확인한다. Finance 전용 약관 동의는 Finance를 처음 이용할 때 받는다.
+- 이후 Finance에 접근할 때 유효한 동의 버전을 확인한다. 유효하면 다시 묻지 않는다.
+- 동의가 없거나 재동의가 필요하면 Finance 이용만 제한한다. 기존 계정과 다른 제품은 영향을 받지 않는다.
+- Finance 동의만으로 이용 권한을 주지 않는다. Dev AI 동의로 Finance 동의를 대체하지 않는다.
+- 공통 Identity는 제품별 동의 기록의 저장, 조회, 일관성을 맡는다. Finance는 약관 내용, 버전, 적용 시점, 제품별 이용 정책을 맡는다.
+- 만 14세 기준은 현행 법적 요건과 Finance 제품 정책을 나누어 검토한다. 지금은 Finance 제품 정책의 임시안이며 법적 의무로 확정하지 않는다.
+
+DEC-190과의 관계: DEC-190은 Dev AI의 Google·이메일 가입 결정이며 그대로 둔다. 대체하지 않는다. Finance에서 만드는 공통 계정에는 이 결정을 적용한다.
+
+버린 안: Finance 가입 요청에서 약관 동의를 필수로 받기(계정 생성과 제품 이용 시작이 다시 묶임), Dev AI 동의를 함께 쓰기(하지 않은 동의를 인정하게 됨).
+
+숨은 비용: Finance 약관에 동의하지 않은 공통 계정이 남을 수 있다. 정리 기준은 공통 계정의 기존 규칙을 따른다.
+
+미정: 공통 가입 조건에 연령 확인을 넣을지, Finance 연령 기준의 확정, 재동의를 거부한 이용자의 기록 처리 방법.
+
+affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/service-boundaries.md, docs/architecture/backend-service-foundation/identity-dynamodb-full-migration.md, finance-harness-docs service-policy/finance-onboarding-and-identity-policy.md, finance-harness-docs service-policy/finance-privacy-and-marketing-gate.md]
+supersedes: []
+superseded_by: []
+번호: 다른 브랜치와 충돌을 피하려고 병합 시 부여한다.

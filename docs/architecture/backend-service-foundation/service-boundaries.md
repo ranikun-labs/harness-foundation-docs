@@ -49,7 +49,8 @@ Shared Identity
 ├── Password Credential
 ├── External Identity
 ├── Session / Token
-└── Account Lifecycle
+├── Account Lifecycle
+└── Per-product Consent Record
 
 Carelog
 ├── Manager Profile
@@ -60,7 +61,7 @@ Carelog
 
 Finance Harness
 ├── Finance Profile
-├── Finance Consent
+├── Finance Consent (terms and policy; record stored by Shared Identity)
 ├── Analysis
 ├── Journal
 ├── Review
@@ -221,7 +222,7 @@ This value is a logical reference to Shared Identity and must not use a cross-da
 Finance Harness owns:
 
 - Finance profile;
-- Finance-specific consent;
+- Finance-specific consent (terms content, versions, effective dates, and product usage policy; the per-product consent record is stored, read, and kept consistent by Shared Identity — auth contract Appendix R.5, Owner decision 2026-12-23);
 - question and analysis request;
 - PolicyGuard execution;
 - Lens routing and execution metadata;

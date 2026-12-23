@@ -177,6 +177,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | 외부 계정 | `EXT#<provider>#<subject>` | `OWNER` + 역참조 `ACCT#<id>`/`EXT#...` | provider·subject 조회 | Identity |
 | 계정 상태·자격·폐기 마커 | `accountId`(기존 `account-status` 키) | — | ConsistentRead, 조건부 쓰기 | Identity (IAM 분리 유지) |
 | 제품 이용 자격 | `ACCT#<accountId>` | `ENT#<product>`. Finance는 `ENT#FINANCE_HARNESS`(확정, 계약 부록 R.2). Dev AI 자격은 계정 상태 항목에 그대로 둔다 | 계정별 목록 | Identity Use Case만 |
+| 제품별 약관 동의 | `ACCT#<accountId>` | Finance는 `CONSENT_TERMS#FINANCE_HARNESS#<버전>`(계약 부록 R.5). Dev AI는 제품 이름이 없는 기존 키 그대로 | 정확한 키로 조회 | Identity Use Case만 |
 | refresh 세션 | `RT#<sha256(token)>` / `ACCT#<id>` | `TOKEN` / `RFAM#<familyId>` | 토큰 해시 조회, family 조회 | Identity |
 | 가입 멱등 | `SIGNUP#<applicationId>` | `APP` | 멱등 키 조회·조건부 갱신 | Identity |
 | 제품 가입 saga(Carelog) | `REG#CARELOG#<key>` | `OP` | 예약·완료·충돌 상태 전이 | Identity |
