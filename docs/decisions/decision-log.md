@@ -6270,6 +6270,32 @@ Jira: https://ranikunlabs.atlassian.net/browse/RPL-208
 
 ---
 
+## DEC-194 — Jira 버그 생성을 건별 예외 승인 없는 정식 경로로 지원하는 계약 방향을 수락한다 (RPL-225)
+
+**Status:** accepted_with_constraints (방향 수락. 발효 아님)
+**Owner / scope:** governance / RPL 신규 버그(Bug, TypeId 10012) 생성 계약(Taxonomy §8.3-X)
+**Decision date:** 2026-12-23
+**Approval source:** Owner 결정, 2026-12-23, 세션 대화. 원문:
+
+> PR #180의 Jira Bug 생성 계약 방향을 수락한다.
+> 해당 계약의 발효 및 발효 시각 기록을 위한 main 문서 PR 2개 준비를 1회 한정 예외로 승인한다.
+> Foundation 전체 main 승격은 계속 보류한다.
+> 실제 main 병합과 정책 발효는 기존 Owner Gate를 유지한다.
+> Bug 생성 구현 위임은 계약 발효 이후 별도로 진행한다.
+> 기존 중복 검색, 필수 필드 검증, 권한 확인, 생성 후 재조회, 중복 생성 방지 계약은 유지한다.
+> 담당자는 임의로 지정하지 않는다. 기존 프로젝트 정책으로 확정 가능한 경우와 Owner 확인이 필요한 경우를 구분한다.
+
+결정: 정상적인 개발 업무에서 발견한 결함을 건별 예외 승인 없이 추적할 수 있도록, Taxonomy §8.3-X의 버그 생성 계약 방향을 수락한다.
+
+constraints: 이 기록과 발효 PR의 `main` 병합은 발효가 아니다. 발효 PR 병합 뒤 기록 PR이 `extension_status: effective`와 실제 병합 시각을 적어 `main`에 병합돼야 발효한다. 그 전에는 버그도 기존 승인 절차를 따른다.
+constraints: 하위 작업 확장은 수락·발효 대상이 아니며 제안 상태로 남는다. 기존 이슈를 소급 재분류하지 않는다. DEC-147의 Task 발효는 바뀌지 않는다.
+affected_docs: [docs/governance/jira-field-taxonomy.md, docs/governance/portfolio-work-management-governance.md, docs/governance/ai-session-governance.md]
+supersedes: []
+superseded_by: []
+Jira: https://ranikunlabs.atlassian.net/browse/RPL-225
+
+---
+
 # Part III. Workflow Decisions
 
 ## DEC-008 — V1 Workflow는 Human-controlled Manual Loop다
