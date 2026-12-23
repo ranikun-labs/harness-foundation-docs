@@ -392,6 +392,17 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "ADR-0030",
+      "type": "adr",
+      "status": "draft",
+      "status_raw": "proposed",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/adr/ADR-0030-storage-neutral-outbox-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "decision-log",
       "type": "decision",
       "status": "draft",
