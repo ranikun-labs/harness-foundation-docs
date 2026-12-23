@@ -166,7 +166,7 @@ provider 값에 따라 행의 뜻과 대상 키가 다르다.
 기준 커밋에는 refresh 저장 형식이 두 가지다. 두 형식 모두 원문 대신 SHA-256만 저장한다.
 
 - **일반 경로(코드, RPL-563)**: `pk=GSESS#<accountId>`, `sk=SESSION`에 `tokenHash`·`expiresAt`·`updatedAt`을 두고, `pk=GSESS_TOKEN#<sha256(원문)>`, `sk=TOKEN`으로 계정을 찾는다(`DynamoTokenSessionAdapter.java:63-73,206-231`). 계정당 1세션이다. 설계 O-3의 추천(family)과 다르지만 코드는 기존 Aurora 동작을 따랐다.
-  - **로그인 시각(platform-services PR 163, 커밋 1f9124b0, 에픽 병합 전)**: 세션 항목에 처음 로그인한 시각 `createdAt`(epoch 초)을 저장한다. 회전해도 바꾸지 않고, 다시 로그인하면 새 값을 쓴다(`DynamoTokenSessionAdapter.java:173-181,247-257`).
+  - **로그인 시각(platform-services PR 163, 커밋 f7fec31f, 에픽 병합됨)**: 세션 항목에 처음 로그인한 시각 `createdAt`(epoch 초)을 저장한다. 회전해도 바꾸지 않고, 다시 로그인하면 새 값을 쓴다(`DynamoTokenSessionAdapter.java:173-181,247-257`).
   - **갱신 거부(같은 PR)**: `createdAt`이 없거나 계정의 `revokedAfter` 이하(같은 초 포함)이면 갱신을 거부한다. 회전은 계정이 `ACTIVE`인지와 이 비교를 같은 트랜잭션의 조건으로 확인한다(`DynamoTokenSessionAdapter.java:155-157,170-188`).
 - **Dev AI 경로(코드)**: `pk=RT#<sha256(원문)>`, `sk=TOKEN`과 `pk=ACCT#<id>`, `sk=RFAM#<familyId>`를 쓴다(`DynamoRefreshTokenAdapter.java:57-78,131-133,359-373`). Aurora `refresh_token` 행의 이전 대상이 아니다.
 
