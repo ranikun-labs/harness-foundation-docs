@@ -119,7 +119,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | O-5 | 일반 로그인에 실패 잠금을 넣을지 | 넣는다(Dev AI와 동일 정책). 응답 하한 포함 | 기존 일반 로그인 동작 유지 |
 | O-6 | 로그인 응답의 Carelog 클레임 호출을 유지할지 | Identity 범위에서는 유지하고 "Carelog ECS 의존"을 명시 예외로 둔다 | 인증 경로의 완전 독립 |
 | O-7 | 기존 사용자의 refresh 세션 이전 방식 | **확정(Owner 2026-12-22)**: 옮기지 않고 전환 때 한 번 다시 로그인한다. 통합 설계 D-6과 같음(계약 부록 R.3) | 무중단 세션 유지 |
-| O-8 | Kakao·비밀번호 변경·제품 클라이언트 이전의 단계 배치 | U-7·U-8을 단계 2 안에 두되 PR 분리 | 한 번에 전부 옮기기 |
+| O-8 | Kakao·비밀번호 변경·제품 클라이언트 확인의 단계 배치 | U-7·U-8을 단계 2 안에 두되 PR 분리 | 한 번에 전부 옮기기 |
 | O-9 | `DynamoGrantPendingAdapter`(DEC-176 폐기 대상) 삭제 시점 | U-11로 별도 정리 | 즉시 삭제의 단순함 |
 | O-10 | Aurora 데이터 보존 기간과 Cutover 롤백 기준 | 통합 설계 §12 S5 Owner Gate 그대로 | — |
 | O-11 | "기존 Upstash" 위치(통합 설계 D-5) | Owner가 위치 1줄 제공 | — |
@@ -181,7 +181,7 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 | 가입 멱등 | `SIGNUP#<applicationId>` | `APP` | 멱등 키 조회·조건부 갱신 | Identity |
 | 제품 가입 saga(Carelog) | `REG#CARELOG#<key>` | `OP` | 예약·완료·충돌 상태 전이 | Identity |
 | 제품 클라이언트 | 항목 없음 | — | 코드에 정한 목록에서 확인한다. 저장하지 않는다(매핑 명세 §1.5a) | 코드 변경(검수와 배포) |
-| 감사 | `ACCT#<accountId>` | `AUDIT#<iso>#<id>` | 계정별 시간순 | Identity |
+| 감사 | `ACCT#<accountId>` | `AUDIT#<10자리 epoch 초>#<uuid>` | 계정별 시간순 | Identity |
 
 - 기존 Dev AI 테이블 재사용 여부(후보): `dev-platform-identity`(이름은 통합 설계 §4.2 기준이며 코드에는 런타임 주입만 있다. `DevAiAuthProperties.java:101` `identity-table`, UNK-7) 재사용을 추천한다. 그룹을 키 prefix로 나누고 writer는 Identity Lambda 하나로 둔다.
 - 트레이드오프: 테이블 단위 IAM 경계가 넓어진다(OAuth Lambda는 이 테이블 권한이 없어야 한다). 통합 설계 §4.1은 이를 이유로 별도 테이블을 추천했다. 제품 가입 saga나 제품 이용 자격이 많아지면 테이블을 나누는 편이 낫다. 전환 초기에는 재사용하고 IAM 경계가 필요해질 때 분리한다.
@@ -398,6 +398,10 @@ Dev AI 조립은 `DevAiAuthConfiguration`에 있다. 조건은 `store=dynamodb` 
 
 **dev 병합 주기**
 - dev의 변경을 에픽에 정기적으로 merge한다(후보: 주 1회 또는 dev 릴리스 전). 이것이 Drift를 줄인다. 에픽 브랜치는 rebase나 force push로 바꾸지 않는다(공유 브랜치 규칙).
+- dev를 합칠 때 다음 규칙을 유지한다. dev에서 새로 들어온 쓰기 경로에도 적용한다.
+  - `legacyUnverified` 표식이 있는 이메일은 새 가입·이메일 인증 확인·계정 연결이 인수하지 않는다(매핑 명세 §1.3a).
+  - 계정 상태를 바꾸는 모든 쓰기는 옛 `updatedAtMicros`를 지운다(매핑 명세 §4.3).
+  - 감사 기록 키는 공용 형식 `AUDIT#<10자리 epoch 초>#<uuid>`를 쓴다(`DynamoAuditKeys`, 매핑 명세 §1.6).
 - 에픽→dev 병합은 V0.1 출시 뒤 별도 승인이다.
 
 **수명 관리(후보)**

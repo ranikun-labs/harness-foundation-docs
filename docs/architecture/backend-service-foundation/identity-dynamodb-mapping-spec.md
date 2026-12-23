@@ -161,7 +161,13 @@ provider 값에 따라 행의 뜻과 대상 키가 다르다.
 
 기존 세션과 refresh는 옮기지 않는다. 전환 때 한 번 다시 로그인한다([인증 계약](../../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 R.3). 아래 표는 옮기지 않는 열의 목록이다.
 
-이전 실행 조건: 이전한 계정은 옛 저장소(Aurora)를 쓰는 로그인과 갱신을 먼저 막은 뒤에 새 저장소의 로그인을 연다.
+이전 실행 조건: 이전한 계정은 옛 저장소(Aurora)를 쓰는 로그인과 갱신을 먼저 막은 뒤에 새 저장소의 로그인을 연다. 열기 전에 다음을 모두 확인한다.
+
+- [상위 설계](identity-dynamodb-full-migration.md) §8.5 "쓰기 정지 전체 목록"의 모든 경로가 멈췄다.
+- 옛 저장소를 쓰는 서버가 모두 내려갔다.
+- 전환 전에 발급한 refresh 토큰의 갱신 요청이 거부된다(계약 부록 R.3).
+
+이미 발급한 access 토큰은 이 확인으로 무효가 되지 않고 만료까지 남는다. 그 수명과 서명 키 교체는 계약 부록 R.3의 결정에 포함되지 않는다.
 
 기준 커밋에는 refresh 저장 형식이 두 가지다. 두 형식 모두 원문 대신 SHA-256만 저장한다.
 
@@ -187,7 +193,7 @@ provider 값에 따라 행의 뜻과 대상 키가 다르다.
 
 #### 1.5a `product_clients` (Carelog 시드 2행 V1:91-95)
 
-**테이블에 저장하지 않는다(코드, platform-services PR 162, 커밋 8a00d6c2).** DynamoDB 저장소와 일반 경로 설정(`platform.identity.general-path.enabled`, 기본 꺼짐)을 켜면 플랫폼 코드에 정한 목록으로 클라이언트를 확인한다(`adapter/productclient/FixedProductClientReader.java:26-28`, `IdentityDynamoStoreConfiguration.java:238`). `PRODUCT_CLIENT#` 항목은 만들지 않는다. 설계 §8.1의 `PRODUCT_CLIENT#` 후보는 쓰지 않는다.
+**테이블에 저장하지 않는다(코드, platform-services PR 162, 커밋 8a00d6c2).** DynamoDB 저장소와 일반 경로 설정(`platform.identity.general-path.enabled`, 기본 꺼짐)을 켜면 플랫폼 코드에 정한 목록으로 클라이언트를 확인한다(`adapter/productclient/FixedProductClientReader.java:26-28`, `IdentityDynamoStoreConfiguration.java:238`). `PRODUCT_CLIENT#` 항목은 만들지 않는다. 이전 후보였던 `PRODUCT_CLIENT#` 키는 쓰지 않는다.
 
 - 목록은 `carelog-web`(CARELOG, WEB)과 `carelog-mobile`(CARELOG, MOBILE)이다. 목록에 없는 클라이언트는 거부한다.
 - 클라이언트를 더하거나 끄려면 코드를 바꿔 검수하고 배포한다.
