@@ -5,6 +5,10 @@ document_status: accepted
 extension_status: proposed
 extension_effective_from: null
 extension_types: [Bug]
+extension_activation_pr: null # 발효 PR 번호. 병합 후 기록
+extension_activation_merge_commit_sha: null # 병합 후 GitHub API의 merge_commit_sha로 기록
+extension_activation_merged_at: null # 병합 후 GitHub API의 merged_at으로 기록(+09:00 표기)
+extension_activation_record_pr: null # 기록 PR 번호
 subtask_extension_status: proposed
 subtask_extension_effective_from: null
 decision_status: accepted
