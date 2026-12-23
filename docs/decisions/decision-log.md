@@ -10635,7 +10635,7 @@ partial_supersedes:
 **Status:** accepted_with_constraints (Owner 2026-12-23 승인). DEC-170의 발효 시점만 부분 대체한다. A1~A23은 아직 정식 발효 전이다. main 승격, PROD 배포, 공개 가입, 운영 인증 활성화의 승인이 아니다.
 **Owner / scope:** Dev AI 인증 계약 A1~A23(DEC-170)의 발효 시점과, 정식 발효 전 DEV에서의 효력
 **Decision date:** 2026-12-23
-**Approval source:** 2026-12-23 Owner 승인(Main 세션 전달). 원문은 아래에 그대로 적는다. Jira 코멘트 링크는 아직 없다.
+**Approval source:** 2026-12-23 Owner 승인(Main 세션 전달). 원문은 아래에 그대로 적는다. 근거 링크: [RPL-446 코멘트 12629](https://ranikunlabs.atlassian.net/browse/RPL-446?focusedCommentId=12629) (Main이 Owner 원문을 옮긴 기록).
 Jira: RPL-294 (관련 RPL-446)
 관련: DEC-148, DEC-169, DEC-170, DEC-179
 
