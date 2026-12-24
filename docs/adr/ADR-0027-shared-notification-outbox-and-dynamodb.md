@@ -85,7 +85,7 @@ We will:
 ```text
 document_status: in_review
 decision_status: proposed  # 승인 대기. 발효 기록 커밋에서 accepted로 바꾼다
-effective_from: null  # 병합 뒤 발효 기록 커밋에서 채운다
+effective_from: null  # main 반영 뒤 발효 기록 커밋에서 채운다
 implementation_status: not_started
 runtime_support_status: not_supported
 product_release_status: not_released
@@ -120,7 +120,7 @@ product_release_status: not_released
 - 이 변경(distributed-consistency-policy §5 DynamoDB Outbox 추가 포함)의 main 반영(DEC-179)과, main 반영 뒤 발효 기록 커밋으로 `effective_from` 기록 및 `decision_status`를 `proposed`(승인 대기)에서 `accepted`로 바꾼다
 - ADR-0023 §8 예외(§4.4)는 Owner가 2026-12-24에 Shared Notification 한정으로 승인했다(DEC-208, 충족). ADR-0023에는 상호 참조 주석만 있고 본문은 바꾸지 않는다
 - 결정 11 중 계정 단위 평판 위험 수용을 Owner가 확인한다(O-14). 확인 전에는 그 부분을 승인으로 읽지 않는다. 제안(미결정, Owner 결정 필요): 이 항목을 발효 조건에서 빼고 '실제 메일 발송을 켜기 전 조건'으로 옮긴다. 상태는 proposed로 유지한다
-- 발효 뒤 RPL-579·580을 시작한다(Owner 2026-12-24 지시). RPL-581·585·590은 각자의 선행 조건(Identity 계약 개정, IAM, O-10·O-4·O-6·D25·O-13 결정, Gate 1 등)이 끝난 뒤 시작한다. 독립적으로 준비할 수 있는 후속 알림 작업은 병렬로 진행할 수 있다. Identity 계약 개정, IAM, Gate 1 SQS Dev 생성은 여전히 별도 선행 승인·Gate 대상이다
+- 발효 뒤 RPL-579·580을 시작한다(Owner 2026-12-24 지시). RPL-579는 상세 설계 §19.1의 시작 조건(처리 기록 보존 기간, 재처리 허용 기한, Intent 보존) 뒤에 시작한다. RPL-581·585·590은 각자의 선행 조건(Identity 계약 개정, IAM, O-10·O-4·O-6·D25·O-13 결정, Gate 1 등)이 끝난 뒤 시작한다. 독립적으로 준비할 수 있는 후속 알림 작업은 병렬로 진행할 수 있다. Identity 계약 개정, IAM, Gate 1 SQS Dev 생성은 여전히 별도 선행 승인·Gate 대상이다
 - 2026-12-24 점검: 위 조건 가운데 ADR-0023 §8 예외는 충족이다. 독립 검수 PASS 기록, 이 변경의 main 반영, O-14(계정 단위 SES 평판 위험 수용)는 미충족이다. 따라서 이 ADR은 아직 발효하지 않는다(decision_status: proposed 유지, effective_from null)
 
 ## 3. Context
@@ -195,7 +195,7 @@ Producer 트랜잭션 + Outbox
 
 - Consumer와 Dispatch는 Lambda를 우선한다.
 - 상시 서버, 상시 Worker, ECS 상시 Task는 도입하지 않는다.
-- ADR-0023 §8의 "내부 Job = Spring Boot Application Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)에 적용하지 않는다. 이 ADR의 명시적 예외다(2026-12-24 Owner 승인, DEC-208, Shared Notification 한정). 적용 범위: ADR-0027이 main에서 발효한 때부터, 알림 Consumer·Dispatch·예약 발화·알림용 DynamoDB Relay에 한정한다. 제품의 일반 내부 Job은 제외한다. 전환기 Aurora Relay 포함 여부는 원문에 없어 미확정이며 포함으로 읽지 않는다. 근거: 공통 Outbox 모듈이 이미 DynamoDB Adapter와 실행기로 이 방식이다.
+- ADR-0023 §8의 "내부 Job = Spring Boot Application Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)에 적용하지 않는다. 이 ADR의 명시적 예외다(2026-12-24 Owner 승인, DEC-208, Shared Notification 한정). 적용 범위: ADR-0027이 main에서 발효한 때부터, 알림 Consumer·Dispatch·예약 발화·알림용 DynamoDB Relay에 한정한다. 제품의 일반 내부 Job은 제외한다. 보조 Lambda(SES 결과 수신, Outbox 측정, 만료된 sending 보정)의 대상 여부는 미확정이다(Owner 결정 C-2). 전환기 Aurora Relay 포함 여부는 원문에 없어 미확정이며 포함으로 읽지 않는다. 근거: 공통 Outbox 모듈이 이미 DynamoDB Adapter와 실행기로 이 방식이다.
 - 주력 경로(DynamoDB)의 Lambda는 VPC 밖에서 돌며 VPC 고정비가 없다.
 - 전환기 Aurora Relay의 접근 방식은 A·B·C 중 C(Producer 앱 안 보정)가 제안 기본값이다. SQS Interface Endpoint 고정비는 방식 A에서 생긴다(상세 설계 §3.9, Drift D6).
 
