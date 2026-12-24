@@ -195,7 +195,7 @@ Producer 트랜잭션 + Outbox
 
 - Consumer와 Dispatch는 Lambda를 우선한다.
 - 상시 서버, 상시 Worker, ECS 상시 Task는 도입하지 않는다.
-- ADR-0023 §8의 "내부 Job = Spring Boot Application Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)에 적용하지 않는다. 이 ADR의 명시적 예외다(2026-12-24 Owner 승인, DEC-208, Shared Notification 한정). 적용 범위: ADR-0027이 main에서 발효한 때부터, 알림 Consumer·Dispatch·예약 발화·알림용 DynamoDB Relay에 한정한다. 제품의 일반 내부 Job은 제외한다. 보조 Lambda(SES 결과 수신, Outbox 측정, 만료된 sending 보정)의 대상 여부는 미확정이다(Owner 결정 C-2). 전환기 Aurora Relay 포함 여부는 원문에 없어 미확정이며 포함으로 읽지 않는다. 근거: 공통 Outbox 모듈이 이미 DynamoDB Adapter와 실행기로 이 방식이다.
+- ADR-0023 §8의 "내부 Job = Spring Boot Application Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)에 적용하지 않는다. 이 ADR의 명시적 예외다(2026-12-24 Owner 승인, DEC-208, Shared Notification 한정). 적용 범위: ADR-0027이 main에서 발효한 때부터, 알림 Consumer·Dispatch·예약 발화·알림용 DynamoDB Relay에 한정한다. 제품의 일반 내부 Job은 제외한다. 보조 Lambda(SES 결과 수신, Outbox 측정, 만료된 sending 보정)의 대상 여부는 미확정이다(Owner 결정 C-2). 그때까지 예외 대상으로 읽지 않는다. 전환기 Aurora Relay 포함 여부는 원문에 없어 미확정이며 포함으로 읽지 않는다. 근거: 공통 Outbox 모듈이 이미 DynamoDB Adapter와 실행기로 이 방식이다.
 - 주력 경로(DynamoDB)의 Lambda는 VPC 밖에서 돌며 VPC 고정비가 없다.
 - 전환기 Aurora Relay의 접근 방식은 A·B·C 중 C(Producer 앱 안 보정)가 제안 기본값이다. SQS Interface Endpoint 고정비는 방식 A에서 생긴다(상세 설계 §3.9, Drift D6).
 

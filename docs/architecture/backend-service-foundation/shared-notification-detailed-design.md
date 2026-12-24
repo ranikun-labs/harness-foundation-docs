@@ -442,7 +442,7 @@ GSI1 `unread-by-user` (sparse, core):
 
 - Quarantine(무결성 위반)은 `QUAR#event_id` 항목에 reason_code, payload_hash, 원천 메타데이터(producer, event_type, occurred_at)를 남긴다. 본문은 저장하지 않는다. TTL 90일. 원본 대조는 Producer Outbox 원본과 해시 비교로만 한다(§11.2). ADR-0023 §4와의 차이는 §17에 적는다.
 - payload_hash(제안값): SHA-256(정규화한 payload JSON. 키 정렬, UTF-8). payload에는 식별자와 템플릿 파라미터만 있고 주소·본문이 없으므로 평문 해시로 충분하다고 본다. Architecture 검수에서 확인한다.
-- ProcessedEvent TTL은 16일이다. 근거: 수신 큐 보존 4일, DLQ 보존 14일, DLQ 재처리 여유 2일. DLQ에서 재처리된 메시지도 중복 판단이 가능해야 하므로 DLQ 보존 기간을 기준으로 한다.
+- ProcessedEvent TTL은 16일이다. 근거: 수신 큐 보존 4일, DLQ 보존 14일, DLQ 재처리 여유 2일. 주의(C-3 결정 전): §19.1의 추천 보존 30일과 다르다. 결정 뒤 이 값과 §19.1을 함께 고친다. 재발행 중복 흡수는 이 보존 기간 안에서만 보장된다.
 - TTL 이후에 같은 `event_id`가 오면 중복 판단은 Intent 고유 키(scoped_business_key)가 2차로 막는다.
 
 ### 6.4 배포 순서
@@ -874,7 +874,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | 샤드 수 | 10 | 쓰기 쏠림 방지 측정 전 기본값. Outbox 샤드 수는 앱·Relay·측정이 같은 값을 쓰고, 바꿀 때는 이주로 다룬다. Outbox Relay는 조회 페이지 상한 11 이상 필요(§4.3) |
 | lease | 60초 | 발송 제한 10초와 함수 30초 기준 |
 | attempt 한도 | 5 | 독성 Dispatch 차단 |
-| ProcessedEvent TTL | 16일 | §6.3 |
+| ProcessedEvent TTL | 16일(설계값, C-3 추천 30일과 다름) | §6.3 |
 | Quarantine TTL | 90일 | 무결성 위반 조사 기간 |
 | Inbox 보존 | 90일(Owner 승인 2026-12-23, 결정 3) | 개인정보와 저장 비용 기준 |
 
