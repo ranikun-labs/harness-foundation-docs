@@ -20,7 +20,7 @@
 | 제안 | 경로 규칙, 읽기 계약, 교체 절차, IAM·KMS 규칙, Drift 검증, 서비스별 순서 | 제안 |
 | 미정 (Owner 결정 필요) | VPC Lambda의 SSM 접근 경로(IPv6 경로 검증 결과에 따라), VAPID 키 저장소 충돌, Lambda 캐시 TTL 값 | 미정 |
 
-충돌: 공통 알림 설계는 VAPID 개인키를 Secrets Manager에 두기로 한다 [docs/architecture/backend-service-foundation/shared-notification-detailed-design.md:664]. Owner 전략(SSM 기본)과 다르다. 이 계약은 Notification을 처음부터 새 계약으로 적용하되, VAPID는 자동 교체가 필요한지 판단한 뒤 Owner가 정한다(13절 결정 4).
+충돌: 공통 알림 설계는 VAPID 개인키를 Secrets Manager에 두기로 한다 [docs/architecture/backend-service-foundation/shared-notification-detailed-design.md:664]. Owner 전략(SSM 기본)과 다르다. 이 계약은 Notification을 처음부터 새 계약으로 적용하되, VAPID는 자동 교체가 필요 없다고 보고 SSM SecureString으로 둔다(13절 결정 4, 추천 확정).
 
 ## 2. 분류와 단일 정본
 
@@ -121,7 +121,7 @@
 | 읽기 권한 | `WithDecryption=true` | `WithDecryption` | `ssm:GetParameters`를 정확한 ARN에만 허용, `kms:Decrypt`는 `kms:ViaService`와 `kms:EncryptionContext:PARAMETER_ARN`으로 한정 |
 | 참조 형식 | 계정 포함 ARN | 4단계 경로 `ranikun/<env>/<service>/<key>` 정규식 | `parameter/ranikun/<env>/<product>/` 접두, `#key` 금지 |
 
-- 문구는 세 구현이 다르다. 목표는 이 계약의 문구 하나로 맞추는 것이다. 어느 쪽을 기준으로 할지는 구현 조각 5번에서 정한다. 이 계약은 사유를 구분하는 규칙만 정하고 문구는 구현에 맡긴다.
+- 목표는 세 구현이 같은 문구 하나를 쓰는 것이다. 현재 문구는 세 구현이 다르다. 어느 쪽을 기준으로 할지는 구현 조각 5번에서 정한다. 이 계약은 사유를 구분하는 규칙만 정하고 문구는 구현 조각 5번에서 맞춘다.
 - 차이는 문구뿐이 아니다. 요청 항목(finance는 ARN, carelog는 이름)과 참조 형식 검사 위치도 다르다. 응답 ARN 대조와 SecureString 검사는 같은 방향이다. 이 차이는 14절 5번 구현 조각에서 해소한다: 요청 항목은 ARN으로 통일하고, 세 구현이 같은 오류 문구 하나를 쓴다(기준은 5번 조각에서 정한다).
 
 - 콜드 스타트 때 1회 읽고 메모리에 캐시한다. 요청마다 읽지 않는다.
@@ -309,7 +309,7 @@
 1. 예외 규칙: 배포 없이 안 바뀌고 한 서비스만 쓰는 비밀 아닌 값을 Terraform 환경 변수로 둘지. 추천: 예외로 허용하고 3질문 기준을 적용한다. 버리는 것: 모든 값의 저장 위치가 한 곳으로 통일되는 단순함.
 2. VPC Lambda 경로: IPv6 egress-only를 먼저 실제 검증할지. 추천: 검증한다. 실패 시 엔드포인트 비용(월 9.49달러 이상)을 보고하고 다시 결정한다.
 3. Lambda TTL: 자동 교체 비밀에만 TTL을 두고 추천 값 300초로 할지. 추천: 그렇게 한다. 버리는 것: 교체 즉시 반영.
-4. VAPID 개인키 저장소: Secrets Manager(공통 알림 설계)와 SSM SecureString(Owner 기본값) 중 무엇인지. 추천: 자동 교체가 필요 없으면 SSM SecureString으로 통일하고 공통 알림 설계를 고친다. 자동 교체가 필요하면 Secrets Manager 예외로 등록한다.
+4. VAPID 개인키 저장소 (확정 추천): 자동 교체가 필요 없다고 보고 SSM SecureString을 쓴다. 공통 알림 설계(`shared-notification-detailed-design.md:664`)의 Secrets Manager 전제를 고친다. 교체가 필요해지면 그때 예외로 다시 정한다. 버리는 것: 공통 알림 설계의 자동 교체 전제.
 5. 기존 예외 경로: `/dev/platform/*` 형식을 지금 옮길지. 추천: 옮기지 않고 기존 예외로 등록한다. 옮길 때는 3절 절차를 따른다.
 6. Dev AI 전환 시점: 합의 뒤 어느 시점에 할지. 추천: 마지막 서비스로 둔다. Dev AI 담당과 날짜를 합의한 뒤에만 한다.
 7. 값 목록 정본 위치: 각 저장소의 설정 디렉터리 또는 이 계약 저장소. 추천: 각 제품 저장소에 두고 이 계약 저장소는 규칙만 둔다.
@@ -324,7 +324,7 @@
 2. 설정 목록 파일 형식과 CI 검사 스크립트(8절). 첫 대상은 복제된 표 이름과 발급자 주소.
 3. platform-infra: Secrets Manager 전용 검사 위치(4.2절 목록과 추가 확인 4곳, 13절 결정 9)를 용도별로 SSM 주소도 받게 바꾼다. 실패 동작 정리(9.1).
 4. plan 역할 이름 목록 갱신 절차를 먼저 적용한 뒤 파라미터 리소스 추가(6절 제약).
-5. Lambda 보호 참조 읽기 정리(현재 지원 범위): 세 구현의 실패 문구와 요청 항목(finance는 ARN, carelog는 이름)을 하나로 맞춰 4.3 표의 차이를 해소한다. 요청 항목은 ARN으로 통일한다. 시험: 빈 값, 자리표시, 응답 ARN 불일치, InvalidParameters, String 자리에 SecureString이 온 경우.
+5. Lambda 보호 참조 읽기 정리(현재 지원 범위): 세 구현의 실패 문구와 요청 항목(finance는 ARN, carelog는 이름)을 하나로 맞춰 4.3 표의 차이를 해소한다. 요청 항목은 ARN으로 통일한다. 시험: 빈 값, 자리표시, 응답 ARN 불일치, InvalidParameters, SecureString 자리에 String이 온 경우.
 6. Lambda 일반 설정 읽기(구현 전, 목표 규칙): 새 환경 변수 `APP_SETTING_VALUE_REFS`(이름은 구현 때 확정)에 정확한 SSM String ARN만 받는다. 비밀 목록과 분리하고, 비밀 자리에 String이 오면 시작을 멈춘다. IAM은 정확한 ARN에만 `ssm:GetParameters`를 주고 경로 와일드카드는 쓰지 않는다. 콜드 스타트 1회 읽기, 필수 값이 없으면 시작 중단. 시험: 정확하지 않은 ARN 거절, 와일드카드 거절, SecureString 거절.
 7. 공용 경로 읽기(구현 전, 목표 규칙): `/ranikun/<env>/shared/<key>`의 정확한 ARN만 받고, 8.1절의 `readers`에 적힌 서비스만 허용한다. 막는 장치는 IAM(정확한 ARN)과 CI(readers와 실제 참조 대조)다. 실행 중 readers 검사는 하지 않는다. 시험: CI가 readers 밖의 참조를 실패시키는지.
 8. VPC 경로 검증(7절). 결과에 따라 엔드포인트 결정.
@@ -349,5 +349,6 @@
 - Owner가 13절 결정 1~9에 답한다. 추천대로 승인되면 그 내용을 DEC로 기록한다.
 - 결정 8번 확정과 DEC-201 보완 기록: DEC-201 원문은 바꾸지 않고, "값은 state에 넣지 않는다"를 비밀 값으로 한정해 읽는다는 새 DEC를 추가한다. 이 DEC 없이는 5절 문장을 발효로 쓰지 않는다.
 - CI와 독립 검수가 같은 HEAD에서 통과한다(Writer 자체 검증은 검수가 아니다).
+- 결정 결과를 1·2.2·4.3·5·13절에 반영한 같은 커밋에서만 상태 줄을 바꾼다. 반영 전에는 "Owner 확인 전", "미정", "추천", "결정 N번 승인 뒤" 같은 표시를 남기지 않는다.
 - 발효 Gate 뒤에만 상태 줄을 바꾼다. 변경 전 `- Status: Proposed. 발효 아님. ...`, 변경 후 `- Status: Effective (발효일, Owner 승인 근거 링크, DEC 번호). ...`.
 - 발효 전에는 이 문서의 어떤 규칙도 적용된 정책으로 쓰지 않는다.
