@@ -78,11 +78,11 @@
 
 - 시작할 때 1회 주입한다. 값이 바뀌면 새 배포(새 태스크)로 반영한다.
 - 공통 모듈 `modules/ecs-service`는 SSM과 Secrets Manager ARN을 모두 받고 `ssm:GetParameters`를 허용한다 [구현 사실: platform-infra `modules/ecs-service/main.tf:93-104, :173`]. 주입과 권한은 이미 SSM을 받는다.
-- Secrets Manager 주소만 받도록 검사하는 위치는 SSM 주소도 받도록 바꾼다 (platform-infra origin/dev `6c386a7` 기준, Main 확인): `modules/ecs-service/variables.tf:63`(cloudflared), `environments/dev/platform/variables.tf:209`, `environments/dev/finance/variables.tf:33, :75, :97`, `environments/dev/carelog/variables.tf:83`.
+- Secrets Manager 주소만 받도록 검사하는 위치는 SSM 주소도 받도록 바꾼다 (platform-infra origin/dev `6c386a7` 기준, Main 확인): `modules/ecs-service/variables.tf:63`(cloudflared), `environments/dev/platform/variables.tf:209`, `environments/dev/finance/variables.tf:33, :75`, `environments/dev/carelog/variables.tf:83`.
 - 위 목록 밖에 Secrets Manager 전용 검사가 더 있다(platform-infra origin/dev 기준, 확인 완료): `environments/dev/finance-bootstrap/variables.tf:47`(실행 비밀 목록), `environments/dev/release/carelog/variables.tf:72`(마이그레이션 비밀 이름 패턴), `environments/dev/platform/devai-grant-operator.tf:97`(이메일 HMAC 비밀). 이 세 곳은 용도를 확인한 뒤 SSM 허용 여부를 정한다(13절 결정 9). `environments/dev/finance/variables.tf:97`(공용 DB 관리 비밀)은 Secrets Manager 전용으로 둘지 같이 확인한다(13절 결정 9).
 - 이미 SSM을 허용하는 곳(변경 없음): `environments/dev/carelog/variables.tf:129`(runtime.secrets, Secrets Manager 또는 SSM ARN), `modules/product-lambda/variables.tf:189-190`(보호 참조, SSM ARN은 #key 없이 허용. #149(`37044cf`)로 해소됨). `modules/product-lambda/variables.tf:171`(`secret_arns`)은 Secrets Manager 전용으로 유지하며, 위 목록에서 product-lambda는 이 한 줄로만 다룬다.
 
-### 4.3 Lambda
+### 4.3 Lambda — 목표 규칙(현재 차이는 아래 표)
 
 구현 상태 (먼저 읽는다):
 - 지금 코드(finance `611856206c`, carelog `059c54e`, platform-infra `37044cf`)는 보호 참조만 지원한다. 보호 참조는 Secrets Manager 비밀과 SSM SecureString 비밀이다.
@@ -97,7 +97,7 @@
 - 일반 설정 참조(목표, 구현 전): SSM String의 정확한 ARN. 비밀 목록과 분리한다. 환경 변수 이름(`APP_SETTING_VALUE_REFS`)은 구현 때 확정한다.
 - 공용 경로 참조(목표, 구현 전): `arn:aws:ssm:<region>:<account>:parameter/ranikun/<env>/shared/<key>`의 정확한 ARN. 해당 값의 `readers`(8.1절)에 적힌 서비스만 허용한다. 막는 장치는 IAM(정확한 ARN)과 CI(readers와 실제 참조 대조)다. 실행 중 readers 검사는 하지 않는다.
 
-읽기 규칙 (현재 지원 범위와 목표 범위 공통):
+읽기 규칙 (목표 규칙, 현재 차이는 아래 표):
 - SSM 참조는 `GetParameters`로 묶어 읽는다. `WithDecryption=true`를 반드시 쓴다. 요청 항목은 정확한 ARN이며 와일드카드와 경로 접두 조회는 쓰지 않는다. 묶음은 10개 이하다. 공식 문서([API_GetParameters](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParameters.html))는 `Names`에 이름 또는 ARN을 받고, `WithDecryption`을 "Return decrypted secure string value"로, `InvalidParameters`를 응답 항목으로 적는다(이 Writer가 HTTP 200으로 열어 확인).
 - 대조 기준은 ARN 하나다. 응답의 파라미터 ARN이 요청 ARN과 같아야 한다. 이름으로 대응시키지 않는다(계정이 다르면 같은 이름이 섞일 수 있기 때문이다).
 - 중단 조건(하나라도 해당하면 시작을 멈춘다): 응답에 요청 ARN이 없거나 다름, `InvalidParameters`가 비어 있지 않음, 값이 비었거나 자리표시 값(`PLACEHOLDER` 접두, `REPLACE_ME`).
@@ -122,7 +122,7 @@
 | 참조 형식 | 계정 포함 ARN | 4단계 경로 `ranikun/<env>/<service>/<key>` 정규식 | `parameter/ranikun/<env>/<product>/` 접두, `#key` 금지 |
 
 - 문구는 세 구현이 다르다. 목표는 이 계약의 문구 하나로 맞추는 것이다. 어느 쪽을 기준으로 할지는 구현 조각 5번에서 정한다. 이 계약은 사유를 구분하는 규칙만 정하고 문구는 구현에 맡긴다.
-- 차이는 문구뿐이 아니다. 요청 항목(finance는 ARN, carelog는 이름)과 참조 형식 검사 위치도 다르다. 응답 ARN 대조와 SecureString 검사는 같은 방향이다. 이 차이는 14절 5번 구현 조각에서 해소한다: 요청 항목은 ARN으로 통일하고, 오류 문구는 이 계약의 문구 하나로 맞춘다.
+- 차이는 문구뿐이 아니다. 요청 항목(finance는 ARN, carelog는 이름)과 참조 형식 검사 위치도 다르다. 응답 ARN 대조와 SecureString 검사는 같은 방향이다. 이 차이는 14절 5번 구현 조각에서 해소한다: 요청 항목은 ARN으로 통일하고, 세 구현이 같은 오류 문구 하나를 쓴다(기준은 5번 조각에서 정한다).
 
 - 콜드 스타트 때 1회 읽고 메모리에 캐시한다. 요청마다 읽지 않는다.
 - 필수 값이 없거나 중단 조건에 걸리면 시작을 멈춘다. 콜드 스타트 중 일시 실패는 2회 이하로 재시도한다(추천). 그 뒤에도 실패하면 시작을 멈춘다.
@@ -246,7 +246,7 @@
 ### 9.1 실패 동작 (구현 사실)
 
 - 공통 배포 워크플로(platform-infra `.github/workflows/dev-ecs-release.yml`)는 SSM을 지정하면 Variable을 무시한다. SSM이 실패하거나, 값이 비거나, 0이거나, 형식이 틀리면 배포를 중단한다 [구현 사실: platform-infra `.github/workflows/dev-ecs-release.yml:33-34, :143, :181-186`].
-- Variable fallback은 구현돼 있지 않다. Variable 경로는 빈 값·0·조상 아님이면 배포를 건너뛰고 성공으로 표시한다 [구현 사실: platform-infra `.github/workflows/dev-ecs-release.yml:187-205`]. 이 동작은 위험하므로 계약 발효 전에 정리한다.
+- Variable fallback은 구현돼 있지 않다. Variable 경로는 빈 값·0·조상 아님이면 배포를 건너뛰고 성공으로 표시한다 [구현 사실: platform-infra `.github/workflows/dev-ecs-release.yml:187-205`]. 이 동작은 위험하다. 계약 발효 뒤 14절 3번에서, 호출부를 SSM으로 바꾸기 전에 정리한다. 그때까지 이 위험은 남아 있다.
 - 호출부: Core와 Finance 배포는 Variable을 쓴다 [구현 사실, 호출부 저장소: platform-services `.github/workflows/dev-ecs-release.yml:179, :189`, Finance 저장소 `dev-release.yml:74, :85-87`]. 고정 커밋에는 SSM 입력이 없다.
 
 ### 9.2 Core·Finance 전환 순서
