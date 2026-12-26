@@ -3,7 +3,7 @@ title: Backend Service Foundation — Contracts Index
 status: draft
 implementation_status: not_verifiable
 owner: architecture
-last_reviewed: 2026-07-26
+last_reviewed: 2026-12-26
 supersedes: []
 superseded_by: []
 source_inputs:
@@ -33,6 +33,7 @@ docs/contracts/backend-service-foundation/
 ├── devai-v01-activation-bundle.md
 ├── configuration-and-secret-management-contract.md
 ├── document-hub-contract.md
+├── memory-contract.md
 └── document-hub-openapi.yaml
 ```
 
@@ -61,6 +62,7 @@ docs/contracts/backend-service-foundation/
 | [devai-v01-activation-bundle.md](./devai-v01-activation-bundle.md) | Dev AI V0.1 Open Beta 인증 계약(T1·부록 J·DEC-155)의 발효 승인 묶음. A1~A23은 Owner 승인(2026-12-18, DEC-170), 정식 발효(2026-12-23 `main` 병합, DEC-193) | Draft | Owner 발효 승인, Dev AI Identity·OAuth·FE | `harness-foundation-docs` | 정식 발효(2026-12-23) / Not implemented / Not runtime-supported / Not released |
 | [configuration-and-secret-management-contract.md](./configuration-and-secret-management-contract.md) | 설정·비밀의 분류, 경로, 읽기·교체·IAM·KMS·Drift·Migration 계약과 서비스별 적용 계획 (RPL-636) | Proposed. Owner 전략 방향(DEC-201), 발효 아님 | ECS·Lambda·EC2 서비스 전부 | `harness-foundation-docs` | 보호 참조만 구현(기본 꺼짐), 나머지 구현 전 |
 | [document-hub-contract.md](./document-hub-contract.md) | 개인 문서 허브의 데이터, 불변식, Web API([document-hub-openapi.yaml](./document-hub-openapi.yaml)), AI 도구, 권한, 삭제 계약 (RPL-633) | Proposed. 병합만으로 발효하지 않으며 별도 Owner 발효 승인이 필요하다 | Document Hub, Dev AI Web, MCP 서버 | `harness-foundation-docs` | Partially implemented (앱 미연결) / Not runtime-supported / Not released |
+| [memory-contract.md](./memory-contract.md) | 이용자가 웹에서 직접 관리하는 짧은 메모 목록(Memory)의 데이터, 웹과 AI 읽기 경계, 권한, 삭제 계약 (RPL-656) | Proposed. 설계 방향만 Owner 승인(2026-12-26). 발효 아님 | Dev AI Web, MCP 서버 | `harness-foundation-docs` | Not implemented / Not runtime-supported / Not released |
 
 ---
 
