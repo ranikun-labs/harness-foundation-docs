@@ -443,6 +443,7 @@ GSI1 `unread-by-user` (sparse, core):
 - Quarantine(무결성 위반)은 `QUAR#event_id` 항목에 reason_code, payload_hash, 원천 메타데이터(producer, event_type, occurred_at)를 남긴다. 본문은 저장하지 않는다. TTL 90일. 원본 대조는 Producer Outbox 원본과 해시 비교로만 한다(§11.2). ADR-0023 §4와의 차이는 §17에 적는다.
 - payload_hash(제안값): SHA-256(정규화한 payload JSON. 키 정렬, UTF-8). payload에는 식별자와 템플릿 파라미터만 있고 주소·본문이 없으므로 평문 해시로 충분하다고 본다. Architecture 검수에서 확인한다.
 - ProcessedEvent TTL은 16일이다. 근거: 수신 큐 보존 4일, DLQ 보존 14일, DLQ 재처리 여유 2일. 주의(C-3 결정 전): §19.1의 추천 보존 30일과 다르다. 결정 뒤 이 값과 §19.1을 함께 고친다. 재발행 중복 흡수는 이 보존 기간 안에서만 보장된다.
+- 2026-12-26 Owner 결정(N3, DEC-211, 추천안 A로 해석): 보존 30일(첫 기록 시각 기준). 같은 이벤트의 재발행은 첫 발행 시도 뒤 14일까지만 하고, 14일이 지났거나 첫 시도 시각을 모르면 자동 재발행하지 않고 사람이 확인한다. 이 절의 16일은 발효 전 값이며 발효 기록 커밋에서 30일로 바꾼다. 외부 메일·푸시 unknown_outcome 자동 재발송 금지는 그대로다. 이 규칙은 내부 이벤트 전달에만 적용한다.
 - TTL 이후에 같은 `event_id`가 오면 중복 판단은 Intent 고유 키(scoped_business_key)가 2차로 막는다.
 
 ### 6.4 배포 순서
