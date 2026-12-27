@@ -11572,11 +11572,11 @@ superseded_by: []
 
 ## DEC-213 — 2026-12-26 Memory의 첫 버전 설계 방향과 계약 초안·티켓 준비를 승인한다 (RPL-656)
 
-- 결정(가): 사용자가 웹에서 직접 작성·수정·삭제하는 짧은 Memory 목록을 첫 버전의 설계 방향으로 승인한다.
+- 결정(가): 사용자가 직접 작성·수정·삭제하는 짧은 Memory 목록을 첫 버전의 설계 방향으로 승인한다.
 - 결정(나): AI의 Memory 접근은 첫 버전에서 읽기 전용으로 제한하는 방향을 검토한다. 이 항목은 검토 대상이며 확정이 아니다.
 - 결정(다): Memory 계약 초안, 티켓, 설계 준비를 승인한다.
 - 별도 결정(라): 새 핵심 구현, 자동 기억 추출, 벡터 DB 도입, 공개 범위 변경은 이 DEC에 포함하지 않는다. 각각 별도 결정으로 다룬다.
 - 결정(마): Document Hub 공개까지 Memory 준비를 미루지 않는다.
-- 상태: `memory-contract.md`는 제안(Proposed)이다. 이 기록은 발효가 아니다. 구현, 공개, 배포 승인도 아니다.
-- 문서: `docs/contracts/backend-service-foundation/memory-contract.md`. 선행 조건은 문서 허브 계약 §10이다.
+- 상태: `memory-contract.md`는 제안(Proposed)이다. 이 기록은 발효가 아니다. 구현, 공개, 배포 승인도 아니다. 쓰기 경로를 웹으로 한정하는 것은 Memory 계약의 제안(D-2·D-3)이며 결정이 아니다.
+- 문서: `docs/contracts/backend-service-foundation/memory-contract.md`. 삭제·복원 규칙은 문서 허브 계약 §10(Proposed)을 참조한다.
 - 출처: 2026-12-26 Owner 결정(공개 링크 없는 대화 기록). Jira: RPL-656.
