@@ -30,7 +30,7 @@ source_inputs:
 
 ### 3.1 RPL-579: Outbox·Relay·Consumer 골격
 
-- 시작 조건: 공통 Outbox 모듈(RPL-599)은 dev 병합됨. 처리 기록(ProcessedEvent) 보존 기간, 재처리 허용 기한, Intent 보존 기간을 Owner가 정함(Owner 결정 C-3). [DEC-212(N3)로 결정, 발효 전.]
+- 시작 조건: 공통 Outbox 모듈(RPL-599)은 dev 병합됨. 처리 기록(ProcessedEvent) 보존과 재처리 기한만 DEC-212로 결정했다(발효 전). Intent 보존 기간은 미정이다(Owner 결정 C-3).
 - 입력: Producer Outbox 항목 전체(`event_id`, 업무 키, payload 포함). Relay는 발행할 내용이 필요하므로 항목 전체를 읽는다. 키만 읽는 제한은 측정 함수(§4 표)에만 둔다.
 - 출력: SQS 메시지, ProcessedEvent 기록, 검증 실패 격리 건, DLQ 메시지.
 - 시험:
