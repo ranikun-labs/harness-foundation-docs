@@ -4,7 +4,7 @@
 - Scope: Dev AI 이용자가 웹에서 직접 관리하는 짧은 메모 목록(Memory)의 데이터, 웹 경계, AI 읽기 도구, 권한, 삭제 규칙
 - Canonical owner: `harness-foundation-docs`
 - Jira: RPL-656
-- 선행 조건: 문서 허브 계약 §10(Proposed)의 삭제·복원 절이 먼저 dev에 있어야 한다. §8의 참조는 그 뒤에만 유효하다.
+- 선행 조건: 문서 허브 계약 §10(§10.0 자료별 기간과 지움 표시 포함, Proposed)을 따른다. §8의 참조도 같은 절을 따른다.
 - 관련 계약: [document-hub-contract.md](./document-hub-contract.md)(§7 웹 경계, §9 권한 원칙, §10 삭제와 복원, §5·§11 한도와 로그), [platform-v2-auth-contract.md](./platform-v2-auth-contract.md)(§4.7 검증 순서, 부록 T 권한 개정안, 부록 N 탈퇴와 삭제 대장), [identity-token-contract.md](./identity-token-contract.md)
 - Implementation completed: No
 - Runtime supported: No
@@ -135,7 +135,7 @@
 | 기능 끄기 | 추가와 수정을 막는다. 보기, 하나 지우기, 전체 지우기, 내보내기는 막지 않는다. AI 읽기는 권한 스위치가 따로 정한다(§3) |
 | 탈퇴 | 아래 단계로 한다 |
 
-**탈퇴 단계.** 접근 차단과 자료 삭제의 시간은 다르다. 문서 허브 §10.0과 같이 나눈다. 인용한 문서 허브 계약 §10(Proposed)의 삭제·복원 절이 먼저 dev에 있어야 이 절의 참조가 유효하다.
+**탈퇴 단계.** 접근 차단과 자료 삭제의 시간은 다르다. 문서 허브 §10.0과 같이 나눈다. 이 절의 참조는 문서 허브 계약 §10(§10.0 자료별 기간과 지움 표시 포함, Proposed)을 따른다.
 
 1. 계정 상태를 `CLOSED`로 바꾼다(없으면 만든다). 접근 차단과 같은 시점이다. 이후 모든 쓰기는 거부된다.
 2. 접근 차단을 확인한다(인증 계약 부록 N.2 W3).
