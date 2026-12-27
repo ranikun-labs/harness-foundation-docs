@@ -16,6 +16,7 @@ info:
     - 글자 수는 코드 포인트로 센다. 이름, 제목, 검색어의 길이는 앞뒤 공백을 뺀 뒤의 값이다.
     - AI 연결(MCP) 토큰은 이 API에서 쓸 수 없다.
     - 429는 코드가 있지만 앱에 연결되지 않았다. 형식이 틀린 요청도 횟수에 든다.
+    - 브라우저가 읽을 수 있게 노출하는 응답 헤더는 `Retry-After`와 `Content-Disposition`이다(`Access-Control-Expose-Headers`, 구현 전).
 servers:
   - url: /
 security:
