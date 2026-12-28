@@ -421,6 +421,26 @@
       "superseded_by": [],
       "path": "docs/history/review-lessons.md",
       "id_source": "frontmatter"
+    },
+    {
+      "id": "spec.jira-field-taxonomy",
+      "type": "spec",
+      "status": "accepted",
+      "owner": "governance",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/governance/jira-field-taxonomy.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "spec.portfolio-work-management-governance",
+      "type": "spec",
+      "status": "accepted",
+      "owner": "governance",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/governance/portfolio-work-management-governance.md",
+      "id_source": "frontmatter"
     }
   ]
 }
