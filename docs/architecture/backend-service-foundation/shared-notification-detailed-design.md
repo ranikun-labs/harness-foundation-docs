@@ -326,7 +326,7 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 - E-3 첫 발행 시도 시각: 시도 횟수가 0에서 1이 되는 첫 임대 커밋 때만 `first_attempt_at`(P)을 쓴다. 이미 있으면 덮지 않는다. 시도 1회 이상인데 P가 없는 옛 항목은 채우지 않는다(E-4가 막는다). 재처리, DEAD 재처리, redrive, 저장소 전환에서 바꾸지 않는다. 지금 Outbox 항목에는 시도 횟수(`attempt`)만 있고 시각이 없다(ADR-0030 §7.2). 근거: DEC-212(N3), ADR-0030 I-12. P는 SQS 메시지 속성 `first_attempt_at`에도 실어 보낸다(§6.3). 이벤트 본문 계약(event-envelope)은 바꾸지 않는다. 적용 범위는 Producer 단위다. 알림 Producer의 Outbox 테이블(§5.0 정본)만 대상이며, 감사 등 다른 Producer에는 이 판정을 걸지 않는다. 한 테이블에 알림과 비알림 항목을 섞는 구성은 v1에서 허용하지 않는다. 섞어야 할 일이 생기면 항목 단위 표시를 새로 설계한다(이 설계에 없다). 구현은 이 설계 범위 밖이다.
 - E-4 기한 초과 항목의 발행 차단: 발행할 항목을 고를 때(자동 재시도, 정기 복구, 운영자 재처리 모두) P + 14일을 넘긴 항목은 발행하지 않고 DEAD(사유: 기한 초과)로 옮긴다. 시도 1회 이상인데 P가 없는 항목도 같은 방식으로 DEAD(사유: 첫 시도 시각 없음)로 옮긴다. 이 경우 P가 늦게 기록되어 기한을 뒤로 미루는 일을 막는다. 기한 초과 DEAD와 첫 시도 시각 없음 DEAD는 `requeueDead`로 되돌리지 않는다(확장 E-5). 사람이 정본을 확인한 뒤 폐기하거나 별도로 판단한다. PostgreSQL 경로(§3.10)에도 같은 규칙을 쓴다. 모듈에 없는 기능이라 구현 전 확장이다. 근거: DEC-212(N3), ADR-0030 I-12. 구현은 이 설계 범위 밖이다.
 
-- E-5 `requeueDead` 거부 조건: `dead_reason`(새 속성, DEAD로 옮길 때 사유를 저장)이 '기한 초과' 또는 '첫 시도 시각 없음'인 DEAD는 되돌리지 않는다. 근거: 현재 모듈 코드(`DynamoOutboxAdapter.requeueDead`, platform-services origin/dev 2026-12-28 확인)는 상태가 DEAD이고 세대가 맞으면 `attempt`를 0으로 되돌리며 사유를 보지 않는다(`#att = :zero`). 되돌리면 P가 없는 항목이 첫 발행으로 보여 E-3가 현재 시각을 P로 쓴다. 거부된 건은 사람이 정본을 확인해 폐기하거나 별도 절차로 판단한다. 구현은 이 설계 범위 밖이다.
+- E-5 `requeueDead` 거부 조건: 다음 DEAD는 되돌리지 않는다(사실 기준, 사유 값과 무관): P가 없는 항목(`first_attempt_at` 속성 없음), P + 14일을 넘긴 항목. 되돌리기 시점의 현재 시각으로 판정한다. `dead_reason`(새 속성, DEAD로 옮길 때 사유를 저장)은 기록과 표시용이며 판정에 쓰지 않는다. 사유 없이 DEAD가 된 옛 항목도 사실 기준으로 거부된다. PostgreSQL 경로(§3.10)에도 같은 규칙을 쓴다. 발행 대상 선택의 순서는 E-4 기한 판정을 최대 시도 판정보다 먼저 하는 것이다. 두 조건이 겹치면 사유는 '기한 초과' 또는 '첫 시도 시각 없음'으로 기록한다. 되돌리기 안전성은 순서와 무관하다(사실 조건이 거부하므로). 근거: 현재 모듈 코드(`DynamoOutboxAdapter.requeueDead`, platform-services origin/dev 2026-12-28 확인)는 상태가 DEAD이고 세대가 맞으면 `attempt`를 0으로 되돌리며 사유를 보지 않는다(`#att = :zero`). 되돌리면 P가 없는 항목이 첫 발행으로 보여 E-3가 현재 시각을 P로 쓴다. 거부된 건은 사람이 정본을 확인해 폐기하거나 별도 절차로 판단한다. 구현은 이 설계 범위 밖이다.
 
 PostgreSQL Adapter는 전환기 경로(§3)를 실제로 쓸 때만 필요하다. SQS 발행은 모듈의 `OutboxPublisher`를 구현하는 일이며 모듈 확장이 아니다.
 
@@ -360,7 +360,7 @@ platform-services PR #148(커밋 `088dbe9ecf4b67c45c9424c4a981c484a051e8e5`)이 
 | 탈퇴 표시 | `USER#<recipient_id>` | `ACCOUNT_CLOSED` | closed_at, source_event_id | 등록 ConditionCheck가 `attribute_not_exists`로 확인한다. 쓰는 주체와 근거 이벤트는 선행 계약 필요(§9.4 (d)). 삭제 시점은 §19.2 결정 3(미결). 계정 상태 판정에 쓰지 않는다(§9.4 (e)) |
 | 억제 목록 | `SUPPRESS#<channel>#<address_hash>` | `META` | account_id, reason(bounce/complaint/manual), created_at | 조건부 생성. 계정·주소 원문은 저장하지 않는다 |
 
-- 계정 상태와 연락처는 이 테이블에 저장하지 않는다. 복제하지 않는다(DEC-093). 발송 직전 조회로만 얻는다(§9.1). 결정 12 승인, 2026-12-23. DEC-093 해석은 확인 필요.
+- 계정 상태와 연락처는 이 테이블에 저장하지 않는다. 복제하지 않는다(DEC-093). 발송 직전 조회로만 얻는다(§9.1). 결정 12 승인, 2026-12-23. DEC-093 해석은 확인 필요. 예외 해석: 탈퇴 표시(`ACCOUNT_CLOSED`, §9.4 (e))는 탈퇴 사실 한 비트이며 계정 상태가 아니라고 본다(Owner 확인 대기).
 - `cursor`는 `<created_at_ms>#<ulid>` 형식으로 정렬 가능하게 한다.
 - `scoped_business_key` = `<product>#<tenant>#<template_key>#<recipient_id>#<producer_business_key>`. `event_id`는 넣지 않는다. 같은 사실이 새 `event_id`로 재발행돼도 알림은 한 번만 만든다.
 - 키에는 `scoped_business_key`의 해시만 쓴다. 원문은 Intent 속성에 둔다.
@@ -457,7 +457,7 @@ GSI1 `unread-by-user` (sparse, core):
   - P가 없고 시도 횟수가 0이면 첫 발행 전이므로 기한이 없다. P가 있으면 시도 횟수와 관계없이 기한을 판정한다.
   - P의 출처는 Outbox 기록과 메시지 속성 두 곳이다. 둘 다 있으면 더 이른 값을 쓴다. 메시지 속성은 전송 메타데이터이고 Outbox 기록이 정본이다. 속성 값이 형식에 맞지 않거나 현재 시각보다 늦으면 읽지 못한 것으로 본다. SQS `SentTimestamp`는 P 판정에 쓰지 않는다. 재이동·재전송 때 새로 찍히기 때문이다(AWS 문서: 재이동은 새 enqueueTime을 부여한다. 2026-12-28 확인).
   - P를 찾는 순서는 (1) Outbox 기록의 `first_attempt_at`(모듈이 정한 키로 GetItem, 운영자 역할 §15.4), (2) 메시지 속성 `first_attempt_at`이다. 둘 다 없거나 읽지 못하면 사람이 확인한다.
-  - 시도 횟수가 1 이상인데 P를 어디에서도 찾지 못하면 자동 재발행하지 않고 DEAD(사유: 첫 시도 시각 없음)로 옮긴다(E-4). 사람이 정본을 확인한다. 옛 항목이 이 경우에 해당한다. 기한 초과로 취급하는 결과는 같고, requeueDead도 E-5로 거부하므로 P가 나중에 채워져 기한을 뒤로 미루는 일은 없다.
+  - 시도 횟수가 1 이상인데 P를 어디에서도 찾지 못하면 자동 재발행하지 않고 DEAD(사유: 첫 시도 시각 없음)로 옮긴다(E-4). 사람이 정본을 확인한다. 옛 항목이 이 경우에 해당한다. 기한 초과로 취급하는 결과는 같고, requeueDead는 E-5의 사실 조건(P 없음 또는 P + 14일 초과)으로 DEAD를 거부하므로, 사유 값과 무관하게 P가 나중에 채워져 기한을 뒤로 미루는 일은 없다.
   - 자동 재시도, 정기 복구, 운영자 재처리는 발행 대상을 고르기 전에 E-4로 기한 초과 항목을 DEAD로 옮긴다(§4.7).
   - 기한을 넘긴 건은 자동 재발행하지 않는다. 사람이 Producer 원본과 처리 기록을 확인해 판단한다. 이 설계는 유형별 2차 키 예외를 두지 않는다.
   - 정상 재시도는 막지 않는다. 첫 발행 시도 중의 자동 재시도는 R이 P + 14일 이내이면 그대로 진행한다. 기한 판정은 재발행 호출마다 한다.
@@ -558,7 +558,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | SES 5xx, Throttling(429) | 일시(응답 확인) | 실패 뒤 백오프 1분, 5분, 15분, 1시간 + 전체 지터. 5회차 실패는 dead |
 | SES 잘못된 주소, 정책 거부 | 확정 실패 | permanent_failure |
 | Web Push 429 | 일시 | Retry-After 준수. 5회 한도 |
-| Web Push 404, 410 | 구독 소멸 | permanent_failure + 구독 inactive(gen + 1, 암호문 3개 삭제) |
+| Web Push 404, 410 | 구독 소멸 | permanent_failure + 구독 inactive(gen + 1, 암호문 3개 삭제). 쓰기 조건: 읽은 session_id와 gen이 그대로일 때만. 조건 실패면 이번 발송 결과만 기록하고 구독은 바꾸지 않는다 |
 | Web Push 5xx | 일시 | 백오프 재시도. 5회 한도 |
 | 응답 없음(이메일) | 불확실 | unknown_outcome, 재발송 없음(§7.4, 결정 2 승인, 2026-12-23) |
 | 응답 없음(Web Push) | 불확실 | unknown_outcome, 재발송 없음(이메일과 같은 규칙, §7.4). 누락은 In-App Inbox가 보완한다(설정이 켜진 경우) |
@@ -667,7 +667,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | 수신 설정 켜짐 | Preference | suppressed |
 | 계정 활성 | 발송 직전 계정 단위 조회 응답의 계정 상태, 모든 채널(결정 12 승인) | 활성 → 통과. 계약이 정한 명시적 응답 코드(계정 없음·탈퇴·비활성)만 suppressed(재시도 없음). 조회 재시도 가능 실패 → retry_wait(§7.3). 그 밖의 비정상 응답(404 포함) → retry_wait + 즉시 알람 |
 | 이메일 주소 해석(이메일 채널만) | 같은 계정 단위 조회 응답의 주소 | 조회 실패 → retry_wait. 이메일 없음 → suppressed |
-| 세션 유효(Push) | `SESS#<id>/STATE` | revoked → 구독 inactive(gen + 1, 암호문 3개 삭제) + suppressed |
+| 세션 유효(Push) | `SESS#<id>/STATE` | revoked → 구독 inactive(gen + 1, 암호문 3개 삭제) + suppressed. 쓰기 조건: 확인한 session_id와 gen이 그대로일 때만. 조건 실패면 이번 발송만 보내지 않고 구독은 바꾸지 않는다 |
 | 구독 활성(Push) | `PUSH#` status | inactive → suppressed |
 | 예약 상태(예약 알림) | 정본 META: status = FIRED, cancelled_after_fire ≠ true, fired_version = Intent.schedule_version | 불일치 → suppressed |
 | 억제 목록 | `SUPPRESS#` | 존재 → suppressed |
