@@ -320,9 +320,10 @@ harness-platform/
 └── finance-harness-fe/           # Independent Git repository
 ```
 
-## 13. AI가 읽는 지식 문서의 역할, 저장 위치, 로딩 시점 (제안, 2026-12-28, RPL-294)
+## 13. AI가 읽는 지식 문서의 역할, 저장 위치, 로딩 시점 (§13.1~13.4 발효 승인, 2026-12-28, RPL-294)
 
-> **제안이다.** 이 문서의 Status는 Draft 그대로이며, `dev`나 `main` 병합은 발효가 아니다. 발효는 Owner가 따로 승인한다.
+> **§13.1~13.4: Owner 발효 승인(2026-12-28).** 승인 기록은 [Jira RPL-294 코멘트 13148](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=13148)과 DEC-219다. 이 표시가 `main`에 병합된 때부터 적용한다(DEC-179: `dev` 병합은 발효가 아니다).
+> **§13.5와 §13.6: 제안.** 이번 승인에 들어 있지 않다. 이 문서 전체의 Status는 Draft 그대로다.
 > 앞 절은 백엔드 서비스 문서의 위치를 다룬다. 이 절만 우리 docs·코드 저장소에서 AI가 읽는 문서 전체를 다룬다.
 
 모두 Markdown으로 쓰지만 같은 문서로 취급하지 않는다. 목적은 Markdown을 쌓는 것이 아니라 목적에 맞는 문서가 실제 AI 작업에 쓰이게 하는 것이다. 작은 업무에는 문서를 요구하지 않고, 복잡한 업무는 독립된 `intent.md`·`spec.md`·`plan.md`를 쓸 수 있다.
@@ -358,7 +359,7 @@ harness-platform/
 
 - 파일 이름은 예시다. 다른 이름을 써도 역할이 같으면 같은 문서로 본다.
 - 바꾸는 방법: 저장소에 있는 문서는 PR로 바꾼다. intent·spec·plan은 업무 담당이 쓰고 사람이 확인한다. Memory는 이용자만 바꾼다.
-- 2026-12-28 확인: 이 저장소, `shared-ai-architecture`, `finance-harness-architecture`, `carelog-architecture`, `finance-harness-docs`(이하 docs 저장소 5개)와 `oh-my-ai`의 `dev`에는 `intent.md`·`spec.md`·`plan.md`가 없다. 이 절은 쓸 수 있는 길을 여는 제안이며 파일을 만들라는 지시가 아니다.
+- 2026-12-28 확인: 이 저장소, `shared-ai-architecture`, `finance-harness-architecture`, `carelog-architecture`, `finance-harness-docs`(이하 docs 저장소 5개)와 `oh-my-ai`의 `dev`에는 `intent.md`·`spec.md`·`plan.md`가 없다. 이 절은 쓸 수 있는 길을 여는 기준이며 파일을 만들라는 지시가 아니다.
 
 ### 13.2 저장 위치
 
@@ -401,7 +402,7 @@ harness-platform/
 
 ### 13.4 필요한 것만 읽는 원칙
 
-아래는 발효 전 제안이다. 지금은 공통 지침과 ADR-0009가 우선한다.
+이 표시가 `main`에 병합되기 전에는 공통 지침과 ADR-0009가 우선한다.
 
 **문서를 만들 때.** 맞는 신호가 있는 문서만 만든다. 세 문서를 한 벌로 요구하지 않는다.
 
