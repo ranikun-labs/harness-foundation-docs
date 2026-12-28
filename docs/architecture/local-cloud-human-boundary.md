@@ -191,6 +191,8 @@ Human Review는 단순 UI 단계가 아니라 제품 불변조건이다.
 | Telemetry | 기능 사용·성공·실패 메타데이터 | Local buffer / Cloud | 원문 제외 조건 |
 | Product Announcement | 제품 공지 Manifest, 공지 본문 | Remote → Local Cache | 수신 전용. 사용자 데이터 송신 없음 |
 
+(제안, 2026-12-28, RPL-294) `Sensitive Domain Data`의 개인 메모에는 이용자가 제품에 저장해 달라고 명시적으로 요청한 글(의도·설계·계획 문서 포함)이 들어가고, 기본 위치는 Product Domain이며 해당 제품의 정책과 이용자 동의 범위에서만 저장하되, AI의 자동 추출·자동 저장(DEC-215의 제외 범위), 요청하지 않은 로컬 원문의 전송, Secret 저장은 포함하지 않는다.
+
 분류되지 않은 데이터는 Raw Source로 취급한다.
 
 `Product Announcement`는 방향이 반대인 유일한 분류다.
