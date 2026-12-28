@@ -191,13 +191,7 @@ Human Review는 단순 UI 단계가 아니라 제품 불변조건이다.
 | Telemetry | 기능 사용·성공·실패 메타데이터 | Local buffer / Cloud | 원문 제외 조건 |
 | Product Announcement | 제품 공지 Manifest, 공지 본문 | Remote → Local Cache | 수신 전용. 사용자 데이터 송신 없음 |
 
-(제안, 2026-12-28, RPL-294) 이용자가 제품에 저장해 달라고 명시적으로 요청한 글은 `Sensitive Domain Data`의 개인 메모로 본다. 의도·설계·계획 문서도 같다.
-
-- 기본 위치는 Product Domain이다. 해당 제품의 정책과 이용자 동의 범위에서만 저장한다. 저장은 정본이나 승인을 뜻하지 않는다.
-- AI가 스스로 추출하거나 저장한 글, 이용자가 요청하지 않은 로컬 원문은 여기에 들지 않는다. Memory의 자동 추출과 AI 쓰기 제외는 [DEC-215](https://github.com/ranikun-labs/harness-foundation-docs/blob/dev/docs/decisions/decision-log.md)(`dev` 기록)를 따른다.
-- Secret은 요청이 있어도 저장하지 않는다.
-- Source Code와 전체 대화 같은 Raw Source는 저장을 요청해도 분류가 바뀌지 않으며 §5.4의 조건을 따른다. 근거는 위 표의 `Raw Source` 행과 §5.4다. DEC-215는 이 내용을 다루지 않는다. 저장을 요청해도 원본 자료의 출처와 문서 유형을 유지한다는 해석은 2026-12-28 Owner가 승인했다([Jira RPL-294 코멘트 13148](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=13148)). 자동 저장이나 자동 기억 추출을 허용하지 않는다(DEC-215).
-- V1의 Local-only 경계(§6)는 바뀌지 않는다.
+(2026-12-28 Owner 승인, [Jira RPL-294 코멘트 13148](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=13148)) Source Code와 전체 대화 같은 원본 자료는 이용자가 저장을 요청해도 출처와 문서 유형을 유지한다. 위 표의 `Raw Source` 분류가 바뀌지 않으며 §5.4의 조건을 따른다. 이 해석은 자동 저장이나 자동 기억 추출을 허용하지 않는다.
 
 분류되지 않은 데이터는 Raw Source로 취급한다.
 
