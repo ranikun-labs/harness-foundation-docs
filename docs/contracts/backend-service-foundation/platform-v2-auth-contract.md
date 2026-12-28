@@ -1,3 +1,11 @@
+---
+id: spec.platform-v2-auth-contract
+type: spec
+status: draft
+owner: architecture
+supersedes: []
+---
+
 # Platform V2 Auth Contract
 
 - Status: Draft

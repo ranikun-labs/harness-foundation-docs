@@ -1,3 +1,11 @@
+---
+id: spec.memory-contract
+type: spec
+status: draft
+owner: architecture
+supersedes: []
+---
+
 # Dev AI Memory 계약 (이용자 메모 목록)
 
 - Status: Proposed (발효 전. 구현 아님, 공개 아님. 구현 승인이나 공개 승인의 근거가 아니다)

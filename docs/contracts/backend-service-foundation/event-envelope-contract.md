@@ -1,3 +1,11 @@
+---
+id: spec.event-envelope-contract
+type: spec
+status: draft
+owner: architecture
+supersedes: []
+---
+
 # Shared Event Envelope Contract
 
 - Status: Draft

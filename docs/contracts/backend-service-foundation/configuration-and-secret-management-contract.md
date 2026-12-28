@@ -1,3 +1,11 @@
+---
+id: spec.configuration-and-secret-management-contract
+type: spec
+status: draft
+owner: architecture
+supersedes: []
+---
+
 # 설정과 비밀 관리 계약 (제안, RPL-636)
 
 - Status: Proposed. 발효 아님. AWS 리소스와 서비스 코드는 이 계약으로 바꾸지 않는다.
