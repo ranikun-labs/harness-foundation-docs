@@ -1,4 +1,5 @@
 ---
+id: spec.portfolio-work-management-governance
 title: Ranikun Labs Portfolio Work Management Governance
 version: "1.4"
 document_status: accepted
