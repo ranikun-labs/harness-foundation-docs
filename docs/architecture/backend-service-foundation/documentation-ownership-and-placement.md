@@ -320,9 +320,9 @@ harness-platform/
 └── finance-harness-fe/           # Independent Git repository
 ```
 
-## 13. AI가 읽는 지식 문서의 역할, 저장 위치, 로딩 시점 (§13.1~13.4 발효 승인, 2026-12-28, RPL-294)
+## 13. AI가 읽는 지식 문서의 역할, 저장 위치, 로딩 시점 (§13.1~13.4 발효 방향 승인, `main` 병합부터 적용, 2026-12-28, RPL-294)
 
-> **§13.1~13.4: Owner 발효 승인(2026-12-28).** 승인 기록은 [Jira RPL-294 코멘트 13148](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=13148)과 DEC-219다. 이 표시가 `main`에 병합된 때부터 적용한다(DEC-179: `dev` 병합은 발효가 아니다).
+> **§13.1~13.4: 발효 방향 승인(2026-12-28 Owner), `main` 병합부터 적용.** 승인 기록은 [Jira RPL-294 코멘트 13148](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=13148)과 DEC-219다. 근거는 [DEC-179](https://github.com/ranikun-labs/harness-foundation-docs/blob/dffdee746e251e8ab39b2d45feb0402c93980619/docs/decisions/decision-log.md#L6853)(`dev` 기록)의 "`dev` 병합은 발효가 아니다. 발효 여부는 `main` 병합으로 판단한다."이다. Owner가 [PR 258](https://github.com/ranikun-labs/harness-foundation-docs/pull/258)을 `main`에 직접 병합하는 것을 발효 승인으로 본다. 업무 관리 계약이 아니므로 거버넌스 §11.2의 두 단계 절차를 쓰지 않는다. 이 해석은 Owner의 병합으로 확인된다.
 > **§13.5와 §13.6: 제안.** 이번 승인에 들어 있지 않다. 이 문서 전체의 Status는 Draft 그대로다.
 > 앞 절은 백엔드 서비스 문서의 위치를 다룬다. 이 절만 우리 docs·코드 저장소에서 AI가 읽는 문서 전체를 다룬다.
 
@@ -448,9 +448,9 @@ harness-platform/
 
 해결을 약속하는 목록이 아니다. 고치려면 각각 별도 작업이 필요하다.
 
-- **사실:** 이 저장소 `docs/contracts/`의 문서는 조회용 `id`가 없어 2026-12-28 PR 254 이전에는 manifest에 한 건도 없었다. PR 254가 병합되면 공통 계약 8개가 초안으로 등록된다. 하네스 V1 계약 8개는 등록하지 않았다.
+- **사실:** 이 저장소 `docs/contracts/`의 문서는 조회용 `id`가 없어 2026-12-28 이전에는 manifest에 한 건도 없었다. `dev`에는 PR 254로 공통 계약 8개를 초안으로 등록했고, `main`에는 그중 `main`에 있는 4개만 등록한다. 하네스 V1 계약 8개는 등록하지 않았다.
 - **사실:** 이 저장소의 결정 기록은 문서 전체가 `draft`라 기본 정본 조회에 나오지 않는다. `--include-draft`를 켜거나 링크로 직접 읽어야 한다. 개별 결정의 확정 여부는 각 항목의 상태를 본다.
-- **사실:** `finance-harness-docs`는 manifest가 있지만 `oh-my-ai` `config/knowledge-repos.json`에 등록되지 않아 기본 조회 대상이 아니다.
+- **사실:** `finance-harness-docs`는 manifest가 `dev`에는 있지만 `main`에는 없고(2026-12-28 확인), `oh-my-ai` `config/knowledge-repos.json`에 등록되지 않아 기본 조회 대상이 아니다.
 - **사실:** 공통 지침이 전역과 저장소에서 두 번 실리는 경우가 Claude와 Codex 모두에서 관찰됐다. 하네스(`oh-my-ai`) 담당이다. 토큰 비용은 **UNKNOWN**이다.
 - **사실:** docs 저장소 5개에는 `AGENTS.md`만 있다. 상위 폴더에서 시작한 Claude 세션 한 건에서는 이 파일들이 시작 때 실리지 않았다. 공식 문서로는 그 저장소에서 시작하면 읽는다. 실제로 그런지는 시험하지 않아 **UNKNOWN**이다.
 - **사실:** §4와 §6은 저장소마다 `CLAUDE.md`를 두라고 하지만 실제로는 `AGENTS.md`가 많다. 어느 쪽에 맞출지 정하지 않았다.
