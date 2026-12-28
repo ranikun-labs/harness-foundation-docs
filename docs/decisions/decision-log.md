@@ -11671,3 +11671,15 @@ superseded_by: []
 - 승인하지 않은 것: §13.5(승인 원문에 없음), §13.6, 저장소 공개 설정 변경, 자동 Memory 저장.
 - 문서: docs/architecture/backend-service-foundation/documentation-ownership-and-placement.md §13, docs/architecture/local-cloud-human-boundary.md §4.
 - 출처: [Jira RPL-294 코멘트 13148](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=13148). Jira: RPL-294.
+
+---
+
+## DEC-220 — 2026-12-28 문서 허브 저장 표의 요청 상한(초당 읽기 300, 쓰기 500)을 승인한다. 계산값이며 표 생성·AWS 적용·공개·법률 승인은 아니다 (RPL-633)
+
+- 승인 원문(2026-12-28 Owner): "94 병합과 상한 둘 다 승인"
+- 목적: 갑작스러운 사용량 증가 때 비용이 한없이 늘지 않게 한다. 비용 금액은 비공개라 적지 않는다.
+- 값: 초당 읽기 300, 쓰기 500. 계산값이며 실측이 아니다. 공개 뒤 사용량을 보고 재평가한다.
+- 계약 반영: document-hub-contract.md §5에 한 줄을 추가했다. 기존 계정별 호출 한도와 다른 층이다.
+- 승인하지 않은 것: 표 생성, AWS 적용, 기능 공개, 법률 승인.
+- 상태: 문서 허브 계약 Status는 Proposed 그대로다.
+- 출처: 2026-12-28 Owner 결정(공개 링크 없는 대화 기록). Jira: RPL-633.
