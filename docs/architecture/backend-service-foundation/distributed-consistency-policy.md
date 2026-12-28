@@ -34,6 +34,8 @@ Dev/Production 격리를 다룬다. 서비스 내부 작업, Outbox 발행과 �
 Broker와 별도 Saga 서버는 MVP 기본값이 아니다. 아래 일관성 규칙은 Queue 종류, 재시도
 횟수나 배포 인프라를 확정하지 않는다.
 
+예외: 알림 Producer의 DynamoDB Outbox 발행은 Lambda(Streams 빠른 경로와 10분 보정)로 돌린다. 이는 ADR-0023 §8 "Spring Boot Worker + JPA" 기본 방식의 한정 예외다(ADR-0027 §4.4, DEC-208). 범위와 조건은 §5.0에 적는다.
+
 ## 2. Core model
 
 A database transaction is local to one service.
@@ -169,7 +171,7 @@ Scope: notification Producers only (ADR-0027, RPL-578). Not a general rule for a
 - The domain item and the outbox item are written in one `TransactWriteItems` call. The outbox item lives in the Producer's own table (no dual write).
 - Recording, lease, retry, and DEAD handling reuse the shared module `foundation-outbox` (RPL-599, merged in platform-services dev `537dca2`).
 - DynamoDB Streams wakes the relay as a fast path. A due-index sweep (10 minutes) recovers missed items. A stuck head item can delay other items in the same shard; the relay exposes `stalled()` for this case.
-- Retention and replay follow the same requirements listed below (deterministic event ID, lease, bounded retry, monitoring, retention, replay).
+- Retention and replay follow the same requirements listed above (deterministic event ID, lease, bounded retry, monitoring, retention, replay).
 
 ### 5.1 Event criticality governance
 
