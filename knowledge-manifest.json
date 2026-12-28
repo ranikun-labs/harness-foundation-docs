@@ -346,6 +346,26 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "spec.event-envelope-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/backend-service-foundation/event-envelope-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "spec.identity-token-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/backend-service-foundation/identity-token-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "spec.jira-field-taxonomy",
       "type": "spec",
       "status": "accepted",
@@ -356,6 +376,16 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "spec.platform-v2-auth-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/backend-service-foundation/platform-v2-auth-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "spec.portfolio-work-management-governance",
       "type": "spec",
       "status": "accepted",
@@ -363,6 +393,16 @@
       "supersedes": [],
       "superseded_by": [],
       "path": "docs/governance/portfolio-work-management-governance.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "spec.shared-audit-event-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/backend-service-foundation/shared-audit-event-contract.md",
       "id_source": "frontmatter"
     }
   ]

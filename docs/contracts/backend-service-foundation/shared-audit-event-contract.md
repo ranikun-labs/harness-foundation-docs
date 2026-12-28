@@ -1,3 +1,11 @@
+---
+id: spec.shared-audit-event-contract
+type: spec
+status: draft
+owner: architecture
+supersedes: []
+---
+
 # Shared Audit Producer Event Contract and Identity Initial Catalog
 
 - Status: Draft — canonical AU-G1 contract; AU-G1 review passed

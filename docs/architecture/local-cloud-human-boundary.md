@@ -191,6 +191,8 @@ Human Review는 단순 UI 단계가 아니라 제품 불변조건이다.
 | Telemetry | 기능 사용·성공·실패 메타데이터 | Local buffer / Cloud | 원문 제외 조건 |
 | Product Announcement | 제품 공지 Manifest, 공지 본문 | Remote → Local Cache | 수신 전용. 사용자 데이터 송신 없음 |
 
+(2026-12-28 Owner 승인, [Jira RPL-294 코멘트 13148](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=13148)) Source Code와 전체 대화 같은 원본 자료는 이용자가 저장을 요청해도 출처와 문서 유형을 유지한다. 위 표의 `Raw Source` 분류가 바뀌지 않으며 §5.4의 조건을 따른다. 이 해석은 자동 저장이나 자동 기억 추출을 허용하지 않는다.
+
 분류되지 않은 데이터는 Raw Source로 취급한다.
 
 `Product Announcement`는 방향이 반대인 유일한 분류다.
