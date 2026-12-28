@@ -255,6 +255,7 @@ supersedes: []
 | AI 생성 | 계정당 분당 10회, 하루 100회 | `RATE_LIMITED` | dev 병합됨, AWS 미적용, 기능 꺼짐 |
 
 - 용량, 개수, 본문 크기, 호출 횟수는 **나중에 바꿀 수 있는 설정값**이다(2026-12-28 Owner 결정, DH-2). 값을 바꿔도 데이터 형식은 바뀌지 않는다.
+- 문서 허브 저장 표(DynamoDB 테이블)의 요청 상한은 초당 읽기 300, 쓰기 500이다(2026-12-28 Owner 승인, DEC-220). 갑작스러운 사용량 증가 때 비용이 한없이 늘지 않게 하는 계산값이며 실측이 아니다. 공개 뒤 사용량을 보고 다시 정한다. 이 상한은 위의 계정별 호출 한도(분당·하루)와 다른 층이다. 상한에 걸리면 새 오류 코드를 만들지 않는다. 읽기는 `TEMPORARILY_UNAVAILABLE`, 생성은 보낸 뒤면 `RESULT_UNKNOWN`이다(§8). 표 생성·AWS 적용·공개·법률 승인은 이 상한에 포함하지 않는다.
 - 한도는 UTF-8 바이트 기준이다. 한도 판정과 저장은 같은 거래에서 하고(§4.1, §4.2 2번), 같은 생성 요청은 멱등 키로 한 번만 반영한다(§4.4). 동시 요청이 한도를 넘거나 중복 생성되지 않게 하기 위해서다.
 - 설정 이름(작성자 구체화, 확인 요청. 값은 2026-12-28 Owner 확정. 모두 `PLATFORM_DOCUMENT_HUB_` 접두사):
   - `MAX_STORAGE_BYTES` 10,485,760 (계정 용량)
@@ -369,9 +370,10 @@ supersedes: []
 - 생성 도구는 `request_id`가 필수이며 §4.4의 멱등 키로 쓴다. 결과의 `replayed`가 true면 앞서 저장된 것이다.
 - 생성에서 요청을 한 번이라도 보낸 뒤 허브가 일시 오류를 주거나, 응답이 없거나, 응답을 해석할 수 없으면 `RESULT_UNKNOWN`이다(MUST). 이때는 저장됐다거나 안 됐다고 말하지 않는다. 같은 `request_id`로 다시 보내면 두 개가 생기지 않는다.
 - 이번 호출에서 허브로 한 번도 보내지 않았음이 확실하면(응답을 받을 시간이 없어 보내지 않은 경우) 오류 코드는 `TEMPORARILY_UNAVAILABLE`이다(작성자 구체화, Owner 확인 전). 이번 요청으로는 저장되지 않은 것이다. 안내는 `이번 요청은 저장되지 않았습니다`로 시작한다. 같은 `request_id`의 앞선 요청 결과는 이 응답으로 알 수 없으므로, 목록에서 확인하거나 같은 `request_id`로 다시 보내라고 안내한다. 보냈는지 모르면 `RESULT_UNKNOWN`이다.
-  - 생성 도구의 오류 목록에 `TEMPORARILY_UNAVAILABLE`을 추가하는 것은 도구 계약(oh-my-ai)의 후속 PR이다. 그 전의 코드는 이 경우에도 `RESULT_UNKNOWN`을 돌려준다(코드와 다른 점).
+  - 생성 도구의 오류 목록에 `TEMPORARILY_UNAVAILABLE`이 있다(oh-my-ai PR 850, dev 병합 확인). 허브 호출을 보내지 않은 경우 이 코드를 돌려주고, 안내 문구는 도구 계약의 고정 문구(`이번 요청은 저장되지 않았습니다`로 시작)를 쓴다. 보낸 뒤의 일시 오류는 `RESULT_UNKNOWN`이다. 두 경우를 나누는 코드는 oh-my-ai `server/document-hub/tools.mjs`에 있다.
 - 같은 `request_id`로 다시 보냈을 때 앞서 저장된 뒤 지워진 자원은 재생이다. `document_hub_category_create`의 `CATEGORY_NOT_FOUND`와 `document_hub_create`의 `DOCUMENT_NOT_FOUND`가 여기에 든다(§4.4 표). 새로 만들지 않으며, 안내는 도구 계약의 고정 문구를 쓰고 저장 여부를 다시 추측하지 않는다.
-- 앞선 결과를 확인하기 전에 거부한 오류(`RATE_LIMITED`, `RECONNECT_REQUIRED`, `INVALID_REQUEST`, `DOCUMENT_TOO_LARGE`, `WRITES_PAUSED`)는 이번 요청이 저장되지 않았음을 알리고, `같은 request_id로 앞서 보낸 요청의 저장 여부는 알 수 없습니다`를 함께 안내한다. 새 `request_id`로 바꾸라고 안내하지 않는다(작성자 구체화, Owner 확인 전).
+- 앞선 결과를 확인하기 전에 거부한 오류(`RATE_LIMITED`, `RECONNECT_REQUIRED`, `INVALID_REQUEST`, `DOCUMENT_TOO_LARGE`, `WRITES_PAUSED`)는 이번 요청이 저장되지 않았음을 알리고, `같은 request_id로 앞서 보낸 요청의 저장 여부는 알 수 없습니다`를 함께 안내한다. 새 `request_id`로 바꾸라고 안내하지 않는다. 다만 형식이 틀린 `request_id`는 아래 예외다(작성자 구체화, Owner 확인 전).
+- `INVALID_REQUEST`의 `field`가 `request_id`이면 형식(`^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$`)이 틀린 값이다. 이때는 형식에 맞는 새 `request_id`를 쓰라고 안내한다(작성자 구체화, Owner 확인 전). 형식이 틀린 값으로는 앞서 저장된 요청이 있을 수 없다. 이 검사는 허브 호출 전에 하며, 허브의 키 형식도 같은 규칙이다(§4.4 1번).
 - `INVALID_REQUEST`와 `DOCUMENT_TOO_LARGE`는 입력을 고쳐야 한다. 두 거부는 저장을 시도하기 전에 일어나므로 키 기록을 남기지 않는다(코드 확인: platform-services dev `DocumentService.create`는 제목·카테고리·본문을 검사한 뒤 저장소를 부르고, 키 형식 검사도 저장 전이다). 따라서 고친 내용을 같은 `request_id`로 보내도, 그 키로 앞서 저장된 요청이 없으면 충돌 없이 새 요청으로 처리된다. 같은 키로 앞서 저장된 요청이 있고 고친 내용이 그와 다르면 `IDEMPOTENCY_KEY_REUSED`다(§4.4). 이때만 도구 계약 문구대로 새 `request_id`를 쓰라고 안내한다.
 - 생성의 확정 실패 안내(작성자 구체화, Owner 확인 전)는 `이번 요청은 저장되지 않았습니다`로 통일한다. 저장 여부를 모르는 경우만 `RESULT_UNKNOWN`의 `저장 여부를 확인하지 못했습니다`로 구분한다. `document_hub_create`의 `CATEGORY_NOT_FOUND`는 확정 실패라 이 문구를 쓴다. 조회 실패와 위 재생(`document_hub_category_create`의 `CATEGORY_NOT_FOUND`, `document_hub_create`의 `DOCUMENT_NOT_FOUND`)은 이 통일에서 제외한다. 재생에 `저장되지 않았습니다`를 쓰면 틀린다.
 - 긴 문서는 코드 포인트 단위로 나눠 준다. 기본 12,000자, 최대 20,000자다.
