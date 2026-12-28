@@ -4884,7 +4884,7 @@ Owner 승인 범위(2026-12-28, DEC-214): 독립 DynamoDB 테이블 방향, 확�
 
 1. **테이블과 항목.**
    - 목록 테이블(`<환경>-platform-finance-revocation`)과 Identity 테이블 모두 삭제 보호와 PITR을 켠다(MUST). 복원은 항상 새 이름으로 한다. 같은 이름으로 삭제한 뒤 다시 만드는 일은 하지 않는다(MUST NOT).
-     - `HEAD` / `HEAD`: `open`, `lastSeq`, `generation`(감사용. 열 때마다 1 올리며 판정·분류·조건에 쓰지 않는다), 기록된 Identity 식별자(이름, 생성 시각, 고유 ID), `retired`(떠남 표시), `successor`(떠남 표시와 함께 쓰는 예정 Identity 식별자 값), `recovery`(회복 표시: `fromSeq`, `ticket`. 없으면 속성을 두지 않는다), `gapFloor`(빈 구간 기준 번호. 회복 시작 때 `fromSeq`로 쓰고 표시를 지워도 남긴다. 없으면 1).
+     - `HEAD` / `HEAD`: `open`, `lastSeq`, `generation`(감사용. 열 때마다 1 올리며 판정·분류·조건에 쓰지 않는다), 기록된 Identity 식별자(이름, 생성 시각, 고유 ID), `retired`(떠남 표시), `successor`(떠남 표시와 함께 쓰는 예정 Identity 식별자 값), `recovery`(회복 표시: `fromSeq`, `ticket`, 회복 시작 때 기록한 두 식별자. 없으면 속성을 두지 않는다), `gapFloor`(빈 구간 기준 번호. 기본값 0. 쓰는 곳은 회복 시작 트랜잭션 하나뿐이며 줄이지 않는다).
      - `EVT` / `<번호 10자리 0패딩>`: `accountId`, `kind`(`REVOKED`·`RELEASED`), `at`, `actor`(이메일 금지), `reason`(사유 코드), `requestId`.
      - `ACC#<accountId>` / `CUR`: 계정의 현재 상태. 판정과 쓰기 조건은 이 항목으로 본다.
      - `REQ#<requestId>` / `REQ`: `kind`(REVOKE·RELEASE·SWEEP·GRANT)와 `result`(번호, NOOP, 또는 NOTE)를 따로 저장한다. 이미 회수된 계정에 REVOKE가 오면 `kind = REVOKE`, `result = NOTE`로 저장한다. 재시도 비교는 `kind`와 `accountId`로만 한다(MINOR-P).
@@ -4907,8 +4907,8 @@ Owner 승인 범위(2026-12-28, DEC-214): 독립 DynamoDB 테이블 방향, 확�
 
 3. **전체 확인(열기 전, 닫힌 상태에서).**
    - 머리의 `lastSeq`와 맞댐의 `lastSeq`가 같다. 각 `CUR`의 번호는 `EVT`의 같은 번호 항목과 일치한다.
-   - `EVT`에 빠진 번호가 없어야 한다. 검사 범위는 머리의 `gapFloor`(빈 구간 기준 번호) 초과 번호다. `gapFloor`가 없으면 1부터 `lastSeq`까지다. `gapFloor` 이하의 옛 번호는 어떤 계정도 여는 근거가 되지 않으므로, 그 구간에 빈 곳이 있어도 열기를 막을 이유가 없다. 빈 곳이 `gapFloor` 초과 구간에 있으면 열지 않는다(UNKNOWN: 이 경우의 복구 절차).
-   - `gapFloor`는 회복 시작 때 `fromSeq`로 쓰고, 표시를 지운 뒤에도 머리에 남긴다. 그래야 다음 확인이 옛 빈 구간 때문에 막히지 않는다.
+   - `EVT`에 빠진 번호가 없어야 한다. 검사 범위는 머리의 `gapFloor`(빈 구간 기준 번호) 초과 번호다. `gapFloor`가 없으면 0이므로 1부터 `lastSeq`까지다. `gapFloor` 이하의 옛 번호는 어떤 계정도 여는 근거가 되지 않으므로, 그 구간에 빈 곳이 있어도 열기를 막을 이유가 없다. 빈 곳이 `gapFloor` 초과 구간에 있으면 열지 않는다(UNKNOWN: 이 경우의 복구 절차).
+   - `gapFloor`는 회복 시작 트랜잭션에서만 `F`로 쓰고 줄이지 않는다. 표시를 지운 뒤에도 머리에 남긴다. 그래야 다음 확인이 옛 빈 구간 때문에 막히지 않는다.
    - 자격 `REVOKED`인 계정은 모두 `CUR` `REVOKED`다. `CUR` `REVOKED`인데 자격 `GRANTED`인 계정은 0건이다. 자격 없는 `REVOKED` 계정은 정상이며 건수로만 낸다.
    - 회복 표시가 있으면 추가로: 자격 `GRANTED`인 모든 계정의 `CUR`이 `RELEASED`이고 그 번호가 `fromSeq`보다 크다. 회복 뒤 정식으로 다시 부여된 계정만 이 조건을 통과한다. `fromSeq`는 아래 '결과는 셋뿐이다' 절 (다)의 회복 시작 정의이며, 기존 번호는 모두 `fromSeq` 이하이므로 겹쳐 통과하지 않는다.
    - 열기 트랜잭션은 확인한 번호와 식별자, `recovery` 상태가 그대로일 때만 쓴다(S, 아래 '결과는 셋뿐이다' 절의 열기 항목).
@@ -4917,12 +4917,12 @@ Owner 승인 범위(2026-12-28, DEC-214): 독립 DynamoDB 테이블 방향, 확�
    - **(가) 열기.** 두 식별자가 기록과 같고 `retired`·`recovery`가 없다. 전체 확인 후 연다.
    - **(나) 한쪽만 바뀜.** Identity만 바뀌고 목록은 기록과 같으며 표시가 없고 번호가 연속인 경우에 한한다. 목록 기준으로 회수를 Identity 자격에 다시 적용하고(재부여 기록과 맞지 않는 자격은 사람이 확인), Identity 맞댐을 새 값으로 쓴 뒤 전체 확인 후 연다. 목록만 바뀐 경우는 Identity 감사 기록의 저장 위치와 완전성을 증명하지 못하면(현재 UNKNOWN) (다)로 간다.
    - **(다) 회복.** 그 밖의 모든 경우다. 읽지 못함, 애매함, 기록 없음, 표시 있음, 두 쪽 모두 바뀜을 포함한다. 과거 백업, 복원본, 감사 기록으로 결과를 가르지 않는다.
-     0. 시작 전 확인(조건부 쓰기). 머리가 없으면 `attribute_not_exists` 조건으로 빈 머리를 만든 뒤 진행한다. 머리의 `lastSeq`는 맞댐 `lastSeq`와 `EVT` 최대 번호 중 큰 값으로 맞춘다. 맞댐도 없으면 차단하고 Owner에게 묻는다. 회복 표시가 한쪽에만 있으면 그 `fromSeq`를 다른 쪽에도 쓰고, 두 값이 다르면 더 큰 번호를 택하며 닫힌 채 둔다. 기존 값은 덮지 않는다. 불확실하면 항상 더 큰 번호를 택하고 닫힌 채 둔다.
-     1. 회복 시작: `fromSeq = max(머리 lastSeq, 맞댐 lastSeq, 남아 있는 EVT 최대 번호)`를 정한다. 머리와 맞댐의 `lastSeq`를 모두 `fromSeq`로 맞추고, `recovery = {fromSeq, ticket}`을 한 트랜잭션으로 쓴다. 조건: `open = false`이고 `recovery`가 없다. 쓸 수 없으면 아무것도 바꾸지 않고 멈춘다.
-     2. 일괄 회수: 자격 `GRANTED`인 계정을 모두 찾는다(운영 역할, Identity Scan). 계정마다 한 트랜잭션으로 자격 `GRANTED`→`REVOKED`(조건: `GRANTED`), `EVT`에 `REVOKED` 추가, `CUR`을 `REVOKED`로, 머리·맞댐 `lastSeq`+1(읽은 번호 조건)을 쓴다. `CUR`이 이미 `REVOKED`인 계정은 자격만 바꾼다. 조건 실패는 성공으로 세지 않고 다시 읽어 판정한다. 다시 실행해도 같은 결과가 된다.
-     3. '전체 확인' 절의 검사를 다시 한다. 자격 `GRANTED`가 0건이면 회복 조건을 통과한다.
-     4. 다시 여는 것은 언제나 티켓이 있는 새 운영 부여로만 한다. 조건: 회복 표시 있음(ConditionCheck), 계정 `ACTIVE`(ConditionCheck), 자격 `REVOKED` 또는 없음, `CUR` `REVOKED` 또는 없음. 쓰기: 자격 `GRANTED`(`source = operator`, `grantedAt`), `EVT`에 `RELEASED`, `CUR`을 `RELEASED`로, `REQ#`(kind GRANT, `reason`에 티켓 번호 필수), 머리·맞댐 `lastSeq`+1.
-     5. 열기: '전체 확인' 절의 검사가 통과하면 머리·맞댐에 새 식별자를 쓰고 `open = true`로 하며 `recovery`를 지운다. `retired`가 있는 쪽은 열지 않는다('연결을 바꿀 때' 절).
+     0. **회복 시작(단일 규칙).** (다)에 들어오면 표시가 있든 없든 이 절차 하나를 한다. 새 기준 번호 `F = max(머리 lastSeq, 맞댐 lastSeq, EVT 최대 번호, 양쪽에 남은 fromSeq와 gapFloor)`를 정하고(없는 값은 0), 한 트랜잭션으로 두 테이블에 `open = false`, `recovery = {fromSeq = F, ticket, 두 식별자}`, `lastSeq = F`를 쓴다. 머리에는 `gapFloor = F`도 함께 쓴다. 머리나 맞댐이 없으면 같은 트랜잭션에서 닫힌 상태로 만든다(`attribute_not_exists`). 새로 만든 칸의 식별자에는 기동 때 얻은 현재 식별자를 쓴다. 조건은 읽은 값이 그대로일 때다. 바뀌었으면 쓰지 않고 다시 읽는다. 번호는 올리기만 하고 내리지 않는다. 다시 시작하면 예전 회복 때 재부여받은 계정도 다시 받아야 한다(항목 3).
+     - 이어 하기와 다시 시작의 구분: 회복 표시에 기록한 두 식별자가 지금 읽은 두 식별자와 같으면, 중단된 일괄 회수를 항목 1부터 이어 한다. 다르거나 확인할 수 없으면 위 단일 규칙으로 다시 시작한다. 두 경우 모두 `F`는 위 규칙으로 정한다.
+     1. **일괄 회수.** 다음 두 종류의 계정을 모두 찾는다(운영 역할, Identity Scan). (a) 자격 `GRANTED`인 계정: 한 트랜잭션으로 자격 `GRANTED`→`REVOKED`(조건: `GRANTED`), `EVT`에 `REVOKED` 추가, `CUR`을 `REVOKED`로, 머리·맞댐 `lastSeq`+1(읽은 번호 조건). (b) 자격이 `REVOKED`인데 `CUR`이 없거나 `RELEASED`인 계정: 자격은 그대로 두고 `EVT`에 `REVOKED` 추가, `CUR`을 `REVOKED`로, `lastSeq`+1(조건: 자격 `REVOKED`, `CUR` 없음 또는 `RELEASED`). 조건 실패는 성공으로 세지 않고 다시 읽어 판정한다. 다시 실행해도 같은 결과가 된다. 새 번호는 모두 `F`보다 크다.
+     2. '전체 확인' 절의 검사를 다시 한다. 자격 `GRANTED`가 0건이면 회복 조건을 통과한다.
+     3. **회복 뒤 다시 열기.** 다시 여는 것은 언제나 티켓이 있는 새 운영 부여로만 한다. 조건: 회복 표시 있음(ConditionCheck), 계정 `ACTIVE`(ConditionCheck), 자격 `REVOKED` 또는 없음, `CUR` `REVOKED` 또는 없음. 쓰기: 자격 `GRANTED`(`source = operator`, `grantedAt`), `EVT`에 `RELEASED`, `CUR`을 `RELEASED`로, `REQ#`(kind GRANT, `reason`에 티켓 번호 필수), 머리·맞댐 `lastSeq`+1.
+     4. 열기: '전체 확인' 절의 검사가 통과하면 머리·맞댐에 새 식별자를 쓰고 `open = true`로 하며 `recovery`를 지운다. `gapFloor`는 남긴다. `retired`가 있는 쪽은 열지 않는다('연결을 바꿀 때' 절).
    - 열기(S): 열기 트랜잭션은 확인할 때 본 `recovery` 상태(없음 또는 같은 `fromSeq`), `open = false`, 두 `lastSeq`, 식별자가 모두 그대로일 때만 쓴다. 머리·맞댐 갱신은 `retired`·`recovery`를 지우지 않는 조건부 Update로 한다.
    - 표시를 지우는 것은 열기 트랜잭션 하나뿐이다. 그것도 전체 확인과 위 열기 조건이 모두 맞을 때만이다. 표시만 지우고 여는 다른 경로는 없다. '전체 확인'은 열기 전에 닫힌 상태에서 하는 검사이고, '판정'은 열린 뒤 매 요청마다 하는 검사다. 전체 확인이 통과해야 열고, 열린 뒤에는 판정이 (b)를 본다.
    - 과거 백업, 복원본, 감사 기록은 자동 근거가 아니다. 운영자가 참고할 수 있지만 재부여 근거로는 쓰지 않는다. 감사 기록은 회수를 추가하는 방향에만 쓴다.
