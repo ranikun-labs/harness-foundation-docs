@@ -1,4 +1,5 @@
 ---
+id: spec.jira-field-taxonomy
 title: Ranikun Labs Jira Field Taxonomy and AI CRUD Gate
 version: "1.0"
 document_status: accepted
