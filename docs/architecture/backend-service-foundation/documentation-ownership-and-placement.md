@@ -344,15 +344,15 @@ harness-platform/
 | `README.md` | 탐색과 프로젝트 이해 | 소개와 길 안내만 | 직접 | 저장소·폴더 첫 화면 | 제자리 갱신 |
 | `AGENTS.md` | 공통 AI 행동 규칙. 제품 계약은 담지 않는다 | 예. `oh-my-ai`는 `instructions/`가 원본이고 이 파일은 생성물 | 자동(런타임마다 다름, §13.4) | 저장소 루트 | 제자리 갱신 |
 | `CLAUDE.md` | Claude 런타임 지침 | 위와 같다 | 자동(Claude만) | 저장소 루트·폴더 | 제자리 갱신 |
-| `skills/AGENTS.md` | Skill 영역의 규칙 | 예. 그 폴더 안에서만. 지금은 파일이 없다 | 자동(시점이 런타임마다 다름) | Skill 폴더 | 제자리 갱신 |
-| `SKILL.md` | 전문 능력과 절차 | 예. 그 절차만 | 목록은 자동, 본문은 호출 | Skill 목록의 이름과 설명 | 제자리 갱신 또는 삭제 |
+| `skills/AGENTS.md` | Skill 영역의 규칙 | 예. 그 폴더 안에서만. 지금은 파일이 없다 | 조건부 자동(§13.4 런타임 표) | `oh-my-ai` `skills/` | 제자리 갱신 |
+| `SKILL.md` | 전문 능력과 절차 | 예. 그 절차만 | 목록은 자동, 본문은 호출 | `oh-my-ai` `skills/`. Skill 목록의 이름과 설명(Codex 0.176.0부터 기본은 이름과 경로만) | 제자리 갱신 또는 삭제 |
 | Manifest(`knowledge-manifest.json`) | 정본 문서의 목록 | 아니오. 생성물 | 호출(정본 조회 도구가 읽음) | docs 저장소 루트 | 다시 생성 |
 | `intent.md` | 목적과 기대 결과, 제약, 미확인 사항 | 예. 업무 본문에 의도를 적었으면 그쪽이 정본이고 이 파일은 만들지 않는다 | 직접 | 업무의 문서 참조(§13.3) | 업무가 끝나면 이력. 현재 근거로 쓰지 않는다 |
 | `spec.md`(업무용) | 확정 전 명세와 설계 비교 | 확정 전 초안의 정본만. 유효한 계약의 정본은 아니다 | 직접 | 업무의 문서 참조 | 확정 내용을 정본 spec·ADR로 옮기면 링크만 남긴다 |
 | 정본 spec | 지금 유효한 명세와 계약 | 예. 소유 docs 저장소에 둔다. 발효는 Owner 승인 | 호출(정본 조회)·직접 | 정본 조회, 계약 색인, 링크 | 대체되면 표시 |
 | `plan.md` | 실행 순서와 검증 순서 | 예. 순서만. 진행 상태는 담지 않는다 | 직접 | 업무의 문서 참조 | 업무가 끝나면 이력 |
-| ADR·결정 기록 | 기술 결정과 이유 / Owner 결정 | 예. 승인된 것만 | 호출·직접 | 정본 조회, ID | ADR은 새 ADR로 대체. 결정 기록은 추가만 |
-| Checkpoint·Handoff | 업무 연속성. 이어받을 상태와 배경 | 아니오. 결정과 계약은 링크만. [Handoff 계약](../../contracts/handoff-basic-contract.md)을 따른다 | 직접·호출. `docs/context`는 훅이 켜진 환경에서 파일 목록만 자동 | 이어받는 지시, `docs/context` 목록 | 다음 상태로 바뀌면 근거로 쓰지 않는다 |
+| ADR·결정 기록 | 기술 결정과 이유 / Owner 결정 | 예. 승인된 것만 | 호출·직접 | 정본 조회, ID. docs 저장소의 `adr/`·`decisions/` | ADR은 새 ADR로 대체. 결정 기록은 추가만 |
+| Checkpoint·Handoff | 업무 연속성. 이어받을 상태와 배경 | 아니오. 결정과 계약은 링크만. [Handoff 계약](../../contracts/handoff-basic-contract.md)을 따른다 | 직접·호출. `docs/context`는 훅이 켜진 환경에서 파일 목록만 자동 | 이어받는 지시. Checkpoint는 로컬 상태, 배경은 코드 저장소 `docs/context/` | 다음 상태로 바뀌면 근거로 쓰지 않는다 |
 | Experience(교훈) | 반복된 실패와 검수 지적 | 아니오. 규칙이 되면 정본을 고친다 | 호출(`--types history`를 켤 때)·직접 | [`review-lessons.md`](../../history/review-lessons.md) | 추가만. 자동 승격 없음 |
 | Memory | 이용자가 직접 남기는 짧은 선호 | 아니오. 승인도 아니다 | 계약상 연결된 AI가 부를 때. 기능은 공개되지 않음 | [Memory 계약](../../contracts/backend-service-foundation/memory-contract.md)(Proposed) | 이용자가 지운다 |
 
@@ -385,7 +385,7 @@ harness-platform/
 |---|---|---|
 | 유형 | intent, spec, plan, ADR 등 §13.1의 역할 | 참조에 적는다 |
 | 위치 | 열 수 있는 주소 | Git은 저장소와 경로, 로컬은 작업 폴더 안 경로, 허브는 문서 번호, 업무 본문은 업무 번호 |
-| 버전 | 참조할 때 본 판 | Git은 커밋 SHA, 로컬은 내용 해시, 허브는 문서 버전, 업무 본문은 수정 시각 |
+| 버전 | 참조할 때 본 판 | Git은 커밋 SHA, 로컬은 내용 해시, 허브는 문서 버전, 업무 본문은 본문이 마지막으로 바뀐 시각 또는 본문 해시(업무 전체의 수정 시각은 상태만 바꿔도 달라질 수 있어 쓰지 않는다) |
 | 정본 여부 | 이 내용의 원본인지, 사본이나 요약인지 | 참조에 적는다 |
 | 접근 범위 | 공개, 정해진 사람만, 본인만 | 저장 위치의 실제 권한을 옮겨 적는다 |
 | 상태 | 이 참조를 지금 근거로 쓰는지(현재, 대체됨, 이력) | 참조에 적는다 |
@@ -432,7 +432,8 @@ harness-platform/
 | | Claude Code | Codex |
 |---|---|---|
 | 루트 지침 | `CLAUDE.md`. 현재 폴더와 상위에 없으면 `AGENTS.md`(2.1.277 이상, 설정으로 바뀜) | `AGENTS.md`. 프로젝트 지침은 합계 32KiB까지 |
-| 하위 폴더 지침 | 그 폴더의 파일을 다룰 때 | 그 폴더 안에서 시작할 때 |
+| 하위 폴더 `CLAUDE.md` | 그 폴더의 파일을 읽거나 고칠 때 | 읽지 않음 |
+| 하위 폴더 `AGENTS.md`(예: `skills/AGENTS.md`) | 조건부 자동. Read 도구로 그 폴더의 파일을 열 때. 현재 폴더와 상위에 `CLAUDE.md`·`CLAUDE.local.md`가 있거나 그 폴더에 `CLAUDE.md`가 있으면 읽지 않는다(기본 설정, 전역 `CLAUDE.md`는 세지 않음) | 조건부 자동. 그 폴더 안에서 시작할 때만. 루트에서 시작하면 싣지 않는다 |
 | `intent.md`·`spec.md`·`plan.md` | 자동 로딩 대상 아님 | 자동 로딩 대상 아님 |
 | 근거 | [memory](https://code.claude.com/docs/en/memory), [skills](https://code.claude.com/docs/en/skills) | [AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md), [skills](https://learn.chatgpt.com/docs/build-skills) |
 
