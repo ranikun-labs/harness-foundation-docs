@@ -322,7 +322,7 @@ harness-platform/
 
 ## 13. AI가 읽는 지식 문서의 역할, 저장 위치, 로딩 시점 (§13.1~13.4 발효 방향 승인, `main` 병합부터 적용, 2026-12-28, RPL-294)
 
-> **§13.1~13.4: 발효 방향 승인(2026-12-28 Owner), `main` 병합부터 적용.** 승인 기록은 [Jira RPL-294 코멘트 13148](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=13148)과 DEC-219다. 근거는 [DEC-179](https://github.com/ranikun-labs/harness-foundation-docs/blob/dffdee746e251e8ab39b2d45feb0402c93980619/docs/decisions/decision-log.md#L6853)(`dev` 기록)의 "`dev` 병합은 발효가 아니다. 발효 여부는 `main` 병합으로 판단한다."이다. Owner가 이 PR을 `main`에 직접 병합하는 것을 발효 승인으로 본다. 업무 관리 계약이 아니므로 거버넌스 §11.2의 두 단계 절차를 쓰지 않는다. 이 해석은 Owner의 병합으로 확인된다.
+> **§13.1~13.4: 발효 방향 승인(2026-12-28 Owner), `main` 병합부터 적용.** 승인 기록은 [Jira RPL-294 코멘트 13148](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=13148)과 DEC-219다. 근거는 [DEC-179](https://github.com/ranikun-labs/harness-foundation-docs/blob/dffdee746e251e8ab39b2d45feb0402c93980619/docs/decisions/decision-log.md#L6853)(`dev` 기록)의 "`dev` 병합은 발효가 아니다. 발효 여부는 `main` 병합으로 판단한다."이다. Owner가 [PR 258](https://github.com/ranikun-labs/harness-foundation-docs/pull/258)을 `main`에 직접 병합하는 것을 발효 승인으로 본다. 업무 관리 계약이 아니므로 거버넌스 §11.2의 두 단계 절차를 쓰지 않는다. 이 해석은 Owner의 병합으로 확인된다.
 > **§13.5와 §13.6: 제안.** 이번 승인에 들어 있지 않다. 이 문서 전체의 Status는 Draft 그대로다.
 > 앞 절은 백엔드 서비스 문서의 위치를 다룬다. 이 절만 우리 docs·코드 저장소에서 AI가 읽는 문서 전체를 다룬다.
 
