@@ -1036,7 +1036,7 @@ Handoff 자동 승인
 
 ### 27.1 Main Session Continuation Boundary Clarification
 
-> 이 절은 Work-start로 시작한 흐름에 적용한다. `dev-main-flow`로 시작한 개발 흐름의 규칙이 아니다.
+> 설명이며 조항 변경이 아니다. 이 절은 Work-start로 시작한 흐름에 적용한다. Direct Handoff를 선택하기 전과 후 모두 같은 Main Session은 구현을 시작하지 않는다([DEC-051](../decisions/decision-log.md)).
 
 Main Session은 Human Review, 계획 검토, Context 검토, 결과 통합과
 다음 단계를 선택하는 세션이다. V1의 로컬 Main Session을 Control Plane이라고

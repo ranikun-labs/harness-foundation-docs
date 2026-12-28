@@ -1063,7 +1063,7 @@ effective_status
 
 ## 31. Drift 처리
 
-> **부분 구현 (2026-12-28 확인).** 검사기는 `stale`일 때만 지원 광고를 거부한다. `conflicting`과 `not_verified`를 거부하는 검사는 미구현이다. 선언 파일의 마지막 확인일은 2026-07-20부터 2026-08-14 사이다.
+> **부분 구현 (2026-12-28 확인).** 능력 항목 단위에서는 `supported`인데 `drift_status`가 `current`가 아니면 거부한다. 런타임 단위에서는 `stale`일 때만 지원 광고를 거부하며, `conflicting`과 `not_verified`는 거부하지 않는다. 선언 파일의 마지막 확인일은 2026-07-20부터 2026-08-14 사이다.
 
 ```text
 drift_status = current
