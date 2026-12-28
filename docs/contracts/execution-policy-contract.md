@@ -42,7 +42,7 @@ source_inputs:
 > 그 밖의 조항도 현재 규칙으로 쓰지 않는다. 비밀값 보호와 미커밋 변경 보호는
 > oh-my-ai [공통 안전 규칙](https://github.com/ranikun-labs/oh-my-ai/blob/dev/instructions/harness.md#execution-policy)에 그대로 있다.
 >
-> [Decision Log](../decisions/decision-log.md)의 DEC-021~024(모두 accepted) 상태는 이 안내가 바꾸지 않는다. 정리는 후속에서 Owner가 정한다.
+> [Decision Log](../decisions/decision-log.md)에 있는 결정의 상태는 이 안내가 바꾸지 않는다(예: 실행 정책을 다룬 DEC-021~029). 정리는 후속에서 Owner가 정한다.
 >
 > **아직 참고하는 부분:** oh-my-ai의 [F4 목표 단위 승인](https://github.com/ranikun-labs/oh-my-ai/blob/dev/docs/contracts/f4-auto-continue.md)이
 > §7의 행동 이름, §10의 승인 종류, §11의 승인 필드 이름을 따른다. 이 정의는 F4 계약으로 옮길 때까지 참고용으로 남긴다.
