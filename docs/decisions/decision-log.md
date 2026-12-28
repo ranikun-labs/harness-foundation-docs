@@ -11664,10 +11664,10 @@ superseded_by: []
 
 ---
 
-## DEC-219 — 2026-12-28 목적별 문서의 역할·위치·연결·읽기 기준(§13.1~13.4)의 발효를 승인한다 (RPL-294)
+## DEC-219 — 2026-12-28 목적별 문서의 역할·위치·연결·읽기 기준(§13.1~13.4)의 발효 방향을 승인한다 (RPL-294)
 
 - 승인 원문(2026-12-28 Owner): "Foundation #252의 §13.1~13.4 발효 방향을 승인한다. §13.6은 제외한다. 기존 정본 발효 절차를 준수한다." "사용자가 원본 자료 저장을 요청해도 원본 자료의 출처와 문서 유형을 유지하는 해석을 승인한다. 자동 Memory 저장을 허용한다는 의미는 아니다."
-- 적용 시점: `main`에 병합된 때부터다(DEC-179). `dev` 병합은 발효가 아니다.
+- 상태: `dev` 병합은 발효가 아니다. `main`에 병합된 때부터 적용한다(DEC-179).
 - 승인하지 않은 것: §13.5(승인 원문에 없음), §13.6, 저장소 공개 설정 변경, 자동 Memory 저장.
 - 문서: docs/architecture/backend-service-foundation/documentation-ownership-and-placement.md §13, docs/architecture/local-cloud-human-boundary.md §4.
 - 출처: [Jira RPL-294 코멘트 13148](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=13148). Jira: RPL-294.
