@@ -705,7 +705,7 @@ dead: 최대 시도 또는 재시도 기간 초과
   2. 세션 폐기 이벤트를 받으면 `SESS STATE`를 revoked로 바꾸고, `SESS#` 역인덱스로 찾은 구독을 inactive로 바꾼다(gen + 1, 해지 기록은 유지). 조건은 `session_id = 폐기된 세션`일 때만이다. 같은 계정이 새 세션에서 등록한 구독은 건드리지 않는다.
   3. 1과 2가 모두 실패해도 발송 직전 재검증(§9.1)이 `SESS STATE`를 보고 발송을 막는다.
 - 세션이 없는 구독 등록은 거부한다. 소유자를 추적할 수 없기 때문이다.
-- 탈퇴 순서(검수 MINOR-3). (a) 계정 단위 탈퇴 표시(새 속성, 계정 항목에 둔다)를 먼저 쓴다. 등록 트랜잭션의 ConditionCheck에 "탈퇴 표시가 없을 것"을 넣어, 탈퇴 뒤 늦은 등록이 구독을 되살리지 못하게 한다. (b) 구독 항목은 해지 기록으로 바꾼다(암호문 3개 삭제, 키·status·gen 유지). (c) Inbox, Preference, 구독 행, Session 색인의 삭제 시점과 범위는 §19.2 결정 3(미결)을 따른다. 결정 전에는 아무 항목도 지우지 않는다. 탈퇴 표시는 `SESS STATE`를 직접 쓰지 않는다(위 규칙).
+- 탈퇴 순서(검수 MINOR-3). (a) 계정 단위 탈퇴 표시(새 속성, 계정 항목에 둔다)를 먼저 쓴다. 등록 트랜잭션의 ConditionCheck에 "탈퇴 표시가 없을 것"을 넣어, 탈퇴 뒤 늦은 등록이 구독을 되살리지 못하게 한다. (b) 구독 항목은 해지 기록으로 바꾼다(암호문 3개 삭제, 키·status·gen 유지). (c) Inbox, Preference, 구독 행, Session 색인의 삭제 시점과 범위는 §19.2 결정 3(미결)을 따른다. 단 암호문은 해지 즉시 지운다(위 (b)). 결정 전에는 Inbox·Preference·Session 색인·해지 기록(키·status·gen)을 지우지 않는다. 탈퇴 표시는 `SESS STATE`를 직접 쓰지 않는다(위 규칙).
 - 순서 규칙(세대 번호, 검수 MINOR-C). 클라이언트 시각은 쓰지 않는다. 대신 구독 항목 `PUSH#`의 `gen`으로 순서를 비교한다.
   - 등록·해지로 구독 상태가 바뀔 때마다 서버가 `gen`을 1 올린다.
   - 해지 기록(status = inactive, gen)은 지우지 않는다. 기록을 지우면 늦게 온 첫 등록(expected 없음)이 되살릴 수 있다. 해지 기록의 삭제 시점과 범위는 §19.2 결정 3(미결)을 따른다. 결정 전에는 해지 기록을 지우지 않는다.
@@ -715,9 +715,10 @@ dead: 최대 시도 또는 재시도 기간 초과
 | 작업 | 요청 | 서버 조건(한 트랜잭션) | 성공 | 실패 |
 |---|---|---|---|---|
 | 등록 | endpoint, p256dh, auth, `expected_gen`(첫 등록이면 '없음') | `SESS#<session_id>/STATE`가 active이고 계정 탈퇴 표시가 없다(ConditionCheck). 항목이 없고 expected가 '없음', 또는 항목의 gen = expected_gen | status = active, gen + 1. 새 gen을 응답 | 409와 현재 gen. 화면은 다시 읽고 사용자 동작을 다시 한다. 자동 재시도 없음 |
-| 해지 | endpoint_hash | 조건 없음(멱등). 항상 받는다 | status = inactive, gen + 1. 항목이 없으면 키·inactive·gen 1 해지 기록을 만든다(암호문 없음, 늦은 첫 등록을 막는다) | 없음. 해지는 발송을 멈추는 쪽이라 늦게 와도 안전하다 |
+| 해지 | endpoint_hash | 조건 없음(멱등). 항상 받는다 | status = inactive, gen + 1, 암호문 3개 삭제. 항목이 없으면 키·inactive·gen 1 해지 기록을 만든다(암호문 없음, 늦은 첫 등록을 막는다) | 없음. 해지는 발송을 멈추는 쪽이라 늦게 와도 안전하다 |
 | 구독 목록 조회 | 없음 | 본인 항목만 | endpoint_hash, status, gen | 없음. 화면은 이 gen을 `expected_gen`으로 보낸다 |
 
+- 화면은 등록 전에 항상 구독 목록을 먼저 읽고, 읽은 gen을 `expected_gen`으로 보낸다. '없음'은 첫 등록일 때만 보낸다.
 - 흐름 예
   1. 첫 등록: '없음' → gen 1 active.
   2. 해지: gen 2 inactive.
@@ -853,7 +854,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 - 알림 전용 configuration set(`notification-<env>`)을 만들고, 모든 알림 메시지에 태그 `dispatch_key_hash`를 붙인다(결정 11 승인, 평판 위험 수용은 미결).
 - 이벤트 대상: Send, Delivery, Bounce, Complaint, Reject를 이벤트 수신 경로(EventBridge 또는 SNS → 수신 Lambda)로 보낸다.
 - 수신 Lambda는 태그로 Dispatch를 찾아 결과를 조건부로 갱신한다(delivered, bounced, complained). 전달 확인이 없으면 `unknown_outcome`은 그대로 남는다.
-- `sending` 상태에서 먼저 도착한 결과는 버리지 않는다(검수 MINOR-D). 처리 실패로 응답해 이벤트 재시도에 맡기고, 재시도 한도를 넘기면 수신 경로의 실패 목적지(DLQ)로 보낸다(RPL-581에서 만든다). 상태가 `provider_accepted`나 `unknown_outcome`으로 바뀌면 재시도된 결과가 적용된다. 따로 저장해 두고 나중에 합치는 방식은 쓰지 않는다. 두 번째 쓰기 경로와 병합 규칙이 생기기 때문이다. `sending`은 응답을 받거나 lease가 끝날 때까지 수십 초 안에 바뀌므로 재시도로 대부분 흡수된다. 재시도 설정 값은 RPL-581에서 정하며 NOT_RUN이다. 이미 최종 상태(delivered, bounced, complained, permanent_failure, suppressed, dead)인 건에 늦게 온 결과는 무시하고 성공으로 응답한다. 옛 값으로 덮지 않고 실패 목적지로 보내지 않는다(검수 NOTE-3).
+- `sending` 상태에서 먼저 도착한 결과는 버리지 않는다(검수 MINOR-D). 처리 실패로 응답해 이벤트 재시도에 맡기고, 재시도 한도를 넘기면 수신 경로의 실패 목적지(DLQ)로 보낸다(RPL-581에서 만든다). 상태가 `provider_accepted`나 `unknown_outcome`으로 바뀌면 재시도된 결과가 적용된다. 따로 저장해 두고 나중에 합치는 방식은 쓰지 않는다. 두 번째 쓰기 경로와 병합 규칙이 생기기 때문이다. `sending`은 응답을 받거나 lease가 끝날 때까지 수십 초 안에 바뀌므로 재시도로 대부분 흡수된다. 재시도 설정 값은 RPL-581에서 정하며 NOT_RUN이다. 늦게 온 결과는 §7.1 전이 표에 없는 것만 무시하고 성공으로 응답한다. 옛 값으로 덮지 않고 실패 목적지로 보내지 않는다(검수 NOTE-3). `delivered` 상태에 온 Complaint는 전이 표대로 `complained`로 바꾼다(§7.1). 상태가 바뀌지 않는 늦은 Bounce·Complaint도 `SUPPRESS#` 등록은 상태 갱신과 따로 항상 처리한다(아래 Bounce·Complaint 규칙, 기존 규칙). 발송 중단 목록에 오르는 것을 상태 판정에 묶지 않는다.
 - Bounce·Complaint는 `SUPPRESS#` 항목을 만들어 이후 발송을 막는다.
 - 공유 평판 위험: 같은 SES 계정의 평판이 인증 메일(OTP)과 공유된다. 알림 발송의 반송률이 오르면 OTP 도달률이 떨어질 수 있다.
   - 완화: 알림 전용 발신 하위 도메인과 configuration set 분리, 반송률 임계 초과 시 알림 발송 자동 중지(킬 스위치), 발송 상한(Dispatch 동시성 제한)(결정 11 승인, 평판 위험 수용은 미결).
@@ -1188,7 +1189,7 @@ RPL-579 시작 조건:
 |---|---|---|---|---|
 | 1 | 보조 Lambda(SES 결과 수신, Outbox 측정, 만료된 sending 보정)를 ADR-0023 §8 예외에 포함할지(C-2) | 미결 | 포함 | RPL-579(측정 함수의 실행 형태), RPL-581(만료 sending 보정과 SES 결과 수신 Lambda). 미결 동안 이 셋은 DEC-208 예외 대상으로 읽지 않는다 |
 | 2 | Intent 보존 기간 | 미결 | 90일(생성 시각 기준). 기한 밖 재처리는 사람이 확인 | RPL-579 시작 조건(§19.1), RPL-580의 Intent TTL 속성 |
-| 3 | 탈퇴 뒤 알림 데이터 삭제 기한 | 미결 | 탈퇴 시각 뒤 7일(DEC-210과 같은 기준). 대상은 Inbox, Preference, 구독, Session 색인. SUPPRESS는 account_id를 지우고 address_hash만 남긴다. 구독 해지 기록의 암호문 삭제와 TTL 속성 없음(§9.4)도 이 결정에 따른다 | RPL-580(Inbox·Preference·구독 보관과 삭제). 기한이 없으면 구현자가 보존 기간을 추측해야 한다 |
+| 3 | 탈퇴 뒤 알림 데이터 삭제 기한 | 미결 | 탈퇴 시각 뒤 7일(DEC-210과 같은 기준). 대상은 Inbox, Preference, 구독, Session 색인. SUPPRESS는 account_id를 지우고 address_hash만 남긴다. 구독 해지 기록(키·status·gen)의 삭제 시점과 TTL 속성 없음(§9.4)은 이 결정에 따른다. 암호문은 해지 즉시 지운다(§9.4) | RPL-580(Inbox·Preference·구독 보관과 삭제). 기한이 없으면 구현자가 보존 기간을 추측해야 한다 |
 | 4 | 수신 설정 항목이 없을 때 기본값 | 미결 | In-App과 Email은 켜짐, Web Push는 구독 등록을 동의로 본다 | RPL-580(수신 설정 API와 기본값), RPL-581(발송 직전 수신 설정 판정, §9.1). 꺼짐이면 알림이 전부 나가지 않고, 켜짐이면 동의 문제가 생긴다 |
 | 5 | 결과 불명(`unknown_outcome`) 건의 수동 재발송을 v1에서 허용할지 | 미결 | 허용하지 않는다. 결과 불명 건은 자동·수동 재발송 없이 사람이 확인만 한다. §7.4의 "운영자가 수동 판단" 문구를 이 결정에 맞춰 고친다 | RPL-581(재발송 경로와 운영 화면). §7.4와 충돌하므로 결정 전에는 §7.4를 바꾸지 않는다. 늦게 온 결과 처리(§11.5)는 이 결정과 무관하다 |
 
