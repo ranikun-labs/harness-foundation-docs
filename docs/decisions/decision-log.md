@@ -11661,3 +11661,13 @@ superseded_by: []
 - 근거: oh-my-ai PR #831(RPL-667, 계정별 한도 제안). 정본 문구는 oh-my-ai `docs/architecture/remote-harness-model-policy-contract.md` §3.6이다. Owner는 근사 제한임을 계약과 운영 기록에 명확히 남기라고 했다. oh-my-ai §3.6과 `server/README.md`는 아직 이 결정과 맞지 않는다(사용자별 한도의 공유 상태 처리, 120회 '확인 전' 표시). PR 831 병합 뒤 후속 PR에서 맞춘다.
 - 상태: 이 dev 병합은 계약 발효가 아니다. 코드 배포 전이라 현재 서버 동작이 아니다. 운영 배포·실제 사용자 시험은 승인 범위 밖이며 NOT_RUN이다.
 - 출처: 2026-12-28 Owner 결정(공개 링크 없는 대화 기록). Jira: RPL-667.
+
+---
+
+## DEC-219 — 2026-12-28 목적별 문서의 역할·위치·연결·읽기 기준(§13.1~13.4)의 발효를 승인한다 (RPL-294)
+
+- 승인 원문(2026-12-28 Owner): "Foundation #252의 §13.1~13.4 발효 방향을 승인한다. §13.6은 제외한다. 기존 정본 발효 절차를 준수한다." "사용자가 원본 자료 저장을 요청해도 원본 자료의 출처와 문서 유형을 유지하는 해석을 승인한다. 자동 Memory 저장을 허용한다는 의미는 아니다."
+- 적용 시점: `main`에 병합된 때부터다(DEC-179). `dev` 병합은 발효가 아니다.
+- 승인하지 않은 것: §13.5(승인 원문에 없음), §13.6, 저장소 공개 설정 변경, 자동 Memory 저장.
+- 문서: docs/architecture/backend-service-foundation/documentation-ownership-and-placement.md §13, docs/architecture/local-cloud-human-boundary.md §4.
+- 출처: [Jira RPL-294 코멘트 13148](https://ranikunlabs.atlassian.net/browse/RPL-294?focusedCommentId=13148). Jira: RPL-294.
