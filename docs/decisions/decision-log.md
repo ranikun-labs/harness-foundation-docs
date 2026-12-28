@@ -11651,3 +11651,13 @@ superseded_by: []
 - 상태: 문서 허브 계약과 OpenAPI의 Status는 Proposed 그대로다. 이 결정은 병합, 발효, AWS 적용, 기능 공개 승인이 아니다.
 - 문서: docs/contracts/backend-service-foundation/document-hub-contract.md(개정 머리, §3.1, §4.1, §4.4, §4.7, §5, §7.1, §8, §12.1, §13), docs/contracts/backend-service-foundation/document-hub-openapi.yaml(WRITES_PAUSED, categoryId 생략).
 - 출처: 2026-12-28 Owner 결정(공개 링크 없는 대화 기록). Jira: RPL-633.
+
+---
+
+## DEC-218 — 2026-12-28 MCP OAuth 호출 한도(서버 한 대 분당 120회)를 Open Beta 임시값으로 승인한다. 계정별 분당 30회도 근사값이다 (RPL-667)
+
+- 승인 원문 요지(2026-12-28 Owner): MCP OAuth 모드의 인스턴스당 분당 120회 제한을 Open Beta 임시값으로 승인한다. 전역 제한이 아니라 인스턴스 메모리 기반 근사 제한이다. 계정당 분당 30회도 인스턴스별 근사값이며, 별도의 전역 사용량 보증은 하지 않는다.
+- 재평가: 호출량, 429 응답률, 함수 비용을 측정해 실제 운영 결과로 값을 다시 정한다. 신규 공용 카운터(DynamoDB 등) 구현은 이번 승인에 포함하지 않는다.
+- 근거: oh-my-ai PR #831(RPL-667, 계정별 한도 제안). 정본 문구는 oh-my-ai `docs/architecture/remote-harness-model-policy-contract.md` §3.6이며, 이 저장소 밖이라 이번 변경에서 고치지 않았다.
+- 상태: 이 dev 병합은 계약 발효가 아니다. 코드 배포 전이라 현재 서버 동작이 아니다. 운영 배포·실제 사용자 시험은 승인 범위 밖이며 NOT_RUN이다.
+- 출처: 2026-12-28 Owner 결정(공개 링크 없는 대화 기록). Jira: RPL-667.
