@@ -433,6 +433,16 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "spec.context-checkpoint-guard-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "product",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/context-checkpoint-guard-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "spec.document-hub-contract",
       "type": "spec",
       "status": "draft",
