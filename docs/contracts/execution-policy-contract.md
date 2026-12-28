@@ -6,6 +6,10 @@ owner: development
 last_reviewed: 2026-07-14
 supersedes: []
 superseded_by: []
+superseded_scope:
+  - "작업별 승인·실행 규칙: §3의 10·14번, §4의 행동 상태 5개, §5 기본값, §25, §27, §49의 자동 실행 비목표, §52의 10·14번"
+remaining_valid_scope:
+  - "§7 Action ID 이름, §10 Approval 종류, §11 Approval 필드 이름: F4 목표 단위 승인 계약으로 옮길 때까지 참고용"
 related_adrs:
   - ADR-0001
   - ADR-0005
@@ -20,6 +24,24 @@ source_inputs:
 ---
 
 # Execution Policy Contract
+
+> **부분 대체됨 (RPL-294):** 이 문서는 초안(draft)이며, 지금 AI 작업의 승인·실행 규칙이 아니다.
+> 현재 규칙은 oh-my-ai의 [실행 정책](https://github.com/ranikun-labs/oh-my-ai/blob/dev/instructions/execution-policy.md)과
+> [공통 규칙의 "보고만 하는 병합"](https://github.com/ranikun-labs/oh-my-ai/blob/dev/instructions/harness.md)이고,
+> 병합 경계는 [병합 가드 코드](https://github.com/ranikun-labs/oh-my-ai/blob/dev/scripts/lib/merge-boundary.mjs)가 판정한다.
+> 다른 문서가 이 문서를 실행 정책의 정본으로 가리키더라도 아래 조항은 현재 규칙을 따른다.
+>
+> | 이 문서의 조항 | 현재 규칙 |
+> |---|---|
+> | §4: 행동마다 상태 5개로 판정 | 실행 모드 3개와 승인 레벨 3개로 정한다 |
+> | §5: 파일 수정은 승인 필요 | 기본값은 같다. `auto-apply` 모드는 명시된 범위 안에서 바로 수정한다 |
+> | §3의 10번, §25, §52의 10번: 커밋·푸시·PR을 각각 승인 | 승인 레벨에 따른다. 기본값 `report`는 Owner 확인 대상이 아니고 병합 조건을 채우면 병합한 뒤 보고한다 |
+> | §5: 운영 변경 금지 | 금지가 아니라 모든 승인 레벨에서 Owner 확인 대상이다 |
+> | §3의 14번, §27, §49, §52의 14번: 사람이 직접 실행하고 자동 실행하지 않음 | 기본 진행 방식(`goal`)은 Owner가 승인한 목표를 멈춤 조건에 걸리지 않는 한 끝까지 이어서 진행한다 |
+>
+> **아직 참고하는 부분:** oh-my-ai의 [F4 목표 단위 승인](https://github.com/ranikun-labs/oh-my-ai/blob/dev/docs/contracts/f4-auto-continue.md)이
+> §7의 행동 이름, §10의 승인 종류, §11의 승인 필드 이름을 쓴다. 이 정의는 F4 계약으로 옮길 때까지 참고용으로 남긴다.
+> 본문은 당시 설계 기록으로 지우지 않고 보존한다.
 
 ## 1. 문서 목적
 
