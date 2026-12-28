@@ -1,4 +1,6 @@
 ---
+id: spec.handoff-basic-contract
+type: spec
 title: Handoff Basic Contract
 status: draft
 implementation_status: partial
@@ -22,6 +24,13 @@ source_inputs:
 ---
 
 # Handoff Basic Contract
+
+> **현재 구현 상태 (2026-12-28 확인, RPL-294).** `oh-my-ai` `dev` [`89ef6e7a`](https://github.com/ranikun-labs/oh-my-ai/tree/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b)의 코드를 읽어 핵심 조항만 대조했다. 시험은 실행하지 않았다(NOT_RUN). 조회 목록 등록은 발효가 아니며 이 문서의 상태는 draft 그대로다.
+>
+> - 구현 있음: 작성 양식과 필수 항목 안내, 자동 실행 없음, Result Basic으로 반환. 근거: [`skills/handoff-prompt/SKILL.md`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/skills/handoff-prompt/SKILL.md).
+> - 미구현: Runtime Projection(Part VII). 이 계약은 이를 V1 P0 필수로 요구하지 않는다(§30).
+> - "후보"와 "승인된 Task Contract"는 시점이 다르다. Human Review 전에는 Candidate이고(§1), Human Review를 거쳐 Worker에게 전달되는 것이 승인된 Task Contract다(§46의 1번, [DEC-010](../decisions/decision-log.md)). 승인 상태 필드와 Export 차단을 V1 P0 필수로 본 범위는 DEC-051이 대체했다.
+> - 세션 사이의 승인 전달과 결과 회수 형식은 [소통 규격 §6](https://github.com/ranikun-labs/oh-my-ai/blob/dev/docs/harness/communication-spec.md)이 정한다. 이 계약의 수동 전달 기준과 §27의 승인 전 금지는 바뀌지 않는다.
 
 ## 1. 문서 목적
 
@@ -1008,6 +1017,8 @@ not automatic update
 ---
 
 # Part VII. Runtime Projection
+
+> **미구현 (2026-12-28 확인).** Runtime별 변환 코드는 없다. 아래 요구는 그대로 유지한다.
 
 ## 30. Projection 원칙
 

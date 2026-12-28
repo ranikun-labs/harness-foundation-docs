@@ -1,7 +1,9 @@
 ---
+id: spec.runtime-capability-contract
+type: spec
 title: Runtime Capability Contract
 status: draft
-implementation_status: missing
+implementation_status: partial
 owner: development
 last_reviewed: 2026-07-29
 supersedes: []
@@ -20,6 +22,12 @@ source_inputs:
 ---
 
 # Runtime Capability Contract
+
+> **현재 구현 상태 (2026-12-28 확인, RPL-294).** `oh-my-ai` `dev` [`89ef6e7a`](https://github.com/ranikun-labs/oh-my-ai/tree/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b)의 코드를 읽어 핵심 조항만 대조했다. 시험은 실행하지 않았다(NOT_RUN). 조회 목록 등록은 발효가 아니며 이 문서의 상태는 draft 그대로다.
+>
+> - 구현 있음: 정적 능력 선언, 근거 없는 "지원" 거부, 모르는 필수 능력이 있으면 지원 광고 거부, 승인 정책과의 분리. 근거: [`capabilities/runtime-capabilities.json`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/capabilities/runtime-capabilities.json), [`scripts/validate-capabilities.mjs`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/scripts/validate-capabilities.mjs).
+> - 부분 구현: Drift 처리(§31).
+> - 미구현: Handoff Compatibility(Part V), Projection(Part IX).
 
 ## 1. 문서 목적
 
@@ -797,6 +805,8 @@ safe_fallback
 
 # Part V. Handoff Compatibility
 
+> **미구현 (2026-12-28 확인).** 인계 요구와 능력을 대조하는 코드가 없다. 능력 선언 파일도 이 Part를 V1 P0 범위 밖으로 적는다. 아래 요구는 그대로 유지한다.
+
 ## 22. Requirement Mapping
 
 Handoff Requirement를 Capability ID에 매핑한다.
@@ -1053,6 +1063,8 @@ effective_status
 
 ## 31. Drift 처리
 
+> **부분 구현 (2026-12-28 확인).** 검사기는 `stale`일 때만 지원 광고를 거부한다. `conflicting`과 `not_verified`를 거부하는 검사는 미구현이다. 선언 파일의 마지막 확인일은 2026-07-20부터 2026-08-14 사이다.
+
 ```text
 drift_status = current
 → declared_status를 effective_status로 사용
@@ -1094,6 +1106,8 @@ Adapter 동작 변경
 ---
 
 # Part IX. Projection
+
+> **미구현 (2026-12-28 확인).** `compatibility-report.md`와 Runtime Projection을 만드는 코드를 찾지 못했다. 아래 요구는 그대로 유지한다.
 
 ## 33. Projection 입력
 

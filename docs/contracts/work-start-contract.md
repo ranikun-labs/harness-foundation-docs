@@ -1,4 +1,6 @@
 ---
+id: spec.work-start-contract
+type: spec
 title: Work-start Contract
 status: draft
 implementation_status: partial
@@ -18,6 +20,12 @@ source_inputs:
 ---
 
 # Work-start Contract
+
+> **현재 구현 상태 (2026-12-28 확인, RPL-294).** `oh-my-ai` `dev` [`89ef6e7a`](https://github.com/ranikun-labs/oh-my-ai/tree/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b)의 코드를 읽어 핵심 조항만 대조했다. 시험은 실행하지 않았다(NOT_RUN). 조회 목록 등록은 발효가 아니며 이 문서의 상태는 draft 그대로다.
+>
+> - 구현 있음: 명시 호출로만 실행, 로컬 후보 생성, 비밀 파일 제외, 다음 단계 세 선택지 안내 뒤 정지. 근거: [`scripts/work-start.sh`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/scripts/work-start.sh), [`skills/work-start/SKILL.md`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/skills/work-start/SKILL.md).
+> - 위치: Work-start는 신규 범위를 모으는 **호환 경로**다. 개발 요청의 대표 진입은 [`dev-main-flow`](https://github.com/ranikun-labs/oh-my-ai/blob/dev/skills/dev-main-flow/SKILL.md)이며 그 규칙은 거기서 본다.
+> - 확인하지 않음: 실제 산출 파일이 §20의 필수 필드를 모두 담는지.
 
 ## 1. 문서 목적
 
@@ -611,6 +619,8 @@ required_approvals:
 
 ## 19. 필수 출력 Artifact
 
+> **현재 산출 파일 (2026-12-28 확인).** `context-manifest.yaml`, `handoff-candidate.md`, `starter-prompt.md`, `sources.md`, `context-gap-report.md`. `work-start-summary.md`라는 이름의 파일은 만들지 않는다. 의미가 유지되는지는 확인하지 않았다.
+
 Work-start는 최소 다음 Artifact를 생성해야 한다.
 
 ```text
@@ -1025,6 +1035,8 @@ Handoff 자동 승인
 ```
 
 ### 27.1 Main Session Continuation Boundary Clarification
+
+> 이 절은 Work-start로 시작한 흐름에 적용한다. `dev-main-flow`로 시작한 개발 흐름의 규칙이 아니다.
 
 Main Session은 Human Review, 계획 검토, Context 검토, 결과 통합과
 다음 단계를 선택하는 세션이다. V1의 로컬 Main Session을 Control Plane이라고
