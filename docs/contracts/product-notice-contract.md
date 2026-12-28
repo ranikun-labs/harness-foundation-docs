@@ -1,7 +1,9 @@
 ---
+id: spec.product-notice-contract
+type: spec
 title: Product Notice Contract
 status: draft
-implementation_status: missing
+implementation_status: partial
 owner: product
 last_reviewed: 2026-07-20
 supersedes: []
@@ -16,6 +18,11 @@ source_inputs:
 ---
 
 # Product Notice Contract
+
+> **현재 구현 상태 (2026-12-28 확인, RPL-294).** `oh-my-ai` `dev` [`89ef6e7a`](https://github.com/ranikun-labs/oh-my-ai/tree/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b)의 코드를 읽어 핵심 조항만 대조했다. 시험은 실행하지 않았다(NOT_RUN). 조회 목록 등록은 발효가 아니며 이 문서의 상태는 draft 그대로다.
+>
+> - 구현 있음: 명시적 Work-start에서만 표시(§4), 저장본 먼저 표시(§7), 수신 거부(§33), 닫은 공지·최대 노출 횟수·버전 조건(§9). 근거: [`scripts/notice.mjs`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/scripts/notice.mjs), [`scripts/work-start.sh`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/scripts/work-start.sh).
+> - 미구현: 유효 기간 조건(§9). 계약에 있으나 코드에 없음.
 
 ## 1. 문서 목적
 
@@ -207,6 +214,8 @@ Cache 부재는 오류가 아니다.
 Remote 응답 시점에 따라 같은 실행의 출력이 달라지면 Fixture가 결정적으로 재현되지 않는다.
 
 ## 9. Active Notice 선택
+
+> **부분 구현 (2026-12-28 확인).** 아래 조건 중 "유효 기간 안이다"는 계약에 있으나 코드에 없음.
 
 Cache Snapshot에서 다음을 모두 만족하는 Notice만 표시 대상이다.
 

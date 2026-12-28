@@ -463,6 +463,16 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "spec.handoff-basic-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "development",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/handoff-basic-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "spec.identity-token-contract",
       "type": "spec",
       "status": "draft",
@@ -513,6 +523,16 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "spec.product-notice-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "product",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/product-notice-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "spec.product-release-contract",
       "type": "spec",
       "status": "draft",
@@ -523,6 +543,26 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "spec.result-basic-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "development",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/result-basic-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "spec.runtime-capability-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "development",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/runtime-capability-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "spec.shared-audit-event-contract",
       "type": "spec",
       "status": "draft",
@@ -530,6 +570,16 @@
       "supersedes": [],
       "superseded_by": [],
       "path": "docs/contracts/backend-service-foundation/shared-audit-event-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
+      "id": "spec.work-start-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "development",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/work-start-contract.md",
       "id_source": "frontmatter"
     }
   ]

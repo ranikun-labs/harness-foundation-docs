@@ -1,7 +1,9 @@
 ---
+id: spec.result-basic-contract
+type: spec
 title: Result Basic Contract
 status: draft
-implementation_status: missing
+implementation_status: partial
 owner: development
 last_reviewed: 2026-07-14
 supersedes: []
@@ -20,6 +22,12 @@ source_inputs:
 ---
 
 # Result Basic Contract
+
+> **현재 구현 상태 (2026-12-28 확인, RPL-294).** `oh-my-ai` `dev` [`89ef6e7a`](https://github.com/ranikun-labs/oh-my-ai/tree/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b)의 코드를 읽어 핵심 조항만 대조했다. 시험은 실행하지 않았다(NOT_RUN). 조회 목록 등록은 발효가 아니며 이 문서의 상태는 draft 그대로다.
+>
+> - 구현 있음: 수동 Markdown 결과 양식과 구조 검사(필수 항목, 실행 상태 4개, 근거 없는 완료 거부, 수행·미수행 검증 분리). 근거: [`templates/result-basic.md`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/templates/result-basic.md), [`scripts/validate-result-basic.mjs`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/scripts/validate-result-basic.mjs). 검사기는 자동 검사에서만 불리고 실제 반환 때 자동으로 돌지 않는다.
+> - 부분 구현: 상태 축(§5). 미구현: Review Action과 기록(Part IX의 §33~§35), Managed Result Return(Part X).
+> - 용도 구분: 세션 사이의 짧은 보고는 [소통 규격 §6.6](https://github.com/ranikun-labs/oh-my-ai/blob/dev/docs/harness/communication-spec.md)의 `[오더 보고]` 형식을 쓴다. 이 계약을 대신하지 않는다.
 
 ## 1. 문서 목적
 
@@ -186,6 +194,8 @@ result-20260714-194500-readme-v1-alignment
 ---
 
 ## 5. Result 상태
+
+> **부분 구현 (2026-12-28 확인).** Execution Status는 검사한다. 나머지 네 상태는 양식이 고정값으로 채우며, 상태를 바꾸는 코드는 미구현이다.
 
 Result Basic은 다음 상태 축을 분리한다.
 
@@ -1174,6 +1184,8 @@ Redaction 후 Contract 재검증
 
 # Part IX. Human Review
 
+> **부분 구현 (2026-12-28 확인).** 사람이 읽고 검토하는 경계는 양식에 있다. §33의 Review Action, §34의 수정 이력, §35의 검토 기록을 처리하는 코드는 미구현이다. 아래 요구는 그대로 유지한다.
+
 ## 32. Review 필수 항목
 
 사용자는 최소 다음을 검토한다.
@@ -1298,6 +1310,8 @@ rejected_claims:
 ---
 
 # Part X. Managed Result Return Boundary
+
+> **미구현 (2026-12-28 확인).** 이 Part가 V2로 구분한 자동 저장·감지·연결·가져오기는 구현되지 않았다.
 
 V1 P0의 Result Basic Format은 수동 Artifact Contract다.
 Managed Result Return은 V2 저장·감지·연결·완료 인식·Queue·Import 기능이다.
