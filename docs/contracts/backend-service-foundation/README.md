@@ -63,6 +63,7 @@ docs/contracts/backend-service-foundation/
 | [configuration-and-secret-management-contract.md](./configuration-and-secret-management-contract.md) | 설정·비밀의 분류, 경로, 읽기·교체·IAM·KMS·Drift·Migration 계약과 서비스별 적용 계획 (RPL-636) | Proposed. Owner 전략 방향(DEC-201), 발효 아님 | ECS·Lambda·EC2 서비스 전부 | `harness-foundation-docs` | 보호 참조만 구현(기본 꺼짐), 나머지 구현 전 |
 | [document-hub-contract.md](./document-hub-contract.md) | 개인 문서 허브의 데이터, 불변식, Web API([document-hub-openapi.yaml](./document-hub-openapi.yaml)), AI 도구, 권한, 삭제 계약 (RPL-633) | Proposed. 병합만으로 발효하지 않으며 별도 Owner 발효 승인이 필요하다 | Document Hub, Dev AI Web, MCP 서버 | `harness-foundation-docs` | Partially implemented (앱 미연결) / Not runtime-supported / Not released |
 | [memory-contract.md](./memory-contract.md) | 이용자가 웹에서 직접 관리하는 짧은 메모 목록(Memory)의 데이터, 웹과 AI 읽기 경계, 권한, 삭제 계약 (RPL-656) | Proposed. 설계 방향만 Owner 승인(2026-12-26). 발효 아님 | Dev AI Web, MCP 서버 | `harness-foundation-docs` | Not implemented / Not runtime-supported / Not released |
+| [product-release-contract.md](./product-release-contract.md) | 제품 배포 계약 초안. Open Beta 현재 계약과 2027-03 목표 계약을 나눠 적고, 상태 8개·제품별 현재 연결·Drift·미구현·Owner 결정을 담는다 (RPL-459) | Draft, 발효 전 | 제품 FE·BE 배포 담당, 운영 세션 | `docs/decisions/decision-log.md` DEC-080·DEC-109·DEC-185, ADR-0016·0022·0023·0026, platform-infra ADR-0003 (Proposed) |
 
 ---
 
