@@ -219,7 +219,7 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 
 - 호환 계약: Outbox 행의 필드, `event_id` 생성 시점, `published_at` 규칙, 재생 절차는 DynamoDB Outbox 항목과 같은 의미를 가진다(§4.6).
 - 현황: 공통 모듈에 PostgreSQL Adapter가 없다(§4.7). 공통 모듈로 이 경로를 쓰려면 Adapter를 먼저 만들고 공통 계약 시험을 통과해야 한다.
-- 재발행 기한 기록(§6.3, 확장 E-3): PostgreSQL 경로에도 첫 발행 시도 시각 `first_attempt_at`이 필요하다. §3.7의 claim 트랜잭션에서 시도 횟수가 0에서 1이 되는 임대에만 현재 시각을 쓴다(`first_attempt_at IS NULL`이 조건이다). 그 밖의 임대에서는 쓰지 않는다. 시도 1회 이상인데 값이 없는 옛 행은 채우지 않는다(E-4가 DEAD로 옮긴다). 이 열이 없으면 재발행 기한을 판정할 수 없다. 기한 초과 항목을 발행 대상에서 빼는 규칙(확장 E-4)도 같은 claim에서 적용한다. 적용 범위는 알림 Producer의 Outbox 테이블뿐이다(E-3와 같다).
+- 재발행 기한 기록(§6.3, 확장 E-3): PostgreSQL 경로에도 첫 발행 시도 시각 `first_attempt_at`이 필요하다. §3.7의 claim 트랜잭션에서 시도 횟수가 0에서 1이 되는 임대에만 현재 시각을 쓴다(조건식 전체: 갱신 전 값 기준 `attempt = 0 AND first_attempt_at IS NULL`). 그 밖의 임대에서는 쓰지 않는다. 시도 1회 이상인데 값이 없는 옛 행은 채우지 않는다(E-4가 DEAD로 옮긴다). 이 열이 없으면 재발행 기한을 판정할 수 없다. 기한 초과 항목을 발행 대상에서 빼는 규칙(확장 E-4)도 같은 claim에서 적용한다. 적용 범위는 알림 Producer의 Outbox 테이블뿐이다(E-3와 같다).
 - 행 잠금과 계약 시험의 관계: §3.7의 행 잠금은 트랜잭션이 열려 있는 동안만 동시 처리를 막지만, 공통 계약 시험은 임대를 저장하고 완료 때 세대(fence)를 비교할 것을 요구하므로 §3.7만으로는 계약 시험을 통과하지 못한다(O-12).
 - Producer는 두 저장소 중 하나의 Outbox만 쓴다. Dual Write는 금지다(ADR-0027).
 
@@ -324,7 +324,9 @@ Relay Lambda가 Aurora에 접근하려면 VPC 안에 있어야 한다. 그러면
 - E-1 만료 시각 기록: 완료 기록 때 호출자가 정한 보존 기간으로 숫자(epoch 초) 만료 속성을 쓴다. 지금 `published_at`은 문자열이라 DynamoDB TTL에 쓸 수 없다. 없으면 완료 항목이 계속 쌓인다.
 - E-2 완료 항목 재처리: 운영자가 PUBLISHED 항목을 세대 조건으로 PENDING에 되돌린다. 지금 `requeueDead`는 DEAD만 받는다. E-1의 만료 속성도 함께 지워야 재처리 중 삭제되지 않는다.
 - E-3 첫 발행 시도 시각: 시도 횟수가 0에서 1이 되는 첫 임대 커밋 때만 `first_attempt_at`(P)을 쓴다. 이미 있으면 덮지 않는다. 시도 1회 이상인데 P가 없는 옛 항목은 채우지 않는다(E-4가 막는다). 재처리, DEAD 재처리, redrive, 저장소 전환에서 바꾸지 않는다. 지금 Outbox 항목에는 시도 횟수(`attempt`)만 있고 시각이 없다(ADR-0030 §7.2). 근거: DEC-212(N3), ADR-0030 I-12. P는 SQS 메시지 속성 `first_attempt_at`에도 실어 보낸다(§6.3). 이벤트 본문 계약(event-envelope)은 바꾸지 않는다. 적용 범위는 Producer 단위다. 알림 Producer의 Outbox 테이블(§5.0 정본)만 대상이며, 감사 등 다른 Producer에는 이 판정을 걸지 않는다. 한 테이블에 알림과 비알림 항목을 섞는 구성은 v1에서 허용하지 않는다. 섞어야 할 일이 생기면 항목 단위 표시를 새로 설계한다(이 설계에 없다). 구현은 이 설계 범위 밖이다.
-- E-4 기한 초과 항목의 발행 차단: 발행할 항목을 고를 때(자동 재시도, 정기 복구, 운영자 재처리 모두) P + 14일을 넘긴 항목은 발행하지 않고 DEAD(사유: 기한 초과)로 옮긴다. 시도 1회 이상인데 P가 없는 항목도 같은 방식으로 DEAD(사유: 첫 시도 시각 없음)로 옮긴다. 이 경우 P가 늦게 기록되어 기한을 뒤로 미루는 일을 막는다. 기한 초과 DEAD는 `requeueDead`로 되돌리지 않는다. 사람이 정본을 확인한 뒤 폐기하거나 별도로 판단한다. PostgreSQL 경로(§3.10)에도 같은 규칙을 쓴다. 모듈에 없는 기능이라 구현 전 확장이다. 근거: DEC-212(N3), ADR-0030 I-12. 구현은 이 설계 범위 밖이다.
+- E-4 기한 초과 항목의 발행 차단: 발행할 항목을 고를 때(자동 재시도, 정기 복구, 운영자 재처리 모두) P + 14일을 넘긴 항목은 발행하지 않고 DEAD(사유: 기한 초과)로 옮긴다. 시도 1회 이상인데 P가 없는 항목도 같은 방식으로 DEAD(사유: 첫 시도 시각 없음)로 옮긴다. 이 경우 P가 늦게 기록되어 기한을 뒤로 미루는 일을 막는다. 기한 초과 DEAD와 첫 시도 시각 없음 DEAD는 `requeueDead`로 되돌리지 않는다(확장 E-5). 사람이 정본을 확인한 뒤 폐기하거나 별도로 판단한다. PostgreSQL 경로(§3.10)에도 같은 규칙을 쓴다. 모듈에 없는 기능이라 구현 전 확장이다. 근거: DEC-212(N3), ADR-0030 I-12. 구현은 이 설계 범위 밖이다.
+
+- E-5 `requeueDead` 거부 조건: `dead_reason`(새 속성, DEAD로 옮길 때 사유를 저장)이 '기한 초과' 또는 '첫 시도 시각 없음'인 DEAD는 되돌리지 않는다. 근거: 현재 모듈 코드(`DynamoOutboxAdapter.requeueDead`, platform-services origin/dev 2026-12-28 확인)는 상태가 DEAD이고 세대가 맞으면 `attempt`를 0으로 되돌리며 사유를 보지 않는다(`#att = :zero`). 되돌리면 P가 없는 항목이 첫 발행으로 보여 E-3가 현재 시각을 P로 쓴다. 거부된 건은 사람이 정본을 확인해 폐기하거나 별도 절차로 판단한다. 구현은 이 설계 범위 밖이다.
 
 PostgreSQL Adapter는 전환기 경로(§3)를 실제로 쓸 때만 필요하다. SQS 발행은 모듈의 `OutboxPublisher`를 구현하는 일이며 모듈 확장이 아니다.
 
@@ -351,10 +353,11 @@ platform-services PR #148(커밋 `088dbe9ecf4b67c45c9424c4a981c484a051e8e5`)이 
 | Quarantine | `QUAR#<event_id>` | `CONSUMER#<name>` | reason_code, payload_hash, source_meta(본문 없음), first_seen_at, ttl 90일 | `attribute_not_exists(sk)` |
 | Inbox | `USER#<recipient_id>` | `INBOX#<cursor>` | intent_id, title_key, body_params_ref, deep_link_key, read_at, gsi1 속성, ttl(생성 시각 + 90일) | 읽음 전이는 `read_at` 미존재 조건 |
 | Preference | `USER#<recipient_id>` | `PREF#<product>#<channel>` | enabled, version, updated_at | 버전 조건 갱신 |
-| Push Subscription | `USER#<recipient_id>` | `PUSH#<endpoint_hash>` | subscription_id, session_id, status(active/inactive), gen(숫자. 상태가 바뀔 때마다 서버가 1 올린다), endpoint_ciphertext, p256dh_ciphertext, auth_ciphertext | 소유 이전은 §9.4 트랜잭션. 등록·해지는 gen 조건을 쓴다(§9.4). 해지하면 암호문 3개를 지우고 키·status·gen만 남긴다(§9.4). TTL 속성은 없다. 해지 기록의 삭제 시점은 §19.2 결정 3(미결)을 따른다 |
+| Push Subscription | `USER#<recipient_id>` | `PUSH#<endpoint_hash>` | subscription_id, session_id, status(active/inactive), gen(숫자. 상태가 바뀔 때마다 서버가 1 올린다), endpoint_ciphertext, p256dh_ciphertext, auth_ciphertext | 소유 이전은 §9.4 트랜잭션. 등록·해지는 gen 조건을 쓴다(§9.4). inactive로 바꾸는 모든 경로(해지, 세션 폐기, 소유 이전, 404·410, 발송 직전 재검증)에서 암호문 3개를 같은 쓰기로 지우고 키·status·gen만 남긴다(§9.4). TTL 속성은 없다. 해지 기록의 삭제 시점은 §19.2 결정 3(미결)을 따른다 |
 | Endpoint 소유 | `PUSHEP#<endpoint_hash>` | `OWNER` | account_id, subscription_id, version | 전역 고유. 소유 이전은 같은 트랜잭션 |
 | Session 역인덱스 | `SESS#<session_id>` | `PUSH#<endpoint_hash>` | account_id | 세션 상태 질의와 구독 비활성화에 사용 |
 | Session 상태 | `SESS#<session_id>` | `STATE` | status(active/revoked), revoked_at, source_event_id | 이벤트로만 갱신 |
+| 탈퇴 표시 | `USER#<recipient_id>` | `ACCOUNT_CLOSED` | closed_at, source_event_id | 등록 ConditionCheck가 `attribute_not_exists`로 확인한다. 쓰는 주체와 근거 이벤트는 선행 계약 필요(§9.4 (d)). 삭제 시점은 §19.2 결정 3(미결). 계정 상태 판정에 쓰지 않는다(§9.4 (e)) |
 | 억제 목록 | `SUPPRESS#<channel>#<address_hash>` | `META` | account_id, reason(bounce/complaint/manual), created_at | 조건부 생성. 계정·주소 원문은 저장하지 않는다 |
 
 - 계정 상태와 연락처는 이 테이블에 저장하지 않는다. 복제하지 않는다(DEC-093). 발송 직전 조회로만 얻는다(§9.1). 결정 12 승인, 2026-12-23. DEC-093 해석은 확인 필요.
@@ -454,7 +457,7 @@ GSI1 `unread-by-user` (sparse, core):
   - P가 없고 시도 횟수가 0이면 첫 발행 전이므로 기한이 없다. P가 있으면 시도 횟수와 관계없이 기한을 판정한다.
   - P의 출처는 Outbox 기록과 메시지 속성 두 곳이다. 둘 다 있으면 더 이른 값을 쓴다. 메시지 속성은 전송 메타데이터이고 Outbox 기록이 정본이다. 속성 값이 형식에 맞지 않거나 현재 시각보다 늦으면 읽지 못한 것으로 본다. SQS `SentTimestamp`는 P 판정에 쓰지 않는다. 재이동·재전송 때 새로 찍히기 때문이다(AWS 문서: 재이동은 새 enqueueTime을 부여한다. 2026-12-28 확인).
   - P를 찾는 순서는 (1) Outbox 기록의 `first_attempt_at`(모듈이 정한 키로 GetItem, 운영자 역할 §15.4), (2) 메시지 속성 `first_attempt_at`이다. 둘 다 없거나 읽지 못하면 사람이 확인한다.
-  - 시도 횟수가 1 이상인데 P를 어디에서도 찾지 못하면 자동 재발행하지 않고 DEAD(사유: 첫 시도 시각 없음)로 옮긴다(E-4). 사람이 정본을 확인한다. 옛 항목이 이 경우에 해당한다. 기한 초과로 취급하는 결과는 같고, P가 나중에 채워져 기한을 뒤로 미루는 일은 없다.
+  - 시도 횟수가 1 이상인데 P를 어디에서도 찾지 못하면 자동 재발행하지 않고 DEAD(사유: 첫 시도 시각 없음)로 옮긴다(E-4). 사람이 정본을 확인한다. 옛 항목이 이 경우에 해당한다. 기한 초과로 취급하는 결과는 같고, requeueDead도 E-5로 거부하므로 P가 나중에 채워져 기한을 뒤로 미루는 일은 없다.
   - 자동 재시도, 정기 복구, 운영자 재처리는 발행 대상을 고르기 전에 E-4로 기한 초과 항목을 DEAD로 옮긴다(§4.7).
   - 기한을 넘긴 건은 자동 재발행하지 않는다. 사람이 Producer 원본과 처리 기록을 확인해 판단한다. 이 설계는 유형별 2차 키 예외를 두지 않는다.
   - 정상 재시도는 막지 않는다. 첫 발행 시도 중의 자동 재시도는 R이 P + 14일 이내이면 그대로 진행한다. 기한 판정은 재발행 호출마다 한다.
@@ -555,7 +558,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | SES 5xx, Throttling(429) | 일시(응답 확인) | 실패 뒤 백오프 1분, 5분, 15분, 1시간 + 전체 지터. 5회차 실패는 dead |
 | SES 잘못된 주소, 정책 거부 | 확정 실패 | permanent_failure |
 | Web Push 429 | 일시 | Retry-After 준수. 5회 한도 |
-| Web Push 404, 410 | 구독 소멸 | permanent_failure + 구독 inactive |
+| Web Push 404, 410 | 구독 소멸 | permanent_failure + 구독 inactive(gen + 1, 암호문 3개 삭제) |
 | Web Push 5xx | 일시 | 백오프 재시도. 5회 한도 |
 | 응답 없음(이메일) | 불확실 | unknown_outcome, 재발송 없음(§7.4, 결정 2 승인, 2026-12-23) |
 | 응답 없음(Web Push) | 불확실 | unknown_outcome, 재발송 없음(이메일과 같은 규칙, §7.4). 누락은 In-App Inbox가 보완한다(설정이 켜진 경우) |
@@ -664,7 +667,7 @@ dead: 최대 시도 또는 재시도 기간 초과
 | 수신 설정 켜짐 | Preference | suppressed |
 | 계정 활성 | 발송 직전 계정 단위 조회 응답의 계정 상태, 모든 채널(결정 12 승인) | 활성 → 통과. 계약이 정한 명시적 응답 코드(계정 없음·탈퇴·비활성)만 suppressed(재시도 없음). 조회 재시도 가능 실패 → retry_wait(§7.3). 그 밖의 비정상 응답(404 포함) → retry_wait + 즉시 알람 |
 | 이메일 주소 해석(이메일 채널만) | 같은 계정 단위 조회 응답의 주소 | 조회 실패 → retry_wait. 이메일 없음 → suppressed |
-| 세션 유효(Push) | `SESS#<id>/STATE` | revoked → 구독 inactive + suppressed |
+| 세션 유효(Push) | `SESS#<id>/STATE` | revoked → 구독 inactive(gen + 1, 암호문 3개 삭제) + suppressed |
 | 구독 활성(Push) | `PUSH#` status | inactive → suppressed |
 | 예약 상태(예약 알림) | 정본 META: status = FIRED, cancelled_after_fire ≠ true, fired_version = Intent.schedule_version | 불일치 → suppressed |
 | 억제 목록 | `SUPPRESS#` | 존재 → suppressed |
@@ -697,15 +700,15 @@ dead: 최대 시도 또는 재시도 기간 초과
 - 등록 API는 인증 주체(세션)에서 account_id와 session_id를 얻는다. 본문의 수신자 ID는 무시하고 거부한다.
 - endpoint 전역 고유 항목 `PUSHEP#<endpoint_hash>` / `OWNER`를 같은 트랜잭션에서 쓴다.
   - 새 endpoint: `PUSHEP` 생성 + `PUSH` 생성.
-  - 다른 계정이 소유한 endpoint: 이전 소유자의 `PUSH#` 항목을 inactive로 바꾸고, `PUSHEP` OWNER를 새 계정으로 바꾸며, 새 `PUSH`를 만든다. 세 항목을 한 트랜잭션으로 쓰고, 이전 소유자 항목 조건은 읽은 gen이다. gen이 어긋나면 트랜잭션을 실패로 끝내고, 클라이언트에는 409와 현재 gen을 준다(표 참조). 자동 재시도는 하지 않는다.
+  - 다른 계정이 소유한 endpoint: 이전 소유자의 `PUSH#` 항목을 inactive로 바꾸고 암호문 3개를 같은 쓰기로 지우며, `PUSHEP` OWNER를 새 계정으로 바꾸며, 새 `PUSH`를 만든다. 세 항목을 한 트랜잭션으로 쓰고, 이전 소유자 항목 조건은 읽은 gen이다. gen이 어긋나면 트랜잭션을 실패로 끝내고, 클라이언트에는 409와 현재 gen을 준다(표 참조). 자동 재시도는 하지 않는다.
   - 같은 계정: `PUSH`만 갱신한다.
 - 세션 상태 `SESS#<session_id>/STATE`는 세션 폐기 이벤트(`identity.session.revoked`, Draft, D26)로만 갱신한다.
 - 로그아웃 처리는 세 경로다.
   1. FE가 로그아웃 전에 구독 해제 API를 호출한다(best effort).
-  2. 세션 폐기 이벤트를 받으면 `SESS STATE`를 revoked로 바꾸고, `SESS#` 역인덱스로 찾은 구독을 inactive로 바꾼다(gen + 1, 해지 기록은 유지). 조건은 `session_id = 폐기된 세션`일 때만이다. 같은 계정이 새 세션에서 등록한 구독은 건드리지 않는다.
+  2. 세션 폐기 이벤트를 받으면 `SESS STATE`를 revoked로 바꾸고, `SESS#` 역인덱스로 찾은 구독을 inactive로 바꾼다(gen + 1, 암호문 3개 삭제, 해지 기록은 유지). 조건은 `session_id = 폐기된 세션`일 때만이다. 같은 계정이 새 세션에서 등록한 구독은 건드리지 않는다.
   3. 1과 2가 모두 실패해도 발송 직전 재검증(§9.1)이 `SESS STATE`를 보고 발송을 막는다.
 - 세션이 없는 구독 등록은 거부한다. 소유자를 추적할 수 없기 때문이다.
-- 탈퇴 순서(검수 MINOR-3). (a) 계정 단위 탈퇴 표시(새 속성, 계정 항목에 둔다)를 먼저 쓴다. 등록 트랜잭션의 ConditionCheck에 "탈퇴 표시가 없을 것"을 넣어, 탈퇴 뒤 늦은 등록이 구독을 되살리지 못하게 한다. (b) 구독 항목은 해지 기록으로 바꾼다(암호문 3개 삭제, 키·status·gen 유지). (c) Inbox, Preference, 구독 행, Session 색인의 삭제 시점과 범위는 §19.2 결정 3(미결)을 따른다. 단 암호문은 해지 즉시 지운다(위 (b)). 결정 전에는 Inbox·Preference·Session 색인·해지 기록(키·status·gen)을 지우지 않는다. 탈퇴 표시는 `SESS STATE`를 직접 쓰지 않는다(위 규칙).
+- 탈퇴 순서(검수 MINOR-3). (a) 탈퇴 표시(§5.2 `ACCOUNT_CLOSED` 항목)를 먼저 쓴다. 쓰는 주체와 근거 이벤트는 (d)의 선행 계약이 정해질 때까지 열지 않는다. 등록 트랜잭션의 ConditionCheck에 "탈퇴 표시가 없을 것"을 넣어, 탈퇴 뒤 늦은 등록이 구독을 되살리지 못하게 한다. (b) 구독 항목은 해지 기록으로 바꾼다(암호문 3개 삭제, 키·status·gen 유지). (c) Inbox, Preference, 구독 행, Session 색인의 삭제 시점과 범위는 §19.2 결정 3(미결)을 따른다. 단 암호문은 해지 즉시 지운다(위 (b)). 결정 전에는 Inbox·Preference·Session 색인·해지 기록(키·status·gen)을 지우지 않는다. 탈퇴 표시는 `SESS STATE`를 직접 쓰지 않는다(위 규칙). (d) 선행 계약 필요: 탈퇴 표시를 쓰는 근거 이벤트는 아직 없다. 이벤트 계약 §18의 `identity.account.deleted`는 Draft 후보이고, 인증 계약은 WITHDRAWN 전이를 P4 전까지 열지 않는다(SUSPENDED로 수행). 확정 전에는 구현하지 않으며 Drift로 적는다. (e) 목적과 DEC-093: 탈퇴 표시는 등록 차단용이며 계정 상태 판정에 쓰지 않는다. 계정 상태 판정은 §9.1의 Identity 발송 직전 조회가 맡는다. DEC-093(계정 정본 비복제)과의 관계는 탈퇴 사실 한 비트만 복사하며 상태를 복제하지 않는다는 해석이다. 이 해석은 Owner 확인 항목이다(§19.2 확인 요청). (f) (b)단계의 구독 조회는 기본 테이블의 강한 일관 읽기로 한다. GSI는 방금 커밋된 등록을 놓칠 수 있어 쓰지 않는다. 탈퇴 표시의 삭제 시점은 §19.2 결정 3과 함께 미결이다.
 - 순서 규칙(세대 번호, 검수 MINOR-C). 클라이언트 시각은 쓰지 않는다. 대신 구독 항목 `PUSH#`의 `gen`으로 순서를 비교한다.
   - 등록·해지로 구독 상태가 바뀔 때마다 서버가 `gen`을 1 올린다.
   - 해지 기록(status = inactive, gen)은 지우지 않는다. 기록을 지우면 늦게 온 첫 등록(expected 없음)이 되살릴 수 있다. 해지 기록의 삭제 시점과 범위는 §19.2 결정 3(미결)을 따른다. 결정 전에는 해지 기록을 지우지 않는다.
@@ -854,8 +857,8 @@ dead: 최대 시도 또는 재시도 기간 초과
 - 알림 전용 configuration set(`notification-<env>`)을 만들고, 모든 알림 메시지에 태그 `dispatch_key_hash`를 붙인다(결정 11 승인, 평판 위험 수용은 미결).
 - 이벤트 대상: Send, Delivery, Bounce, Complaint, Reject를 이벤트 수신 경로(EventBridge 또는 SNS → 수신 Lambda)로 보낸다.
 - 수신 Lambda는 태그로 Dispatch를 찾아 결과를 조건부로 갱신한다(delivered, bounced, complained). 전달 확인이 없으면 `unknown_outcome`은 그대로 남는다.
-- `sending` 상태에서 먼저 도착한 결과는 버리지 않는다(검수 MINOR-D). 처리 실패로 응답해 이벤트 재시도에 맡기고, 재시도 한도를 넘기면 수신 경로의 실패 목적지(DLQ)로 보낸다(RPL-581에서 만든다). 상태가 `provider_accepted`나 `unknown_outcome`으로 바뀌면 재시도된 결과가 적용된다. 따로 저장해 두고 나중에 합치는 방식은 쓰지 않는다. 두 번째 쓰기 경로와 병합 규칙이 생기기 때문이다. `sending`은 응답을 받거나 lease가 끝날 때까지 수십 초 안에 바뀌므로 재시도로 대부분 흡수된다. 재시도 설정 값은 RPL-581에서 정하며 NOT_RUN이다. 늦게 온 결과는 §7.1 전이 표에 없는 것만 무시하고 성공으로 응답한다. 옛 값으로 덮지 않고 실패 목적지로 보내지 않는다(검수 NOTE-3). `delivered` 상태에 온 Complaint는 전이 표대로 `complained`로 바꾼다(§7.1). 상태가 바뀌지 않는 늦은 Bounce·Complaint도 `SUPPRESS#` 등록은 상태 갱신과 따로 항상 처리한다(아래 Bounce·Complaint 규칙, 기존 규칙). 발송 중단 목록에 오르는 것을 상태 판정에 묶지 않는다.
-- Bounce·Complaint는 `SUPPRESS#` 항목을 만들어 이후 발송을 막는다.
+- `sending` 상태에서 먼저 도착한 결과는 버리지 않는다(검수 MINOR-D). 처리 실패로 응답해 이벤트 재시도에 맡기고, 재시도 한도를 넘기면 수신 경로의 실패 목적지(DLQ)로 보낸다(RPL-581에서 만든다). 상태가 `provider_accepted`나 `unknown_outcome`으로 바뀌면 재시도된 결과가 적용된다. 따로 저장해 두고 나중에 합치는 방식은 쓰지 않는다. 두 번째 쓰기 경로와 병합 규칙이 생기기 때문이다. `sending`은 응답을 받거나 lease가 끝날 때까지 수십 초 안에 바뀌므로 재시도로 대부분 흡수된다. 재시도 설정 값은 RPL-581에서 정하며 NOT_RUN이다. 처리 순서: (1) 상태가 `sending`이면 예외로, 위 문장대로 처리 실패로 응답해 재시도한다. (2) 그 밖의 상태에서 §7.1 전이 표에 없는 늦은 결과는 무시하고 성공으로 응답한다. 옛 값으로 덮지 않고 실패 목적지로 보내지 않는다(검수 NOTE-3). `delivered` 상태에 온 Complaint는 전이 표대로 `complained`로 바꾼다(§7.1). 상태가 바뀌지 않는 늦은 Bounce·Complaint도 `SUPPRESS#` 등록은 상태 갱신과 따로 항상 처리한다(아래 Bounce·Complaint 규칙, 기존 규칙). 발송 중단 목록에 오르는 것을 상태 판정에 묶지 않는다.
+- Bounce·Complaint는 `SUPPRESS#` 항목을 만들어 이후 발송을 막는다. 상태 갱신과 따로, 상태가 바뀌지 않는 늦은 Bounce·Complaint에도 항상 처리한다. 같은 주소의 `SUPPRESS#`가 이미 있으면 조건 실패를 성공으로 처리한다(재시도 중 중복 실행 대비).
 - 공유 평판 위험: 같은 SES 계정의 평판이 인증 메일(OTP)과 공유된다. 알림 발송의 반송률이 오르면 OTP 도달률이 떨어질 수 있다.
   - 완화: 알림 전용 발신 하위 도메인과 configuration set 분리, 반송률 임계 초과 시 알림 발송 자동 중지(킬 스위치), 발송 상한(Dispatch 동시성 제한)(결정 11 승인, 평판 위험 수용은 미결).
   - 잔존 위험(명시): 계정 단위 평판은 분리되지 않는다. 반송·불만 증가로 자동 중단이 발동하면 같은 SES 계정의 다른 메일, 인증 메일(OTP 등)도 도달이 떨어지거나 제한될 수 있다. 이 위험 수용은 2026-12-23 Owner 지시에 없으므로 미결이다(§19 O-14).
@@ -1189,12 +1192,14 @@ RPL-579 시작 조건:
 |---|---|---|---|---|
 | 1 | 보조 Lambda(SES 결과 수신, Outbox 측정, 만료된 sending 보정)를 ADR-0023 §8 예외에 포함할지(C-2) | 미결 | 포함 | RPL-579(측정 함수의 실행 형태), RPL-581(만료 sending 보정과 SES 결과 수신 Lambda). 미결 동안 이 셋은 DEC-208 예외 대상으로 읽지 않는다 |
 | 2 | Intent 보존 기간 | 미결 | 90일(생성 시각 기준). 기한 밖 재처리는 사람이 확인 | RPL-579 시작 조건(§19.1), RPL-580의 Intent TTL 속성 |
-| 3 | 탈퇴 뒤 알림 데이터 삭제 기한 | 미결 | 탈퇴 시각 뒤 7일(DEC-210과 같은 기준). 대상은 Inbox, Preference, 구독, Session 색인. SUPPRESS는 account_id를 지우고 address_hash만 남긴다. 구독 해지 기록(키·status·gen)의 삭제 시점과 TTL 속성 없음(§9.4)은 이 결정에 따른다. 암호문은 해지 즉시 지운다(§9.4) | RPL-580(Inbox·Preference·구독 보관과 삭제). 기한이 없으면 구현자가 보존 기간을 추측해야 한다 |
+| 3 | 탈퇴 뒤 알림 데이터 삭제 기한 | 미결 | 탈퇴 시각 뒤 7일(DEC-210과 같은 기준). 대상은 Inbox, Preference, 구독, Session 색인. SUPPRESS는 account_id를 지우고 address_hash만 남긴다. 구독 해지 기록(키·status·gen)과 탈퇴 표시(`ACCOUNT_CLOSED`)의 삭제 시점, 그리고 TTL 속성 없음(§9.4)은 이 결정에 따른다. 암호문은 해지 즉시 지운다(§9.4) | RPL-580(Inbox·Preference·구독 보관과 삭제). 기한이 없으면 구현자가 보존 기간을 추측해야 한다 |
 | 4 | 수신 설정 항목이 없을 때 기본값 | 미결 | In-App과 Email은 켜짐, Web Push는 구독 등록을 동의로 본다 | RPL-580(수신 설정 API와 기본값), RPL-581(발송 직전 수신 설정 판정, §9.1). 꺼짐이면 알림이 전부 나가지 않고, 켜짐이면 동의 문제가 생긴다 |
 | 5 | 결과 불명(`unknown_outcome`) 건의 수동 재발송을 v1에서 허용할지 | 미결 | 허용하지 않는다. 결과 불명 건은 자동·수동 재발송 없이 사람이 확인만 한다. §7.4의 "운영자가 수동 판단" 문구를 이 결정에 맞춰 고친다 | RPL-581(재발송 경로와 운영 화면). §7.4와 충돌하므로 결정 전에는 §7.4를 바꾸지 않는다. 늦게 온 결과 처리(§11.5)는 이 결정과 무관하다 |
 
 확인 요청(결정 아님):
 - Inbox 90일의 기준 시각은 생성 시각으로 적었다(§5.2). 승인 원문에는 기준 시각이 없다. 결정 3과 함께 확인받는다.
+- 탈퇴 표시(`ACCOUNT_CLOSED`)가 DEC-093(계정 정본 비복제)과 양립하는지 확인받는다. 이 설계는 탈퇴 사실 한 비트 복사로 본다(§9.4 (e)).
+- 탈퇴 표시를 쓰는 Identity 탈퇴 이벤트 계약은 Identity 계약 개정 뒤에 정한다. 지금은 Draft 후보(`identity.account.deleted`)만 있다(§9.4 (d)).
 - VAPID 키 저장소: §9.3과 D16은 Secrets Manager, DEC-201은 SSM 기본이다. 상세 설계는 Secrets Manager를 따르며 차이는 확인 대기다(결정 9).
 
 

@@ -116,17 +116,19 @@ product_release_status: not_released
 
 이 ADR은 아래 조건이 모두 충족되기 전까지 발효 근거가 아니다. 상태는 2026-12-28 기준이다.
 
-최종 구조 검수는 PR 230의 HEAD `3239fc7c8bba9a57b7d81ed1854c028b13d2c5a2`에서 MERGE_READY로 통과했다(Delta 재검수, 2026-12-28, dev 병합 `2168a51`). 이후 문서를 바꾸면 바뀐 부분은 다시 Delta 재검수를 받는다. 2026-12-24 점검 때도 발효하지 않았다. 이 표의 상태가 그 뒤의 기준이다.
+최종 구조 검수: PR 230의 HEAD `3239fc7c8bba9a57b7d81ed1854c028b13d2c5a2`에서 MERGE_READY(dev 병합 `2168a51`). 최신 검수: PR 232의 HEAD `c0f92d7504b81fb83716c3ea3577c1e296f95cd3`에서 MERGE_READY(Delta 재검수, 기준 dev `1fba3cf`, dev 병합 `78e56fea`). 이 close 변경(RPL-577 구현 조건 정리)의 검수는 이번 PR에서 따로 받는다. 그 검수 전에는 이 변경을 검수 PASS로 적지 않는다. 이후 문서를 바꾸면 바뀐 부분은 다시 Delta 재검수를 받는다. 2026-12-24 점검 때도 발효하지 않았다. 이 표의 상태가 그 뒤의 기준이다.
 
 | 조건 | 현재 상태 (2026-12-28) | 남은 일 | 담당 |
 |---|---|---|---|
-| 최종 HEAD 독립 검수 PASS 기록 | 충족. 구조 검수 MERGE_READY, HEAD `3239fc7c`(dev 병합 `2168a51`). 이후 바뀐 부분은 Delta 재검수 대상. Writer 자체 검증은 독립 검수가 아니다 | 이후 변경이 있으면 Delta 재검수 PASS | 다른 AI Reviewer |
+| 최종 HEAD 독립 검수 PASS 기록 충족. 최신 검수 MERGE_READY, HEAD `c0f92d75`(dev 병합 `78e56fea`). 이 close 변경은 검수 대상이 아니라 이번 PR에서 새로 받는다. Writer 자체 검증은 독립 검수가 아니다 | 이 close 변경의 Delta 검수 PASS(이번 PR) | 다른 AI Reviewer |
 | 이 변경의 main 반영(distributed-consistency-policy §5.0 DynamoDB Outbox 추가 포함) | dev 반영은 확인됨(§5.0). main 반영은 아직 아니다 | dev → main 승격 PR | Owner 확인(main 승격) |
 | 발효 기록 커밋(`effective_from`, `decision_status`, `reviewers`, `reviewed_at`) | 미충족 | main 반영 뒤 상태 필드만 바꾸는 기록 PR. 이 PR도 검수와 승격을 거친다 | AI 작성, main 반영은 Owner |
 | ADR-0023 §8 예외(§4.4) | 충족(DEC-208). 본문 상호 참조만 둔다 | 없음 | — |
 | 처리 기록 30일과 재발행 기한 P + 14일(N3) | 충족(DEC-212). 상세 설계 §6.3에 이 PR에서 반영했다. 첫 발행 시도 시각 기록(확장 E-3)은 구현 전이다 | 없음(구현은 RPL-579 범위) | — |
 | 계정 단위 평판 위험(O-14) | 발효 조건 아님(DEC-212 N1). 실제 메일 발송을 켜기 전 필수 조건 | 메일 발송 전 Owner 확인 | Owner |
 | RPL-579 시작 조건(상세 설계 §19.1) | 처리 기록 보존과 재발행 기한은 결정됨. Intent 보존은 미결 | 상세 설계 §19.2 결정 2 | Owner |
+
+발효에 필요한 것(효력 조건): main 반영(dev → main 승격 PR, Owner 확인)과 발효 기록 커밋. 구현 착수에 필요한 것(발효와 별개): 상세 설계 §19.2 미결 Owner 결정 5건(결정 2는 RPL-579 시작 전, 결정 3·5는 RPL-580·581 전), Identity 탈퇴 이벤트 계약(`identity.account.deleted`는 Draft 후보뿐이다. 상세 설계 §9.4 (d)), `requeueDead` 거부 확장 E-5(모듈 구현), DEC-093 해석 확인(상세 설계 §19.2 확인 요청). 발효 조건이 충족돼도 이 구현 착수 조건이 남으면 구현은 시작하지 않는다.
 
 발효 뒤 시작 순서는 Owner 2026-12-24 지시를 따른다. RPL-579는 Intent 보존이 결정된 뒤 시작한다. RPL-581·585·590은 각자의 선행 조건(Identity 계약 개정, IAM, O-10·O-4·O-6·D25·O-13 결정, Gate 1 등)이 끝난 뒤 시작한다. 독립적으로 준비할 수 있는 후속 알림 작업은 병렬로 진행할 수 있다. Identity 계약 개정, IAM, Gate 1 SQS Dev 생성은 여전히 별도 선행 승인·Gate 대상이다.
 
