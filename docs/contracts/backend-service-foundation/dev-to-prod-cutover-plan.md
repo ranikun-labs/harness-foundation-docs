@@ -184,11 +184,11 @@ related_decisions:
 - 전환 중 dev 병합이 PROD로 나가지 않는다. **먼저 막고, 그다음 연결을 바꾼다.**
 - 신뢰 주체는 브랜치가 아니라 **environment**다. IAM 신뢰 정책의 주체는 `repo:...:environment:<이름>`이다(직접 확인, platform-infra github-terraform-apply/main.tf). 그래서 동결 단계의 실제 차단은 기존 environment 주체를 IAM 신뢰 정책에서 빼는 것이다.
 - 8단계 전까지 `main`을 허용하는 environment는 0개다. 허용 브랜치는 8단계에서만 `main` 하나로 연다.
-- 긴급 수정 경로(동결 중): 긴급 수정은 신규 DEV 경로로만 한다. 기존 환경 배포가 필요하면 Owner가 승인한 수동 실행 1회로 제한하고, 실행 기록을 남긴다.
+- 긴급 수정 경로(동결 중): Owner 승인 → 한시 권한 → 실행 → 회수와 동결 상태 재확인. 신규 DEV에서는 시험만 하고, 공개 환경 수정은 이 한시 경로로만 한다.
 
 ### 4.2 틈을 막는 순서 (동결, 단계 4)
 
-진입 조건: 5.3의 1~3번(별칭 규칙, 커밋 표시, 저장소 workflow 준비)이 끝났다. 동결 뒤에는 Dev AI 함수 수동 업로드를 할 수 없다.
+진입 조건: 5.3의 1~2번(별칭 규칙·커밋 표시, 저장소 workflow 준비)이 끝났다. 3번(수동 스크립트 차단)은 4단계 완료 조건이다. 동결 뒤에는 Dev AI 함수 수동 업로드를 할 수 없다.
 
 1. 배포 동결: 대상 워크플로를 비활성화하고 대기·실행 중인 배포가 0건인지 확인한다.
 2. Terraform 자동 적용 경로를 끊는다(§4.6). `dev-platform-plan.yml`, `dev-shared-plan.yml`은 dev push에서 plan을 만들고 `dev-terraform-apply.yml`이 `dev-infra-apply` 승인 뒤 적용한다(직접 확인). 이 경로가 기존 환경 state를 건드리지 않게 먼저 막는다.
@@ -208,7 +208,7 @@ related_decisions:
 | carelog-be | dev push → `dev-release.yml`. `migrate-run`이 DB 마이그레이션을 먼저 실행한다(직접 확인) | 동결 뒤 `main` 생성(배포 계약 D-6, 배포 연결 없이 `fd04f77`에서 시작). DB 자동 적용의 PROD 기준은 D-8과 RPL-387로 정하기 전에는 PROD environment에 자동 마이그레이션을 붙이지 않는다 | DB 자동 적용이 PROD에 닿는 것이 가장 큰 위험 |
 | finance-harness-be | dev push → `dev-release.yml` → `auto-release-gate`(`dev-finance-auto-release`). 활성화 변수 3개를 요구하고 현재 막힘(배포 계약 §4) | 막힘을 "막힘: 활성화 안 됨"으로 표시(배포 계약 D-5). 활성화와 전환을 분리 | 막힘을 성공으로 보이면 안 된다(배포 계약 D2) |
 | Lambda 배포 공통(`dev-lambda-release.yml`) | 허용 목록: finance, carelog, document-hub(직접 확인). 별칭 `live`로 전환. 게이트 변수 `DEV_LAMBDA_RELEASE_ENABLED`(5.1) | 신규 DEV는 별칭·버전 규칙을 새로 쓴다. PROD는 기존 별칭 승격만 | 되돌리기는 별칭 재지정. DB는 되돌리지 않는다 |
-| **Dev AI 로그인·OAuth·MCP (선행 조건, 5.3)** | 로그인 서버 `ranikun-platform-dev-identity`(별칭 live 연결, Main 보고), OAuth `dev-platform-oauth`(별칭 없음), MCP `dev-platform-mcp-resource`(별칭 없음). 세 함수 모두 저장소 workflow 허용 목록에 없음(배포 계약 §4, D6). 사람이 파일을 올린다(Main 확인) | 4단계 진입 조건(5.3 1~3번)과 9단계 최종 재확인. 별칭 연결, 커밋 표시, 저장소 workflow를 갖춘 뒤에만 전환한다(배포 계약 10.7) | 실사용 중인 경로다. 수동 업로드는 4단계에서 막는다 |
+| **Dev AI 로그인·OAuth·MCP (선행 조건, 5.3)** | 로그인 서버 `ranikun-platform-dev-identity`(별칭 live 연결, Main 보고), OAuth `dev-platform-oauth`(별칭 없음), MCP `dev-platform-mcp-resource`(별칭 없음). 세 함수 모두 저장소 workflow 허용 목록에 없음(배포 계약 §4, D6). 사람이 파일을 올린다(Main 확인) | 4단계 진입 조건(5.3 1~2번), 4단계 완료 조건(5.3 3번)과 9단계 최종 재확인. 별칭 연결, 커밋 표시, 저장소 workflow를 갖춘 뒤에만 전환한다(배포 계약 10.7) | 실사용 중인 경로다. 수동 업로드는 4단계에서 막는다 |
 | oh-my-ai Lambda 파일럿(`remote-harness-lambda-deploy.yml`, `server/deploy/*.sh`) | 워크플로는 push 트리거가 없고 `workflow_dispatch`만 있다(직접 확인, dev 기준). `server/deploy/`에 `lambda-pilot.sh`, `oauth-lambda-deploy.sh` 등 수동 배포 스크립트가 있다(직접 확인). 함수 설명의 SHA는 배포 계약 §4 | 4단계에서 수동 스크립트 실행을 막는다. 저장소 workflow 전환 전까지 이 경로를 PROD 대상에서 뺀다 | 배포 계약 N9와 같은 선행 조건 |
 
 ### 4.4 프런트(FE, Cloudflare Workers Builds)
@@ -238,11 +238,11 @@ FE 공통 주의: 새 DEV Worker는 새 주소다. 두 Worker의 API 주소 변�
 - dev push의 plan·apply가 기존 계정 state에 닿지 않게 environment 변수와 IAM 주체를 분리한다.
 - main 경로 apply는 승인 있는 environment(필수 승인자)에서만 실행한다. 승인자가 없으면 실행하지 않는다.
 - 프런트 PROD 화면은 승인 있는 GitHub Actions 배포로 옮기는 것을 추천한다. 현재 Workers Builds는 저장소 안에 승인 게이트 없이 빌드·배포 연결만 있다(Main 확인, carelog-fe·finance-harness-fe에 배포 승인 workflow 없음). 이 안을 쓰려면 배포 계약 10.5 방식도 함께 고쳐야 한다. 그 문서는 이 PR에서 고치지 않는다.
-- 새 DEV 화면 생성의 선행 조건: wrangler의 Worker 이름과 공개 주소 고정, `deploy-dev-worker.mjs`의 dev 조건 분리(§3.3).
+- 새 DEV 화면 생성의 선행 조건: wrangler의 Worker 이름과 공개 주소를 새 이름·새 주소로 분리, `deploy-dev-worker.mjs`의 dev 조건 분리(§3.3).
 
 ### 4.7 되돌리기 순서
 
-- 연결 전환 단계(5절 4~8단계)의 되돌리기는 역순이다. 예: 8 되돌림(허용 브랜치 0개) → 6 신규 DEV 연결 해제 → 4 동결 해제(주체 복구).
+- 연결 전환 단계(5절 4~8단계)의 되돌리기는 역순이다. 예: 8 되돌림(environment 주체를 다시 빼고 → 허용 브랜치 0개) → 6 신규 DEV 연결 해제 → 5 뺀 참조 복원 → 4 동결 해제(주체 복구, 기록해 둔 허용 브랜치(dev) 복원).
 - 마지막 단계까지 간 뒤 되돌릴 때는 DB 스키마 호환을 먼저 확인한다. 되돌릴 앱 버전이 현재 스키마와 함께 동작하는지 확인하고(배포 계약 §7), 파괴적 스키마 변경이 있었으면 앱만 되돌리지 않고 사람이 판단한다.
 - 되돌릴 IAM 주체 목록과 environment 설정은 4단계에서 미리 기록해 둔다.
 
@@ -254,16 +254,16 @@ FE 공통 주의: 새 DEV Worker는 새 주소다. 두 Worker의 API 주소 변�
 |---|---|---|---|---|---|
 | 0. 준비 | 이 문서 검수, 배포 계약 D1 고정 커밋 이력화, 빌드 주소 변수화(N4), 검사 장치 설계, environment 변수 목록 준비(5.1) | 이 문서 검수 통과 | D1 검수 실패, 빌드 검사 미구현 | REPO, 검수·Owner 확인 경로 | R |
 | 0a. 비공개 점검 | 기존 환경 보호 상태 점검(비공개 위치에서만 기록). 결과는 이 문서에 적지 않는다 | 0단계 | 미충족 항목이 있으면 전환 보류 | Owner·OPS | R |
-| 1. 설계 확정 | 계정 분리, 자원 목록, 이름 규칙(2.3), environment 이름(O-3) | 0a 완료 | 추천과 다른 선택 시 재검토 | Owner | R |
+| 1. 설계 확정 | 계정 분리, 자원 목록, 이름 규칙(2.3), environment 이름(O-3 확정) | 0a 완료 | 추천과 다른 선택 시 재검토 | Owner | R |
 | 2. 신규 DEV 생성 | 신규 계정 부트스트랩, 신규 state 버킷, 신규 OIDC, 가짜 데이터. Dev AI Identity·OAuth·MCP·화면을 신규 DEV에 새로 만든다 | 1단계 확정 | PROD 참조 검사 실패, 신규 함수에 PROD 값 | OPS·REPO, Owner 별도(AWS 생성) | R(데이터 없을 때) |
 | 3. 신규 OAuth·메일·Cloudflare 준비 | 신규 클라이언트, 신규 SES 신원, 신규 Worker 이름·주소, 신규 터널·VPC 서비스(3.3) | 2단계 | 리다이렉트에 PROD 주소 포함, 기존 Worker 이름 재사용 | OPS, Owner 별도 | R |
-| 4. 동결 | 4.2의 1~6번. 긴급 수정 경로는 4.1 규칙을 따른다 | 5.3의 1~3번(별칭 규칙, 커밋 표시, workflow) 완료 | 실행 중 배포 존재, 주체 복구 목록 미기록, 업로드 권한 회수 미확인 | OPS·REPO, Owner 별도 | R |
-| 5. 연결 해제 | 기존 환경의 `dev` 참조(workflow ref, 배포 브랜치)를 제거한다. 주체는 4단계에서 이미 뺐다 | 4단계 완료 | `dev` 배포 시도가 막히지 않음 | REPO·OPS | R |
-| 6. 신규 DEV에 dev 연결 | `dev` → 신규 DEV environment. 3.4의 1~3번 실행(권한 거부 확인, DB 연결 대상, environment 목록) | 5단계 완료, 3.4 통과 | 신규 DEV 시험 실패, 3.4 실패, 기존 Worker 이름 재사용 | OPS·REPO, Owner 별도 | R |
+| 4. 동결 | 4.2의 1~6번. 긴급 수정 경로는 4.1 규칙을 따른다 | 5.3의 1~2번(별칭 규칙·커밋 표시, workflow) 완료 | 실행 중 배포 존재, 주체 복구 목록 미기록, 업로드 권한 회수 미확인 | OPS·REPO, Owner 별도 | R |
+| 5. 연결 해제 | 기존 환경의 `dev` 참조(workflow ref, 배포 브랜치)를 제거한다. 주체는 4단계에서 이미 뺐다 | 4단계 완료 | `dev` 배포 시도가 막히지 않음 | REPO·OPS, Owner 별도(배포 계약 §12(g)) | R |
+| 6. 신규 DEV에 dev 연결 | (a) 3.4의 1~3번 실행 → (b) 통과하면 `dev`를 신규 DEV environment에 연결 → (c) 신규 DEV 시험 | 5단계 완료 | 3.4 실패, 신규 DEV 시험 실패, 기존 Worker 이름 재사용 | OPS·REPO, Owner 별도 | R |
 | 7. main 맞춤 | 기존 환경 실행 커밋과 `main` 내용 대조, 필요 시 되돌리기 PR. 실행 커밋 확인은 배포 계약 D4·N9 해소 뒤 | 6단계 완료 | 실행 커밋 확인 불가, 5.2 증거 누락 | REPO, PR 검수 + Owner | R(PR) |
 | 8. main 허용 | 순서대로 실행한다. (a) 허용 브랜치를 `main` 하나로 연다 (b) 정책을 재확인한다: 허용 브랜치가 `main` 하나뿐이고, 승인자와 우회 차단이 살아 있다 (c) 기존 environment 주체를 IAM 신뢰 정책에 복구한다 | 5.2 증거 전부 | (b) 실패 시 (a)를 되돌려 허용 브랜치 0개로 두고 (c)를 하지 않는다 | OPS, Owner 별도 | R |
-| 9. Dev AI 최종 재확인 | 5.3 전부(9단계는 최종 재확인이다. 진입 조건은 4단계에서 이미 확인) | 8단계 완료 | 하나라도 실패 → 8(a) 되돌림 | OPS·REPO, Owner 확인 | R |
-| 10. 전환 뒤 시험 | 배포 계약 §12(f) 시험 전부. 3.4의 1~3번 다시 실행 | 9단계 완료 | 실패 → 8 → 6 → 4 순서로 되돌림 | OPS, Owner 확인 | R |
+| 9. Dev AI 최종 재확인 | 5.3 전부(9단계는 최종 재확인이다. 진입 조건은 4단계에서 이미 확인) | 8단계 완료 | 하나라도 실패 → 8 되돌림 | OPS·REPO, Owner 확인 | R |
+| 10. 전환 뒤 시험 | 배포 계약 §12(f) 시험 전부. 3.4의 1~3번 다시 실행 | 9단계 완료 | 실패 → 8 → 6 → 4 순서로 되돌림(8 되돌림 = environment 주체를 다시 빼고 → 허용 브랜치 0개) | OPS, Owner 확인 | R |
 | (X) DB 이전·데이터 변경 | 이 설계에서는 하지 않는다 | — | 백업 복원 시험 없음 | Owner 별도(DB Gate) | **X** |
 | (X) 도메인·DNS 변경 | 공개 주소를 바꾸는 경우만 | — | — | Owner 별도 | **X** |
 | (X) OAuth 클라이언트 등록 변경 | 사용자 재연결이 필요해진다 | — | — | Owner 별도 | **X** |
@@ -295,11 +295,11 @@ FE 공통 주의: 새 DEV Worker는 새 주소다. 두 Worker의 API 주소 변�
 
 ### 5.3 Dev AI 선행 조건
 
-실사용 중인 Dev AI 로그인·OAuth·MCP는 아래가 끝나야 전환을 완료한다. 1~3번은 4단계 진입 조건이고, 전체는 9단계에서 최종 재확인한다.
+실사용 중인 Dev AI 로그인·OAuth·MCP는 아래가 끝나야 전환을 완료한다. 1~2번은 4단계 진입 조건, 3번은 4단계 완료 조건이고, 전체는 9단계에서 최종 재확인한다.
 
 1. 배포 계약 10.7 조건 중 별칭 연결 규칙과 커밋 표시를 함수 3개에 갖춘다.
 2. 저장소 배포 workflow(허용 목록 확장 PR 포함)를 준비한다. 배포 도구: platform-infra PR 172(상태 open, base dev, head `229505e96ffd27efdf8253014fe6093e67b90f8f`, 2026-12-28 확인)는 **준비됨, 미병합**으로만 적는다. 병합 여부는 이 문서가 판단하지 않는다.
-3. oh-my-ai 파일럿: `server/deploy/*.sh` 수동 배포를 막고, `remote-harness-lambda-deploy.yml`은 Owner가 `workflow_dispatch`로만 실행한다(직접 확인).
+3. oh-my-ai 파일럿: 4단계 완료 조건으로 `server/deploy/*.sh` 수동 배포를 막고, `remote-harness-lambda-deploy.yml`은 Owner가 `workflow_dispatch`로만 실행한다(직접 확인).
 4. 4단계에서 수동 업로드를 막고 업로드 권한을 회수했다.
 5. 새 DEV에 Dev AI Identity·OAuth·MCP·화면이 신규 계정에서 생성되고 시험을 통과했다.
 
@@ -353,10 +353,10 @@ FE 공통 주의: 새 DEV Worker는 새 주소다. 두 Worker의 API 주소 변�
 
 | 번호 | 결정할 것 | 추천 |
 |---|---|---|
-| O-3 | 신규 DEV environment 이름 | 기존 environment 이름은 유지하고 신규 DEV에는 새 이름을 쓴다(IAM 주체 변경 최소화). 0단계 전에 확정 |
+| O-3 | 신규 DEV environment 이름 | 기존 environment 이름은 유지하고 신규 DEV에는 새 이름을 쓴다(IAM 주체 변경 최소화). 1단계에서 확정 |
 | O-5 | 유휴 시 꺼지는 서버를 PROD에서 쓸지 | 현재 동작을 유지하고 측정 뒤 결정한다. 상시 켜기로 정하지 않는다 |
 | O-6 | 전환 시점 | 2027-03 출시 직전 한 번. 전환 리허설은 신규 DEV 기준으로 한다 |
-| D-8 실사용 확인 | carelog 자동 마이그레이션 대상 DB가 실사용 데이터인지 확인한다 | 확인하고, 실사용이면 PROD 기준으로 바꾼다. 실사용 여부 확인 전에는 현재 동작을 바꾸지 않는다(배포 계약 D-8) |
+| D-8 실사용 확인 | carelog 자동 마이그레이션 대상 DB가 실사용 데이터인지 확인한다. 기한: 다음 carelog DB 변경 병합 전까지 | 확인하고, 실사용이면 PROD 기준으로 바꾼다. 실사용 여부 확인 전에는 현재 동작을 바꾸지 않는다(배포 계약 D-8) |
 
 목표 확정: FE 배포 최종 목표는 `main` 병합 → 관리자 승인 → 자동 승격과 확인이다. 지금의 수동 승격(oh-my-ai-fe)은 배포 계약 10.4 장치가 갖춰질 때까지의 임시 상태이며, 방식 세부는 배포 계약 D-4가 정한다.
 
