@@ -1,3 +1,11 @@
+---
+id: spec.identity-token-contract
+type: spec
+status: draft
+owner: architecture
+supersedes: []
+---
+
 # Shared Identity Token Contract
 
 - Status: Draft

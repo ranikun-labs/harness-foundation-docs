@@ -1,4 +1,6 @@
 ---
+id: spec.product-release-contract
+type: spec
 title: 제품 배포 계약 — DEV·PROD 분리와 상태 표기 (Open Beta 현재 계약과 2027-03 목표 계약)
 status: draft
 implementation_status: not_verifiable

@@ -12,4 +12,7 @@ oh-my-ai knowledge 머리말 템플릿 (RPL-295).
 - 기존 키도 그대로 읽는다: adr_id·decision_id·document_id → id, document_status·lifecycle_status → status, artifact_type → type.
 - superseded_by 는 적지 않는다. 목록 생성 때 supersedes 로부터 계산한다.
 - 목록 갱신: ohmyai knowledge manifest <docs-repo> --apply / 검사: ohmyai knowledge check <docs-repo>
+- 등록 기준은 shared-ai-architecture ADR-0009 §3.7을 따른다. 모든 문서에 id를 붙이지 않는다.
+- 본문에 "- Status: Draft"로 적은 상태는 읽히지 않는다. 머리말 status에 적는다.
+- id를 추가한 PR에서 목록도 다시 만든다. 목록이 다르면 이 레포 전체가 조회에서 빠진다.
 -->

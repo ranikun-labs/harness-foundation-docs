@@ -1,3 +1,11 @@
+---
+id: spec.document-hub-contract
+type: spec
+status: draft
+owner: architecture
+supersedes: []
+---
+
 # Document Hub Contract (문서 허브 계약)
 
 - Status: Proposed (발효 전. 구현 승인이나 공개 승인의 근거가 아니다)
