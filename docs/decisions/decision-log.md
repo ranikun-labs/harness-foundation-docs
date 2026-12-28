@@ -11286,3 +11286,18 @@ affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contr
 supersedes: []
 superseded_by: []
 번호: 다른 브랜치와 충돌을 피하려고 병합 시 부여한다.
+
+## DEC-214 — 2026-12-28 Finance 회수 목록을 전용 DynamoDB 테이블에 두는 방향을 승인하고, 회수 상태를 확인하지 못하면 Finance 이용만 차단한다 (RPL-565)
+
+- 승인 원문(2026-12-28 Owner, Main 세션 전달): "독립된 DynamoDB 테이블을 사용하는 설계 방향을 승인한다. 회수 상태 확인 불가 시 Finance 이용을 차단한다. 빈 목록의 신뢰 근거, 복원 순서, 권한 회수와 재부여의 정합성, 보존·삭제 계약을 설계한다. 실제 테이블 생성, 데이터 이전 및 운영 적용은 승인하지 않는다."
+- 승인 범위: (1) Finance 회수 목록을 Identity 테이블과 분리된 전용 DynamoDB 테이블에 둔다는 방향. (2) 회수 상태를 확인하지 못하면 Finance 이용만 차단한다. (3) 위 설계 항목(빈 목록, 복원 순서, 회수·재부여 정합성, 보존·삭제)의 작성.
+- 승인하지 않은 것: 테이블 생성, 데이터 이전, 운영 적용, 보존 기간, 재부여 승인 방식, Identity 테이블의 맞댐 항목 추가(미결 O-33), 되돌리기 중 Finance 부여·회수 방법(미결 O-32).
+- 작성 측 설계(승인 아님, 구현 전 확정 필요): 부록 R.2 "회수 목록 설계", 부록 R.4 O-28 행, 부록 N.10, 매핑 명세 §1.2b. 머리·기록·계정 현재 상태 항목으로 구성하고, 판정은 머리와 맞댐 항목을 강한 일관 읽기로 확인하며, 실패 시 Finance 이용만 503으로 막는다.
+- 버린 안: 계정 상태 테이블에 함께 두기(Identity 복원 때 목록도 함께 과거로 돌아감), S3 파일 기록(자격 회수와 한 트랜잭션으로 쓸 수 없음), 감사 로그에서 재구성(기록이 빠질 수 있고 보존 기간 뒤 삭제됨), Aurora 표(전환 뒤 제거될 저장소).
+- 숨은 비용: Finance 판정마다 읽기가 추가된다. 목록 장애가 Finance 가용성에 직접 영향을 준다. 목록이 닫혀 있는 동안은 Finance 자격만 따로 회수할 수 없고 계정 차단으로 대신한다. 두 테이블의 쓰기·읽기 권한을 따로 관리해야 한다.
+- 상태: 방향 승인. 계약·매핑 개정은 발효 전 초안이고 구현 전이다. 실제 AWS 동작(복원된 테이블의 고유 ID 변화 등)은 NOT_RUN이다.
+- 출처: 2026-12-28 Owner 결정(Main 세션 전달). Jira RPL-565.
+- 번호: DEC-214. 확인일 2026-12-28, origin/dev 마지막 번호 DEC-212, 이 에픽 마지막 번호 DEC-194. DEC-213은 두 곳에 없지만 승인 요청의 "DEC-214 이상" 기준을 따랐다.
+- affected_docs: [docs/contracts/backend-service-foundation/platform-v2-auth-contract.md, docs/architecture/backend-service-foundation/identity-dynamodb-mapping-spec.md]
+- supersedes: []
+- superseded_by: []
