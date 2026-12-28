@@ -1,4 +1,6 @@
 ---
+id: spec.context-checkpoint-guard-contract
+type: spec
 title: Context Checkpoint Guard C-lite Contract
 status: draft
 implementation_status: not_verified
@@ -19,6 +21,11 @@ source_inputs:
 ---
 
 # Context Checkpoint Guard C-lite Contract
+
+> **현재 구현 상태 (2026-12-28 확인, RPL-294).** `oh-my-ai` `dev` [`89ef6e7a`](https://github.com/ranikun-labs/oh-my-ai/tree/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b)의 코드를 읽어 핵심 조항만 대조했다. 시험은 실행하지 않았다(NOT_RUN). 조회 목록 등록은 발효가 아니며 이 문서의 상태는 draft 그대로다.
+>
+> - 구현 있음: 상태 구분(§4), 해결 결과 `checkpointed`·`no_update`(§5), 저장소·작업 폴더·세션 분리(§10), 다음 세션 안내와 중복 억제(§7.2·§11), 확인이 안 돼도 작업 계속(§13), 인계 때 미해결 표시(§8). 근거: [`scripts/lib/context-checkpoint-state.mjs`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/scripts/lib/context-checkpoint-state.mjs), [`scripts/merge-runtime-hooks.mjs`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/scripts/merge-runtime-hooks.mjs), [`skills/handoff-prompt/SKILL.md`](https://github.com/ranikun-labs/oh-my-ai/blob/89ef6e7adbd2bff58e7df5d5db0f7c007fa2de3b/skills/handoff-prompt/SKILL.md).
+> - 확인하지 않음: §16 Fixture의 통과 여부, 위에 적지 않은 조항. 그래서 `implementation_status`는 `not_verified`로 둔다.
 
 ## 1. 목적과 제품 경계
 
