@@ -116,12 +116,12 @@ product_release_status: not_released
 
 이 ADR은 아래 조건이 모두 충족되기 전까지 발효 근거가 아니다. 상태는 2026-12-28 기준이다.
 
-최종 구조 검수는 아직 통과하지 않았다. 2026-12-28 최종 검수 결과는 CHANGES_REQUIRED였고, 지적을 반영한 뒤 바뀐 부분만 독립 Delta 재검수를 받아야 한다. 2026-12-24 점검 때도 발효하지 않았다. 이 표의 상태가 그 뒤의 기준이다.
+최종 구조 검수는 PR 230의 HEAD `3239fc7c8bba9a57b7d81ed1854c028b13d2c5a2`에서 MERGE_READY로 통과했다(Delta 재검수, 2026-12-28, dev 병합 `2168a51`). 이후 문서를 바꾸면 바뀐 부분은 다시 Delta 재검수를 받는다. 2026-12-24 점검 때도 발효하지 않았다. 이 표의 상태가 그 뒤의 기준이다.
 
 | 조건 | 현재 상태 (2026-12-28) | 남은 일 | 담당 |
 |---|---|---|---|
-| 최종 HEAD 독립 검수 PASS 기록 | 미충족. 최종 구조 검수는 CHANGES_REQUIRED였다. 이 PR 반영 뒤 독립 Delta 재검수가 필요하다. Writer 자체 검증은 독립 검수가 아니다 | 이 PR의 최종 HEAD에 대한 독립 검수 PASS | 다른 AI Reviewer |
-| 이 변경의 main 반영(distributed-consistency-policy §5 DynamoDB Outbox 추가 포함) | 미충족. §5 실제 반영은 이 작업에서 확인하지 못했다(NOT_RUN) | dev → main 승격 PR | Owner 확인(main 승격) |
+| 최종 HEAD 독립 검수 PASS 기록 | 충족. 구조 검수 MERGE_READY, HEAD `3239fc7c`(dev 병합 `2168a51`). 이후 바뀐 부분은 Delta 재검수 대상. Writer 자체 검증은 독립 검수가 아니다 | 이후 변경이 있으면 Delta 재검수 PASS | 다른 AI Reviewer |
+| 이 변경의 main 반영(distributed-consistency-policy §5.0 DynamoDB Outbox 추가 포함) | dev 반영은 확인됨(§5.0). main 반영은 아직 아니다 | dev → main 승격 PR | Owner 확인(main 승격) |
 | 발효 기록 커밋(`effective_from`, `decision_status`, `reviewers`, `reviewed_at`) | 미충족 | main 반영 뒤 상태 필드만 바꾸는 기록 PR. 이 PR도 검수와 승격을 거친다 | AI 작성, main 반영은 Owner |
 | ADR-0023 §8 예외(§4.4) | 충족(DEC-208). 본문 상호 참조만 둔다 | 없음 | — |
 | 처리 기록 30일과 재발행 기한 P + 14일(N3) | 충족(DEC-212). 상세 설계 §6.3에 이 PR에서 반영했다. 첫 발행 시도 시각 기록(확장 E-3)은 구현 전이다 | 없음(구현은 RPL-579 범위) | — |
