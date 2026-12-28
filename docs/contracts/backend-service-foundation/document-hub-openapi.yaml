@@ -15,6 +15,7 @@ info:
     - 요청 본문은 `application/json`만 받는다. 다른 형식도 400이다.
     - 글자 수는 코드 포인트로 센다. 이름, 제목, 검색어의 길이는 앞뒤 공백을 뺀 뒤의 값이다.
     - AI 연결(MCP) 토큰은 이 API에서 쓸 수 없다.
+    - 쓰기 중단 상태(§12.1)의 쓰기 요청은 `WRITES_PAUSED`(503, Retry-After 없음)다. 조회·검색·다운로드는 그대로 된다.
     - 429는 코드가 있지만 앱에 연결되지 않았다. 형식이 틀린 요청도 횟수에 든다.
     - 브라우저가 읽을 수 있게 노출하는 응답 헤더는 `Retry-After`와 `Content-Disposition`이다(`Access-Control-Expose-Headers`, 구현 전).
 servers:
@@ -172,7 +173,7 @@ paths:
     post:
       tags: [Document]
       operationId: createDocument
-      summary: 문서 생성. 카테고리가 없거나, 같은 키로 만든 문서가 이미 지워졌으면 404
+      summary: 문서 생성. categoryId를 생략하면 기본 문서함(내 문서)에 저장한다. 없는 categoryId이거나, 같은 키로 만든 문서가 이미 지워졌으면 404
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -182,10 +183,10 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [title, categoryId, content]
+              required: [title, content]
               properties:
                 title: { $ref: '#/components/schemas/DocumentTitle' }
-                categoryId: { $ref: '#/components/schemas/Id' }
+                categoryId: { $ref: '#/components/schemas/Id', description: "생략하면 서버가 기본 문서함(내 문서)을 찾거나 만들어 그곳에 저장한다. null이나 빈 문자열은 지정 안 함이 아니라 400 INVALID_REQUEST다" }
                 content: { $ref: '#/components/schemas/MarkdownContent' }
       responses:
         '201':
@@ -429,6 +430,7 @@ components:
             - DOCUMENT_TOO_LARGE
             - RATE_LIMITED
             - TEMPORARILY_UNAVAILABLE
+            - WRITES_PAUSED
         field:
           type: string
           enum: [name, title, categoryId, content, expectedVersion, q, limit, cursor, Idempotency-Key]
@@ -458,5 +460,8 @@ components:
         Retry-After: { schema: { type: integer, minimum: 1 } }
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     Unavailable:
-      description: TEMPORARILY_UNAVAILABLE. 쓰기가 반영됐는지 알 수 없다. 생성은 같은 키로, 수정·삭제는 같은 버전으로 다시 보낸다
+      description: |
+        TEMPORARILY_UNAVAILABLE 또는 WRITES_PAUSED(쓰기 중단, Retry-After 없음, 확정 2026-12-28 구현 위임).
+        TEMPORARILY_UNAVAILABLE은 쓰기가 반영됐는지 알 수 없다. 생성은 같은 키로, 수정·삭제는 같은 버전으로 다시 보낸다.
+        WRITES_PAUSED를 받은 요청은 반영되지 않았다. 다만 같은 키로 앞서 보낸 요청의 결과는 알 수 없다.
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }

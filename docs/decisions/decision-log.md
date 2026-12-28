@@ -11630,3 +11630,15 @@ superseded_by: []
 - 상태: 문서 허브 계약의 Status는 Proposed 그대로다. 이 결정은 발효, 구현 위임, AWS 적용, 권한 활성화, 기능 공개, 실제 삭제·복원, 병합 승인이 아니다.
 - 문서: docs/contracts/backend-service-foundation/document-hub-contract.md (개정 머리, §2, §3.1, §4.5, §4.7, §5, §7.1, §8, §9, §10.0, §10.2, §10.3, §10.5, §11, §12·§12.1, §13).
 - 출처: 2026-12-28 Owner 결정(공개 링크 없는 대화 기록). Jira: RPL-633.
+
+## DEC-217 — 2026-12-28 Document Hub 출시 필수 보완(한도 설정, 쓰기 중단, 웹 기본 문서함)의 구현을 AI에 위임한다. 병합·발효·AWS 적용·기능 공개는 아니다 (RPL-633)
+
+- 승인 원문 요지(2026-12-28 Owner): RPL-633의 기존 승인 계약을 충족하기 위해 세 기능의 YOU-CORE 구현을 위임한다. Memory 신규 구현 위임은 아니다. 범위는 A(저장·API 한도 설정화), B(쓰기 일시 중단), C(웹 기본 문서함)이며, AWS Apply, 실제 삭제·복원, 기능 공개·Flag ON, 새 권한 발효, 운영 설정 변경, PR 병합, PROD Cutover는 제외한다.
+- A 한도 설정(Owner 확정): 계정당 10MiB, 문서 200개, 카테고리 30개, 문서당 100KiB, 읽기 분당 60회, 웹 쓰기 분당 20회·일 500회, MCP 생성 분당 10회·일 100회. 설정 이름 9개(`PLATFORM_DOCUMENT_HUB_` 접두사)를 쓴다. 누락·정수 아님·범위 밖이면 기동하지 않는다(Fail Closed). 한도를 줄여도 조회·다운로드·삭제·탈퇴 삭제는 막지 않는다.
+- B 쓰기 일시 중단(Owner 확정): 설정 `PLATFORM_DOCUMENT_HUB_WRITES`는 `enabled` 또는 `paused`만 받는다. 판정 순서는 인증 → 호출 횟수 → 입력 형식 → 쓰기 중단이다. 중단이면 저장소에 닿기 전에 거부한다. 오류 `WRITES_PAUSED`(HTTP 503, Retry-After 없음)를 확정했다. 운영자 삭제 도구는 이 설정을 읽지 않으므로 계속된다. 보안상 전체 차단은 이번 구현에 넣지 않고 설계안만 제시한다.
+- C 기본 문서함(Owner 확정): 웹 문서 생성에서 카테고리를 생략하면 서버가 `내 문서` 카테고리를 찾거나 만들어 저장한다. null이나 빈 문자열은 INVALID_REQUEST다. MCP의 `category_id`는 필수 그대로다.
+- 작성자 구체화(Owner 원문 아님, 확인 요청): (1) 설정 값 교차 검사(하루 한도 ≥ 분당 한도, 문서당 크기 ≤ 계정 용량). (2) 쓰기 중단은 새 버전이 게시되고 웹과 MCP의 별칭이 모두 그 버전을 가리킨 뒤 두 경로에서 실제 거부를 확인해야 중단으로 본다. 다시 켤 때도 같다. (3) 기본 문서함 생성은 두 거래라 빈 기본 문서함이 남을 수 있다. 다음 저장이 다시 쓴다. (4) 보안상 전체 차단 설계안(§12.1)과 생성 전용 연결의 해결안 후보(DH-17, 추천: 카테고리 생략 시 기본 문서함을 MCP에도 확장)는 설계안이며 결정이 아니다. 재동의 문구와 도구 계약 변경은 별도 승인이다.
+- 승인하지 않은 것: 계약 발효(DH-1), AWS Apply와 신규 자원, 실제 삭제·복원, 기능 공개·Flag ON, 새 권한 발효, 운영 설정 변경, PR 병합, Memory, FE 전면 개편.
+- 상태: 문서 허브 계약의 Status는 Proposed 그대로다. 이 결정은 병합, 발효, AWS 적용, 기능 공개 승인이 아니다.
+- 문서: docs/contracts/backend-service-foundation/document-hub-contract.md(개정 머리, §3.1, §4.1, §4.7, §5, §7.1, §8, §12.1, §13), docs/contracts/backend-service-foundation/document-hub-openapi.yaml(WRITES_PAUSED, categoryId 생략).
+- 출처: 2026-12-28 Owner 결정(공개 링크 없는 대화 기록). Jira: RPL-633.
