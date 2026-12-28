@@ -57,6 +57,8 @@ remaining_valid_scope: "ADR-0017·ADR-0020의 다른 서비스 schema 소유권,
 
 AOP로 JPA 호출을 DynamoDB로 변환, 범용 SQL 변환기, 자체 ORM, 영구 Dual-write, 모든 신규 서비스의 PostgreSQL Adapter 의무 구현, 실제 사용 사례 없는 공통 추상화, 범용 Converter Framework 선행 개발.
 
+Dev AI의 초기 Knowledge 조회에 신규 Redis Cache를 두지 않는다(제안). §2.4의 기존 Identity Redis 사용은 바꾸지 않는다. 필요가 측정으로 확인되면 별도로 결정한다.
+
 ## 4. 결과
 
 - 좋아지는 것: 인증 경로가 ECS·Aurora 기동 없이 동작한다. 2-저장소 순서·재조정 규칙이 단일 저장소 조건부 쓰기로 줄어든다. 유휴 고정비가 0에 가깝다.
