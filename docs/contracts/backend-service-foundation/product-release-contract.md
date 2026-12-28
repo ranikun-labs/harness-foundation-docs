@@ -55,7 +55,7 @@ related_decisions:
 | R6 | 배포 SHA·실제 버전·상태·요청 확인 | 배포 기록에 SHA, 이미지 digest 또는 Version·alias가 남고, 배포 뒤 상태 확인과 요청 시험을 통과해야 "배포됨"이다 | BE는 이미지 태그나 함수 설명의 SHA를 기록한다(직접 확인). 공개 Lambda는 커밋 표시가 없다(Main 확인, D6). FE는 화면이 보여 주는 커밋을 확인하지 않는다(D4) | 모든 제품이 SHA를 기록하고 상태·요청 시험을 통과 |
 | R7 | 승인된 이전 버전으로 복구 | 되돌릴 대상(Version, 이미지, alias)을 미리 기록하고 복구 기록을 남긴다. DB는 되돌리지 않는다(7절) | 제품마다 다르다(4절). 자동 복구 규칙은 10.6 한 곳에 둔다 | 모든 FE·BE·Lambda에 같은 복구 절차와 시험 기록 |
 
-## 3. 상태 이름 (8개 + 변경 없음)
+## 3. 상태 이름 (8개)
 
 GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neutral`, `timed_out`, `action_required`, `stale`이다. 노랑 결론은 없다. 그래서 상태는 **결론 + 요약 문구**로 표시하고, 요약은 상태 이름으로 시작한다.
 
@@ -100,7 +100,7 @@ GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neut
 | finance-harness-fe | 자동. Workers Builds `finance-harness-fe-dev`(Main 확인) | master만 있음. main 없음(직접 확인, 13절) | 없음 | DEV Worker | 확인 안 됨 | 확인 안 됨 | dev `0a731f87` 빌드 성공(Main 확인) |
 | oh-my-ai-fe (Dev AI FE) | 없음. `pr-verify.yml`은 PR과 main push에만 돈다(직접 확인) | main 있음. main 병합 = Workers Builds `devai`가 버전 등록만(직접 확인) | 운영 주소 하나. DEV 화면 없음(직접 확인) | Cloudflare Worker `devai`, 정적 자산 | Version ID와 Merge SHA를 사람이 기록(직접 확인) | 직전 Version 재배포(직접 확인) | main `0f4112d8` 등록 성공(Main 확인). 서비스 중 Version·커밋 UNKNOWN |
 | oh-my-ai Lambda Pilot | 없음. workflow_dispatch만(직접 확인) | 해당 없음 | 없음 | Lambda 시험 함수 | 함수 설명의 SHA(직접 확인) | 입력은 status·deploy·stop·resume뿐. rollback 없음(직접 확인) | 마지막 실행 2026-12-09(Main 확인) |
-| 공개 로그인·회원·MCP Lambda | 없음. 사람이 올린다(Main 확인) | 해당 없음 | 없음 | DEV Lambda 3개(Identity, OAuth, MCP) | 커밋 표시 없음(Main 확인). 별칭 없이 연결(Main 보고, 직접 확인 아님) | 이전 파일 재업로드(Main 확인) | 공통 워크플로 허용 목록에 없다(직접 확인). 배포 명령은 이 저장소에서 찾지 못함(UNKNOWN) |
+| 공개 로그인·회원·MCP Lambda | 없음. 사람이 올린다(Main 확인) | 해당 없음 | 없음 | DEV Lambda 3개(Identity, OAuth, MCP) | 커밋 표시 없음(Main 확인). OAuth·MCP는 별칭 없이, 로그인 서버(identity)는 별칭 live로 연결(Main 보고, 직접 확인 아님) | 이전 파일 재업로드(Main 확인) | 공통 워크플로 허용 목록에 없다(직접 확인). 배포 명령은 이 저장소에서 찾지 못함(UNKNOWN) |
 | platform-infra | 재사용 워크플로만(`workflow_call`, 직접 확인). 호출 쪽은 아직 없음(직접 확인) | main 있음(`8eba5718`, Main 확인) | 없음 | `environments/dev`만 있다(직접 확인) | Terraform 결과 DEV 한정 | UNKNOWN | PR 168 병합 `ad76366`(2026-12-28 01:10Z, 직접 확인). 결정 0003은 Proposed(직접 확인) |
 
 ## 5. Drift와 미구현
@@ -114,13 +114,13 @@ GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neut
 | D3 | finance: DB 게이트가 재사용 워크플로의 deploy job 안에 있다(직접 확인: `infra-ecs-ee4c` 173행). carelog는 DB job이 release와 분리되어 있다(직접 확인) | R4 | finance에서 DB 차단과 앱 배포 결과가 섞인다 | finance도 DB job을 앱 배포 앞에 분리(D2와 같은 PR) |
 | D4 | FE는 화면이 보여 주는 커밋을 확인하지 않는다 | R6 | 배포 커밋 확인 불가 | 빌드에 커밋 파일을 넣고 공개 응답에서 확인(10.4) |
 | D5 | carelog-fe, finance-harness-fe는 dev 자동 빌드는 있으나 복구 절차가 없다 | R7 | 되돌릴 방법이 문서에 없다 | 직전 Version 기록과 복구 절차(10.6) |
-| D6 | 공개 Lambda는 자동 배포가 없고, 커밋 표시가 없다(Main 확인). 허용 목록에도 없다(직접 확인). 별칭 없이 연결되어 있다(Main 보고) | R1·R6·R7 | 재현할 수 없는 배포 경로. 되돌리려면 파일을 다시 올려야 한다 | 10.7 요구 조건. 별칭 연결은 AWS 변경이라 Owner 별도 승인 |
+| D6 | 공개 Lambda는 자동 배포가 없고, 커밋 표시가 없다(Main 확인). 허용 목록에도 없다(직접 확인). OAuth·MCP 함수는 별칭 없이 연결되어 있고, 로그인 서버(identity)는 별칭 live로 연결되어 있다(Main 보고) | R1·R6·R7 | 재현할 수 없는 배포 경로. 되돌리려면 파일을 다시 올려야 한다 | 10.7 요구 조건. 별칭 연결은 AWS 변경이라 Owner 별도 승인 |
 | D7 | oh-my-ai-fe는 main 병합이 버전 등록만 한다. dev 자동 배포가 없다(직접 확인). 배포 명령은 등록만 하므로 등록 직후 공개 주소는 이전 버전을 보인다(화면 담당 보고) | R1·R6 | 확인과 자동 복구가 성립하지 않는다 | 10.5·10.6 |
 | D8 | 공개 Dev AI가 DEV로 이름 붙은 AWS 환경을 쓴다(직접 확인) | R3 | 실사용 데이터가 DEV에 있다 | D-1, D-3, 12절 |
 | D9 | carelog-be는 원격에 main이 없다(직접 확인) | R2 | 릴리스 기준 브랜치가 없다 | 13절 |
 | D10 | ps-status.py의 "건너뜀"은 "끝 커밋이 다르다"만 보고, plan=false도 "건너뜀"으로 쓴다(Main 확인: dev_release_plan.py 기준). Core는 항상 대상이고 Gateway는 마지막 기록 배포와 비교한다. 그래서 Core 누락은 현재 코드에서 성립하지 않는다 | 3절 | 계약의 "건너뜀"과 "변경 없음"이 섞인다 | 코드 수정은 이 PR 밖. 별도 PR |
 | D11 | woken은 "배포되었으나 확인 안 됨"이다(직접 확인). ps-status.py는 woken·dormant를 "배포됨"으로 센다(직접 확인). record-gateway는 woken을 성공 기준점으로 기록한다(직접 확인). carelog·finance는 status job이 없어 success다(직접 확인) | R5·R6 | 확인 없는 배포가 다음 비교 기준이 되어 변경이 묻힐 수 있다 | 코드 수정은 이 PR 밖. 별도 PR |
-| D12 | carelog는 dev push마다 `migrate-run`으로 DB 마이그레이션을 자동 실행한다(직접 확인: `dev-release.yml` 94-102행, "DEV migrations run"). 3절의 D-3 기준(실사용 DB는 PROD 취급)과 맞지 않는다. 실사용 여부가 확인되지 않았다 | D-3 | 실사용 DB에 자동 적용될 수 있다 | D-8. 지금 동작은 바꾸지 않는다 |
+| D12 | carelog는 dev push마다 `migrate-run`으로 DB 마이그레이션을 자동 실행한다(직접 확인: `dev-release.yml` 94-102행, "DEV migrations run"). 8절 D-3 기준(실사용 DB는 PROD 취급)과 맞지 않는다. 실사용 여부가 확인되지 않았다 | D-3 | 실사용 DB에 자동 적용될 수 있다 | D-8. 지금 동작은 바꾸지 않는다 |
 
 ### 5.2 미구현
 
@@ -168,8 +168,8 @@ GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neut
 | D-4 | 공개 화면 자동 배포 방식과 켜는 시점 | 목표는 확정(2026-12-28). 방식은 10.5(등록 → 승격 → 확인 → 1회 복구 → 실패 표시), 켜는 시점은 10.4 장치 완료 뒤 별도 승인 | 목표 확정, 방식과 시점은 Owner 결정 필요 |
 | D-5 | 활성화 전 제품(finance BE)의 실행 처리 | 실패 결론을 유지하고 job 이름에 "막힘: 활성화 안 됨"을 쓴다. 시험은 활성화와 분리해 항상 돌린다 | 추천 |
 | D-6 | carelog-be main 생성 | 지금 준비하되 배포 연결 없이 dev에 배포가 확인된 커밋(`fd04f77`)에서 시작한다. 생성 전에 Main 워크플로가 없음을 확인한다(13절) | 추천, 실제 생성은 Owner 승인 |
-| D-7 | finance-harness-fe 기본 브랜치 | main을 새로 만들고 master는 읽기 전용 기록으로 남긴다. 생성 전에 Production branch를 확인한다(13절) | 추천, 대안은 master 유지 |
-| D-8 | carelog 자동 마이그레이션(D12) | 실사용 데이터 여부를 확인하기 전까지 현재 자동 적용과 파괴적 변경 승인 주석 규칙을 유지한다. 확인되면 PROD 기준으로 바꾼다. 지금 동작은 바꾸지 않는다 | 추천 |
+| D-7 | finance-harness-fe 기본 브랜치 | main을 새로 만들고 master는 읽기 전용 기록으로 남긴다. 생성 전에 Production branch와 Preview Builds 설정을 확인한다(13절) | 추천, 대안은 master 유지 |
+| D-8 | carelog 자동 마이그레이션(D12) | 실사용 데이터 여부를 확인하기 전까지 현재 자동 적용과 파괴적 변경 승인 주석 규칙을 유지한다. 확인되면 PROD 기준으로 바꾼다. 지금 동작은 바꾸지 않는다. 이 추천은 RPL-387 "애매하면 PROD"의 한시 예외이며 Owner 결정이 필요하다. 확인 기한은 Owner가 정한다(추천: 다음 carelog DB 변경 병합 전) | 추천(한시 예외, Owner 결정 필요) |
 
 ## 9. Ranikun Main·화면 담당과 조율할 항목 (미확인)
 
@@ -241,7 +241,7 @@ GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neut
 | 4 | 최소 권한 Cloudflare 토큰 발급과 Workers Builds 자동 연결 끊기 | Owner 별도 승인 |
 | 5 | GitHub Actions 자동 배포 첫 실행과 확인 | Owner 별도 승인(운영 반영 2회째) |
 
-- Production branch를 `main`에서 `dev`로 바꾸는 단계는 FE 문서의 기존 결정("versions upload 확정, 자동 복귀 안 함", 직접 확인)을 바꾼다. 이 결정 변경은 Owner 결정이 필요하다.
+- 자동 승격과 자동 복구 방식(B2) 자체가 FE 문서의 기존 결정("versions upload 확정, 자동 복귀 안 함", 직접 확인)을 바꾼다. 이 결정 변경은 Owner 결정이 필요하다. Production branch 변경이 실제로 필요할 때만 승인 순서 표에 한 줄을 추가한다.
 - Workers Builds에 자동 복구 기능이 있는지는 UNKNOWN이다.
 
 ### 10.6 자동 복구 규칙 (단일 기준, Lambda 포함)
@@ -250,11 +250,11 @@ GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neut
 
 1. 복구 대상은 **이 실행이 시작할 때 기록한 현재 운영 버전 하나**뿐이다.
 2. 복구 직전에 현재 운영 버전이 이 실행이 승격한 버전과 같은지 확인한다. 다르면 복구하지 않고 "확인 안 됨"으로 끝낸다.
-3. 복구 대상 버전의 공개 스위치 값(또는 Lambda의 설정 값)이 현재 기대값 파일과 다르거나, 확인할 수 없으면 자동 복구하지 않는다. "실패: 사람 확인 필요"로 끝낸다.
+3. 복구 대상 버전의 공개 스위치 값이 현재 기대값 파일과 다르거나 확인할 수 없으면 자동 복구하지 않는다. Lambda는 아래 10.7 비교 기준이 정해질 때까지 자동 복구를 켜지 않는다. "실패: 사람 확인 필요"로 끝낸다.
 4. 자동 복구는 1회만 한다. 두 번째 실패는 사람에게 넘긴다.
 5. 웹만 되돌리면 새 Claude 연결이 거부될 수 있다. 이 경우에도 자동 복구하지 않는다.
 6. DB 변경이 포함된 배포는 자동 복구하지 않는다(7절).
-7. 한계: 확인과 승격 사이에 외부 변경이 끼는 틈은 이 규칙으로 막지 못한다. 이 틈은 알려진 한계로 적는다.
+7. 한계: 대조와 복구 사이에 외부 변경이 끼는 틈은 이 규칙으로 막지 못한다. 이 틈은 알려진 한계로 적는다.
 
 ### 10.7 로그인·회원·공개 MCP Lambda 자동 배포 요구 조건
 
@@ -264,10 +264,12 @@ GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neut
   2. **진입점이 별칭을 가리킨다.** 호출 경로가 함수 본체를 직접 가리키면 별칭을 옮겨도 실제 트래픽은 옛 코드다(거짓 성공). 이 변경은 AWS 변경이므로 Owner 별도 승인이다.
   3. 자동화를 켠 뒤에는 수동 업로드를 금지한다. 두 경로가 함께 배포하면 어느 쪽이 실제 버전인지 알 수 없다.
   4. 실행 중 함수가 어떤 커밋인지 표시하고(설명 또는 태그), 배포 뒤 읽어 확인한다.
-  5. 배포 뒤 상태 확인과 실제 요청 시험을 통과해야 "배포됨"이다. 요청 시험은 전용 시험 계정으로 읽기 중심으로 한다.
+  5. 배포 뒤 상태 확인과 실제 요청 시험을 통과해야 "배포됨"이다. 요청 시험은 전용 시험 계정으로 읽기 중심으로 한정하고 쓰기 시험은 하지 않는다.
   6. 실패하면 10.6 규칙으로 이전 게시 버전을 복구한다.
   7. Terraform이 코드를 되돌리지 않게 소유권을 나눈다. Terraform은 함수 설정(역할, 환경 변수 이름)만 맡고, 게시 버전과 별칭은 워크플로만 맡는다. 구현 방법은 설계 단계에서 정한다(UNKNOWN).
   8. 공개 Function URL과 권한은 이 계약에서 바꾸지 않는다. 만드는 것은 별도 승인이다. 현재 Function URL 없이 연결되어 있는지도 확인해야 한다(UNKNOWN).
+  9. 비교 기준(Lambda 기대값): 환경 변수 이름 집합과 값의 같음·다름, 역할, 런타임, 메모리, 제한 시간을 비교한다. 값과 해시는 기록에 남기지 않는다. 이 기준이 정해지기 전에는 자동 복구를 켜지 않는다.
+  10. 제품별로 한 번에 한 배포만 허용한다(제품마다 동시 실행 그룹 하나).
 
 ## 11. 이 문서가 하지 않은 것
 
@@ -321,7 +323,7 @@ GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neut
 | 순서 | 할 일 | 되돌리기 |
 |---|---|---|
 | 0 | 신규 DEV를 만든다. dev 연결 없음. 가짜 데이터로 확인한다. 선행 조건: N4 검사, 주소의 빌드 변수화, 신규 DEV에 PROD 비밀·주소가 없음을 확인하는 시험 | 신규 DEV 삭제(데이터가 없을 때만) |
-| 1 | 배포 동결. 완료 조건: 대기·실행 중인 배포 0건, 해당 워크플로 비활성화, 기존 환경의 IAM 신뢰 정책에서 dev ref와 environment 제외. 공개 Beta 설정은 바뀌지 않는다 | 동결 해제(신뢰 정책 복구 포함) |
+| 1 | 배포 동결. 완료 조건: 대기·실행 중인 배포 0건, 해당 워크플로 비활성화, 기존 환경의 IAM 신뢰 정책에서 dev ref와 environment 제외(IAM 신뢰 정책 변경은 운영 세션 한 곳에서만 한다, DEC-085). 공개 Beta 설정은 바뀌지 않는다 | 동결 해제(신뢰 정책 복구 포함) |
 | 2 | 기존 환경에서 dev 연결을 해제한다 | 기존 환경에 dev 재연결 |
 | 3 | dev를 신규 DEV environment에 연결한다 | 신규 DEV에서 dev 연결 해제 |
 | 4 | main을 기존 환경에서 실제 실행 중인 커밋과 맞춘다. 선행 조건: 실행 중 커밋을 확인할 수 있어야 한다(D4, N9 해소). 연결은 아직 없다. 내용 대조 PR 또는 되돌리기 PR로 맞춘다(이력을 지우지 않는다) | 되돌리기 PR |
@@ -339,7 +341,7 @@ GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neut
 
 ### (f) 공개 주소·계정·OAuth 연결이 바뀌지 않았음을 확인하는 시험
 
-전환은 데이터를 옮기지 않는다. 그래서 행 수나 체크섬이 아니라 아래를 확인한다. 전환 전후에 같은 시험을 한다. 시험 계정은 전용 계정이며 읽기 중심으로 한다.
+전환은 데이터를 옮기지 않는다. 그래서 행 수나 체크섬이 아니라 아래를 확인한다. 전환 전후에 같은 시험을 한다. 시험 계정은 전용 계정이며 읽기 중심으로 한정하고 쓰기 시험은 하지 않는다.
 
 - 공개 도메인이 같은 대상을 가리킨다(DNS 값 동일).
 - 같은 테이블과 클러스터 식별자를 그대로 쓴다(데이터 이동 없음).
