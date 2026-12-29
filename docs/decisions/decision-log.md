@@ -11724,8 +11724,8 @@ superseded_by: []
 **Status:** accepted (Owner 결정 2026-12-29). 결정됨. 구현·적용은 아직 아님.
 **Owner / scope:** 제품별 AWS 운영 책임(문서 허브, 로그인 서버)
 **Decision date:** 2026-12-29
-**Approval source:** Owner 결정, RPL-647 Jira 코멘트 13272(원문). 작성자는 Ranikun Main 세션이다.
-Jira: RPL-647 (제품별 AWS 운영 책임), 관련 RPL-633 (문서 허브 탈퇴 확인 작업)
+**Approval source:** Owner 결정, RPL-647 Jira 코멘트 13272(원문). 기록자는 Platform Main 세션이다.
+Jira: RPL-647 (제품별 AWS 운영 책임), 관련 RPL-633 (문서 허브 AWS 준비)
 
 결정:
 
