@@ -55,7 +55,8 @@ docs/architecture/backend-service-foundation/
 ├── database-ownership-and-reference-policy.md
 ├── service-communication-policy.md
 ├── distributed-consistency-policy.md
-└── documentation-ownership-and-placement.md
+├── documentation-ownership-and-placement.md
+└── ai-knowledge-document-placement.md
 ```
 
 ---
@@ -101,6 +102,7 @@ docs/architecture/backend-service-foundation/
 | [service-communication-policy.md](./service-communication-policy.md) | 동기 API / 비동기 Event / 로컬 검증 Token 선택 기준 | Draft | Inter-service communication | `harness-foundation-docs` | Not implemented / Not runtime-supported / Not released |
 | [distributed-consistency-policy.md](./distributed-consistency-policy.md) | Outbox, Idempotency, Reconciliation, Saga 등 분산 정합성 원칙 | Draft | Cross-service workflows | `harness-foundation-docs` | Not implemented / Not runtime-supported / Not released |
 | [documentation-ownership-and-placement.md](./documentation-ownership-and-placement.md) | Foundation vs 각 MSA 레포 vs Domain 문서 배치 원칙 | Draft | Foundation + all MSA repositories | `harness-foundation-docs` | Not implemented / Not runtime-supported / Not released |
+| [ai-knowledge-document-placement.md](./ai-knowledge-document-placement.md) | AI가 읽는 지식 문서의 역할·저장 위치·intent·spec·plan 읽기 기준(원본 §13.1~13.4 독립 정본, DEC-219) | Accepted | AI 지식 문서 전체(docs·코드 저장소) | `harness-foundation-docs` | Policy only; no runtime feature |
 | [aws-v1-mvp-deployment-plan.md](./aws-v1-mvp-deployment-plan.md) | AWS V1 MVP 토폴로지, 배포·보안·복구와 Go-Live 실행 계획 | Draft | Platform Services, Finance, Carelog, AWS Runtime | `harness-foundation-docs` | Planning only; not implemented / not deployed |
 | [aws-v2-optimization-roadmap.md](./aws-v2-optimization-roadmap.md) | 실측 기반 V2 최적화 후보와 portfolio before/after evidence | Draft | AWS V1 services and V2 candidates | `harness-foundation-docs` | Baseline not yet measured; no candidate is mandatory |
 
