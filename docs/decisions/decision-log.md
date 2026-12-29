@@ -11718,3 +11718,32 @@ superseded_by: []
 - 자동 공개: dev 병합이 곧바로 공개되는 자동 배포를 켜기 전에 Owner에게 다시 확인받는다(MUST).
 - 상태: Owner 답은 위와 같다. 적용은 하네스 규칙 변경 PR과 가드 반영 뒤에 한다.
 - 출처: 2026-12-28 Owner 결정(공개 링크 없는 대화 기록). Jira: RPL-674, 관련 RPL-387.
+
+## DEC-224 — 2026-12-29 Dev AI Product가 문서 허브와 로그인 서버의 제품별 AWS 운영을 단계적으로 직접 맡는다 (RPL-647, RPL-633)
+
+**Status:** accepted (Owner 결정 2026-12-29). 결정됨. 구현·적용은 아직 아님.
+**Owner / scope:** 제품별 AWS 운영 책임(문서 허브, 로그인 서버)
+**Decision date:** 2026-12-29
+**Approval source:** Owner 결정, RPL-647 Jira 코멘트 13272(원문). 작성자는 Ranikun Main 세션이다.
+Jira: RPL-647 (제품별 AWS 운영 책임), 관련 RPL-633 (문서 허브 탈퇴 확인 작업)
+
+결정:
+
+- Dev AI Product가 문서 허브와 로그인 서버의 제품별 AWS 운영을 직접 담당하도록 단계적으로 옮긴다.
+  - 1단계: 배포와 되돌리기를 Dev AI Product가 직접 한다.
+  - 2단계: 전용 Terraform의 계획(plan)과 적용(apply) 책임을 Dev AI Product가 맡는다.
+- 활성화와 매번의 적용은 기존 Owner 승인을 그대로 유지한다.
+- Platform에 남는 책임: 공통 IAM 상한, 네트워크, 공유 API 경로, OAuth·MCP 공유 Terraform, 공통 모듈·CI/CD, 계정 전체 비용과 운영 안전성.
+
+관계:
+
+- 이전 기록 "DEC-번호 미정(RPL-566)" 항목(2026-12-21, 세션별 책임)은 AWS·Terraform·CI/CD를 Ranikun Main(Platform)에 둔다. 이 결정은 그중 문서 허브와 로그인 서버의 제품별 AWS 운영 책임만 Dev AI Product로 옮긴다. 나머지 Platform 책임은 그대로다.
+
+하지 않는 것:
+
+- 공유 State 이동을 하지 않는다.
+- Owner 승인 절차를 완화하지 않는다.
+- DEV 전체 관리자 SSO를 영구적인 권한 분리로 보지 않는다.
+
+상태: 결정됨. 구현, 권한 변경, AWS 적용은 이 결정의 범위가 아니며 각각 별도 승인을 받는다.
+출처: 2026-12-29 Owner 결정. Jira: RPL-647 (코멘트 13272), 관련 RPL-633.
