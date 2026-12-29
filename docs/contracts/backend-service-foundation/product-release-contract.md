@@ -92,7 +92,8 @@ related_decisions:
 
 - 새 정책 버전과 시행일을 미리 배포하고, 시행일에 실행 중인 서버가 판정한다. 판정 기준은 서버의 정책 버전이다. 화면 날짜만으로 동의를 유효하게 하지 않는다.
 - 화면과 서버의 정책 버전이 다르면 [DEC-227](../../decisions/decision-log.md)에 따라 가입을 만들지 않는다.
-- 시행일 뒤에 되돌리는 버전은 현재 시행 중인 정책 버전을 담고 있어야 한다. 담고 있지 않으면 자동으로 되돌리지 않고 사람이 확인한다.
+- 시행일 뒤에 되돌리는 버전의 판정과 자동 복구 조건은 10.6 규칙에 둔다. 이 절은 그 규칙을 가리키기만 한다.
+- 이 규칙은 목표다. 지금 DEC-227의 전환은 설정 값을 바꾸는 방식이다(서버 배포 뒤 설정 1.0 유지, 값을 보내는 화면 배포, 시행일에 설정을 1.1로 변경).
 - 법률상 고지 기간과 동의 의무는 바꾸지 않는다. 정책 시행과 배포를 분리할 수 없으면 이유를 해당 기능의 설계 기록이나 PR에 적는다.
 
 ## 3. 상태 이름 (8개)
@@ -226,7 +227,7 @@ GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neut
 
 - main 병합 → Workers Builds `devai`가 Worker 버전을 등록한다. 운영 주소는 바뀌지 않는다(직접 확인).
 - Owner가 승인한 Version을 수동으로 승격한다(직접 확인).
-- 공개 스위치(켜기·끄기 값)는 8개다(oh-my-ai-fe `origin/main` be4dacb, 2026-12-29 확인): 로그인(`VITE_LOGIN_ENABLED`), 가입(`VITE_DEVAI_SIGNUP_OPEN`), 이메일 가입(`VITE_DEVAI_EMAIL_SIGNUP_ENABLED`), Google 로그인(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`), Google 버튼(`VITE_DEVAI_GOOGLE_BUTTON_ENABLED`), 연결 해제(`VITE_DEVAI_DISCONNECT_ENABLED`), 비밀번호 재설정(`VITE_DEVAI_PASSWORD_RESET_ENABLED`), 문서 허브(`VITE_DEVAI_DOCUMENT_HUB_ENABLED`). 이메일 가입 스위치는 타입 선언 `src/vite-env.d.ts`에 없어 선언 파일만으로는 셀 수 없다. 실제로 읽는 곳은 `src/constants/email-signup-open.ts`(9행)이고, `scripts/deploy-build.mjs`(36행)의 선택 스위치 목록에 있다. 문서 허브 API(`VITE_DEVAI_DOCUMENT_HUB_API`)는 주소 값이라 스위치가 아니다. 주소 변수 3개와 경로 변수도 스위치가 아니다. 문서 허브 2개는 꺼짐을 유지한다(화면 담당 보고). 스위치 값은 빌드마다 굳는다. **현재 공개 값은 UNKNOWN이다.**
+- 공개 스위치(켜기·끄기 값)는 9개다(oh-my-ai-fe `origin/main` be4dacb, 2026-12-29 확인. src와 scripts의 VITE_ 값을 전부 대조해 'true'/'false'로 읽는 것만 셌다): 로그인(`VITE_LOGIN_ENABLED`), 가입(`VITE_DEVAI_SIGNUP_OPEN`), 이메일 가입(`VITE_DEVAI_EMAIL_SIGNUP_ENABLED`), Google 로그인(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`), Google 버튼(`VITE_DEVAI_GOOGLE_BUTTON_ENABLED`), 연결 해제(`VITE_DEVAI_DISCONNECT_ENABLED`), 비밀번호 재설정(`VITE_DEVAI_PASSWORD_RESET_ENABLED`), 문서 허브(`VITE_DEVAI_DOCUMENT_HUB_ENABLED`). 이메일 가입 스위치는 타입 선언 `src/vite-env.d.ts`에 없어 선언 파일만으로는 셀 수 없다. 실제로 읽는 곳은 `src/constants/email-signup-open.ts`(9행)이고, `scripts/deploy-build.mjs`(36행)의 선택 스위치 목록에 있다. 문서 허브 API(`VITE_DEVAI_DOCUMENT_HUB_API`)도 스위치다. `src/pages/document-hub/entry.tsx`(23행)가 `=== 'true'`로 읽고 `scripts/document-hub-gate.ts`가 검사한다. 주소 변수 3개와 경로 변수는 주소·경로 값이라 스위치가 아니다. 문서 허브 2개는 꺼짐을 유지한다(화면 담당 보고). 스위치 값은 빌드마다 굳는다. **현재 공개 값은 UNKNOWN이다.**
 - 민감정보 검사(`verify:leakage`)는 PR과 main push에만 돈다(직접 확인: `pr-verify.yml`). dev push에는 없다. 배포 전 검사는 수동 절차다.
 - 브라우저 E2E(`test:e2e`)는 스크립트만 있고 `pr-verify.yml`에 없다(직접 확인).
 - 배포 명령은 등록만 한다(직접 확인: 문서 §6). 등록 직후 공개 주소는 이전 버전을 보인다(화면 담당 보고).
@@ -249,7 +250,7 @@ GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neut
 
 ### 10.4 B2 전 필수 장치
 
-- **공개 스위치 기대값 파일**: 2.1에 따라 남긴 스위치만 저장소의 기대값 파일에 둔다(비밀이 아닌 값). 기본 기능의 목적 없는 스위치는 관리 대상이 아니라 없앨 대상이다(장애·보안용 차단은 2.1 (나)에 따라 남을 수 있다). 공개·중단은 Version 승격과 되돌리기로 한다. 남은 스위치는 빌드에 실제 주입된 값과 비교하고, 다르면 실패로 끝낸다(fail closed). 남은 스위치가 0개여도 0개임을 확인한 기록을 남겨, 검사를 생략한 것으로 읽히지 않게 한다. 이 파일이 없으면 자동 배포를 켜지 않는다. 공개 상태나 보안에 영향을 주는 값 변경은 Owner 승인 PR로 한다. 이미 승인된 공개 결정과 같은 범위의 스위치는 스위치마다 다시 묻지 않는다. 공개 상태를 바꾸지 않는 스위치 제거는 일반 검수로 한다. 실제 공개·배포 승인 경계는 그대로다. 전환 순서: 스위치를 제거하기 전까지는 지금의 값 대조를 유지한다. 제거는 Product 담당(RPL-673)이 하며 이 문서는 구현하지 않는다.
+- **공개 스위치 기대값 파일**: 2.1에 따라 남긴 스위치만 저장소의 기대값 파일에 둔다(비밀이 아닌 값). 아직 제거하지 않은 스위치도 제거 전까지 이 파일에 담는다. 기본 기능의 목적 없는 스위치는 관리 대상이 아니라 없앨 대상이다(장애·보안용 차단은 2.1 (나)에 따라 남을 수 있다). 공개·중단은 Version 승격과 되돌리기로 한다. 남은 스위치는 빌드에 실제 주입된 값과 비교하고, 다르면 실패로 끝낸다(fail closed). 남은 스위치가 0개여도 0개임을 확인한 기록을 남겨, 검사를 생략한 것으로 읽히지 않게 한다. 이 파일이 없으면 자동 배포를 켜지 않는다. 공개 상태나 보안에 영향을 주는 값 변경은 Owner 승인 PR로 한다. 이미 승인된 공개 결정과 같은 범위의 스위치는 스위치마다 다시 묻지 않는다. 이 판정은 원래 승인의 조건이 모두 충족됐다는 근거와 결정 번호를 PR에 적을 때만 인정한다. 제거 전후의 공개 값이 같다고 기록으로 확인되지 않거나, 장애·보안용 차단을 없애는 경우는 Owner 확인이다. 공개 상태를 바꾸지 않는 스위치 제거는 일반 검수로 한다. 실제 공개·배포 승인 경계는 그대로다. 전환 순서: 스위치를 제거하기 전까지는 지금의 값 대조를 유지한다. 제거는 Product 담당(RPL-673)이 하며 이 문서는 구현하지 않는다.
 - **현재 값 기록**: 전환 전에 현재 공개 값을 확인해 기록한다. 확인하지 못하면 전환하지 않는다.
 - **Version마다 빌드 값 기록**: 각 Version에 들어간 스위치 값을 등록 때 기록한다. 전환 뒤에 없앤 스위치는 그 Version에 "없음"으로 기록한다. 되돌리기 판정(10.6 규칙 3)에 이 기록을 쓴다. 자동 복구는 이 기록으로 대상 값을 확인한다(10.6).
 - **민감정보 검사를 배포 경로에 넣기**: 검출 0건은 통과, 1건 이상은 실패, 검사 도구 실행 오류도 실패다. 종료 코드 방향을 확인하지 않고 넣으면 판정이 뒤집힌다(FE 문서 §7.2의 `grep -v`). 비밀번호 검사의 자동 대체는 UNKNOWN이다. 대체가 없으면 사람이 확인하는 단계를 남긴다.
@@ -295,6 +296,7 @@ GitHub Actions 결론 값은 `success`, `failure`, `cancelled`, `skipped`, `neut
 5. 웹만 되돌리면 새 Claude 연결이 거부될 수 있다. 이 경우에도 자동 복구하지 않는다.
 6. DB 변경이 포함된 배포는 자동 복구하지 않는다(7절).
 7. 한계: 대조와 복구 사이에 외부 변경이 끼는 틈은 이 규칙으로 막지 못한다. 이 틈은 알려진 한계로 적는다.
+8. 정책 시행 뒤 되돌리는 버전은 현재 시행 중인 정책 버전을 담고 있어야 한다. 담고 있지 않으면 자동으로 되돌리지 않고 "실패: 사람 확인 필요"로 끝낸다(2.1 정책 시행).
 
 ### 10.7 로그인·회원·공개 MCP Lambda 자동 배포 요구 조건
 
