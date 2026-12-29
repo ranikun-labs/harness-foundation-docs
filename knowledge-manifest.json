@@ -503,6 +503,16 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "spec.mcp-preview-feature-access-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/backend-service-foundation/mcp-preview-feature-access-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "spec.memory-contract",
       "type": "spec",
       "status": "draft",
