@@ -11822,11 +11822,10 @@ Owner 원문(인용):
 - 근거와 세부: [document-hub-contract.md](../contracts/backend-service-foundation/document-hub-contract.md) §10.2, §12.2 9번, DH-8.
 - 구현 상태: 자동 삭제 구현 전, 배포 전. 계약 상태는 발효 전(Proposed)이다.
 ## DEC-233 — 2026-12-29 제품 배포 계약에 설계 원칙 6개를 넣고, 공개 스위치는 목적과 제거 조건이 있는 것만 남기는 방향을 승인한다 (RPL-459)
-- 결정: 원칙과 책임 구분은 [제품 배포 계약](../contracts/backend-service-foundation/product-release-contract.md) 2.1절이 정한다. 한 줄 요약: 기본 기능에는 스위치를 두지 않고, 출시용 임시 제어와 장애용 차단만 목적·책임·제거 조건(장애용은 책임자)과 함께 허용한다. 10.4 기대값 파일은 남은 스위치만 담는다.
+- 결정: 원칙과 책임 구분은 [제품 배포 계약](../contracts/backend-service-foundation/product-release-contract.md) 2.1절이 정한다. 한 줄 요약: 목적 없는 스위치는 두지 않는다. 출시용 임시 제어는 목적·책임·제거 조건과 함께, 장애·보안용 차단(Kill Switch)은 목적·책임자와 함께 둘 수 있다(기본 기능에도 가능). 10.4 기대값 파일은 남은 스위치만 담는다.
 - 관계: DEC-016을 보완하며 대체하지 않는다. DEC-016 본문은 고치지 않으며, Capability·Entitlement 정의는 그대로다.
 - 유지: 법률 고지·동의 의무, 인가 판정, DB Migration 승인, 공개·배포 승인 경계.
 - 하지 않은 것: 제품 스위치 제거 구현, 배포, 계약 발효. 스위치 제거는 Product 담당(RPL-673) 작업이다.
 - 번호: DEC-225·DEC-230·DEC-232는 열린 PR 275·280·282가 쓰는 중이라 비워 두고 DEC-233을 쓴다.
 - 근거: Owner 2026-12-29, Jira [RPL-459](https://ranikunlabs.atlassian.net/browse/RPL-459), [RPL-679](https://ranikunlabs.atlassian.net/browse/RPL-679), [RPL-673](https://ranikunlabs.atlassian.net/browse/RPL-673).
 - 상태: 방향 승인. 계약은 발효 전 draft이며 이 병합만으로 발효되지 않는다.
----
