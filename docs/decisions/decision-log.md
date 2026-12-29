@@ -11833,3 +11833,14 @@ Owner 원문(인용):
 - 번호: DEC-225·DEC-230·DEC-232는 열린 PR 275·280·282가 쓰는 중이라 비워 두고 DEC-233을 쓴다.
 - 근거: Owner 2026-12-29, Jira [RPL-459](https://ranikunlabs.atlassian.net/browse/RPL-459), [RPL-679](https://ranikunlabs.atlassian.net/browse/RPL-679), [RPL-673](https://ranikunlabs.atlassian.net/browse/RPL-673).
 - 상태: 방향 승인. 계약은 발효 전 draft이며 이 병합만으로 발효되지 않는다.
+
+## DEC-234 — 2026-12-30 문서 허브를 담을 처리방침 1.2의 제품 방향 네 가지를 수용한다. 법률 검토 완료나 처리방침 발효 승인은 아니다 (RPL-633)
+- 결정(Owner 2026-12-30, 한국 시간):
+  1. 기존 이용자: 변경 내용을 공개하고 허브를 처음 쓸 때 안내하고 확인을 받는다.
+  2. 글 속 다른 사람 정보: 적지 않도록 안내하고 삭제 요청을 처리한다.
+  3. 탈퇴 요청: 본인 확인 뒤 24시간 안에 처리하는 것을 목표로 하고, 넘긴 건수를 매일 확인한다.
+  4. 공개 범위: 웹을 먼저 공개하고, AI 연결은 실제로 켜진 뒤 안내한다.
+- 따로 정할 것: 보관 기간, 다른 사람 정보 처리의 법적 근거, 재동의 필요 여부, 시행일은 법률 검토 결과를 기준으로 판단한다.
+- 유지: 문서 삭제 기한(DEC-231)과 웹 공개 조건(DEC-228)은 바꾸지 않는다.
+- 근거와 세부: [document-hub-contract.md](../contracts/backend-service-foundation/document-hub-contract.md) §12.2 6번, §13 DH-19, §13.1. Jira [RPL-633](https://ranikunlabs.atlassian.net/browse/RPL-633).
+- 상태: 제품 방향 수용. 계약은 발효 전(Proposed)이며 이 기록은 처리방침 게시, 기능 공개, 배포의 승인이 아니다.
