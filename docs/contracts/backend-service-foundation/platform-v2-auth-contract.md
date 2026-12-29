@@ -48,6 +48,7 @@ supersedes: []
 - 변경 이력(2026-12-23, RPL-557, Owner 가 `main` 에 병합할 때 승인·발효): AS 세션 재개와 새 `/authorize` 에서 계정 거부와 조회 실패를 돌려주는 방식을 §3.10 에 적었다. 접근 거부는 바뀌지 않는다.
 - 변경 이력(2026-12-23, RPL-633, Proposed · 발효 전): 부록 P.6 의 Dev AI Access 를 받는 경로 표에 개인 문서 허브를 더했다. 구현 후보이며 기본 꺼짐, 활성화 전이다. `main` 에 병합돼도 이 행은 별도 Owner 승인 전까지 발효하지 않는다. 기존 경로의 확인은 바뀌지 않는다.
 - 변경 이력(2026-12-24, RPL-633, 제안 · 발효 전 · 기본 꺼짐): 개인 문서 허브의 새 권한 두 개와 재동의(부록 T), MCP 리소스 Lambda 의 허브 호출 권한(§17.3), 계정 삭제 연결(부록 N.10)을 제안으로 더했다. 동의 화면의 계정 표시는 DEC-203 의 결정을 반영했다(§10.2). `main` 에 병합돼도 별도 Owner 승인 전까지 발효하지 않는다.
+- 변경 이력(2026-12-29, RPL-605, 제안 · 발효 전 · 기본 꺼짐): 공식 앱 주소 두 개를 `client_id` 로 받는 고정 등록(§4.6)과 G5 행을 더하고, 문서 권한을 켰을 때 ChatGPT 의 상한을 읽기와 만들기로 정한 Owner 결정을 부록 T.2·T.5 에 적었다.
 - **발효 상태(DEC-170·DEC-193).** A1~A23 은 2026-12-18 Owner 가 승인했다(승인 대상 내용 SHA c943f1e7…, PR #120 · 선행 #119). **정식 발효일은 2026-12-23 이다.** [PR #185](https://github.com/ranikun-labs/harness-foundation-docs/pull/185) 이 `2026-12-23T06:36:30Z`(한국 시각 15:36:30)에 `main` 에 병합됐고 Merge SHA 는 `11bcd778709b808923294674f290b4a25a6db2aa` 이다. 그 전까지는 승인된 범위의 DEV 구현·시험 근거로만 썼으며 소급하지 않는다. 이 문서의 `발효(DEC-170, 2026-12-18)`·`발효(DEC-170)` 표기와 A1~A23 의 '발효 전' 표식은 모두 "2026-12-18 Owner 승인, 2026-12-23 정식 발효"로 읽는다. 원문 흔적은 남긴다. 발효 뒤 구현 PR 병합은 계약 병합 뒤 순서로 한다. 블록 안의 [제안]·[미결]·UNKNOWN·Owner 결정 대기 표기는 발효로 확정되지 않는다.
 - **개정 블록 효력 규칙.** `[개정 RPL-446 / DEC-151 예정 · 발효(DEC-170, 2026-12-18)]` 블록은 이 개정 PR 병합과 별도 Owner 발효 승인, 그리고 `main` 병합(DEC-193) 전까지 효력이 없었다(그때까지 기존 문구가 유효했다). 이 조건은 2026-12-23 에 충족됐다. 발효 뒤에는 같은 절의 기존 문구와 충돌하면 개정 블록이 우선하고, 기존 문구는 이력으로 남는다. 개정 블록은 다음 보안 불변식을 MUST NOT 약화한다: `ACTIVE`·`GRANTED` 일 때만 허용(행 없음·미지값·읽기 실패는 거부/503), 두 마커 단조 증가와 `iat`·생성 시각 ≤ 마커 거부, 회수·차단 우선, 동의 세대 결합, refresh 회전·재사용 시 family 폐기(grace 없음), ConsistentRead·fail-closed·캐시 금지, `sub = accountId`, 함수별 최소 권한과 세 권한(`kms:Sign`·Snapshot 데이터 읽기·`ses:SendEmail`) 분리
 - **`main` 병합 때 발효하는 것과 하지 않는 것 (2026-12-23, RPL-557).** 본문 규칙의 읽는 법만 정한다. 아래 구분은 본문에 남은 "발효 전", "승인 대기", "결정 아님", "계약 초안" 표식보다 우선한다. 발효는 배포나 기능 활성화의 승인이 아니다. 본문의 활성화 조건과 별도 Owner Gate 는 그대로다. 이 병합은 `2026-12-23T06:36:30Z` 에 이루어졌다([PR #185](https://github.com/ranikun-labs/harness-foundation-docs/pull/185), `11bcd778709b808923294674f290b4a25a6db2aa`). 아래 "발효한다", "함께 발효한다", 검증 기록을 채운 네 묶음은 그때부터 효력이 있고, "발효하지 않는다"는 그대로 효력이 없다.
@@ -1114,7 +1115,7 @@ UPDATE shared_signup
 
 - `oidc-provider` 는 MUST 정확한 버전으로 고정한다(범위 지정자 `^`·`~` 금지). 고정 버전은 9.16.1 로 일치시킨다(실측 버전, RPL-448 실측 보고 2026-12-09). 고정 전에 spike 항목(refresh 재사용 탐지 등)을 해당 버전으로 재실행해 통과해야 한다. 이전 초안의 9.15.1 후보와 '9.16.1 공개 1일차 보류' 문구는 실측 결과로 대체한다.
 - `rotateRefreshToken: true` 를 MUST 명시한다(confidential client 에서 명시하지 않으면 회전하지 않는다).
-- CIMD(`features.clientIdMetadataDocument`, ack `draft-03`)는 플래그 존재만 확인했고 실제 fetch 는 NOT_RUN 이다. CIMD 사용은 허용 목록과 SSRF 가드를 MUST 갖춘다(V2 통합 설계 §4(3)).
+- CIMD(`features.clientIdMetadataDocument`, ack `draft-03`)는 플래그 존재만 확인했고 실제 fetch 는 NOT_RUN 이다. CIMD 사용은 허용 목록과 SSRF 가드를 MUST 갖춘다(V2 통합 설계 §4(3)). [제안 · 발효 전 · 기본 꺼짐 · RPL-605] 공식 앱 두 개는 아래 "공식 앱의 고정 등록"을 따르며 라이브러리의 CIMD 기능은 꺼 둔다.
 - Node 최소 버전은 UNKNOWN 이다.
 
 **근거:** DEC-105. spike(RPL-448) 조건 1·2. 지적 MINOR(grace 미정의), MINOR(소비 토큰 보존기간 없음), 기존 코드 항목(refresh 평문·재사용 탐지 없음 — 제품 쪽, §15).
@@ -1161,6 +1162,25 @@ UPDATE shared_signup
 **Discovery 광고 (SHOULD).** `scopes_supported` 와 `id_token_signing_alg_values_supported` 에 `openid` 와 ID Token 을 광고하지 않게 설정한다. 광고를 끌 수 없으면 실제 요청은 `invalid_scope` 로 거부돼야 한다(실측 확인). 광고와 거부 중 하나는 MUST 성립한다.
 
 **클라이언트 메타데이터 (MUST).** CIMD 로 등록되는 클라이언트 메타데이터의 scope 는 서버가 검증·제한한다(extraClientMetadata validator 등, `client_schema.js:705-709`). 메타데이터에 `openid` 가 있어도 허용하지 않는다. 실측은 공개 https 가 필요해 NOT_RUN 이며 §12 U-14 에 둔다.
+
+> **공식 앱의 고정 등록 [제안 · 발효 전 · 기본 꺼짐 · RPL-605]**
+>
+> 목표: Claude 와 ChatGPT 의 공식 디렉터리에서 설치한 앱이 자기 공식 주소를 `client_id` 로 보내도 연결할 수 있게 한다. `dev` 나 `main` 에 병합돼도 효력이 없다. 발효와 켜기는 각각 별도 Owner 승인이다. 아래 MUST, MUST NOT 은 발효한 뒤의 의무이며 구현이 지킬 목표다.
+>
+> | 앱 | `client_id`(글자 그대로) | `redirect_uri` |
+> |---|---|---|
+> | Claude | `https://claude.ai/oauth/mcp-oauth-client-metadata` | `https://claude.ai/api/mcp/auth_callback` |
+> | ChatGPT | `https://chatgpt.com/oauth/client.json` | `https://chatgpt.com/connector_platform_oauth_redirect` |
+>
+> - 두 값은 코드에 고정한 공개 클라이언트다(MUST). 서버는 로그인, 토큰, 해제 요청을 처리하면서 메타데이터 문서를 가져오지 않는다(MUST NOT).
+> - `client_id` 는 표의 값과 글자 하나까지 같을 때만 받는다(MUST). 정규화해서 비교하지 않는다(MUST NOT). 표에 없는 주소는 등록되지 않은 클라이언트로 거부한다.
+> - 인증 방식은 `none`, PKCE 는 S256 필수, grant 는 `authorization_code` 와 `refresh_token` 만이다(MUST). 앱마다 자기 `redirect_uri` 하나만 쓴다. 공식 문서에 적힌 다른 grant 는 거부하고, 다른 인증 방식은 인증으로 인정하지 않는다(MUST NOT).
+> - 스위치는 `OAUTH_OFFICIAL_CLIENT_IDS` 다. 정확히 `on` 일 때만 켜진다(MUST). 값이 없거나 다르면 꺼짐이고, 두 주소는 등록되지 않은 클라이언트다.
+> - 켜졌을 때만 서버 메타데이터에 `client_id_metadata_document_supported: true` 를 넣고 `token_endpoint_auth_methods_supported` 를 `none` 하나로 한다(MUST). 꺼지면 메타데이터는 이 제안 전과 같다.
+> - 기존 고정 `clientId`(`devai-claude`, `devai-chatgpt`)는 그대로 쓴다. 같은 앱이라도 `clientId` 가 다르면 동의, Grant, 코드, refresh token 을 함께 쓰지 않는다(MUST NOT).
+> - 배포 전에 공식 문서와 위 표가 맞는지 대조한다(MUST). 확인 항목은 `client_id` 자기 일치, `redirect_uri` 포함, `none` 지원이다. 다르거나 가져오지 못하면 켜지 않는다.
+> - 켜는 순서: Identity 의 고정 표(§10.2 G5)와 동의 화면 → OAuth 서버. 끄는 순서는 반대다. 표에 행이 있어도 OAuth 스위치가 꺼져 있으면 연결이 시작되지 않는다.
+> - 끄면 두 주소의 새 연결, 갱신, 앱별 연결 해제 시작이 거부된다. 이미 나온 access 토큰은 만료(최대 30분)까지 남는다. Grant 는 폐기되지 않으므로 완전히 끊으려면 끄기 전에 해제한다. 계정 단위 차단과 계정 삭제는 스위치와 상관없이 적용된다.
 
 **권한 (MUST).**
 - OAuth Lambda 만 토큰 테이블·grant 테이블에 쓴다.
@@ -1610,7 +1630,7 @@ OAuth Lambda 는 VPC 밖에 있어 Identity 에 닿는 경로가 없다. Gateway
 >
 > - **G5 앱 정보와 실제 scope 결합(MUST, #116 b2안, DEC-156).**
 >   - 원칙: 화면은 권한 상한이 아니라 이번 OAuth 요청의 실제 scope 를 보여 준다. Identity 는 OAuth interaction 을 읽지 않는다(DEC-142 유지). 표시 → 동의 → 확정 → 발급 전체를 아래 결합 체인으로 검증한다. OAuth consume 의 최종 대조만으로 화면 표시가 신뢰된다고 가정하지 않는다.
->   - 고정 표: 키는 `clientId`, 값은 `{name, scopes_cap}`(앱 이름, 허용 scope 상한)이다. 위치는 Identity 코드 상수다. 기존 클라이언트 등록 구조가 있으면 그것을 우선 재사용한다. 새 DB·관리 콘솔은 만들지 않는다. 불변식: 허용 `clientId` ⊆ 표, 발급 scope ⊆ 상한. 표의 실제 값(앱 이름·상한)은 구현 전 Owner 가 확정한다(UNKNOWN). [DEC-177 · 2026-12-19 Owner 결정] `devai-claude` → `{name: "Claude (claude.ai)", scopes_cap: "mcp:read"}`. 실제 claude.ai 호환성은 DEV E2E 확인(UNKNOWN). [제안 · 발효 전 · 기본 꺼짐 · RPL-633] 문서 권한 스위치를 켰을 때만 쓰는 상한은 부록 T.2 다. 지금 상한은 `mcp:read` 그대로다.
+>   - 고정 표: 키는 `clientId`, 값은 `{name, scopes_cap}`(앱 이름, 허용 scope 상한)이다. 위치는 Identity 코드 상수다. 기존 클라이언트 등록 구조가 있으면 그것을 우선 재사용한다. 새 DB·관리 콘솔은 만들지 않는다. 불변식: 허용 `clientId` ⊆ 표, 발급 scope ⊆ 상한. 표의 실제 값(앱 이름·상한)은 구현 전 Owner 가 확정한다(UNKNOWN). [DEC-177 · 2026-12-19 Owner 결정] `devai-claude` → `{name: "Claude (claude.ai)", scopes_cap: "mcp:read"}`. 실제 claude.ai 호환성은 DEV E2E 확인(UNKNOWN). [제안 · 발효 전 · 기본 꺼짐 · RPL-633] 문서 권한 스위치를 켰을 때만 쓰는 상한은 부록 T.2 다. 지금 상한은 `mcp:read` 그대로다. [제안 · 발효 전 · 기본 꺼짐 · RPL-605] 공식 앱 주소 두 개를 `clientId` 로 하는 행을 더한다: `https://claude.ai/oauth/mcp-oauth-client-metadata` → `{name: "Claude (claude.ai)", scopes_cap: "mcp:read"}`, `https://chatgpt.com/oauth/client.json` → `{name: "ChatGPT", scopes_cap: "mcp:read"}`. 문서 권한을 켰을 때의 상한은 부록 T.2 를 따른다. `clientId` 형식 검사는 기존 형식 `[A-Za-z0-9_-]{1,64}` 또는 이 두 주소와의 정확한 일치만 통과시킨다(MUST).
 >   - scope 출처: OAuth `/authorize` 검증 → interaction 저장 → G3 쿼리. interaction 의 저장값이 권위다. `/authorize` 뒤에 바꾸지 않는다.
 >   - 정규화(OAuth 와 Identity 가 같은 함수로 구현, 제안값, 구현 전 Owner 확정): (a) 공백으로 구분한 토큰 문자열. (b) 각 토큰은 1–64자, 허용 문자 `[A-Za-z0-9_.:-]`. (c) 빈 토큰·빈 문자열 거부. (d) 중복 제거. (e) 바이트 오름차순 정렬. (f) 단일 공백으로 잇는다. (g) 토큰 16개 이하, 결과 256바이트 이하. 비정규 입력은 고쳐 받지 않고 거부한다(G3). 같은 집합이면 입력 순서·중복과 무관하게 같은 문자열이 나와야 한다.
 >   - 위변조 방지(결합 체인): (1) 화면 값은 G4 응답 `client.scopes` 이며 같은 값이 토큰 레코드에 저장된다. (2) 확정 요청의 `scope` 는 토큰 레코드 값과 정확히 같아야 하고, 다르면 403 `CSRF_INVALID` 다. (3) 핸드오프 PutItem 에 같은 값을 쓴다. (4) OAuth consume 은 interaction scope 와 정규화 후 정확 일치를 확인한다(§17.2.b). 쿼리가 위조되면 consume 이 거부된다. 따라서 발급 scope 는 사용자가 본 scope 를 넘지 못한다. 잔여 위험은 위조된 화면을 본 사용자가 거부당하는 것뿐이며, 발급 거부로 막힌다.
@@ -2316,14 +2336,14 @@ O-1 은 Owner 결정(2026-12-09)으로 DynamoDB 1회용 Identity Bridge 유지�
 | U-4 | Core 경로의 Redis 장애 동작, Redis 영속성(재시작 시 blacklist 유지 여부) | Finance 경로만 503 fail-closed 로 확인됐다(`JwtGlobalFilter.kt:96-112`). 그 외 경로는 오류 처리가 없고 테스트를 찾지 못했다(§9.8) | 코드·테스트·Redis 설정 확인 |
 | U-5 | Snapshot 토큰 `typ` claim 을 발급 라이브러리가 낼 수 있는가(MCP access 는 Opaque 로 개정돼 대상 아님) | §5.3 | 스테이징 |
 | U-6 | 토큰 발급(Snapshot 서명 포함) 실패 시 refresh 소비 순서(§4.3 7단계) | 소비 후 발급 실패는 클라이언트를 갇히게 한다 | 스테이징 |
-| U-7 | 토큰 엔드포인트 end-to-end, 토큰 발급 전 흐름(Snapshot 서명 포함), CIMD 실제 fetch, Claude·Codex 토큰 응답 제한, Node 최소 버전 | spike 에서 NOT_RUN | 스테이징 |
+| U-7 | 토큰 엔드포인트 end-to-end, 토큰 발급 전 흐름(Snapshot 서명 포함), CIMD 실제 fetch, Claude·Codex 토큰 응답 제한, Node 최소 버전 | spike 에서 NOT_RUN. [제안 · 발효 전 · RPL-605] 공식 앱 두 개는 고정 등록이라 로그인 중 CIMD fetch 가 없다. 실제 앱의 연결 확인은 NOT_RUN | 스테이징 |
 | U-8 | 기존 Aurora `INACTIVE` 의 의미와 대응 값 | §3.3 (O-6) | 코드·데이터 확인 |
 | U-9 | `typ` 를 payload claim 대신 JWT 헤더로 옮기는 안(RFC 8725 명시적 타이핑. MCP access 는 Opaque 라 RFC 9068 `at+jwt` 안은 해당 없음, Snapshot 한정) | 라이브러리가 payload `typ` 를 지원하지 못할 때 대안. 채택하면 §5.3 개정 | 스테이징에서 `oidc-provider` 확인 |
 | U-10 | ECS(Core) → DynamoDB 실제 연결과 최소 IAM | 경로는 존재한다(public 서브넷, `assignPublicIp=ENABLED`, `0.0.0.0/0 → IGW`, 실측 2026-12-09, §10.3). 그러나 경로 존재 ≠ 연결 성공이다(보안 그룹 egress, 자격 증명, 태스크 역할). Core 태스크 역할에 현재 정책이 없다 | **Gate(MUST, 통과 전 실제 인증 활성화 미착수. 기능 OFF 상태의 코드 구현·병합 준비는 허용, DEC-129)**: (1) 허용한 테이블·Action 으로 실제 DynamoDB 연결 성공, (2) 권한 거부 테스트 통과 — 허용하지 않은 테이블·Action(예: 다른 테이블 쓰기, 폐기 마커 테이블 외 접근, Core 가 토큰·grant 테이블에 쓰는 경우)은 거부. 핸드오프 테이블 물리 분리 또는 LeadingKeys 제한(§4.7 권한)이 실제로 적용됐는지 같은 테스트에서 확인한다. 최소 IAM: 테이블·Action 단위(세션 폐기 마커 테이블의 `PENDING` 희소 GSI 에 대한 Core `Query` 권한 포함, §8.5). NAT 추가 없음. Gateway Endpoint 는 개선안(RPL-450) |
 | U-11 | 제품 로그인 세션 모델에 로그인별 안정 `sid` 가 있는가 | **코드 사실: 없다(UNKNOWN 아님).** platform-core 는 계정당 refresh 행 1개이고 로그인 시 같은 행의 토큰만 교체한다(`AuthServiceImpl`, `TokenSessionJpaAdapter` `replaceForAccount` `:33-42`). 세션 삭제는 `deleteByAccountId`(`:60`)로 계정 전체다. 따라서 `sid` 도입은 **제품 세션 모델 변경이며 P4 착수 전제이고 별도 Owner 승인이 필요**하다. 행 ID 를 `sid` 로 재사용하면 MUST NOT 안 된다(재로그인 후에도 같은 값이라 마커가 이후 모든 로그인의 Snapshot 을 7일 + O-2 막는 함정) | 방향은 Owner 가 동의했다(§5.3). 최소 설계(단일 세션 모델 유지)로 구현 PR 이 제안하고 P4 착수 전 별도 Owner 승인을 받는다(§13.4 G-3) |
 | U-12 | Opaque access 토큰을 `oidc-provider` 가 원문 대신 해시 키로 저장·조회할 수 있는가 | §4.7 은 어댑터 키를 SHA-256(원문)으로 MUST 정한다. 라이브러리가 원문을 키로 넘기면 어댑터에서 해시로 바꿀 수 있는지 확인이 필요하다. 불가하면 MCP 토큰 발급 경로 구현 방식을 Owner 와 재검토한다. jti 원문 제거 검사를 포함한다(§4.7) | 스테이징(NOT_RUN) |
 | U-13 | 서버 정책 `issueRefreshToken` 으로 MCP 클라이언트에 refresh 를 실제 발급하는지(§4.7 refresh 발급 정책). DynamoDB `TransactWriteItems` 조건부 쓰기 자체도 포함 | prompt=consent 없는 요청에서 offline_access 가 제거되므로 정책 경로가 실제로 RT 를 내는지 확인이 필요하다. 동의 없는 grant 에서 refresh 가 발급되지 않는지(§4.7 (4)) 포함. 회전·재사용 탐지는 교차 인스턴스 실측(조건부 consume 흉내) PASS 만 근거다 | 스테이징(NOT_RUN). 실측 전 MCP refresh 경로를 켜지 않는다 |
-| U-14 | CIMD 클라이언트 메타데이터의 scope 제한(`openid` 차단) | CIMD 실제 fetch 는 공개 https 가 필요해 로컬에서 불가하다 | 공개 https 스테이징에서 실측(NOT_RUN) |
+| U-14 | CIMD 클라이언트 메타데이터의 scope 제한(`openid` 차단) | CIMD 실제 fetch 는 공개 https 가 필요해 로컬에서 불가하다. [제안 · 발효 전 · RPL-605] 공식 앱 두 개는 서버가 고정한 scope 만 쓰고 문서의 scope 를 읽지 않는다 | 공개 https 스테이징에서 실측(NOT_RUN). 고정 등록만 쓰는 동안은 해당 없음 |
 
 ---
 
@@ -5122,15 +5142,15 @@ Snapshot 조건의 이동은 V0.1 의 보장을 줄이지 않는다. 보호할 �
   - OAuth 서버만 끄면 새 발급은 막히지만, 이미 나온 access 토큰의 문서 접근은 최대 30분 남는다
 - 권한 상한(§10.2 G5 의 `scopes_cap`)은 스위치를 따른다.
 
-| 스위치 | `devai-claude` 의 상한 |
+| 스위치 | Claude 와 ChatGPT 의 상한(`devai-claude`, `devai-chatgpt`, §4.6 의 공식 주소 두 개) |
 |---|---|
-| 꺼짐(기본) | `mcp:read`(DEC-177 그대로) |
+| 꺼짐(기본) | `mcp:read`(`devai-claude` 는 DEC-177 그대로) |
 | 켜짐 | `documents:create documents:read mcp:read` |
 
 - 켜짐의 상한은 DEC-177 의 값을 바꾸는 제안이라 별도 Owner 승인이 필요하다.
 - 앱마다 클라이언트 메타데이터 검증, `/authorize` 검증, Identity 의 고정 표는 같은 상한을 쓴다(MUST).
-- 광고(`scopes_supported`)는 공개 정보라 앱을 구분하지 못한다. 꺼져 있으면 문서 권한을 광고하지 않는다(MUST). 켜면 모든 앱에 같은 목록이 보이므로, 상한이 다른 앱이 둘 이상이면 광고와 앱별 상한이 같을 수 없다. 상한이 `mcp:read` 인 앱이 광고를 보고 문서 권한을 요청하면 거부된다.
-- **ChatGPT 의 상한과 광고 방식은 Owner 미정이다.** 실제 앱으로 시험한 뒤 정한다. 정하기 전에는 스위치를 켜지 않는다(MUST NOT). 구현 후보는 ChatGPT 의 상한을 `mcp:read` 로 둔다.
+- 광고(`scopes_supported`)는 공개 정보라 앱을 구분하지 못한다. 꺼져 있으면 문서 권한을 광고하지 않는다(MUST). 켜면 모든 앱에 같은 목록이 보이므로, 상한이 다른 앱이 둘 이상이면 광고와 앱별 상한이 같을 수 없다. 상한이 `mcp:read` 인 앱이 광고를 보고 문서 권한을 요청하면 거부된다. 지금 등록된 앱은 상한이 모두 같아 이 어긋남이 없다.
+- **ChatGPT 의 상한은 Claude 와 같다(Owner 결정 2026-12-29, RPL-605).** 읽기와 만들기만 주고 고치기와 지우기는 주지 않는다. 광고도 같은 목록을 쓴다. 이 결정은 발효나 스위치를 켜는 승인이 아니다. 켜기 전에 실제 ChatGPT 앱으로 시험한다(MUST, NOT_RUN).
 - 상한을 넘는 요청은 지금처럼 거부한다. 문서 권한만 빼고 조용히 발급하지 않는다(MUST NOT).
 
 ### T.3 동의
@@ -5161,7 +5181,7 @@ Snapshot 조건의 이동은 V0.1 의 보장을 줄이지 않는다. 보호할 �
 ### T.5 정해지지 않은 것
 
 - 켜짐의 상한 값(T.2)과 새 권한의 공개: Owner 승인 대기(문서 허브 계약 DH-4)
-- ChatGPT 의 상한과 광고 방식(T.2): Owner 미정
+- 실제 ChatGPT 가 문서 권한을 요청하는 방식: UNKNOWN. 상한은 T.2 에서 정했다
 - 스위치를 다시 켰을 때의 처리: **제안, Owner 확정 대기.** 기준 시각 뒤의 동의만 문서 권한으로 인정한다. 되살리면 이용자가 모르는 사이 문서 접근이 다시 열리기 때문이다
   - 기준 시각은 설정 `OAUTH_DOCUMENT_SCOPES_SINCE`(epoch 초)이며 OAuth 서버와 MCP 서버에 같은 값을 준다(MUST). 값이 없거나, 형식이 틀리거나, 아직 오지 않은 시각이면 스위치가 꺼진 것으로 본다. 기준 시각과 같은 초의 동의는 인정하지 않는다
   - 껐다가 켤 때마다 그때의 시각을 새로 쓴다. 그러면 그 앞에 동의한 연결은 모두 다시 동의해야 문서 도구를 쓸 수 있다. 켜져 있는 동안 기준 시각을 더 이른 시각으로 바꾸지 않는다(MUST NOT)
