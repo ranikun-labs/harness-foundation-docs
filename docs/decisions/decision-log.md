@@ -11724,25 +11724,31 @@ superseded_by: []
 **Status:** accepted (Owner 결정 2026-12-29). 결정됨. 구현·적용은 아직 아님.
 **Owner / scope:** 제품별 AWS 운영 책임(문서 허브, 로그인 서버)
 **Decision date:** 2026-12-29
-**Approval source:** Owner 결정, RPL-647 Jira 코멘트 13272(원문). 기록자는 Platform Main 세션이다.
+**Approval source:** Owner 결정, RPL-647 코멘트 13272와 그 다음 원문 코멘트. 기록자는 Platform Main 세션이다.
 Jira: RPL-647 (제품별 AWS 운영 책임), 관련 RPL-633 (문서 허브 AWS 준비)
 
 결정:
 
 - Dev AI Product가 문서 허브와 로그인 서버의 제품별 AWS 운영을 직접 담당하도록 단계적으로 옮긴다.
   - 1단계: 배포와 되돌리기를 Dev AI Product가 직접 한다.
-  - 2단계: 전용 Terraform의 계획(plan)과 적용(apply) 책임을 Dev AI Product가 맡는다.
+  - 2단계: 전용 Terraform의 계획(plan)과 적용(apply) 책임을 Dev AI Product가 맡는다. 아래를 모두 갖추고 검증한 뒤에만 옮긴다. 그 전에는 지금 담당이 유지된다.
+    - 전용 State와 리소스 경계 확인
+    - 제품별 최소 권한
+    - 공통 인프라와 충돌하지 않는 적용·되돌리기 계약
 - 활성화와 매번의 적용은 기존 Owner 승인을 그대로 유지한다.
 - Platform에 남는 책임: 공통 IAM 상한, 네트워크, 공유 API 경로, OAuth·MCP 공유 Terraform, 공통 모듈·CI/CD, 계정 전체 비용과 운영 안전성.
+- 현재 위치(기록자 설명, Owner 원문 아님): 로그인 서버 경로는 로그인 서버 전용 Terraform에, API 자체와 문서 허브 경로는 Platform Terraform에 있다. State는 옮기지 않는다.
 
 관계:
 
 - 이전 기록 "DEC-번호 미정(RPL-566)" 항목(2026-12-21, 세션별 책임)은 AWS·Terraform·CI/CD를 Ranikun Main(Platform)에 둔다. 이 결정은 그중 문서 허브와 로그인 서버의 제품별 AWS 운영 책임만 Dev AI Product로 옮긴다. 나머지 Platform 책임은 그대로다.
+- 이 기록에서 Platform은 그 공통 인프라 책임을 뜻한다.
+- DEC-085(IAM·OIDC·GitHub 설정은 운영 세션이 변경)는 그대로다. 제품 전용 Terraform에 든 실행 역할 정책을 누가 바꿀지는 2단계 준비에서 정하고 Owner 승인을 받는다. 그 전에는 운영 세션이 맡는다.
 
 하지 않는 것:
 
-- 공유 State 이동을 하지 않는다.
-- Owner 승인 절차를 완화하지 않는다.
+- 운영 중인 공유 Terraform State를 이번 작업에서 이동하지 않는다.
+- 기존 Owner Gate를 완화하지 않는다.
 - DEV 전체 관리자 SSO를 영구적인 권한 분리로 보지 않는다.
 
 상태: 결정됨. 구현, 권한 변경, AWS 적용은 이 결정의 범위가 아니며 각각 별도 승인을 받는다.
