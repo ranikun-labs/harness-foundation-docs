@@ -423,6 +423,16 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "spec.ai-knowledge-document-placement",
+      "type": "spec",
+      "status": "accepted",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/architecture/backend-service-foundation/ai-knowledge-document-placement.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "spec.configuration-and-secret-management-contract",
       "type": "spec",
       "status": "draft",
