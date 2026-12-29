@@ -423,6 +423,16 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "spec.admin-preview-access-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/backend-service-foundation/admin-preview-access-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "spec.ai-knowledge-document-placement",
       "type": "spec",
       "status": "accepted",
