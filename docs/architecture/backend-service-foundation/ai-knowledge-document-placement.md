@@ -1,14 +1,14 @@
 ---
 id: spec.ai-knowledge-document-placement
 type: spec
-title: 문서 배치 기준 — intent·spec·plan과 AI 지식 문서의 역할·저장 위치·읽기 원칙
+title: 문서 배치 기준 — 의도·설계·작업 계획(intent·spec·plan)과 AI 지식 문서의 역할·저장 위치·읽기 원칙 (§13.1~13.4)
 status: accepted
 owner: architecture
 related_decisions:
   - DEC-219
 ---
 
-# 문서 배치 기준 — intent·spec·plan과 AI 지식 문서의 역할·저장 위치·읽기 원칙 (Documentation Placement)
+# 문서 배치 기준 — 의도·설계·작업 계획(intent·spec·plan)과 AI 지식 문서의 역할·저장 위치·읽기 원칙 (§13.1~13.4) (Documentation Placement)
 
 ## 이 문서의 범위와 발효
 

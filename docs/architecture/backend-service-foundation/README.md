@@ -55,7 +55,8 @@ docs/architecture/backend-service-foundation/
 ├── database-ownership-and-reference-policy.md
 ├── service-communication-policy.md
 ├── distributed-consistency-policy.md
-└── documentation-ownership-and-placement.md
+├── documentation-ownership-and-placement.md
+└── ai-knowledge-document-placement.md
 ```
 
 ---
