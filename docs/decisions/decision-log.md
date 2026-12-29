@@ -6270,6 +6270,64 @@ Jira: https://ranikunlabs.atlassian.net/browse/RPL-208
 
 ---
 
+## DEC-179 — 문서 저장소 5곳은 docs/* → dev → main 흐름으로 통일하고 main을 발효 정본으로 둔다 (RPL-499)
+
+**Status:** accepted (Owner 2026-12-22 결정). DEC-148의 흐름을 4개 저장소로 넓히고, DEC-087의 "dev 없는 docs 저장소" 적용을 이 5곳에 한해 부분 대체한다. 보호 규칙 적용 완료가 아니다.
+**Owner / scope:** governance / 문서 저장소 5곳(harness-foundation-docs, shared-ai-architecture, finance-harness-docs, finance-harness-architecture, carelog-architecture)의 브랜치 흐름과 병합 주체
+**Decision date:** 2026-12-22
+**Approval source:** Owner 원문 2026-12-22(Knowledge Main 대화): "문서 저장소 5곳을 docs/* → dev → main 흐름으로 통일한다.", "기존 RPL-499와 DEC-148 충돌을 해소하고 발효된 Governance에 맞춰 정본을 정리한다.", "dev 병합은 기존 검수 조건 충족 시 AI가 처리한다. 보호 경로 및 main 승격의 Owner Gate는 유지한다.", "브랜치 보호 설정 변경은 운영 Main에 별도 요청한다." 기록: [Jira RPL-499](https://ranikunlabs.atlassian.net/browse/RPL-499)
+**Document review:** 1차 독립 검수(rv-hfd144-r1, HEAD 309661f2c2869eece03fb013209ea246b4838a8d) MERGE_READY, MINOR 4건. MINOR 4건을 보정한 뒤 같은 PR의 새 HEAD에서 Delta 검수로 확인한다.
+
+결정:
+- 작업 브랜치(기존 `<type>/RPL-<n>-<slug>` 규칙, 문서 작업은 보통 `docs/`)는 `dev`로 PR을 보낸다. DEC-178처럼 별도 승인된 에픽 브랜치는 그 결정을 따른다.
+- `dev`는 통합 브랜치, `main`은 발효 정본이다. 기본 브랜치는 `main`을 유지한다.
+- `dev` 병합은 발효가 아니다. 발효 여부는 `main` 병합으로 판단한다.
+- 이 흐름은 DEC-148(harness-foundation-docs)의 확장이다. 나머지 4곳도 같은 흐름을 쓴다.
+
+병합 방식:
+- 작업 브랜치 → `dev`: rebase merge. `merge_method=rebase`와 `sha=<검수 고정 HEAD 전체 SHA>`를 함께 넘긴다.
+- `dev` → `main` 승격: merge commit(`merge_method=merge`). Owner 확인을 받은 PR로만 진행한다.
+- `main` → `dev` 동기화: 순수 동기화 PR만 merge commit을 쓴다. 그 밖의 PR은 rebase merge다.
+
+병합 주체:
+- `dev` 병합은 필수 체크 성공과 저장소 규칙 충족이 맞으면 AI가 처리한다. DEC-080 보고만 하는 병합 조건을 그대로 따른다.
+- `review.mode=required`인 저장소는 같은 HEAD의 MERGE_READY 검수 기록도 필요하다. 검수 모드 기본값은 ADVISORY이며, 근거는 "DEC 번호 미정(RPL-401) — 2026-12-21 독립 검수를 ADVISORY 기본·REQUIRED 선택으로 바꾸고 검수 증명 체계를 제거한다"이다.
+- Owner 확인 대상은 DEC-080의 Owner 확인 대상과 oh-my-ai `isOwnerConfirmPath` 보호 경로 전체, `main` 승격이다.
+
+기존 PR과 병합 이력:
+- 이행 방침(Owner 원문 아님): 이미 `main`을 향해 열린 PR은 닫지 않는다. 담당 세션이 base만 `dev`로 바꾼다. 충돌하면 dev 위로 갱신하고 새 HEAD로 다시 검수한다.
+- 이미 `main`에 병합된 변경은 되돌리지 않는다.
+
+보호 규칙 상태:
+- 5곳 모두 `dev`에 적용된 보호 규칙이 없다(2026-12-22 API 확인).
+- 보호 규칙 추가·변경은 운영 세션(platform-infra Terraform, DEC-085)에 별도 요청한다. 이 기록은 규칙 적용 완료를 주장하지 않는다.
+
+대체 관계:
+- RPL-499 코멘트 11944(2026-12-21, 문서·Foundation·아키텍처 저장소 main 단일 흐름)의 문서 저장소 부분을 대체한다.
+- DEC-087의 "dev 없는 docs 저장소는 main이 dev 역할" 중 이 5곳 적용 부분을 부분 대체한다. DEC-087의 보고만 하는 병합 조건은 유효하다.
+- DEC-148은 유효하다. 흐름을 나머지 4곳에 확장하며 본문은 고치지 않는다.
+- 이전 DEC 본문, 발효된 governance 문서, 승인된 ADR 본문은 고치지 않는다.
+
+constraints:
+- 전달(세션 간 relay)로는 병합 승인을 만들 수 없다(RPL-296).
+- 보호 규칙 약화와 필수 체크 변경은 Owner 확인 대상이다.
+
+consequences:
+- `dev` 병합이 AI 처리되므로 필수 체크와, required 저장소의 같은 HEAD 검수 기록의 정확성에 의존한다.
+- advisory에서는 검수 기록이 강제되지 않으므로 보호 규칙을 추가하기 전까지 이 공백이 남는다.
+
+partial_supersedes:
+  - DEC-087
+supersedes: []
+superseded_by: []
+affected_docs:
+  - harness-foundation-docs `docs/decisions/decision-log.md` (DEC-179 자체, DEC-087 partial_superseded_by 표기)
+  - shared-ai-architecture, finance-harness-docs, finance-harness-architecture, carelog-architecture (후속 적용 대상, 이 결정으로 변경하지 않음)
+
+Jira: https://ranikunlabs.atlassian.net/browse/RPL-499
+
+---
+
 ## DEC-195 — Jira 버그 생성을 건별 예외 승인 없는 정식 경로로 지원하는 계약 방향을 수락한다 (RPL-225)
 
 **Status:** accepted_with_constraints (방향 수락 2026-12-23, 발효 2026-12-23T15:36:51+09:00)
@@ -6353,6 +6411,41 @@ constraints: 이 발효 기록이 `main`에 병합되기 전에는 발효하지 
 affected_docs: [docs/decisions/decision-log.md, docs/governance/portfolio-work-management-governance.md]
 supersedes: []
 superseded_by: []
+
+---
+
+## DEC-199 — 2026-12-23 공통 알림 설계(ADR-0027) Owner 결정 2·3·5·11·12를 승인한다 (RPL-578)
+
+- 승인: 일반 이메일·Web Push 결과 불명 건은 자동 재발송하지 않는다(결정 2). Inbox 보존 90일(결정 3). 일정 사실과 변경·취소의 정본은 Carelog가 소유하고 Notification은 발송 예약과 전달을 담당한다(결정 5). 알림 전용 발송 주소와 반송·불만 증가 시 자동 중단을 적용한다(결정 11). 이메일 주소는 저장하지 않고 이메일 채널에서만 발송 직전 Identity 서비스 인증 조회 응답으로 추가 수신하며, 계정 상태는 모든 채널에서 발송 직전 계정 단위 조회로 확인한다(결정 12). 필수 보안 알림과 인증 메일은 기존 계약을 유지한다(승인 원문). 이 경로에 넣지 않는다는 것은 설계 해석이며, 기존 발송 경로의 코드 존재는 UNKNOWN이다.
+- 미승인 범위: 자동 중단 기준 수치는 제안값이다. 계정 단위 평판 위험 수용은 미결(O-14). ADR-0023 §8 예외는 Owner 확인 대기다. [후속: DEC-208로 승인]
+- 출처: 2026-12-23 Owner가 Platform Main 세션에 직접 지시(공개 링크 없는 대화 기록). 근거: ADR-0027, 상세 설계 `docs/architecture/backend-service-foundation/shared-notification-detailed-design.md`. Jira: RPL-578.
+
+---
+
+## DEC-208 — 2026-12-24 Shared Notification 한정으로 ADR-0023 §8의 JPA·별도 Worker 의무 예외를 승인한다 (RPL-577)
+
+- 승인 원문 1(2026-12-24 Owner, Platform Main 대화): "ADR-0023 §8의 JPA 및 별도 Worker 의무에 대한 Shared Notification 한정 예외를 승인한다. RPL-599 저장소 중립적 Outbox 계약을 유지한다."
+- 승인 원문 2(2026-12-24 Owner, Platform Main 대화): "ADR-0027 최종 변경 범위를 확인하고 발효 절차를 준비한다. 발효 조건을 충족한 뒤 RPL-579·580 구현을 시작한다. 독립적으로 준비할 수 있는 후속 알림 작업은 병렬 진행한다."
+- 범위: 예외는 ADR-0027이 main에서 발효한 때부터 적용한다. 대상은 알림 Consumer·Dispatch·예약 발화·알림용 DynamoDB Relay다. 제품의 일반 내부 Job은 제외한다. 전환기 Aurora Relay 포함 여부는 원문에 없어 미확정이며 포함으로 읽지 않는다. ADR-0023 §8의 일반 규칙은 그대로다. 일반화는 별도 Owner Gate다(ADR-0030 §10 결정 10).
+- 'RPL-599 계약 유지'는 ADR-0030 발효가 아니다. ADR-0030은 계속 proposed다.
+- 미승인 범위: ADR-0027 발효(발효 조건 미충족 항목이 남아 있다), 계정 단위 SES 평판 위험 수용(O-14), 독립 검수 기록은 이 항목으로 승인되지 않는다.
+- 출처: 2026-12-24 Owner가 Platform Main 대화에서 직접 지시(공개 링크 없는 대화 기록). 근거: ADR-0027 §4.4, ADR-0023 §8 상호 참조. Jira: RPL-577.
+- 보완(RPL-577 준비, 2026-12-24): 위 범위 중 보조 Lambda(SES 결과 수신, Outbox 측정, 만료된 sending 보정)의 대상 여부는 미확정이다(Owner 결정 C-2). 그때까지 예외 대상으로 읽지 않는다. 전환기 Aurora Relay 포함 여부도 원문에 없어 미확정이다.
+
+---
+
+## DEC-212 — 2026-12-26 Notification 설계 3건(N1·N2·N3)을 승인하고 발효 전 조건을 정리한다 (RPL-578·599)
+
+- 승인 원문(2026-12-26 Owner): DEC-211과 같다. "전부 허가하니까 나한테 뭍지마 오너결정임".
+- 해석: 추천안 A 8건 승인으로 해석했다(추천안 A로 해석). 이 DEC는 Notification 3건을 기록한다.
+- N1(ADR-0027 발효 조건): 계정 단위 메일 평판 위험(O-14)을 발효 조건에서 뺀다. 대신 "실제 메일 발송을 켜기 전 필수 조건"으로 둔다. 확인 전에는 알림 메일을 보내지 않는다. 이는 위험 수용이 아니다. 남는 위험: 같은 SES 계정에서 알림 메일의 반송·불만이 늘어 자동 중단이 발동하면 인증 메일 도달도 영향받을 수 있다.
+- N2(밀린 건 재전달): DynamoDB Outbox에 밀린 건이 있을 때 예약으로 짧게 도는 보조 Lambda를 쓴다. 상시 실행 서버는 두지 않는다. 이는 DEC-208 한정 예외 안이다. PostgreSQL Outbox의 실행 방식은 이번에 정하지 않는다(ADR-0023 방식 유지). 보조 Lambda 나머지 대상(SES 결과 수신, Outbox 측정, 만료 sending 보정)의 미확정(C-2)은 이 승인으로 정해지지 않았다.
+- N3(중복 확인 기록과 재발행): 소비자의 중복 확인 기록은 30일 보관하고(첫 기록 시각 기준), 같은 이벤트의 재발행은 첫 발행 시도 뒤 14일까지만 한다. 14일이 지났거나 첫 시도 시각을 알 수 없으면 자동 재발행하지 않고 사람이 확인한다. 계산: 30일 − 큐 보관 14일 − 여유 2일 = 14일. 이 규칙은 내부 이벤트 전달에만 적용한다. 외부 메일·푸시의 unknown_outcome 자동 재발송 금지는 그대로다(DEC-199).
+- 상태: ADR-0027·ADR-0030·상세 설계 모두 현재 상태(proposed, in_review) 그대로다. 이 DEC는 발효가 아니다. 상세 설계 6.3절의 16일 값은 발효 기록 커밋에서 30일로 바꾼다.
+- 문서: ADR-0027 §2(발효 조건 변경 기록)·§4.4, ADR-0030 §10 결정 8·9, 상세 설계 §6.3.
+- 출처: 2026-12-26 Owner 결정(Main 세션 전달, 공개 링크 없는 대화 기록). Jira: RPL-578, RPL-599.
+- 반영 기록: 발효 기록 커밋이 아니라 발효 전 검수 PR에서 반영했다. 값은 같고 시점만 다르다. 검수받지 않은 계약 변경을 피하려는 절차 보정이며 Owner 결정이 아니다.
+- 정정(2026-12-28, 앞 두 줄 관계): 위 '상태' 줄의 "발효 기록 커밋에서 30일로 바꾼다"는 시점 문구다. 위 '반영 기록'대로 발효 전 검수 PR에서 이미 30일로 반영했다. 승인 내용과 값은 바뀌지 않는다.
 
 ---
 
