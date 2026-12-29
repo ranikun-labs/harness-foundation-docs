@@ -11822,6 +11822,9 @@ Owner 원문(인용):
 - 근거와 세부: [document-hub-contract.md](../contracts/backend-service-foundation/document-hub-contract.md) §10.2, §12.2 9번, DH-8.
 - 구현 상태: 자동 삭제 구현 전, 배포 전. 계약 상태는 발효 전(Proposed)이다.
 
+## DEC-232 — 2026-12-29 ChatGPT의 초기 문서 권한은 읽기와 생성으로 제한하고, 수정과 삭제는 이번 출시에서 제외한다 (RPL-605)
+- 결정(Owner 2026-12-29): 위 제목과 같다. 근거와 세부는 [platform-v2-auth-contract.md](../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 T.2·T.5다. 계약은 발효 전이고 문서 권한 스위치는 기본 꺼짐이며, 이 기록은 발효나 켜기의 승인이 아니다.
+
 ## DEC-233 — 2026-12-29 제품 배포 계약에 설계 원칙 6개를 반영하고, 목적 없는 스위치는 두지 않으며 출시용 임시 제어와 장애·보안용 차단만 목적과 함께 허용하는 방향을 승인한다 (RPL-459)
 - 결정: 원칙과 책임 구분은 [제품 배포 계약](../contracts/backend-service-foundation/product-release-contract.md) 2.1절이 정한다. 한 줄 요약: 목적 없는 스위치는 두지 않는다. 출시용 임시 제어는 목적·책임·제거 조건과 함께, 장애·보안용 차단(Kill Switch)은 목적·책임자와 함께 둘 수 있다(기본 기능에도 가능). 10.4 기대값 파일은 남은 스위치만 담는다.
 - 관계: DEC-016을 보완하며 대체하지 않는다. DEC-016 본문은 고치지 않으며, Capability·Entitlement 정의는 그대로다.
