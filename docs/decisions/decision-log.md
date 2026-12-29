@@ -11821,3 +11821,6 @@ Owner 원문(인용):
 - 기록: 사람이 실행하는 도구는 삭제 대장에 단계별로 남기고, 자동 실행은 별도 대장 파일 없이 허브 닫힘 표시와 개수만 담은 지표·로그로 기록한다. 복원 뒤 재삭제는 상태 표가 WITHDRAWN인 계정도 대상으로 한다(작성자 제안, Owner 확인 전).
 - 근거와 세부: [document-hub-contract.md](../contracts/backend-service-foundation/document-hub-contract.md) §10.2, §12.2 9번, DH-8.
 - 구현 상태: 자동 삭제 구현 전, 배포 전. 계약 상태는 발효 전(Proposed)이다.
+
+## DEC-232 — 2026-12-29 ChatGPT의 초기 문서 권한은 읽기와 생성으로 제한하고, 수정과 삭제는 이번 출시에서 제외한다 (RPL-605)
+- 결정(Owner 2026-12-29): 위 제목과 같다. 근거와 세부는 [platform-v2-auth-contract.md](../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 T.2·T.5다. 계약은 발효 전이고 문서 권한 스위치는 기본 꺼짐이며, 이 기록은 발효나 켜기의 승인이 아니다.
