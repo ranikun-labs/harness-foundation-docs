@@ -623,6 +623,49 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 - 공통 층은 DB 종류와 무관하다. PostgreSQL Adapter 추가 시 같은 C1~C6을 쓴다.
 - 조건은 §5.3 체크리스트를 따른다.
 
+### 6.7 언어 중립 전환 계약과 Node.js/TypeScript 적용 (RPL-564)
+
+- 목적: ECS/Lambda, PostgreSQL/DynamoDB 양방향 전환의 공통 계약이 Node.js/TypeScript 제품에도 맞는지 구분해 적는다(Owner 지시, 2026-12-30). 이 절은 설명이며 실행 허가가 아니다. 구현·배포·Migration·Cutover는 기존 Gate를 따른다.
+- 상태: 아래 각 문서의 상태(draft, proposed, 발효 여부)를 그대로 따른다. 이 절은 상태를 바꾸지 않는다.
+
+**(1) 언어와 무관한 공통 계약.** 내용은 각 정본에 있고 여기에는 복사하지 않는다.
+
+| 항목 | 정본 | 현재 상태 |
+|---|---|---|
+| 제품 배포·되돌리기 규칙 R1~R7 | [product-release-contract.md](../../contracts/backend-service-foundation/product-release-contract.md) §2, §7 | draft, 발효 전 |
+| 정본 저장소 | [ADR-0025](../../adr/ADR-0025-relational-first-dynamodb-first-runtime.md) §2 항목 4(Identity 인증 정본 예시). 서비스 간 전역 ACID 가정 없음: [distributed-consistency-policy.md](./distributed-consistency-policy.md) §2 | ADR-0025 `proposed` / `accepted_with_constraints` |
+| 멱등 결과 구분 | [distributed-consistency-policy.md](./distributed-consistency-policy.md) §4.1 (첫 요청, 같은 내용 중복, 다른 내용 중복, 처리 중, 완료, 만료). 알림 소비자의 분기는 [shared-notification-detailed-design.md](./shared-notification-detailed-design.md) §6.1 | 정책 Draft |
+| 변환 축 | 이 문서 [§6.3](#63-변환-계약-공통-축) | 이 문서와 같음 |
+| Outbox 전달 원칙 | [distributed-consistency-policy.md](./distributed-consistency-policy.md) §5, [ADR-0030](../../adr/ADR-0030-storage-neutral-outbox-contract.md) §3 | ADR-0030은 `proposed`다. 일반화는 별도 Owner Gate다. 승인된 것은 Notification 한정 예외(DEC-208)뿐이다 |
+| 설정·비밀 참조 방식 | [configuration-and-secret-management-contract.md](../../contracts/backend-service-foundation/configuration-and-secret-management-contract.md) §2 | Proposed, 발효 아님 |
+| 로그에 값 금지 | 같은 계약 §4.0 | Proposed, 발효 아님 |
+
+**(2) Java 전용 구현.** Java·Spring 제품에만 적용한다. Node.js/TypeScript 제품에는 적용하지 않는다.
+
+- 라이브러리: `foundation-dynamo`(Spring 비의존, Java 17 바이트코드, §4.5).
+- JPA·Flyway: Java 제품의 DB 접근 도구. 내부 Job의 Spring Boot Worker + JPA 방식은 [ADR-0023](../../adr/ADR-0023-sqs-messaging-and-environment-isolation.md) §8이 정한다.
+- SnapStart 전제: Java 21 Lambda + SnapStart의 실측 근거(RPL-536)는 [ADR-0025](../../adr/ADR-0025-relational-first-dynamodb-first-runtime.md)의 RPL-536 실측 항목을 본다.
+- Spring 속성 이름 형식 설정: 계약 §4.3의 `APP_PROTECTED_VALUE_REFS`(`{"<Spring 속성>": "<참조>"}`).
+- Gradle 모듈 검사: §4.10의 `verifyModuleBoundaries`(feature 모듈 간 의존 금지).
+
+**(3) Node.js/TypeScript 제품 적용.**
+
+| 항목 | 적용 조건과 현재 확인 사실 | 담당 |
+|---|---|---|
+| 실행 전환 | 같은 업무 코드에 Lambda 진입점과 HTTP 서버 진입점을 둘 수 있어야 한다. oh-my-ai `origin/dev`의 `server/`에서 MCP는 두 진입점이 있다(`src/http.mjs`는 Node `http` 서버의 `POST /mcp`, `src/lambda.mjs`는 함수 URL 이벤트 진입점이며, 둘 다 `app.mjs`의 MCP 서버를 쓴다). OAuth는 Lambda 진입점만 확인했다(`oauth/lambda-entry.mjs`, `oauth/lambda-handler.mjs`). `server/`에서 OAuth용 HTTP 서버 진입점은 없다. ECS로 옮길 때 Product가 채울 빈칸이며, 지금 만들 필요는 없다. | Platform: 계약. Product: 제품 코드 |
+| 배포 | platform-infra `origin/dev` 기준. 배포 도구(`.github/workflows/dev-lambda-release.yml`, `scripts/dev-lambda-release/`)는 ZIP 검사·S3 보관·게시 버전·alias `live` 전환을 한다. 런타임 값은 검사하지 않고 설정 지문으로만 비교한다(`lib.sh` `CONFIG_FIELDS`의 `runtime`). Node 제한은 없다. 함수 생성 모듈 `modules/product-lambda`는 `runtime`을 `java17`·`java21`만 받는다(`variables.tf` 검증). 따라서 Node 함수는 이 모듈로 만들 수 없다. `devai-oauth`·`devai-mcp`는 `config/dev-lambda-products.json`의 허용 목록에 있고 호출 워크플로는 oh-my-ai `dev-lambda-auto-deploy.yml`에 있다. 두 함수는 Terraform 모듈로 만들지 않았다. 두 별칭 `live`는 없다(`docs/dev-lambda-release.md` 349~350행). 이 경로로 OAuth·MCP가 실제 배포된 적은 없다. 배포 기능은 기본 꺼짐이다(`DEV_LAMBDA_RELEASE_ENABLED`). | Platform: 배포 도구·모듈. Product: 제품 배포 실행 |
+| 저장소 전환 | Dev AI OAuth는 DynamoDB SDK를 쓴다(`server/oauth`에서 확인). MCP 코드(`server/src`, `server/document-hub`)에서 PostgreSQL 클라이언트는 찾지 못했다. 전수 확인은 아니다. 따라서 지금은 PostgreSQL 전환 구현이 필요 없다. | Platform: 계약. Product: 필요 시 구현 |
+| 멱등·Outbox 시험 벡터 | Node 제품이 Outbox나 멱등을 실제로 구현할 때, 그 항목부터 Node용 공용 시험 벡터를 만든다. | Platform: 벡터 형식. Product: 구현·실행 |
+
+**(4) 아직 아닌 것.**
+
+- 범용 이관 도구는 구현되지 않았다. §6.1의 C1~C3은 코드 0건이다.
+- Identity 전용 코드(`identity-dynamodb-full-migration.md` 등)는 에픽 브랜치에만 있고 dev에는 없다(§관련 문서 표).
+- ADR-0030과 R1~R7은 발효 전이다.
+- Node용 공용 시험 벡터는 아직 없다. 위 표의 해당 제품이 구현할 때 만든다.
+- Node 함수 생성 경로는 없다. Terraform 모듈은 Java만 받는다.
+- 이 절은 새 결정 번호를 만들지 않는다. 비용, 계정 번호, 미해결 보안 결함은 적지 않는다.
+
 ## §7. 제품 데이터 단계적 Migration·Rollback (Track D)
 
 | 단계 | 내용 | Rollback | Owner 승인 |
