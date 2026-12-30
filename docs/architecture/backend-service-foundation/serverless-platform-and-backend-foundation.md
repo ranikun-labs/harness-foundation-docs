@@ -652,8 +652,8 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 
 | 항목 | 적용 조건과 현재 확인 사실 | 담당 |
 |---|---|---|
-| 실행 전환 | 같은 업무 코드에 Lambda 진입점과 HTTP 서버 진입점을 둘 수 있어야 한다. oh-my-ai `origin/dev`의 `server/`에서 MCP는 두 진입점이 있다(`src/http.mjs`는 Node `http` 서버의 `POST /mcp`, `src/lambda.mjs`는 함수 URL 이벤트 진입점이며, 둘 다 `app.mjs`의 MCP 서버를 쓴다). OAuth는 Lambda 진입점만 확인했다(`oauth/lambda-entry.mjs`, `oauth/lambda-handler.mjs`). `server/`에서 OAuth용 HTTP 서버 진입점은 찾지 못했다. | Platform: 계약. Product: 제품 코드 |
-| 배포 | 공용 Lambda 배포 도구의 Node 지원. oh-my-ai `server/deploy/lambda-pilot.sh`는 `nodejs22.x`로 ZIP을 만들어 배포한다(확인). 공용 워크플로 자체는 이 저장소에 없어 확인하지 못했다(UNKNOWN). | Platform: 배포 도구. Product: 배포 실행 요청 |
+| 실행 전환 | 같은 업무 코드에 Lambda 진입점과 HTTP 서버 진입점을 둘 수 있어야 한다. oh-my-ai `origin/dev`의 `server/`에서 MCP는 두 진입점이 있다(`src/http.mjs`는 Node `http` 서버의 `POST /mcp`, `src/lambda.mjs`는 함수 URL 이벤트 진입점이며, 둘 다 `app.mjs`의 MCP 서버를 쓴다). OAuth는 Lambda 진입점만 확인했다(`oauth/lambda-entry.mjs`, `oauth/lambda-handler.mjs`). `server/`에서 OAuth용 HTTP 서버 진입점은 없다. ECS로 옮길 때 Product가 채울 빈칸이며, 지금 만들 필요는 없다. | Platform: 계약. Product: 제품 코드 |
+| 배포 | platform-infra `origin/dev` 기준. 배포 도구(`.github/workflows/dev-lambda-release.yml`, `scripts/dev-lambda-release/`)는 ZIP 검사·S3 보관·게시 버전·alias `live` 전환을 한다. 런타임 값은 검사하지 않고 설정 지문으로만 비교한다(`lib.sh` `CONFIG_FIELDS`의 `runtime`). Node 제한은 없다. 함수 생성 모듈 `modules/product-lambda`는 `runtime`을 `java17`·`java21`만 받는다(`variables.tf` 검증). 따라서 Node 함수는 이 모듈로 만들 수 없다. `devai-oauth`·`devai-mcp`는 `config/dev-lambda-products.json`의 허용 목록에 있고 호출 워크플로는 oh-my-ai `dev-lambda-auto-deploy.yml`에 있다. 두 함수는 Terraform 모듈로 만들지 않았다. 두 별칭 `live`는 없다(`docs/dev-lambda-release.md` 349~350행). 이 경로로 OAuth·MCP가 실제 배포된 적은 없다. 배포 기능은 기본 꺼짐이다(`DEV_LAMBDA_RELEASE_ENABLED`). | Platform: 배포 도구·모듈. Product: 제품 배포 실행 |
 | 저장소 전환 | Dev AI OAuth는 DynamoDB SDK를 쓴다(`server/oauth`에서 확인). MCP 코드(`server/src`, `server/document-hub`)에서 PostgreSQL 클라이언트는 찾지 못했다. 전수 확인은 아니다. 따라서 지금은 PostgreSQL 전환 구현이 필요 없다. | Platform: 계약. Product: 필요 시 구현 |
 | 멱등·Outbox 시험 벡터 | Node 제품이 Outbox나 멱등을 실제로 구현할 때, 그 항목부터 Node용 공용 시험 벡터를 만든다. | Platform: 벡터 형식. Product: 구현·실행 |
 
@@ -663,6 +663,7 @@ foundation-spec-vectors (언어 독립 규칙 명세·시험 벡터, 시험 전�
 - Identity 전용 코드(`identity-dynamodb-full-migration.md` 등)는 에픽 브랜치에만 있고 dev에는 없다(§관련 문서 표).
 - ADR-0030과 R1~R7은 발효 전이다.
 - Node용 공용 시험 벡터는 아직 없다. 위 표의 해당 제품이 구현할 때 만든다.
+- Node 함수 생성 경로는 없다. Terraform 모듈은 Java만 받는다.
 - 이 절은 새 결정 번호를 만들지 않는다. 비용, 계정 번호, 미해결 보안 결함은 적지 않는다.
 
 ## §7. 제품 데이터 단계적 Migration·Rollback (Track D)
