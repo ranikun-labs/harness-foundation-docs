@@ -11844,3 +11844,8 @@ Owner 원문(인용):
 - 유지: 문서 삭제 기한(DEC-231)과 웹 공개 조건(DEC-228)은 바꾸지 않는다.
 - 근거와 세부: [document-hub-contract.md](../contracts/backend-service-foundation/document-hub-contract.md) §12.2 6번, §13 DH-19, §13.1. Jira [RPL-633](https://ranikunlabs.atlassian.net/browse/RPL-633).
 - 상태: 제품 방향 수용. 계약은 발효 전(Proposed)이며 이 기록은 처리방침 게시, 기능 공개, 배포의 승인이 아니다.
+
+## DEC-235 — 2026-12-30 여러 AI가 함께 쓰는 문서 저장소로 문서 CRUD를 지원하고, 1단계(읽기·만들기) 먼저 출시, 2단계(고치기·지우기) 구현을 위임한다. 발효·공개·배포·활성화는 별도 승인이다 (RPL-633)
+- 결정(Owner 2026-12-30): 여러 AI 공통 문서 저장소로 CRUD 지원, 1단계 먼저 출시, 2단계 구현 위임, 발효·공개·배포·활성화는 별도 승인.
+- 근거와 세부: [document-hub-contract.md](../contracts/backend-service-foundation/document-hub-contract.md) §8·§8.1–§8.3(2단계 도구와 시험), §9.1·§9.2(권한과 진입점), §10.6(복구 불가능한 손실 위험 평가), §13 DH-20–DH-23. [platform-v2-auth-contract.md](../contracts/backend-service-foundation/platform-v2-auth-contract.md) 부록 T.1·T.2(권한과 스위치 값 `crud`). Jira [RPL-633](https://ranikunlabs.atlassian.net/browse/RPL-633).
+- 상태: 방향 결정. 2단계 계약 개정안은 발효 전(Proposed)이며, 이 기록은 발효, 공개, 운영 배포, 기능 활성화의 승인이 아니다. ChatGPT 상한의 DEC-232 개정안(DH-22)도 Owner 승인 전이다.
