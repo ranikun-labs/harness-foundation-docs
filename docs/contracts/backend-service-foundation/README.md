@@ -65,6 +65,7 @@ docs/contracts/backend-service-foundation/
 | [memory-contract.md](./memory-contract.md) | 이용자가 웹에서 직접 관리하는 짧은 메모 목록(Memory)의 데이터, 웹과 AI 읽기 경계, 권한, 삭제 계약 (RPL-656) | Proposed. 2026-12-26 설계 방향 승인(DEC-213), 2026-12-28 방향·계약 설계 승인(DEC-215). 발효 아님 | Dev AI Web, MCP 서버 | `harness-foundation-docs` | Not implemented / Not runtime-supported / Not released |
 | [product-release-contract.md](./product-release-contract.md) | 제품 배포 계약 초안. Open Beta 현재 계약과 2027-03 목표 계약을 나눠 적고, 상태 8개·제품별 현재 연결·Drift·미구현·Owner 결정을 담는다 (RPL-459) | Draft, 발효 전 | 제품 FE·BE 배포 담당, 운영 세션 | `docs/decisions/decision-log.md` DEC-080·DEC-109·DEC-185, ADR-0016·0022·0023·0026, platform-infra 결정 0003 (Proposed) |
 | [dev-to-prod-cutover-plan.md](./dev-to-prod-cutover-plan.md) | 공개 DEV를 PROD로 삼고 신규 DEV를 격리하는 전환 설계 제안. 자원 이름·격리·브랜치 연결 순서·단계별 승인·Owner 결정 목록을 담는다 (RPL-459) | Proposal, 발효 전(설계만, 실행 없음) | 제품 FE·BE 배포 담당, 운영 세션, Owner | `product-release-contract.md` §12, DEC-085 (운영 세션 한 곳) |
+| [mcp-preview-feature-access-contract.md](./mcp-preview-feature-access-contract.md) | 아직 공개하지 않은 MCP 도구를 허용 계정에만 먼저 보이고 호출하게 하는 최소 접근 계약 초안. 필요성 비교, 공개 상태 세 값, 우회 위험, 시험 목록 (RPL-678) | Draft, 발효 전(초안만, 구현·배포·권한 부여 없음) | oh-my-ai MCP 서버, 배포 담당, Owner | `platform-v2-auth-contract.md` §3.10, oh-my-ai `server/oauth/account-policy.mjs` (코드 기준) |
 
 ---
 
