@@ -356,6 +356,16 @@
       "id_source": "frontmatter"
     },
     {
+      "id": "spec.document-hub-contract",
+      "type": "spec",
+      "status": "draft",
+      "owner": "architecture",
+      "supersedes": [],
+      "superseded_by": [],
+      "path": "docs/contracts/backend-service-foundation/document-hub-contract.md",
+      "id_source": "frontmatter"
+    },
+    {
       "id": "spec.event-envelope-contract",
       "type": "spec",
       "status": "draft",
