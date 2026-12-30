@@ -6,7 +6,7 @@ info:
   version: 1.0.0
   x-contract-status: proposed
   description: |
-    개인 문서 허브의 Web API 계약 제안이다. 발효 범위는 document-hub-contract.md 머리를 따른다. 어떤 앱에도 연결되지 않았다.
+    개인 문서 허브의 Web API 계약 제안이다. 발효 범위는 document-hub-contract.md 머리를 따른다. Dev AI 웹이 사용한다.
 
     - 모든 응답에 `Cache-Control: no-store`와 `X-Content-Type-Options: nosniff`를 붙인다.
     - 계정 확인이 가장 먼저다. 확인되지 않은 요청의 본문은 읽지 않는다.

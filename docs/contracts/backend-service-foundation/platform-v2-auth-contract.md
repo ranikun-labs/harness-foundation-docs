@@ -140,7 +140,7 @@ supersedes: []
 
       - 이 묶음이 발효하기 전에는 `main` §11 의 "승인된 진입 경로(Cloudflare 등)"가 유효하다. 이 묶음이 발효하면 DNS 전용 주소로 들어오는 API Gateway 가 Dev AI 인증의 승인된 진입 경로가 된다.
 
-  - **RPL-633 개인 문서 허브(발효는 Owner 병합 승인 때).** 발효한다: 부록 P.6 의 문서 허브 행과 그 설명, 부록 T 의 T.1~T.5(상태 문단의 제외 문장은 제외), §17.3 의 허브 `mcp` 별칭 행과 메모, §4.7·부록 J 의 허브 안내 문장. 발효하지 않는다: 부록 N.10 과 자동 삭제·삭제 권한, ChatGPT·공식 앱 문장, 보안상 전체 차단, 고치기·지우기 도구. 배포, AWS 적용, 스위치 켜기는 별도 Owner 승인이다. 이 항목의 발효 대상에서 본문의 '발효 전' 표식은 이 항목이 우선한다.
+  - **RPL-633 개인 문서 허브(발효는 Owner 병합 승인 때).** 발효한다: 부록 P.6 의 문서 허브 행과 그 설명, 부록 T 의 T.1~T.5(상태 문단의 제외 문장은 제외), §17.3 의 허브 `mcp` 별칭 행과 메모, §4.7·부록 J 의 허브 안내 문장. 발효하지 않는다: 부록 N.10 과 자동 삭제·삭제 권한, ChatGPT·공식 앱 문장, 보안상 전체 차단, 고치기·지우기 도구. 배포, AWS 적용, 스위치 켜기는 별도 Owner 승인이다.
   - **발효하지 않는다.** 기존의 별도 Owner Gate 를 유지한다.
     - RPL-448 토큰 사슬 폐기: §4.3 의 4~6단계, §10.2 "기간 구분"과 (h)(b)의 `/revoke` 문장, §10.2.d, §17.7.a T8 과 §17.7.b 의 `/revoke` 문장. 계약은 발효 전이고 구현은 일부 들어 있다. 구현이 있다는 사실은 발효의 근거가 아니다.
     - DEC-149 가입 중계: §3.11.1, §3.11.3, §3.11.6, §3.11.7, §3.11.9 에서 바뀐 문장 전부.
@@ -1019,7 +1019,7 @@ UPDATE shared_signup
 **검증 순서 (MCP 리소스 서버, 요청마다 MUST).**
 1. 토큰 레코드를 해시 키로 ConsistentRead 조회한다. 없으면 401.
 2. `kind = mcp-access`, `resource` = 자기 식별자, `scope` 충족, `expiresAt > 서버 시계` 를 확인한다. 토큰 레코드에 폐기 표시가 있으면 401 이다. 만료는 서버 시계로만 판정하며, DynamoDB TTL 삭제 여부로 판정하지 MUST NOT 한다.
-   - [제안 · 발효 전 · 기본 꺼짐 · RPL-633] 문서 도구가 요구하는 권한과 스위치 확인은 부록 T.4 를 더한다.
+   - [이 문서 머리의 발효 범위 · 기본 꺼짐 · RPL-633] 문서 도구가 요구하는 권한과 스위치 확인은 부록 T.4 를 더한다.
 3. `grant` 레코드를 ConsistentRead 로 조회한다. 존재하고 폐기되지 않았으며, `clientId`·`accountId` 가 토큰 레코드와 일치하고, grant 의 `expiresAt > 서버 시계` 여야 한다(TTL 삭제 여부로 판정하지 MUST NOT 한다).
 4. `account_status` 를 ConsistentRead 로 조회한다. 값이 `ACTIVE` 이고 `devAiAccess` 가 `"GRANTED"` 이며 `issuedAt > mcpRevokedAfter` 여야 한다(§3.5, §3.10).
 - 초기 구조에서 요청당 조회 3회(토큰·grant·account_status)를 허용한다. 실측 전 캐시나 비정규화(토큰 상태를 다른 항목에 복사)는 MUST NOT 한다.
@@ -2560,7 +2560,7 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 | OAuth Lambda | snapshot-session-revocation | 없음 | 폐기 마커는 OAuth 가 다루지 않는다 |
 | MCP 리소스 Lambda | account-status | `GetItem`(ConsistentRead, `accountStatus`·`devAiAccess`·`mcpRevokedAfter` 판정 §3.10) | 쓰기·`Query`·`Scan` 금지 |
 | MCP 리소스 Lambda | oauth-state | `GetItem`(ConsistentRead, `AccessToken#`·`Grant#` 키만 사용) | 쓰기·`Query`·`Scan` 금지. 검증은 인덱스를 쓰지 않는다(§4.7) |
-| MCP 리소스 Lambda | 문서 허브 Lambda 의 `mcp` 별칭 1개. **제안 · 발효 전 · 기본 꺼짐(RPL-633)** | `lambda:InvokeFunction` 1개(리소스는 별칭 ARN 하나) | 웹용 진입점, 별칭 없는 함수, 다른 별칭과 버전, 그 밖의 함수와 Action 금지. 문서 허브 표에 직접 접근 금지 |
+| MCP 리소스 Lambda | 문서 허브 Lambda 의 `mcp` 별칭 1개. **기본 꺼짐(RPL-633, 이 문서 머리의 발효 범위)** | `lambda:InvokeFunction` 1개(리소스는 별칭 ARN 하나) | 웹용 진입점, 별칭 없는 함수, 다른 별칭과 버전, 그 밖의 함수와 Action 금지. 문서 허브 표에 직접 접근 금지 |
 | MCP 리소스 Lambda | 그 밖의 리소스 | 없음 | |
 | 폐기 Lambda | snapshot-session-revocation | `UpdateItem`(조건 `attribute_not_exists(serverRevokeState)`, 속성·ReturnValues 조건 §17.2.d) **하나뿐** | `GetItem`, `Query`, `Scan`, `DeleteItem` 금지(§9.6.1). `ttl` 쓰기 금지. 다른 테이블 모두 금지. `kms:Sign` 금지(§9.6.1) |
 | Snapshot 읽기 Lambda | account-status | `GetItem`(ConsistentRead). `dynamodb:Attributes` Null 가드(Null=false)와 허용 속성 `accountId`·`revokedAfter`(platform-infra PR 59 F2, M-19)를 **MUST** 로 권고(N2) | 쓰기·`Query`·`Scan` 금지. `kms:Sign` 금지(§7.1, §11). `GetItem` 은 `ProjectionExpression` 필수(§7.5 3단계) |
@@ -2570,7 +2570,7 @@ Action 은 내부 Item 기준이다. `TransactWriteItems` 는 포함된 각 항�
 
 매트릭스 검증 메모:
 - 쓰기 권한이 있는 역할은 Core, OAuth Lambda, 폐기 Lambda 셋뿐이다. 각 쓰기는 §3.5·§4.7·§9.6.1·§10.3 에서 정한 주체와 같다.
-- [제안 · 발효 전 · 기본 꺼짐 · RPL-633] 문서 허브 행이 발효하기 전에는 MCP 리소스 Lambda 에 호출 권한이 없다. 발효해도 이 역할에 DynamoDB 쓰기 권한은 생기지 않는다. 문서 저장은 허브 함수가 자기 역할로 한다. 허브가 받는 동작은 문서 허브 계약 §9.2 의 여섯 개로 제한한다.
+- [이 문서 머리의 발효 범위 · 기본 꺼짐 · RPL-633] 문서 허브 행이 발효하기 전에는 MCP 리소스 Lambda 에 호출 권한이 없다. 발효해도 이 역할에 DynamoDB 쓰기 권한은 생기지 않는다. 문서 저장은 허브 함수가 자기 역할로 한다. 허브가 받는 동작은 문서 허브 계약 §9.2 의 여섯 개로 제한한다.
 - 폐기 Lambda 가 계정 마커(`account-status`)에 쓸 수 없고 제품 세션·MCP grant 를 건드릴 수 없다는 §9.6.1 조건을 매트릭스가 만족한다.
 - `identity-handoff` 는 Core 가 쓰고 OAuth 가 소비한다. 서로 상대의 다른 Action 을 갖지 않는다(§10.3 권한 행).
 
@@ -3335,7 +3335,7 @@ flowchart LR
 - 실제 `clientId` 값, 등록 방식(사전 등록·CIMD 등), 요청 scope, G5 고정 표의 값은 이 저장소의 계약·결정 기록·설계에서 확인하지 못했다. 계약은 G5 표의 실제 값을 "구현 전 Owner 가 확정한다(UNKNOWN)"로 남겼고(§10.2 G5), CIMD 실제 fetch 는 NOT_RUN 이다(§4.6 인근). Claude·ChatGPT 의 자동 재연결 여부도 UNKNOWN 이다(§10.2.c).
 - `clientId` 를 만들어 넣지 않는다. 확인할 곳은 MCP 서버 저장소의 클라이언트 등록 구조(계약 G5 가 "기존 클라이언트 등록 구조가 있으면 우선 재사용"으로 지목)다. 이 후속 브랜치 범위 밖이며 NOT_RUN 이다.
 - `mcp:read` 는 G5 정규화(허용 문자 `[A-Za-z0-9_.:-]`, 1–64자)에 형식상 맞는다. 다만 Claude·ChatGPT 가 실제로 이 scope 를 요청하는지는 UNKNOWN 이다.
-- [제안 · 발효 전 · 기본 꺼짐 · RPL-633] 문서 허브의 권한 두 개는 `mcp:read` 와 별개다. 부록 T.
+- [이 문서 머리의 발효 범위 · 기본 꺼짐 · RPL-633] 문서 허브의 권한 두 개는 `mcp:read` 와 별개다. 부록 T.
 - **[제안·미결]** G5 고정 표에 넣을 후보 행은 Owner 가 실제 clientId·scope 를 확정한 뒤에만 작성한다. 지금은 표를 채우지 않는다.
 
 ### J.5 신규 Dev AI 로그인 ID 정규화 (DEC-162)
@@ -4677,9 +4677,9 @@ Google 로 가입해 비밀번호가 없는 계정에는 바뀌는 것이 없다
 | 동의 토큰 발급 `consent/token`, 동의 확정 `consent/confirm` | `ACTIVE`, `GRANTED` | `revokedAfter`, `mcpRevokedAfter` |
 | 연결 확인 코드 `consent/email-code/request`, `consent/email-code/confirm`(M.7.4) | `ACTIVE`, `GRANTED` | `revokedAfter`, `mcpRevokedAfter` |
 | 연결 해제 `disconnect/handoff` | `ACTIVE` | `revokedAfter` |
-| 개인 문서 허브의 웹 API 전체(RPL-633). **구현 후보, 기본 꺼짐, 활성화 전 · 발효 전** | `ACTIVE`, `GRANTED`, 미완료 회수 표식 없음 | `revokedAfter`, `mcpRevokedAfter` |
+| 개인 문서 허브의 웹 API 전체(RPL-633). **이 문서 머리의 발효 범위** | `ACTIVE`, `GRANTED`, 미완료 회수 표식 없음 | `revokedAfter`, `mcpRevokedAfter` |
 
-  - 개인 문서 허브(발효 전): 허브는 요청마다 Identity 의 전용 확인을 부르고 결과를 저장하지 않는다. Identity 는 토큰의 서명, 발급자, 대상, 만료를 확인한 뒤 위 표의 조건을 확인한다. 토큰이 유효하지 않거나 `iat` 이 마커 이하이면 401 `UNAUTHENTICATED`, 상태·자격·회수 조건에 맞지 않으면 403 `DEV_AI_NOT_GRANTED` 다. 서명 키나 저장소를 읽지 못하거나, 확인 호출이 실패하거나, 확인이 꺼져 있으면 503 이며 통과시키지 않는다. 근거는 platform-services PR 181 `09663e4fe102a98a7df4c5be3356b752832932a2`(검토 중)이다. 문서 허브의 규칙은 [document-hub-contract.md](./document-hub-contract.md)(Proposed)를 따른다.
+  - 개인 문서 허브(이 문서 머리의 발효 범위): 허브는 요청마다 Identity 의 전용 확인을 부르고 결과를 저장하지 않는다. Identity 는 토큰의 서명, 발급자, 대상, 만료를 확인한 뒤 위 표의 조건을 확인한다. 토큰이 유효하지 않거나 `iat` 이 마커 이하이면 401 `UNAUTHENTICATED`, 상태·자격·회수 조건에 맞지 않으면 403 `DEV_AI_NOT_GRANTED` 다. 서명 키나 저장소를 읽지 못하거나, 확인 호출이 실패하거나, 확인이 꺼져 있으면 503 이며 통과시키지 않는다. 근거는 platform-services PR 181 `09663e4fe102a98a7df4c5be3356b752832932a2`(dev 병합)이다. 문서 허브의 규칙은 [document-hub-contract.md](./document-hub-contract.md)(Proposed)를 따른다.
   - 연결 해제에서 `mcpRevokedAfter` 를 비교하지 않는 이유: 자격이 회수된 이용자도 자기 연결을 끊을 수 있어야 한다. 자격 회수는 `mcpRevokedAfter` 만 올린다.
   - 거부 응답은 401 `UNAUTHENTICATED` 이며 이유를 구분하지 않는다. 화면은 새로 로그인하게 한다. 이 확인은 이메일과 Google 로그인에 똑같이 적용하며 M.7.6 의 "이메일 사용자의 해제 절차는 바꾸지 않는다"보다 우선한다.
   - 이 밖에 Dev AI Access 만으로 계정 정보를 보거나 바꾸는 경로는 두지 않았다. 이메일, 비밀번호, 탈퇴처럼 계정 정보를 다루는 경로를 새로 만들면 이 표에 더하고 같은 확인을 넣는다(MUST).
@@ -4937,7 +4937,7 @@ Snapshot 조건의 이동은 V0.1 의 보장을 줄이지 않는다. 보호할 �
 | 꺼짐(기본) | `mcp:read`(`devai-claude` 는 DEC-177 그대로) |
 | 켜짐 | `documents:create documents:read mcp:read` |
 
-- 켜짐의 상한은 DEC-177 의 값을 바꾸는 제안이라 별도 Owner 승인이 필요하다.
+- 켜짐의 상한은 DEC-177 의 값을 바꾼다. 이 변경의 Owner 병합 승인이 `devai-claude` 의 켜짐 값을 승인한다. ChatGPT 와 공식 앱의 값은 승인하지 않는다.
 - 앱마다 클라이언트 메타데이터 검증, `/authorize` 검증, Identity 의 고정 표는 같은 상한을 쓴다(MUST).
 - 광고(`scopes_supported`)는 공개 정보라 앱을 구분하지 못한다. 꺼져 있으면 문서 권한을 광고하지 않는다(MUST). 켜면 모든 앱에 같은 목록이 보이므로, 상한이 다른 앱이 둘 이상이면 광고와 앱별 상한이 같을 수 없다. 상한이 `mcp:read` 인 앱이 광고를 보고 문서 권한을 요청하면 거부된다. 지금 등록된 앱은 상한이 모두 같아 이 어긋남이 없다.
 - **ChatGPT 의 상한은 Claude 와 같다(Owner 결정 2026-12-29, RPL-605).** 읽기와 만들기만 주고 고치기와 지우기는 주지 않는다. 광고도 같은 목록을 쓴다. 이 결정은 발효나 스위치를 켜는 승인이 아니다. 켜기 전에 실제 ChatGPT 앱으로 시험한다(MUST, NOT_RUN).
@@ -4965,14 +4965,14 @@ Snapshot 조건의 이동은 V0.1 의 보장을 줄이지 않는다. 보호할 �
   - 기존 도구는 `mcp:read`, 문서 도구는 문서 허브 계약 §8 의 권한을 요구한다.
   - 권한이 없으면 문서 도구만 `RECONNECT_REQUIRED` 로 거부한다. `mcp:read` 가 있으면 기존 도구는 계속 쓸 수 있다.
 - **스위치를 끄면 문서 권한의 효력이 없어진다(MUST).** 이미 발급한 토큰에 문서 권한이 적혀 있어도 요청마다 스위치를 확인해 문서 도구를 거부한다. 같은 토큰의 `mcp:read` 는 계속 쓸 수 있고 갱신도 막지 않는다. 꺼져 있는 동안의 새 발급에는 문서 권한을 넣지 않는다.
-- 스위치를 다시 켰을 때의 처리는 제안이며 Owner 확정 대기다(T.5).
+- 스위치를 다시 켰을 때의 처리는 T.5 를 따른다.
 - 연결을 해제하면 세 권한이 함께 끝난다. 폐기와 해제의 절차는 바뀌지 않는다. 저장한 문서는 남는다.
 
-### T.5 정해지지 않은 것
+### T.5 기준 시각과 정해지지 않은 것
 
-- 켜짐의 상한 값(T.2)과 새 권한의 공개: Owner 승인 대기(문서 허브 계약 DH-4)
+- 새 권한의 실제 공개(스위치 켜기): 별도 Owner 승인 대기
 - 실제 ChatGPT 가 문서 권한을 요청하는 방식: UNKNOWN. 상한은 T.2 에서 정했다
-- 스위치를 다시 켰을 때의 처리: **제안, Owner 확정 대기.** 기준 시각 뒤의 동의만 문서 권한으로 인정한다. 되살리면 이용자가 모르는 사이 문서 접근이 다시 열리기 때문이다
+- 스위치를 다시 켰을 때의 처리(이 변경의 Owner 병합 승인으로 확정한다): 기준 시각 뒤의 동의만 문서 권한으로 인정한다. 되살리면 이용자가 모르는 사이 문서 접근이 다시 열리기 때문이다
   - 기준 시각은 설정 `OAUTH_DOCUMENT_SCOPES_SINCE`(epoch 초)이며 OAuth 서버와 MCP 서버에 같은 값을 준다(MUST). 값이 없거나, 형식이 틀리거나, 아직 오지 않은 시각이면 스위치가 꺼진 것으로 본다. 기준 시각과 같은 초의 동의는 인정하지 않는다
   - 껐다가 켤 때마다 그때의 시각을 새로 쓴다. 그러면 그 앞에 동의한 연결은 모두 다시 동의해야 문서 도구를 쓸 수 있다. 켜져 있는 동안 기준 시각을 더 이른 시각으로 바꾸지 않는다(MUST NOT)
   - OAuth 서버의 배포는 꺼짐에서 켜짐으로 바꿀 때 최근 10분 안의 시각만 받는다. 켜진 채로 다시 배포하면 있던 값을 유지한다. MCP 서버에는 OAuth 서버에 넣은 값과 같은 값을 넣는다
