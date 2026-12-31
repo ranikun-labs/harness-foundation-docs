@@ -34,6 +34,8 @@ Dev/Production 격리를 다룬다. 서비스 내부 작업, Outbox 발행과 �
 Broker와 별도 Saga 서버는 MVP 기본값이 아니다. 아래 일관성 규칙은 Queue 종류, 재시도
 횟수나 배포 인프라를 확정하지 않는다.
 
+예외: ADR-0027이 main에서 발효한 뒤 알림 Producer의 DynamoDB Outbox 발행은 Streams 빠른 경로와 10분 보정을 포함한 Lambda로 수행한다. 이는 ADR-0023 §8의 Worker + JPA 기본 방식에 대한 Shared Notification 한정 예외다(ADR-0027 §4.4, DEC-208, DEC-212 N2). 범위와 조건은 §5.0에 따른다.
+
 ## 2. Core model
 
 A database transaction is local to one service.
