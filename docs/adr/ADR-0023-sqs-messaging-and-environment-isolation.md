@@ -210,6 +210,8 @@ Transaction과 작업 상태·Lease·재시도 상태의 영속성을 담당한�
 별도 Saga 서버나 별도 Broker를 MVP 기본 의존성으로 추가하지 않는다. Worker 운영과
 다중 인스턴스 Claim/재실행 안전성은 구현 Owner의 계약이며 이 Task는 구현하지 않는다.
 
+상호 참조: ADR-0027이 main에서 발효한 뒤 Shared Notification의 Consumer·Dispatch·예약 발화·알림용 DynamoDB Relay에는 [ADR-0027 §4.4](ADR-0027-shared-notification-outbox-and-dynamodb.md#44-consumerdispatch-실행-환경)의 한정 예외(DEC-208, DEC-212 N2)를 적용한다. 일반 내부 Job은 제외하며, 전환기 Aurora Relay와 대상 여부가 미확정인 보조 Lambda는 예외에 포함하지 않는다. 기존 Envelope·원자성·멱등성·복구·일관성 계약과 SQS Gate는 유지한다.
+
 ## 9. 미결정과 검증 근거
 
 특정 Queue 종류·SNS·Timeout/시도/보존 수치·계정 분리·KMS 방식·Provisioning 시점은

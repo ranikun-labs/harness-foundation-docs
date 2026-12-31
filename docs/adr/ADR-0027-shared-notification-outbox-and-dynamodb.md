@@ -46,7 +46,7 @@ evidence_refs:
   - "docs/contracts/backend-service-foundation/event-envelope-contract.md (canonical snake_case envelope)"
   - "ADR-0025(relational-first DynamoDB-first)와 ADR-0026(Serverless 전환)은 dev(74431a2 기준)에 있다. 머리말은 둘 다 document_status: proposed, decision_status: accepted_with_constraints다. 이 ADR은 두 문서의 발효를 전제로 하지 않으며, 두 문서의 방향이 바뀌면 재검토한다"
   - "DEC-093 (2026-12-08, RPL-422): V2 상태 저장소 DynamoDB On-demand, 계정 정본 복제 금지"
-  - "상세 설계 v2: docs/architecture/backend-service-foundation/shared-notification-detailed-design.md (독립 설계 검수 지적 반영)"
+  - "상세 설계 v2: docs/architecture/backend-service-foundation/shared-notification-detailed-design.md (독립 설계 검수 지적 반영; main에 없으므로 검토 기준은 dev 04a590d647b8ebcf8fc9a42229825b3b51e10523의 동일 경로)"
 supersedes: []
 superseded_by: []
 superseded_scope: []
@@ -218,7 +218,7 @@ Producer 트랜잭션 + Outbox
 
 - Consumer와 Dispatch는 Lambda를 우선한다.
 - 상시 서버, 상시 Worker, ECS 상시 Task는 도입하지 않는다.
-- ADR-0023 §8의 "내부 Job = Spring Boot Application Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)에 적용하지 않는다. 이 ADR의 명시적 예외다(2026-12-24 Owner 승인, DEC-208, Shared Notification 한정). 적용 범위: ADR-0027이 main에서 발효한 때부터, 알림 Consumer·Dispatch·예약 발화·알림용 DynamoDB Relay에 한정한다. 제품의 일반 내부 Job은 제외한다. 보조 Lambda(SES 결과 수신, Outbox 측정, 만료된 sending 보정)의 대상 여부는 미확정이다(Owner 결정 C-2). 그때까지 예외 대상으로 읽지 않는다. 전환기 Aurora Relay 포함 여부는 원문에 없어 미확정이며 포함으로 읽지 않는다. 근거: 공통 Outbox 모듈이 이미 DynamoDB Adapter와 실행기로 이 방식이다. 2026-12-26 Owner 결정(N2, 추천안 A로 해석): 밀린 DynamoDB Outbox 건의 재전달은 예약으로 짧게 도는 보조 Lambda로 한다. 상시 실행 서버는 두지 않는다. PostgreSQL Outbox의 실행 방식은 이번에 정하지 않는다.
+- [ADR-0023 §8](ADR-0023-sqs-messaging-and-environment-isolation.md#8-비용운영보안과-provisioning-trigger)의 "내부 Job = Spring Boot Application Worker + JPA"는 알림 파이프라인(Lambda + DynamoDB lease)에 적용하지 않는다. 이 ADR의 명시적 예외다(2026-12-24 Owner 승인, DEC-208, Shared Notification 한정). 적용 범위: ADR-0027이 main에서 발효한 때부터, 알림 Consumer·Dispatch·예약 발화·알림용 DynamoDB Relay에 한정한다. 제품의 일반 내부 Job은 제외한다. 보조 Lambda(SES 결과 수신, Outbox 측정, 만료된 sending 보정)의 대상 여부는 미확정이다(Owner 결정 C-2). 그때까지 예외 대상으로 읽지 않는다. 전환기 Aurora Relay 포함 여부는 원문에 없어 미확정이며 포함으로 읽지 않는다. 근거: 공통 Outbox 모듈이 이미 DynamoDB Adapter와 실행기로 이 방식이다. 2026-12-26 Owner 결정(N2, 추천안 A로 해석): 밀린 DynamoDB Outbox 건의 재전달은 예약으로 짧게 도는 보조 Lambda로 한다. 상시 실행 서버는 두지 않는다. PostgreSQL Outbox의 실행 방식은 이번에 정하지 않는다.
 - 주력 경로(DynamoDB)의 Lambda는 VPC 밖에서 돌며 VPC 고정비가 없다.
 - 전환기 Aurora Relay의 접근 방식은 A·B·C 중 C(Producer 앱 안 보정)가 제안 기본값이다. SQS Interface Endpoint 고정비는 방식 A에서 생긴다(상세 설계 §3.9, Drift D6).
 
